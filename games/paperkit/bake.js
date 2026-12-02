@@ -2,7 +2,7 @@
 // 한 프리팹 = 세그먼트 여러 개(각자 접힘선이 있음) + 공용 재질 2개(인쇄면·종이 옆면).
 // 세운 조각은 접힘선을 따라 일어서고(겹침 반동) 쓰러진다. 그림자·조명은 paperMaterial 그대로.
 import * as THREE from 'three';
-import { paperMaterial } from './lib/paperkit-3d.js';
+import { paperMaterial } from './paperkit-3d.js';
 
 const tmpM = new THREE.Matrix4(), tmpM2 = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), tmpS = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
