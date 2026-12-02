@@ -591,7 +591,7 @@ function stepTower(dt) {
       let tix = 3; for (let i = 0; i < 3; i++) if (rnd() * 100 < bon('ticket')) tix++; S.tickets += tix;
       const top = worldOf(G.planet.landing, 6); pillar(worldOf(G.planet.landing, 0), G.planet.landing, '#7af0ff', 30, 3); fx.flash(top, '#7af0ff', 30, 0.8); fx.spark(top, ['#ffd25a', '#7af0ff', '#ffffff', '#ff7ab8'], 120, { sp: 10, up: 6, life: 1.6, size: 0.24, g: 3 }); groundRing(G.planet.landing, 1, 14, '#7af0ff', 1.2); fx.shake(0.3, 0.6);
       ui.banner('행성 정복!', `${info.name} · 정산 +${fmt(pay)} · 보너스 +${fmt(bonus)} · 룰렛 티켓 +${tix}`, icon('flag') + icon('ticket'));
-      spawnShip(false); save();
+      spawnShip(false); save(); window.BioGoal?.progress?.('cube-galaxy', S.conquered.length);
     }
   }
   if (ship && ship.userData.land > 0) { ship.userData.land = Math.max(0, ship.userData.land - dt * 0.6); placeObj(ship, ship.userData.u, gR(ship.userData.u) + ease(ship.userData.land) * 20, 0); ship.userData.flame.visible = true; ship.userData.flame.scale.y = 1 + rnd() * 0.4; fx.spark(ship.position, ['#ffb84a', '#ff5a2a'], 3, { sp: 2, up: -6, life: 0.4, size: 0.2 }); if (ship.userData.land === 0) { ship.userData.flame.visible = false; fx.puff(ship.position, '#c8c8c8', 20, { sp: 5, up: 0.5, size: 1.4, life: 1.6 }); fx.shake(0.3, 0.3); } }
