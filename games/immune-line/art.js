@@ -1,8 +1,8 @@
 // 면역 방어선: 종이 카드 모형(면역세포 16 · 병원체 19 · 배경 소품 · 효과). 모든 조각은 오린 판지에 겹겹이 붙인 그림.
 // 카드 좌표: 바닥 y = 0, 가운데 x = 0, 키 약 3.4(보드에 놓을 때 0.22배).
 import * as THREE from 'three';
-import { makeCard, crossCard } from '../bio-valley/lib/paperkit-3d.js';
-import * as P2 from '../bio-valley/lib/paperkit-2d.js';
+import { makeCard, crossCard } from '../paperkit/paperkit-3d.js';
+import * as P2 from '../paperkit/paperkit-2d.js';
 
 const { shade, mix, fillLeaf, fillLimb } = P2;
 const circ = (g, x, y, r) => { g.beginPath(); g.arc(x, y, Math.max(1e-4, r), 0, Math.PI * 2); g.fill(); };
