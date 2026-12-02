@@ -122,6 +122,11 @@ table.pt th{color:var(--sub);font-weight:700}
 .tslot.on{border-style:solid;border-color:rgba(94,242,200,.6);background:rgba(94,242,200,.1);color:#fff}
 .tslot small,.prow small{display:block;color:#c3d0ea;font-size:12.5px;font-weight:600}
 .plist{display:flex;flex-direction:column;gap:7px}
+.prow.coat{align-items:center}.prow.coat img{width:64px;height:64px;flex:none}.prow .cinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.prow .cinfo b{font-size:15px;line-height:1.3;word-break:keep-all}.prow .cinfo small{line-height:1.45;word-break:keep-all;overflow-wrap:anywhere}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px}
+.matbar{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}.matbar span{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.08);font-size:12px;font-weight:700;color:#dbe4f6}.matbar i{width:9px;height:9px;border-radius:3px;background:var(--c)}.matbar b{color:#fff}
+#mats .cv{outline:1px solid rgba(255,179,71,.55)}
+body.cave::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,transparent 38%,rgba(6,2,10,.72))}
 .prow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1)}
 .dot{width:30px;height:30px;border-radius:9px;flex:none}
 .cnt{display:inline-block;padding:0 7px;border-radius:8px;background:rgba(255,255,255,.16);font-size:13px}
@@ -167,10 +172,14 @@ html.is-touch #prompt .btn{min-height:46px;padding:0 20px;font-size:16px}
 /* ======================= 데이터 ======================= */
 const TOOLS = ['알코올 램프', '비커', '마그네틱 교반기', '피펫', '뷰렛', '분별 깔때기', '원심분리기', '항온 수조', '오토클레이브', 'pH 미터',
   '분광광도계', 'PCR 기기', '전기영동 장치', '클린벤치', '형광현미경', '공초점 현미경', '질량분석기', '전자현미경', 'NMR 분광기', 'X선 회절기',
-  'DNA 시퀀서', '크라이오 전자현미경', '슈퍼컴퓨터 클러스터', '초전도 자석', '레이저 간섭계', '싱크로트론', '중성미자 검출기', '양자컴퓨터', '핵융합 토카막', '양자 입자가속기'];
-// L단계 → L+1단계 강화 성공 확률(%) · 1→2 95%에서 29→30 0.002%까지 (index 0 = 1→2)
-const RATE = [95.0, 84.3, 70.0, 56.0, 43.6, 33.2, 24.7, 18.1, 13.1, 9.3, 6.5, 4.5, 3.1, 2.1, 1.4, 0.92, 0.604, 0.392, 0.252, 0.161, 0.102, 0.064, 0.0399, 0.0246, 0.0151, 0.00921, 0.00558, 0.00335, 0.002];
-const DESTROY_FROM = 18, DESTROY_CHANCE = 0.30, PROTECT_PRICE = 1000000, NEW_TOOL_PRICE = 5000, PET_PRICE = 10000, SLOT_PRICE = 1000;
+  'DNA 시퀀서', '크라이오 전자현미경', '슈퍼컴퓨터 클러스터', '초전도 자석', '레이저 간섭계', '싱크로트론', '중성미자 검출기', '양자컴퓨터', '핵융합 토카막', '양자 입자가속기',
+  '양자 얽힘 분광기', '반물질 저장 링', '중력파 망원경', '암흑물질 검출기', '타키온 분석기', '시간결정 발진기', '웜홀 안정화 장치', '다차원 PCR', '항성 핵합성로', '블랙홀 질량분석기',
+  '은하 단백질 접힘기', '초끈 공명기', '진공 에너지 추출기', '우주 배경 복사 해독기', '생명 기원 재현기', '의식 스캐너', '멀티버스 시퀀서', '엔트로피 역전기', '빅뱅 재현 챔버', '만물 이론 연구로'];
+const MAXL = 50; // 최고 강화 단계 (31~50단계는 지하 동굴 재료)
+// L단계 → L+1단계 강화 성공 확률(%) · 1→2 95% … 29→30 0.002% … 49→50 (index 0 = 1→2)
+const RATE = [95.0, 84.3, 70.0, 56.0, 43.6, 33.2, 24.7, 18.1, 13.1, 9.3, 6.5, 4.5, 3.1, 2.1, 1.4, 0.92, 0.604, 0.392, 0.252, 0.161, 0.102, 0.064, 0.0399, 0.0246, 0.0151, 0.00921, 0.00558, 0.00335, 0.002,
+  0.00144, 0.00104, 0.000746, 0.000537, 0.000387, 0.000279, 0.000201, 0.000144, 0.000104, 7.49e-05, 5.39e-05, 3.88e-05, 2.79e-05, 2.01e-05, 1.45e-05, 1.04e-05, 7.51e-06, 5.41e-06, 3.89e-06, 2.8e-06];   // 30→31부터는 단계마다 0.72배 (지하 동굴 단계)
+const DESTROY_FROM = 18, DESTROY_CHANCE = 0.30, DESTROY_DEEP = 0.40, PROTECT_PRICE = 1000000, NEW_TOOL_PRICE = 5000, PET_PRICE = 10000, SLOT_PRICE = 1000;
 const MATS = [
   {name: '규사 조각', col: '#d8f2ff', zone: '유리 초자 광산'},
   {name: '티타늄 광석', col: '#9aa6b8', zone: '정밀 합금 광산'},
@@ -178,8 +187,18 @@ const MATS = [
   {name: '고순도 실리콘', col: '#6a7cff', zone: '반도체 웨이퍼 광산'},
   {name: '그래핀 결정', col: '#6fd88a', zone: '그래핀 나노 광산'},
   {name: '초전도 결정', col: '#3ff0e0', zone: '초전도체 광산'},
-  {name: '반물질 코어', col: '#ff4fd8', zone: '양자 코어 광산'}
+  {name: '반물질 코어', col: '#ff4fd8', zone: '양자 코어 광산'},
+  // 지하 동굴 광산 8곳 (31~50단계 강화 재료)
+  {name: '종유석 방해석', col: '#f2e2b8', zone: '종유석 동굴', cave: 1},
+  {name: '지하수 사파이어', col: '#4aa8ff', zone: '지하수 호수 동굴', cave: 1},
+  {name: '마그마 루비', col: '#ff4a3a', zone: '마그마 갱도', cave: 1},
+  {name: '심해 진주 결정', col: '#bff0ff', zone: '심연 해저 동굴', cave: 1},
+  {name: '발광 포자석', col: '#a8ff5a', zone: '발광 균류 동굴', cave: 1},
+  {name: '고대 호박 화석', col: '#ffb02a', zone: '공룡 화석 지층', cave: 1},
+  {name: '암흑 물질 결정', col: '#8a5aff', zone: '암흑 물질 공동', cave: 1},
+  {name: '지핵 오리하르콘', col: '#fff2a0', zone: '지구 핵 경계', cave: 1}
 ];
+const SURF_N = 7;   // 지상 광산 수 (0~6) · 7~14는 지하 동굴
 const ZONES = [
   {name: '1구역 · 유리 초자 광산', ore: 0xd8f2ff, ore2: 0x9fd8f0, ground: 0xcfe8f2, hp: 3, tier: 0},
   {name: '2구역 · 정밀 합금 광산', ore: 0x9aa6b8, ore2: 0x6e7a8c, ground: 0xb8b0a0, hp: 10, tier: 1},
@@ -189,6 +208,18 @@ const ZONES = [
   {name: '6구역 · 초전도체 광산', ore: 0x3ff0e0, ore2: 0x10a8a0, ground: 0x7fb8c0, hp: 330, tier: 5},
   {name: '7구역 · 양자 코어 광산', ore: 0xff4fd8, ore2: 0x9a20a8, ground: 0x5a4a7a, hp: 700, tier: 6}
 ];
+// 지하 동굴 광산 8곳: 지상과 떨어진 곳(CAVE_X, CAVE_Z)에 있고 캠퍼스의 동굴 입구로만 들어가요
+const CAVE_X = 0, CAVE_Z = -240, CAVE_W = 52, CAVE_GATE = 20;   // CAVE_GATE: 이 단계 기구를 한 번이라도 만들어야 입장
+const CZONES = [
+  {name: '지하 1층 · 종유석 동굴', ore: 0xf2e2b8, ore2: 0xb89a68, ground: 0x4a4038, hp: 1500, tier: 7},
+  {name: '지하 2층 · 지하수 호수 동굴', ore: 0x4aa8ff, ore2: 0x1a5aa8, ground: 0x24384a, hp: 3000, tier: 8},
+  {name: '지하 3층 · 마그마 갱도', ore: 0xff4a3a, ore2: 0x8a1a10, ground: 0x3a1a16, hp: 6000, tier: 9},
+  {name: '지하 4층 · 심연 해저 동굴', ore: 0xbff0ff, ore2: 0x4a8aa8, ground: 0x142a3a, hp: 12000, tier: 10},
+  {name: '지하 5층 · 발광 균류 동굴', ore: 0xa8ff5a, ore2: 0x3a8a1a, ground: 0x1a2a1a, hp: 24000, tier: 11},
+  {name: '지하 6층 · 공룡 화석 지층', ore: 0xffb02a, ore2: 0x8a5a1a, ground: 0x3a2a1a, hp: 45000, tier: 12},
+  {name: '지하 7층 · 암흑 물질 공동', ore: 0x8a5aff, ore2: 0x2a1a6a, ground: 0x16122a, hp: 80000, tier: 13},
+  {name: '지하 8층 · 지구 핵 경계', ore: 0xfff2a0, ore2: 0xff8a2a, ground: 0x3a240e, hp: 150000, tier: 14}
+];
 const PETS = [
   {name: '신입 석사 1학기', w: 70, spd: 0.05, mag: 1.5, col: '#9ad0ff'},
   {name: '실험실 적응 석사', w: 50, spd: 0.10, mag: 2.2, col: '#8ff0b0'},
@@ -196,10 +227,17 @@ const PETS = [
   {name: '논문 쓰는 석사', w: 10, spd: 0.28, mag: 4.2, col: '#ffb36b'},
   {name: '랩장 석사', w: 5, spd: 0.40, mag: 5.5, col: '#ff7eb6'},
   {name: 'SCI급 천재 석사', w: 1, spd: 0.60, mag: 7.5, col: '#ff5d5d'},
-  {name: '전설의 석박통합 마스터', w: 0.1, spd: 1.00, mag: 12.0, col: '#ffd25e', gold: true}
+  {name: '전설의 석박통합 마스터', w: 0.1, spd: 1.00, mag: 12.0, col: '#ffd25e', gold: true},
+  // 최상위 석사 5종: 팀에 있으면 고유 스킬이 켜져요 (전설 3명 합성 10% 또는 극악의 리크루팅)
+  {name: '노벨 연구 석사', w: 0.006, spd: 1.2, mag: 14, col: '#fff1a8', gold: true, master: true, skill: 'luck', sk: '강화 성공 확률 ×1.25'},
+  {name: '지하 탐사왕 석사', w: 0.006, spd: 1.2, mag: 14, col: '#ff9a4a', gold: true, master: true, skill: 'cave', sk: '동굴 광석 채굴 위력 ×2 · 동굴 재료 +1'},
+  {name: '연구재단 총괄 석사', w: 0.006, spd: 1.2, mag: 14, col: '#5ef2c8', gold: true, master: true, skill: 'money', sk: '연구비 ×2'},
+  {name: '수호 연구 석사', w: 0.006, spd: 1.2, mag: 14, col: '#9ad0ff', gold: true, master: true, skill: 'guard', sk: '강화 실패 시 파괴 확률 절반'},
+  {name: '시간 연구 석사', w: 0.006, spd: 1.4, mag: 14, col: '#d8a8ff', gold: true, master: true, skill: 'speed', sk: '채굴 간격 ×0.7 · 이동 속도 ×1.3'}
 ];
+const LEGEND = 6, MASTER0 = 7, MASTER_FUSE = 10;   // 전설 3명 → 최상위 석사(5종 중 하나) 10%
 const PET_W = PETS.reduce((a, p) => a + p.w, 0);
-const PET_TAG = ['신입', '적응', '밤샘', '논문', '랩장', 'SCI', '전설'];
+const PET_TAG = ['신입', '적응', '밤샘', '논문', '랩장', 'SCI', '전설', '노벨', '탐사왕', '재단', '수호', '시간'];
 const TEAM_MAX = 4, PET_MAXLV = 10;
 const PET_UP_RATE = [90, 80, 70, 60, 50, 40, 30, 22, 15, 10];               // 석사 강화 +0→+1 … +9→+10 (%)
 const petUpCost = (k, lv) => Math.round(20000 * Math.pow(2, lv) * (k + 1));
@@ -210,9 +248,18 @@ const COATS = [   // 실험복 5종: 가격 8배씩, 채굴 범위 증가 · 모
   {name: '클린룸 버니슈트', price: 3200000, range: 2.0, coat: '#f4f8ff', trim: '#9ad0ff', aura: 0x5ef2ff, mask: true},
   {name: 'Level A 방호복', price: 25600000, range: 3.0, coat: '#5cd65c', trim: '#1f7a2a', aura: 0xc77dff, helmet: true},
   {name: '양자 연구원 가운', price: 204800000, range: 4.5, coat: '#232a5a', trim: '#ffd25e', aura: 0xffd25e, quantum: true},
-  {name: '🎓 교수 전직 · 정교수 학위복', price: 1638400000, range: 6.5, coat: '#16162a', trim: '#c8102e', aura: 0xfff1a8, prof: true}   // 최종 단계: 강화 확률·채굴·이속·연구비 모두 증가
+  {name: '🎓 교수 전직 · 정교수 학위복', price: 1638400000, range: 6.5, coat: '#16162a', trim: '#c8102e', aura: 0xfff1a8, prof: true},   // 교수 전직: 강화 확률·채굴·이속·연구비 모두 증가
+  // 교수 다음 단계 5종: 앞 단계를 가져야 살 수 있고, 단계마다 교수 효과가 10%씩 더 세져요
+  {name: '🏛 학과장 정장', price: 8192000000, range: 7.5, coat: '#2a3a6a', trim: '#c0c8e0', aura: 0x9ad0ff, prof: true, tie: true},
+  {name: '🏅 노벨상 연미복', price: 40960000000, range: 8.5, coat: '#141414', trim: '#ffd25e', aura: 0xffe066, prof: true, tie: true, medal: true},
+  {name: '🌋 지하 탐험 엑소슈트', price: 204800000000, range: 9.5, coat: '#ff7a1a', trim: '#3a2a1a', aura: 0xff5a2a, helmet: true, exo: true},
+  {name: '🌌 우주 정거장 연구 슈트', price: 1024000000000, range: 10.5, coat: '#e8eef8', trim: '#4a7aff', aura: 0x7a8aff, helmet: true, quantum: true},
+  {name: '✨ 만물 이론 대가의 성의', price: 5120000000000, range: 12, coat: '#fff6dc', trim: '#ff7eb6', aura: 0xffffff, prof: true, halo: true}
 ];
-const PROF = 5, isProf = () => S && S.coat === PROF;
+const PROF = 5, isProf = () => S && S.coat >= PROF;
+const profUp = () => (S && S.coat > PROF ? 1 + 0.1 * (S.coat - PROF) : 1);   // 교수 다음 실험복: 단계마다 +10%
+const PB = k => (k === 'cd' ? PROF_BONUS.cd / profUp() : PROF_BONUS[k] * profUp());
+const hasSkill = k => teamPets().some(p => PETS[p.k].skill === k);
 const PROF_BONUS = {enh: 1.3, dmg: 1.5, cd: 0.8, spd: 1.2, money: 1.5};
 const PACKS = [{x: 3, price: 300000, name: '광부 도시락 팩'}, {x: 6, price: 1000000, name: '전동 드릴 팩'}, {x: 9, price: 3000000, name: '굴착 로봇 팩'}, {x: 12, price: 10000000, name: '양자 채굴기 팩'}]; // 채굴장 효율: 연구비·재료 배수 (가장 높은 팩 적용)
 const packMult = () => (S.packs || []).reduce((a, i) => Math.max(a, PACKS[i].x), 1);
@@ -228,32 +275,34 @@ const SLOT_TABLE = [ // 지원금 슬롯: 합계 100%
   {k: 'money', v: 50000, p: 5, label: '연구비 50,000원', sym: '5만'},
   {k: 'ticket', p: 2.5, label: '장비 보호권 1개 (대박!)', sym: '보호'}
 ];
-const TIER_START = [1, 6, 10, 14, 18, 22, 26];                          // 광산(재료) 7개가 맡는 강화 단계의 시작
+const TIER_START = [1, 6, 10, 14, 18, 22, 26, 30, 33, 36, 39, 42, 44, 46, 48];   // 광산(재료) 15개가 맡는 강화 단계의 시작 (30~49는 지하 동굴)
 const tierOf = L => { let t = 0; for (let i = 1; i < TIER_START.length; i++) if (L >= TIER_START[i]) t = i; return t; };   // 강화에 쓰는 재료 종류
 const needMat = L => 3 + (L - TIER_START[tierOf(L)]) * 2;                // 필요한 재료 수
 const BOOSTS = [ // 강화 촉매: 재료로 사고, 강화 1번에 1개 써서 성공 확률을 배로 올려요 (최대 100%)
   {x: 2, mat: 0, cost: 20, name: '규사 촉매'}, {x: 3, mat: 1, cost: 30, name: '티타늄 촉매'}, {x: 4, mat: 2, cost: 35, name: '네오디뮴 촉매'}, {x: 6, mat: 3, cost: 40, name: '실리콘 촉매'},
-  {x: 7, mat: 4, cost: 45, name: '그래핀 촉매'}, {x: 8, mat: 5, cost: 50, name: '초전도 촉매'}, {x: 10, mat: 6, cost: 60, name: '반물질 촉매'}];
+  {x: 7, mat: 4, cost: 45, name: '그래핀 촉매'}, {x: 8, mat: 5, cost: 50, name: '초전도 촉매'}, {x: 10, mat: 6, cost: 60, name: '반물질 촉매'},
+  {x: 12, mat: 7, cost: 40, name: '방해석 촉매'}, {x: 16, mat: 9, cost: 45, name: '루비 촉매'}, {x: 20, mat: 11, cost: 50, name: '포자석 촉매'}, {x: 30, mat: 14, cost: 60, name: '오리하르콘 촉매'}];
 let boostSel = -1; try { boostSel = +(localStorage.getItem('labForgeBoost') ?? -1); if (!(boostSel >= -1 && boostSel < BOOSTS.length)) boostSel = -1; } catch (e) {}
-const boostRate = (r, b) => Math.min(100, (b >= 0 && S.boosts[b] > 0 ? r * BOOSTS[b].x : r) * (isProf() ? PROF_BONUS.enh : 1));
+const boostRate = (r, b) => Math.min(100, (b >= 0 && S.boosts[b] > 0 ? r * BOOSTS[b].x : r) * (isProf() ? PB('enh') : 1) * (hasSkill('luck') ? 1.25 : 1));
+const destroyP = L => (L >= 30 ? DESTROY_DEEP : DESTROY_CHANCE) * (hasSkill('guard') ? 0.5 : 1);   // 30단계부터 더 잘 부서져요
 const needMoney = L => Math.round(500 * Math.pow(1.38, L - 1) / 100) * 100; // 필요한 연구비
 const sellPrice = L => Math.round(2000 * Math.pow(1.6, L - 1) / 100) * 100;
-const mineCd = L => Math.max(0.04, 1.2 * Math.pow(0.82, L - 1) * (isProf() ? PROF_BONUS.cd : 1));         // 채굴 간격(초): 단계마다 0.82배 (최소 0.05초)
-const mineDmg = L => Math.max(1, Math.round(Math.pow(1.22, L - 1) * (isProf() ? PROF_BONUS.dmg : 1)));    // 한 번에 깎는 양
+const mineCd = L => Math.max(0.04, 1.2 * Math.pow(0.82, L - 1) * (isProf() ? PB('cd') : 1) * (hasSkill('speed') ? 0.7 : 1));         // 채굴 간격(초): 단계마다 0.82배 (최소 0.05초)
+const mineDmg = L => Math.max(1, Math.round(Math.pow(1.22, L - 1) * (isProf() ? PB('dmg') : 1)));    // 한 번에 깎는 양
 const won = n => Math.floor(n).toLocaleString('ko-KR') + '원';
 const fmtRate = p => p >= 1 ? p.toFixed(1) + '%' : p.toPrecision(3).replace(/0+$/, '') + '%';
 
 /* ======================= 저장 ======================= */
 const SAVE_KEY = 'labForgeSave';
 let S = null, uid = 1;
-function freshSave() { return {money: 20000, tickets: 0, mats: [0, 0, 0, 0, 0, 0, 0], inv: [{id: 1, L: 1}], store: [], eq: 1, pets: [], team: [], coats: [], coat: -1, autoMine: false, autoMineOn: true, boosts: [0, 0, 0, 0, 0, 0, 0], packs: [], autoPet: false, autoSlot: false, best: 1, uid: 2, stats: {mined: 0, tries: 0, destroyed: 0}}; }
+function freshSave() { return {money: 20000, tickets: 0, mats: MATS.map(() => 0), inv: [{id: 1, L: 1}], store: [], eq: 1, pets: [], team: [], coats: [], coat: -1, autoMine: false, autoMineOn: true, boosts: BOOSTS.map(() => 0), packs: [], autoPet: false, autoSlot: false, best: 1, uid: 2, stats: {mined: 0, tries: 0, destroyed: 0}}; }
 function load() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (d && d.inv) return Object.assign(freshSave(), d); } catch (e) {} return freshSave(); }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 S = load(); uid = S.uid; if (!Array.isArray(S.packs)) S.packs = []; // 광산 5개 → 7개: 예전 재료·촉매 자리 옮기기 (규사·티타늄·실리콘·초전도·반물질)
 { const MOVE = [0, 1, 3, 5, 6], mv = a => { const n = [0, 0, 0, 0, 0, 0, 0]; a.forEach((v, i) => { if (MOVE[i] !== undefined) n[MOVE[i]] = +v || 0; }); return n; };
   if (!Array.isArray(S.mats)) S.mats = [0, 0, 0, 0, 0, 0, 0]; else if (S.mats.length === 5) S.mats = mv(S.mats);
   if (!Array.isArray(S.boosts)) S.boosts = [0, 0, 0, 0, 0, 0, 0]; else if (S.boosts.length === 5) { S.boosts = mv(S.boosts); if (boostSel >= 0) boostSel = MOVE[boostSel]; }
-  while (S.mats.length < 7) S.mats.push(0); while (S.boosts.length < 7) S.boosts.push(0); }
+  while (S.mats.length < MATS.length) S.mats.push(0); while (S.boosts.length < BOOSTS.length) S.boosts.push(0); }
 // 예전 저장 옮기기: 펫 번호 배열 → {id, k, lv}, 한 명 장착 → 팀
 if (S.pets.length && typeof S.pets[0] === 'number') { const old = S.pets, eq = S.petEq; S.pets = old.map(k => ({id: ++uid, k, lv: 0})); S.team = eq >= 0 && S.pets[eq] ? [S.pets[eq].id] : []; S.uid = uid; }
 delete S.petEq; S.team = (S.team || []).filter(id => S.pets.some(p => p.id === id)).slice(0, TEAM_MAX);
@@ -371,6 +420,61 @@ for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.2; const b = vox
 // 울타리
 for (let k = -WORLD; k <= WORLD; k += 2) for (const [x, z] of [[k, -WORLD], [k, WORLD], [-WORLD, k], [WORLD, k]]) { const f = vox([[0, 0, 0, 0.25, 0.9, 0.25, '#fff4dc'], [0, 0.55, 0, 2, 0.15, 0.15, '#fff4dc']], true); f.position.set(x, 0, z); if (x === -WORLD || x === WORLD) f.rotation.y = Math.PI / 2; scene.add(f); }
 
+/* ======================= 지하 동굴 광산 (캠퍼스와 떨어진 곳) ======================= */
+let inCave = false;
+{ const cg = new THREE.Mesh(new THREE.PlaneGeometry(CAVE_W * 2 + 14, CAVE_W * 2 + 14), new THREE.MeshLambertMaterial({color: 0x2a2228})); cg.rotation.x = -Math.PI / 2; cg.position.set(CAVE_X, 0.01, CAVE_Z); cg.receiveShadow = true; scene.add(cg);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.12, 8), new THREE.MeshLambertMaterial({color: 0x5a4a40})); hub.position.set(CAVE_X, 0.06, CAVE_Z); hub.receiveShadow = true; scene.add(hub);
+  CZONES.forEach((z, i) => { const a = -Math.PI / 2 + i * Math.PI * 2 / CZONES.length; z.a = a; z.x = CAVE_X + Math.cos(a) * 32; z.z = CAVE_Z + Math.sin(a) * 32; z.cave = true; });
+  // 갱도 길 (나무 레일)
+  CZONES.forEach(z => { const L = 20, mx = CAVE_X + Math.cos(z.a) * 18, mz = CAVE_Z + Math.sin(z.a) * 18; const p = vox([[0, 0, 0, L, 0.08, 2.4, '#5a4632'], [0, 0.08, -0.6, L, 0.06, 0.16, '#9aa4b0'], [0, 0.08, 0.6, L, 0.06, 0.16, '#9aa4b0']], true); p.position.set(mx, 0.02, mz); p.rotation.y = -z.a; scene.add(p);
+    for (let k = -4; k <= 4; k++) { const sl = vox([[0, 0, 0, 0.3, 0.07, 2.6, '#3a2a1e']], true); sl.position.set(mx + Math.cos(z.a) * k * 2.2, 0.03, mz + Math.sin(z.a) * k * 2.2); sl.rotation.y = -z.a; scene.add(sl); } });
+  // 바깥 벽: 울퉁불퉁한 바위
+  for (let k = 0; k < 120; k++) { const a = k / 120 * Math.PI * 2, r = CAVE_W + 1 + Math.random() * 3, h = 2 + Math.random() * 4, w = 2 + Math.random() * 2.5;
+    const b = vox([[0, 0, 0, w, h, w, k % 2 ? '#3a3036' : '#463a40'], [0.2, h, 0.1, w * 0.7, 0.8 + Math.random(), w * 0.7, '#524650']]); b.position.set(CAVE_X + Math.cos(a) * r, 0, CAVE_Z + Math.sin(a) * r); b.rotation.y = Math.random() * 3; scene.add(b); }
+  // 종유석·석순·빛나는 수정 장식
+  for (let k = 0; k < 90; k++) { const a = Math.random() * Math.PI * 2, r = 10 + Math.random() * (CAVE_W - 12), x = CAVE_X + Math.cos(a) * r, z = CAVE_Z + Math.sin(a) * r;
+    if (CZONES.some(zz => Math.hypot(zz.x - x, zz.z - z) < 12.5)) continue;
+    if (CZONES.some(zz => { const dx = x - CAVE_X, dz = z - CAVE_Z, d = dx * Math.cos(zz.a) + dz * Math.sin(zz.a), q = Math.abs(-dx * Math.sin(zz.a) + dz * Math.cos(zz.a)); return d > 0 && q < 2.4; })) continue;
+    const glow = k % 3 === 0, c = ['#7af0ff', '#c87aff', '#a8ff5a', '#ffb02a'][k % 4], h = 0.8 + Math.random() * 2.2;
+    const m = glow ? vox([[0, 0, 0, 0.5, h, 0.5, c], [0.35, 0, 0.1, 0.3, h * 0.6, 0.3, c], [-0.3, 0, -0.2, 0.28, h * 0.45, 0.28, c]]) : vox([[0, 0, 0, 1.0, h * 0.5, 1.0, '#5a4c50'], [0, h * 0.5, 0, 0.6, h * 0.4, 0.6, '#6a5c60'], [0, h * 0.9, 0, 0.3, h * 0.3, 0.3, '#7a6c70']]);
+    m.position.set(x, 0, z); scene.add(m); if (glow && k % 9 === 0) { const l = new THREE.PointLight(new THREE.Color(c), 1.2, 7); l.position.set(x, 1.5, z); scene.add(l); } }
+}
+// 동굴 구역 바닥 · 표지판 · 광석 (구역 번호는 지상 7곳 다음부터)
+function caveOre(z) {
+  const c1 = '#' + new THREE.Color(z.ore).getHexString(), c2 = '#' + new THREE.Color(z.ore2).getHexString();
+  const P = [[0, 0, 0, 1.0, 0.45, 1.0, '#4a3e44'], [0, 0.45, 0, 0.36, 1.1, 0.36, c1], [0.32, 0.45, 0.1, 0.26, 0.75, 0.26, c2], [-0.28, 0.45, -0.18, 0.24, 0.6, 0.24, c1], [0.05, 1.55, 0, 0.18, 0.3, 0.18, '#ffffff']];
+  if (z.tier >= 11) P.push([-0.1, 0.45, 0.32, 0.22, 0.9, 0.22, c2], [0, 1.85, 0, 0.1, 0.2, 0.1, c1]);
+  return vox(P);
+}
+{ const base = ZONES.length; ZONES.push(...CZONES);
+  CZONES.forEach((z, j) => { const zi = base + j;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(11, 11.5, 0.16, 8), new THREE.MeshLambertMaterial({color: z.ground})); pad.position.set(z.x, 0.08, z.z); pad.receiveShadow = true; scene.add(pad);
+    const sx = CAVE_X + Math.cos(z.a) * 19.5, sz = CAVE_Z + Math.sin(z.a) * 19.5;
+    const sign = vox([[0, 0, 0, 0.25, 2.2, 0.25, '#5a3a2a'], [0, 2.0, 0, 3.4, 1.0, 0.2, '#f2e2b8'], [0, 3.1, 0, 0.3, 0.3, 0.3, '#ffd25e']]); sign.position.set(sx, 0, sz); sign.rotation.y = -z.a + Math.PI / 2; scene.add(sign);
+    const lb = label(z.name, 0.9, '#ffe9a8'); lb.position.set(sx, 3.6, sz); scene.add(lb);
+    const lamp = new THREE.PointLight(new THREE.Color(z.ore), 1.6, 18); lamp.position.set(z.x, 4, z.z); scene.add(lamp);
+    for (let k = 0; k < 22; k++) {
+      let x, y; do { const r = 2 + Math.random() * 8.5, a = Math.random() * Math.PI * 2; x = z.x + Math.cos(a) * r; y = z.z + Math.sin(a) * r; } while (ores.some(o => Math.hypot(o.x - x, o.z - y) < 1.6));
+      const m = caveOre(z); m.position.set(x, 0.16, y); m.rotation.y = Math.random() * 3; scene.add(m);
+      ores.push({m, x, z: y, zi, hp: z.hp, max: z.hp, dead: 0});
+    } });
+}
+// 캠퍼스의 지하 동굴 입구 · 동굴 안의 승강기
+{ const a = -Math.PI / 2 + Math.PI / 7, ex = Math.cos(a) * 21, ez = Math.sin(a) * 21;
+  building(ex, ez, [[0, 0, 0, 6, 3.4, 4, '#6a5a50'], [0, 3.4, 0, 5, 1.2, 3.4, '#5a4c44'], [0, 4.6, 0, 3, 0.8, 2.4, '#4a3e38'], [0, 0, 2.02, 2.6, 2.6, 0.06, '#0a0608'],
+    [-1.45, 0, 2.05, 0.3, 2.9, 0.3, '#8a5a3a'], [1.45, 0, 2.05, 0.3, 2.9, 0.3, '#8a5a3a'], [0, 2.75, 2.05, 3.2, 0.3, 0.3, '#8a5a3a'], [-1.9, 2.2, 2.2, 0.3, 0.3, 0.3, '#ffd25e'], [1.9, 2.2, 2.2, 0.3, 0.3, 0.3, '#ffd25e'],
+    [0, 0, 3.2, 0.9, 0.08, 2.4, '#5a4632'], [0, 0.08, 3.2, 0.16, 0.06, 2.4, '#9aa4b0'], [0.6, 0, 3.6, 0.9, 0.7, 0.7, '#8a8a96'], [0.6, 0.7, 3.6, 0.6, 0.3, 0.5, '#ffb347']], '⛏ 지하 동굴 광산 입구', 'cave');
+  BUILD[BUILD.length - 1].ez = 3.4;
+  building(CAVE_X, CAVE_Z - 3, [[0, 0, 0, 4, 0.3, 4, '#3a3a44'], [-1.8, 0.3, -1.8, 0.4, 5, 0.4, '#9aa4b0'], [1.8, 0.3, -1.8, 0.4, 5, 0.4, '#9aa4b0'], [-1.8, 0.3, 1.8, 0.4, 5, 0.4, '#9aa4b0'], [1.8, 0.3, 1.8, 0.4, 5, 0.4, '#9aa4b0'],
+    [0, 5.3, 0, 4.2, 0.4, 4.2, '#ffd25e'], [0, 0.3, 0, 3, 2.6, 3, '#5a5a6a'], [0, 1.0, 1.52, 2.2, 1.8, 0.06, '#9ad0ff'], [0, 2.9, 0, 0.3, 2.4, 0.3, '#2a2a30']], '⬆ 지상으로 가는 승강기', 'exit');
+}
+function goCave(on) {
+  inCave = on; goal = null; const p = on ? {x: CAVE_X, z: CAVE_Z + 5} : (() => { const b = BUILD.find(x => x.kind === 'cave'); return {x: b.x, z: b.z + 5}; })();
+  pl.x = p.x; pl.z = p.z; view.x = p.x; view.z = p.z; petObjs.forEach((po, i) => { po.x = p.x - 1 - i * 0.8; po.z = p.z; po.ore = null; po.obj.position.set(po.x, 0.12, po.z); });
+  scene.background.set(on ? 0x120e16 : 0x8fd0e6); document.body.classList.toggle('cave', on); curZone = -2;
+  screenShake(0.3); AU.crack(on ? 8 : 2); toast(on ? '⛏ 지하 동굴 광산' : '☀ 캠퍼스로 돌아왔어요', on ? '광석이 단단한 대신 연구비가 엄청나고, +31~50 강화 재료가 나와요' : '', 2200);
+}
+
 /* ======================= 주인공 · 석사 ======================= */
 function gradStudent(ci) { // 대학원생 · 입은 실험복에 따라 색·모자·마스크가 바뀜
   const C = ci >= 0 ? COATS[ci] : {coat: '#f6f7fb', trim: '#cfd6e6'};
@@ -382,7 +486,11 @@ function gradStudent(ci) { // 대학원생 · 입은 실험복에 따라 색·�
   if (C.mask) P.push([0, 1.04, 0.29, 0.5, 0.2, 0.04, '#ffffff'], [0, 1.66, 0, 0.7, 0.3, 0.64, C.coat]);
   if (C.helmet) P.push([0, 1.0, 0, 0.82, 0.95, 0.74, C.coat], [0, 1.18, 0.38, 0.6, 0.42, 0.02, '#aef0ff'], [0, 1.95, 0, 0.3, 0.12, 0.3, C.trim]);
   if (C.quantum) P.push([0, 0.35, 0.265, 0.6, 0.06, 0.02, C.trim], [0, 0.8, 0.265, 0.6, 0.04, 0.02, C.trim], [0, 1.82, 0, 0.36, 0.1, 0.36, C.trim], [0, 1.92, 0, 0.14, 0.14, 0.14, '#ffffff']);
-  if (C.prof) P.push([0, 0.35, 0.265, 0.12, 0.85, 0.02, '#ffd25e'], [-0.2, 0.75, 0.27, 0.12, 0.5, 0.02, C.trim], [0.2, 0.75, 0.27, 0.12, 0.5, 0.02, C.trim], [0, 1.86, 0, 0.82, 0.06, 0.82, '#111118'], [0, 1.78, 0, 0.5, 0.14, 0.5, '#111118'], [0.3, 1.7, 0.3, 0.04, 0.26, 0.04, '#ffd25e'], [0.3, 1.58, 0.3, 0.09, 0.08, 0.09, '#ffd25e'], [-0.15, 1.33, 0.3, 0.2, 0.16, 0.02, '#ffd25e'], [0.15, 1.33, 0.3, 0.2, 0.16, 0.02, '#ffd25e']);
+  if (C.tie) P.push([0, 0.62, 0.27, 0.1, 0.42, 0.02, C.trim], [0, 0.98, 0.27, 0.18, 0.08, 0.02, C.trim]);
+  if (C.medal) P.push([-0.18, 0.78, 0.275, 0.12, 0.12, 0.02, '#ffd25e'], [-0.18, 0.88, 0.275, 0.05, 0.08, 0.02, '#c8102e']);
+  if (C.exo) P.push([-0.42, 0.75, 0, 0.14, 0.5, 0.42, '#3a2a1a'], [0.42, 0.75, 0, 0.14, 0.5, 0.42, '#3a2a1a'], [0, 0.55, -0.32, 0.5, 0.6, 0.18, '#5a5a66'], [0, 1.0, -0.4, 0.2, 0.2, 0.06, '#ffb347']);
+  if (C.halo) P.push([0, 2.2, 0, 0.9, 0.06, 0.9, '#fff6c8'], [0, 0.35, 0.265, 0.6, 0.06, 0.02, '#ff7eb6'], [0, 0.6, 0.265, 0.6, 0.04, 0.02, '#7cc8ff']);
+  if (C.prof && !C.tie && !C.halo) P.push([0, 0.35, 0.265, 0.12, 0.85, 0.02, '#ffd25e'], [-0.2, 0.75, 0.27, 0.12, 0.5, 0.02, C.trim], [0.2, 0.75, 0.27, 0.12, 0.5, 0.02, C.trim], [0, 1.86, 0, 0.82, 0.06, 0.82, '#111118'], [0, 1.78, 0, 0.5, 0.14, 0.5, '#111118'], [0.3, 1.7, 0.3, 0.04, 0.26, 0.04, '#ffd25e'], [0.3, 1.58, 0.3, 0.09, 0.08, 0.09, '#ffd25e'], [-0.15, 1.33, 0.3, 0.2, 0.16, 0.02, '#ffd25e'], [0.15, 1.33, 0.3, 0.2, 0.16, 0.02, '#ffd25e']);
   g.add(vox(P));
   const legMat = new THREE.MeshLambertMaterial({color: C.helmet ? 0x2e8a36 : 0x34405a}), armMat = new THREE.MeshLambertMaterial({color: new THREE.Color(C.coat)});
   const mk = (x, y, w, h, mat) => { const p = new THREE.Group(); p.position.set(x, y, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), mat); m.position.y = -h / 2; m.castShadow = true; p.add(m); g.add(p); return p; };
@@ -403,7 +511,8 @@ function petModel(i, lv) {
   g.add(vox([[0, 0.25, 0, 0.5, 0.55, 0.36, p.col], [0, 0.8, 0, 0.44, 0.42, 0.4, '#ffd8b4'], [0, 1.18, 0, 0.48, 0.14, 0.44, i >= 4 ? '#5a3a2a' : '#1a1a22'],
     [-0.1, 0.86, 0.21, 0.08, 0.08, 0.02, '#111'], [0.1, 0.86, 0.21, 0.08, 0.08, 0.02, '#111'], [-0.12, 0, 0, 0.16, 0.26, 0.16, '#34405a'], [0.12, 0, 0, 0.16, 0.26, 0.16, '#34405a'],
     [0.32, 0.3, 0.1, 0.12, 0.34, 0.22, '#f4f4f4']]));
-  if (i >= 3) g.add(vox([[0, 1.32, 0, 0.5, 0.06, 0.5, '#1a1a22'], [0, 1.38, 0, 0.2, 0.1, 0.2, '#1a1a22']])); // 학사모
+  if (p.master) g.add(vox([[0, 1.25, 0, 0.5, 0.1, 0.46, '#ffd25e'], [-0.18, 1.35, 0, 0.08, 0.14, 0.08, '#ffd25e'], [0.18, 1.35, 0, 0.08, 0.14, 0.08, '#ffd25e'], [0, 1.37, 0, 0.08, 0.18, 0.08, '#ffd25e'], [0, 1.4, 0.04, 0.06, 0.06, 0.06, '#ff4d6d'], [0, 0.15, -0.22, 0.56, 0.75, 0.06, p.col]]));   // 왕관 + 망토
+  else if (i >= 3) g.add(vox([[0, 1.32, 0, 0.5, 0.06, 0.5, '#1a1a22'], [0, 1.38, 0, 0.2, 0.1, 0.2, '#1a1a22']])); // 학사모
   // 강화 오라: +1~3 하늘 · +4~6 보라 · +7~9 분홍 · +10 금빛 (전설은 원래 금빛)
   const ac = p.gold || lv >= 10 ? 0xffd25e : lv >= 7 ? 0xff7eb6 : lv >= 4 ? 0xc77dff : 0x7cc8ff;
   if (lv > 0 || p.gold) {
@@ -436,7 +545,7 @@ refreshPet(); refreshHeld();
 /* ======================= 드랍 · 파티클 · 글자 ======================= */
 const drops = [];
 const coinCol = {1000: '#ffd25e', 10000: '#5ef2c8', 50000: '#ff7eb6'};
-const ZONE_MONEY_MULT = [1, 2, 3, 5, 8, 12, 16];      // 바깥 구역일수록 연구비가 많아요
+const ZONE_MONEY_MULT = [1, 2, 3, 5, 8, 12, 16, 24, 32, 45, 60, 80, 110, 150, 200];      // 바깥 구역·깊은 동굴일수록 연구비가 많아요
 const AUTO_MINE_PRICE = 10000000;                      // 석사 자동 채굴 (1,000만 원)
 function spawnDrop(x, z, kind, v, mult) {
   let m;
@@ -474,7 +583,7 @@ $('c').addEventListener('pointerdown', e => { ndc.set(e.clientX / innerWidth * 2
 
 /* ======================= 업데이트 ======================= */
 let near = null, curZone = -2;
-function moveSpeed() { const b = teamPets().reduce((a, p) => a + petSpd(p), 0); return 5.2 * (1 + Math.min(2, b)) * (isProf() ? PROF_BONUS.spd : 1); }   // 팀 이속 합 (최대 +200%)
+function moveSpeed() { const b = teamPets().reduce((a, p) => a + petSpd(p), 0); return 5.2 * (1 + Math.min(2, b)) * (isProf() ? PB('spd') : 1) * (hasSkill('speed') ? 1.3 : 1); }   // 팀 이속 합 (최대 +200%)
 function magnetR() { const t = teamPets(); if (!t.length) return 1.0; const m = t.map(petMag).sort((a, b) => b - a); return m[0] + (m.length - 1) * 0.4; }   // 가장 센 석사 + 나머지 1명당 0.4m
 function update(dt, t) {
   // 이동
@@ -492,7 +601,8 @@ function update(dt, t) {
     // 건물·광석 충돌
     for (const b of BUILD) { const hw = b.kind === 'forge' ? 3.8 : b.kind === 'coat' ? 2.9 : 2.0, hd = b.kind === 'forge' ? 2.8 : b.kind === 'coat' ? 2.0 : 1.6; if (Math.abs(nx - b.x) < hw && Math.abs(nz - b.z) < hd) { if (Math.abs(pl.x - b.x) >= hw) nx = pl.x; else nz = pl.z; } }
     for (const o of ores) { if (o.dead) continue; const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz); if (d < 0.75) { nx = o.x + dx / (d || 1) * 0.75; nz = o.z + dz / (d || 1) * 0.75; } }
-    pl.x = Math.max(-WORLD + 1, Math.min(WORLD - 1, nx)); pl.z = Math.max(-WORLD + 1, Math.min(WORLD - 1, nz));
+    if (inCave) { const dx = nx - CAVE_X, dz = nz - CAVE_Z, d = Math.hypot(dx, dz), m = CAVE_W - 1; if (d > m) { nx = CAVE_X + dx / d * m; nz = CAVE_Z + dz / d * m; } pl.x = nx; pl.z = nz; }
+    else { pl.x = Math.max(-WORLD + 1, Math.min(WORLD - 1, nx)); pl.z = Math.max(-WORLD + 1, Math.min(WORLD - 1, nz)); }
   }
   if (moving && $('scrim').hidden) { pl.face = Math.atan2(mx, mz); pl.walk += dt * 12; if (Math.floor(pl.walk / Math.PI) !== Math.floor((pl.walk - dt * 12) / Math.PI)) AU.step(); }
   // 통통 튀는 걸음 (찌그러졌다 펴지기)
@@ -527,7 +637,7 @@ function update(dt, t) {
   if (player.userData.motes) player.userData.motes.forEach((m, i) => { const ph = (t * 0.6 + m.userData.ph) % 1; m.position.set(Math.cos(t * 1.5 + i * 2) * m.userData.r, 0.1 + ph * 2.0, Math.sin(t * 1.5 + i * 2) * m.userData.r); m.material.opacity = 1 - ph; });
   // 지역 표시
   let zi = -1; ZONES.forEach((z, i) => { if (Math.hypot(pl.x - z.x, pl.z - z.z) < 12) zi = i; });
-  if (zi !== curZone) { curZone = zi; $('zone').textContent = zi >= 0 ? ZONES[zi].name : (Math.hypot(pl.x, pl.z) < 14 ? '메인 캠퍼스' : '캠퍼스 숲길'); }
+  if (zi !== curZone) { curZone = zi; $('zone').textContent = zi >= 0 ? ZONES[zi].name : inCave ? (Math.hypot(pl.x - CAVE_X, pl.z - CAVE_Z) < 10 ? '지하 동굴 · 중앙 승강장' : '지하 동굴 · 갱도') : (Math.hypot(pl.x, pl.z) < 14 ? '메인 캠퍼스' : '캠퍼스 숲길'); }
   // 건물 근처
   near = null; for (const b of BUILD) { if (Math.hypot(pl.x - b.x, pl.z - (b.z + (b.ez != null ? b.ez : b.kind === 'forge' ? 3 : 2))) < 2.6) near = b; }
   const pr = $('prompt'); if (near && $('scrim').hidden) { pr.hidden = false; $('pText').textContent = near.name + (touch ? '' : ' · E 키'); } else pr.hidden = true;
@@ -556,7 +666,7 @@ function update(dt, t) {
     if (p.m.position.y < 0.1) { p.m.position.y = 0.1; p.vy *= -0.3; } p.m.material.opacity = Math.min(1, p.life * 2); if (p.life <= 0) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); } }
 }
 function hit(o, tool, byPet) {
-  const z = ZONES[o.zi], dmg = byPet ? 0 : mineDmg(tool.L);
+  const z = ZONES[o.zi], dmg = byPet ? 0 : Math.round(mineDmg(tool.L) * (z.cave && hasSkill('cave') ? 2 : 1));
   if (!byPet) { o.hp -= dmg; o.shake = 0.15; AU.mine(z.tier);
     pl.face = Math.atan2(o.x - pl.x, o.z - pl.z); player.userData.arms[1].rotation.x = -1.4; setTimeout(() => { player.userData.arms[1].rotation.x = 0; }, 90);
     floatText(o.x, 1.6, o.z, '-' + dmg, '#ffffff'); }
@@ -571,15 +681,15 @@ function hit(o, tool, byPet) {
 }
 // 석사가 캐기: 주인 기구 위력의 절반(+강화 1단계마다 10%)
 function petHit(o, tool, lv, po) {
-  const z = ZONES[o.zi], dmg = Math.max(1, Math.round(mineDmg(tool.L) * 0.5 * (1 + 0.1 * lv)));
+  const z = ZONES[o.zi], dmg = Math.max(1, Math.round(mineDmg(tool.L) * 0.5 * (1 + 0.1 * lv) * (z.cave && hasSkill('cave') ? 2 : 1)));
   o.hp -= dmg; o.shake = 0.12; if (Math.random() < 0.5) AU.mine(z.tier);
   po.obj.scale.set(1.15, 0.85, 1.15); setTimeout(() => po.obj.scale.setScalar(1), 90);
   floatText(o.x, 1.5, o.z, '-' + dmg, '#c7f7ff');
   if (o.hp <= 0) hit(o, tool, true);
 }
 function collect(d) {
-  if (d.kind === 'mat') { const n = Math.round(packMult() * (isProf() ? 1.5 : 1)); S.mats[d.v] += n; AU.pick(); floatText(pl.x, 2.2, pl.z, '+' + n + ' ' + MATS[d.v].name, MATS[d.v].col); }
-  else { const amt = Math.round(d.v * (d.mult || 1) * packMult() * (isProf() ? PROF_BONUS.money : 1)); S.money += amt; AU.coin(amt >= 10000); floatText(pl.x, 2.4, pl.z, '+' + won(amt), coinCol[d.v], amt >= 10000); }
+  if (d.kind === 'mat') { const n = Math.round(packMult() * (isProf() ? 1.5 * profUp() : 1)) + (d.v >= SURF_N && hasSkill('cave') ? 1 : 0); S.mats[d.v] += n; AU.pick(); floatText(pl.x, 2.2, pl.z, '+' + n + ' ' + MATS[d.v].name, MATS[d.v].col); }
+  else { const amt = Math.round(d.v * (d.mult || 1) * packMult() * (isProf() ? PB('money') : 1) * (hasSkill('money') ? 2 : 1)); S.money += amt; AU.coin(amt >= 10000); floatText(pl.x, 2.4, pl.z, '+' + won(amt), coinCol[d.v], amt >= 10000); }
   hudDirty = true;
 }
 
@@ -591,7 +701,7 @@ function drawHud() {
     <div class="row"><small>장착</small> ${t ? `<span class="lv">+${t.L}</span> ${TOOLS[t.L - 1]} <small>· ${mineCd(t.L).toFixed(2)}초마다 ${mineDmg(t.L)}</small>` : '<small>장착한 기구가 없어요 (가방에서 장착)</small>'}</div>
     <div class="row hide-s"><small>석사 ${tp.length}/${TEAM_MAX}</small> ${tp.length ? tp.map(p => `<span style="color:${PETS[p.k].col};font-weight:900">${PET_TAG[p.k]}${p.lv ? '+' + p.lv : ''}</span>`).join(' ') + ` <small>· 이속 +${Math.round(Math.min(2, tp.reduce((a, p) => a + petSpd(p), 0)) * 100)}% · 자력 ${magnetR().toFixed(1)}m</small>` : '<small>없음 (리크루팅 머신)</small>'}</div>
     <div class="row hide-s"><small>실험복</small> ${S.coat >= 0 ? `<b style="font-size:13px;color:#fff">${COATS[S.coat].name}</b>` : '<small>기본 가운</small>'} <small>· 채굴 범위 ${mineRange().toFixed(1)}m</small>${packMult() > 1 ? ` <small style="color:#ffd25e">· ⛏ 효율 ×${packMult()}</small>` : ''}${isProf() ? ' <small style="color:#ffd25e">· 🎓 교수</small>' : ''}${S.autoMine ? ` <small style="color:${S.autoMineOn ? '#9ff5dc' : '#b8c6e4'}">· 🤖 자동 채굴 ${S.autoMineOn ? 'ON' : 'OFF'}</small>` : ''}</div>
-    <div id="mats">${MATS.map((m, i) => `<span title="${m.name}"><i style="background:${m.col}"></i>${S.mats[i]}</span>`).join('')}</div>`;
+    <div id="mats">${MATS.map((m, i) => (m.cave && S.best < CAVE_GATE && !S.mats[i]) ? '' : `<span title="${m.name}" class="${m.cave ? 'cv' : ''}"><i style="background:${m.col}"></i>${S.mats[i]}</span>`).join('')}</div>`;
   hudDirty = false;
 }
 $('bBag').onclick = () => { AU.click(); openForge('inv'); };
@@ -602,7 +712,8 @@ $('pBtn').onclick = () => { if (near) openBuilding(near.kind); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 function modal(html) { const m = $('modal'); m.innerHTML = html; $('scrim').hidden = false; $('scrim').onclick = e => { if (e.target === $('scrim')) closeModal(); }; return m; }
 function closeModal() { $('scrim').hidden = true; stopAuto(); autoPet = false; autoSlot = false; hudDirty = true; save(); }
-function openBuilding(kind) { AU.click(); goal = null; if (kind === 'forge') openForge('enh'); else if (kind === 'pet') openPet('pull'); else if (kind === 'coat') openCoat(); else openSlot(); }
+function openBuilding(kind) { AU.click(); goal = null; if (kind === 'forge') openForge('enh'); else if (kind === 'pet') openPet('pull'); else if (kind === 'coat') openCoat(); else if (kind === 'cave') caveGate(); else if (kind === 'exit') goCave(false); else openSlot(); }
+function caveGate() { if (S.best >= CAVE_GATE) { goCave(true); return; } toast('⛔ 아직 들어갈 수 없어요', `+${CAVE_GATE} 기구를 한 번 만들면 지하 동굴이 열려요 (지금 최고 +${S.best})`, 2400); AU.fail(); }
 // 기구 그림 (작은 3D 미리보기를 캔버스로)
 const thumbR = new THREE.WebGLRenderer({antialias: true, alpha: true, preserveDrawingBuffer: true}); thumbR.setSize(128, 128);
 const thumbS = new THREE.Scene(); thumbS.add(new THREE.HemisphereLight(0xffffff, 0x8090b0, 1.0)); const tdl = new THREE.DirectionalLight(0xffffff, 0.6); tdl.position.set(2, 4, 3); thumbS.add(tdl);
@@ -624,7 +735,7 @@ function openForge(tab) {
   else if (forgeTab === 'mat') body = matHtml();
   else if (forgeTab === 'boost') body = boostHtml();
   else body = shopHtml();
-  const m = modal(`<h2>🔨 공대 대장간 · 강화 연구실</h2><p class="sub">💰 ${won(S.money)} · 🛡 보호권 ${S.tickets}개 · ${MATS.map((x, i) => `<span style="color:${x.col}">${x.name} ${S.mats[i]}</span>`).join(' · ')}</p>
+  const m = modal(`<h2>🔨 공대 대장간 · 강화 연구실</h2><p class="sub">💰 ${won(S.money)} · 🛡 보호권 ${S.tickets}개</p><div class="matbar">${MATS.map((x, i) => (x.cave && S.best < CAVE_GATE && !S.mats[i]) ? '' : `<span style="--c:${x.col}"><i></i>${x.name} <b>${S.mats[i]}</b></span>`).join('')}</div>
     <div class="tabs">${tabs.map(([k, n]) => `<button type="button" data-t="${k}" class="${forgeTab === k ? 'on' : ''}">${n}</button>`).join('')}</div>${body}
     <div class="row" style="margin-top:10px"><button class="btn" id="fClose">닫기</button></div>`);
   m.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { AU.click(); stopAuto(); openForge(b.dataset.t); });
@@ -637,19 +748,19 @@ function enhHtml() {
   const t = S.inv.find(x => x.id === selId);
   let slot = '<div class="slot">아래 인벤토리에서<br>강화할 기구를 누르세요</div>', req = '';
   if (t) {
-    if (t.L >= 30) { slot = `<div class="slot"><img src="${toolThumb(30)}" style="width:110px;height:110px"></div>`; req = `<div class="req"><div class="ok"><b>+30 ${TOOLS[29]}</b><span>최고 단계 달성!</span></div></div>`; }
+    if (t.L >= MAXL) { slot = `<div class="slot"><img src="${toolThumb(MAXL)}" style="width:110px;height:110px"></div>`; req = `<div class="req"><div class="ok"><b>+${MAXL} ${TOOLS[MAXL - 1]}</b><span>최고 단계 달성!</span></div></div>`; }
     else {
       const L = t.L, tr = tierOf(L), nm = needMat(L), nmo = needMoney(L), okM = S.mats[tr] >= nm, okW = S.money >= nmo, rate = RATE[L - 1];
       slot = `<div class="slot"><div><img src="${toolThumb(L)}" style="width:110px;height:110px"><div><span class="lv">+${L}</span> → <span class="lv">+${L + 1}</span></div></div></div>`;
       req = `<div class="req"><div><b>${esc(TOOLS[L - 1])}</b><span>→ ${esc(TOOLS[L])}</span></div>
-        <div class="${okM ? 'ok' : 'no'}"><span>재료 · ${MATS[tr].name}</span><b>${S.mats[tr]} / ${nm}</b></div>
+        <div class="${okM ? 'ok' : 'no'}"><span>재료 · ${MATS[tr].name}${MATS[tr].cave ? ' <small style="color:#ffb347">(지하 동굴)</small>' : ''}</span><b>${S.mats[tr]} / ${nm}</b></div>
         <div class="${okW ? 'ok' : 'no'}"><span>연구비</span><b>${won(S.money)} / ${won(nmo)}</b></div>
         <div><span>성공 확률</span><span class="rate">${boostSel >= 0 && S.boosts[boostSel] > 0 ? `<s style="opacity:.55;font-size:.8em">${fmtRate(rate)}</s> → ${fmtRate(boostRate(rate, boostSel))}` : fmtRate(rate)}</span></div>
         <div><span>🧪 강화 촉매</span><select id="boostSel" style="font:inherit;font-weight:800;padding:3px 6px;border-radius:8px"><option value="-1">사용 안 함</option>${BOOSTS.map((b, i) => `<option value="${i}" ${boostSel === i ? 'selected' : ''} ${S.boosts[i] ? '' : 'disabled'}>${b.name} ×${b.x} (보유 ${S.boosts[i]})</option>`).join('')}</select></div>
-        <div><span>실패 시</span><b style="color:${L >= DESTROY_FROM ? '#ff9aa6' : '#b8c6e4'}">${L >= DESTROY_FROM ? `${Math.round(DESTROY_CHANCE * 100)}% 확률로 파괴 (재료 환급)` : '단계 유지 (파괴 없음)'}</b></div></div>
+        <div><span>실패 시</span><b style="color:${L >= DESTROY_FROM ? '#ff9aa6' : '#b8c6e4'}">${L >= DESTROY_FROM ? `${Math.round(destroyP(L) * 100)}% 확률로 파괴 (재료 환급)` : '단계 유지 (파괴 없음)'}</b></div></div>
         <div class="row" style="margin-top:8px"><label class="chk"><input type="checkbox" id="useT" ${L >= DESTROY_FROM && S.tickets ? 'checked' : ''} ${S.tickets ? '' : 'disabled'}> 🛡 장비 보호권 사용 (${S.tickets}개)</label>
         <button class="btn gold" id="doEnh" ${okM && okW ? '' : 'disabled'}>🔨 강화하기</button></div>
-        <div class="row" style="margin-top:8px"><label class="chk">목표 <input type="number" id="autoTo" min="${L + 1}" max="30" value="${Math.min(30, Math.max(L + 1, +(localStorage.getItem('labForgeAutoTo') || 0) || L + 3))}"> 단계까지</label>
+        <div class="row" style="margin-top:8px"><label class="chk">목표 <input type="number" id="autoTo" min="${L + 1}" max="${MAXL}" value="${Math.min(MAXL, Math.max(L + 1, +(localStorage.getItem('labForgeAutoTo') || 0) || L + 3))}"> 단계까지</label>
         <label class="chk"><input type="checkbox" id="autoT" ${localStorage.getItem('labForgeAutoT') === '1' ? 'checked' : ''}> 18단계부터 보호권 자동 사용</label>
         <button class="btn ${autoOn ? 'red' : 'pri'}" id="autoBtn">${autoOn ? '⏹ 자동 강화 멈추기' : '⚡ 연속 자동 강화'}</button></div>`;
     }
@@ -657,7 +768,7 @@ function enhHtml() {
   return `<div class="forge">${slot}<div>${req || '<p class="sub">기구를 고르면 필요한 재료·연구비·확률이 자동으로 채워져요.</p>'}</div></div>
     <div class="lbl" style="font-size:12px;color:#b8c6e4;font-weight:800;margin:4px 0 6px">인벤토리 (${S.inv.length})</div><div class="grid">${list.map(x => itemCard(x)).join('') || '<p class="sub">인벤토리가 비었어요. 상점에서 새 기구를 사요.</p>'}</div>
     <div class="log" id="flog"></div>
-    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;font-weight:800">📊 전체 30단계 강화 확률표</summary>
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;font-weight:800">📊 전체 ${MAXL}단계 강화 확률표</summary>
     <table class="pt"><tr><th>강화</th><th>기구</th><th>확률</th><th>재료</th><th>연구비</th></tr>${RATE.map((r, i) => `<tr><td>+${i + 1}→+${i + 2}</td><td>${TOOLS[i + 1]}</td><td>${fmtRate(r)}</td><td>${MATS[tierOf(i + 1)].name} ${needMat(i + 1)}</td><td>${won(needMoney(i + 1))}</td></tr>`).join('')}</table></details>`;
 }
 function listHtml(arr, where) {
@@ -670,11 +781,11 @@ function listHtml(arr, where) {
     <div class="grid">${sorted.map(x => itemCard(x)).join('') || '<p class="sub">비어 있어요.</p>'}</div>`;
 }
 function boostHtml() {
-  return `<p class="sub">재료로 <b>강화 촉매</b>를 만들어요. 강화할 때 촉매 1개를 쓰면 그 번 성공 확률이 <b>배</b>로 올라가요 (최대 100%). 강화 탭에서 쓸 촉매를 고르면 자동 강화에도 쓰여요.</p><div class="plist">${BOOSTS.map((b, i) => { const m = MATS[b.mat], can = Math.floor(S.mats[b.mat] / b.cost);
+  return `<p class="sub">재료로 <b>강화 촉매</b>를 만들어요. 강화할 때 촉매 1개를 쓰면 그 번 성공 확률이 <b>배</b>로 올라가요 (최대 100%). 강화 탭에서 쓸 촉매를 고르면 자동 강화에도 쓰여요.</p><div class="plist">${BOOSTS.map((b, i) => { const m = MATS[b.mat], can = Math.floor(S.mats[b.mat] / b.cost); if (m.cave && S.best < CAVE_GATE && !S.boosts[i]) return '';
     return `<div class="prow"><span class="dot" style="background:${m.col}"></span><div style="flex:1"><b>${b.name} <span style="color:#ffd25e">성공 확률 ×${b.x}</span></b> <b class="cnt">보유 ${S.boosts[i]}</b><small>${m.name} ${b.cost}개 → 촉매 1개 · 가진 재료 ${S.mats[b.mat]}개 (${can}개 만들 수 있음)</small></div><button class="btn pri sm" data-bb="${i}" data-n="1" ${can ? '' : 'disabled'}>1개</button><button class="btn sm" data-bb="${i}" data-n="5" ${can >= 5 ? '' : 'disabled'}>5개</button></div>`; }).join('')}</div>`;
 }
 function matHtml() {
-  return `<p class="sub">남은 재료 <b>${MAT_FUSE}개</b>를 합치면 바로 위 단계 재료 <b>1개</b>가 <b>확정</b>으로 나와요.</p><div class="plist">${MATS.slice(0, -1).map((m, i) => { const can = Math.floor(S.mats[i] / MAT_FUSE);
+  return `<p class="sub">남은 재료 <b>${MAT_FUSE}개</b>를 합치면 바로 위 단계 재료 <b>1개</b>가 <b>확정</b>으로 나와요.</p><div class="plist">${MATS.slice(0, -1).map((m, i) => { if (i === SURF_N - 1 || (m.cave && S.best < CAVE_GATE && !S.mats[i])) return ''; const can = Math.floor(S.mats[i] / MAT_FUSE);
     return `<div class="prow"><span class="dot" style="background:${m.col}"></span><div style="flex:1"><b>${m.name} ${S.mats[i]}개</b> → <b style="color:${MATS[i + 1].col}">${MATS[i + 1].name}</b><small>${MAT_FUSE}개 → 1개 · 지금 ${can}번 가능</small></div><button class="btn pri sm" data-mf="${i}" data-n="1" ${can ? '' : 'disabled'}>1번</button><button class="btn sm" data-mf="${i}" data-n="10" ${can >= 10 ? '' : 'disabled'}>10번</button><button class="btn gold sm" data-mf="${i}" data-n="all" ${can ? '' : 'disabled'}>최대</button></div>`; }).join('')}</div>`;
 }
 function buyAutoMine(after) {
@@ -690,7 +801,7 @@ function shopHtml() {
 ${PACKS.map((k, i) => `<div><span>⛏ ${k.name} · 채굴장 효율 <b style="color:#ffd25e">×${k.x}</b> (연구비·재료, 영구)${packMult() === k.x ? ' <b style="color:#9ff5dc">적용 중</b>' : ''}</span>${(S.packs || []).includes(i) ? '<button class="btn sm" disabled>보유</button>' : `<button class="btn gold sm" data-pack="${i}" ${S.money >= k.price ? '' : 'disabled'}>${won(k.price)}</button>`}</div>`).join('')}
     <div><span>🛡 장비 보호권 · 강화 실패 시 파괴를 막아요 (1회 소모)</span><button class="btn gold sm" id="buyT" ${S.money >= PROTECT_PRICE && nearForge() ? '' : 'disabled'}>${won(PROTECT_PRICE)}</button></div></div>
     <p class="sub" style="margin-top:10px">${nearForge() ? '판매는 인벤토리 탭에서 기구를 골라 할 수 있어요. 판매 가격은 단계가 오를수록 1.6배씩 올라가요.' : '상점은 대장간 안에서만 이용할 수 있어요.'}</p>
-    <table class="pt"><tr><th>단계</th><th>판매가</th><th>채굴 간격</th><th>타격량</th></tr>${[1, 5, 10, 15, 18, 20, 25, 30].map(L => `<tr><td>+${L}</td><td>${won(sellPrice(L))}</td><td>${mineCd(L).toFixed(2)}초</td><td>${mineDmg(L)}</td></tr>`).join('')}</table>`;
+    <table class="pt"><tr><th>단계</th><th>판매가</th><th>채굴 간격</th><th>타격량</th></tr>${[1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50].map(L => `<tr><td>+${L}</td><td>${won(sellPrice(L))}</td><td>${mineCd(L).toFixed(2)}초</td><td>${mineDmg(L)}</td></tr>`).join('')}</table>`;
 }
 function bindForge(m) {
   m.querySelectorAll('.item').forEach(e => e.onclick = () => { AU.click(); selId = +e.dataset.id; openForge(forgeTab === 'shop' || forgeTab === 'mat' ? 'inv' : forgeTab); });
@@ -717,7 +828,7 @@ function bindForge(m) {
 }
 // 강화 한 번: 결과 {ok, destroyed, protected, err}
 function enhance(id, useTicket) {
-  const t = S.inv.find(x => x.id === id); if (!t || t.L >= 30) return {err: '강화할 수 없어요'};
+  const t = S.inv.find(x => x.id === id); if (!t || t.L >= MAXL) return {err: '강화할 수 없어요'};
   const L = t.L, tr = tierOf(L), nm = needMat(L), nmo = needMoney(L);
   if (S.mats[tr] < nm) return {err: MATS[tr].name + '이(가) 모자라요'};
   if (S.money < nmo) return {err: '연구비가 모자라요'};
@@ -727,10 +838,10 @@ function enhance(id, useTicket) {
   if (roll < rate) { t.L++; if (t.L > S.best) { S.best = t.L; reportBest(); } if (S.eq === t.id) refreshHeld(); save(); return {ok: true, L: t.L}; }
   if (L >= DESTROY_FROM) {
     if (useTicket && S.tickets > 0) { S.tickets--; save(); return {ok: false, protected: true, L}; }
-    if (Math.random() < DESTROY_CHANCE) {
+    if (Math.random() < destroyP(L)) {
       // 파괴: 단계에 비례해 재료 환급
-      const refund = [0, 0, 0, 0, 0, 0, 0]; for (let k = 1; k <= L; k++) refund[tierOf(k)] += Math.ceil(needMat(k) * 0.6);
-      for (let i = 0; i < 7; i++) S.mats[i] += refund[i];
+      const refund = MATS.map(() => 0); for (let k = 1; k <= L; k++) refund[tierOf(k)] += Math.ceil(needMat(k) * 0.6);
+      for (let i = 0; i < MATS.length; i++) S.mats[i] += refund[i];
       S.inv = S.inv.filter(x => x !== t); if (S.eq === t.id) { S.eq = (S.inv[0] || {}).id ?? -1; refreshHeld(); }
       S.stats.destroyed++; save(); return {ok: false, destroyed: true, L, refund};
     }
@@ -753,7 +864,7 @@ function afterEnh(r, quiet) {
   return true;
 }
 function startAuto() {
-  const target = Math.min(30, +($('autoTo') || {}).value || 0), useT = $('autoT') && $('autoT').checked;
+  const target = Math.min(MAXL, +($('autoTo') || {}).value || 0), useT = $('autoT') && $('autoT').checked;
   autoOn = true; openForge('enh'); let n = 0;
   autoT = setInterval(() => {
     const t = S.inv.find(x => x.id === selId);
@@ -769,6 +880,7 @@ function stopAuto() { if (autoT) clearInterval(autoT); autoT = null; autoOn = fa
 
 /* ======================= 석사 리크루팅 (3릴 슬롯 · 팀 4명 · 강화 · 합성) ======================= */
 let petTab = 'pull', petSpin = false;
+const pct = w => { const v = w / PET_W * 100; return (v >= 0.1 ? v.toFixed(2) : v.toPrecision(2)) + '%'; };
 function rollPet() { let r = Math.random() * PET_W, i = 0; for (; i < PETS.length - 1; i++) { r -= PETS[i].w; if (r < 0) break; } return i; }
 function petGroups() { // 같은 석사(등급+강화)는 묶어서 개수로
   const g = {}; for (const p of S.pets) { const key = p.k + ':' + p.lv; (g[key] = g[key] || {k: p.k, lv: p.lv, ids: []}).ids.push(p.id); }
@@ -781,25 +893,25 @@ function openPet(tab) {
   const tabs = [['pull', '🎰 리크루팅'], ['team', '🧑‍🎓 내 석사 · 팀'], ['up', '⬆ 강화'], ['fuse', '⚗ 합성']];
   let body = '';
   if (petTab === 'pull') {
-    const rows = PETS.map((p, i) => `<tr><td>${petName(i, 0)}</td><td>${p.w}%</td><td><b>${(p.w / PET_W * 100).toFixed(2)}%</b></td><td>+${Math.round(p.spd * 100)}%</td><td>${p.mag}m</td></tr>`).join('');
+    const rows = PETS.map((p, i) => `<tr><td>${petName(i, 0)}</td><td>${p.w}%</td><td><b>${pct(p.w)}</b></td><td>+${Math.round(p.spd * 100)}%</td><td>${p.mag}m</td></tr>`).join('');
     body = `<div class="reels">${[0, 1, 2].map(i => `<div class="reel" id="q${i}"><img src="${petThumb(0)}" alt=""></div>`).join('')}</div>
       <div class="res" id="pRes">세 칸이 같은 석사로 멈추면 그 석사가 합류해요 · 1회 ${won(PET_PRICE)}</div>
       <div class="row" style="justify-content:center"><button class="btn gold" id="pull1" ${S.money >= PET_PRICE && !autoPet ? '' : 'disabled'}>🎰 1회 (${won(PET_PRICE)})</button><button class="btn gold" id="pull10" ${S.money >= PET_PRICE * 10 && !autoPet ? '' : 'disabled'}>🎰 10회 (${won(PET_PRICE * 10)})</button></div>
-      <div class="autobox">${S.autoPet ? `<b>🤖 자동 리크루팅</b> <label class="chk">멈출 등급 <select id="apStop">${[[4, '랩장 석사 이상'], [5, 'SCI급 이상'], [6, '전설만'], [99, '멈추지 않기']].map(([v, n]) => `<option value="${v}" ${autoPetStop === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="btn ${autoPet ? 'red' : 'pri'} sm" id="apBtn">${autoPet ? '⏹ 멈추기' : '▶ 자동 10회씩 뽑기'}</button>` : `<b>🤖 자동 리크루팅</b> <small>10회씩 계속 뽑고, 정한 등급이 나오면 멈춰요</small><button class="btn gold sm" id="apBuy" ${S.money >= AUTO_PET_PRICE ? '' : 'disabled'}>구매 ${won(AUTO_PET_PRICE)}</button>`}</div>
-      <table class="pt"><tr><th>석사 용병</th><th>그림</th><th>실제 확률</th><th>이속</th><th>자력 범위</th></tr>${PETS.map((p, i) => `<tr><td>${petName(i, 0)}</td><td><img src="${petThumb(i)}" style="width:34px;height:34px;vertical-align:middle"></td><td><b>${(p.w / PET_W * 100).toFixed(2)}%</b></td><td>+${Math.round(p.spd * 100)}%</td><td>${p.mag}m</td></tr>`).join('')}</table><p class="sub">석사는 최대 ${TEAM_MAX}명까지 함께 다녀요.</p>`;
+      <div class="autobox">${S.autoPet ? `<b>🤖 자동 리크루팅</b> <label class="chk">멈출 등급 <select id="apStop">${[[4, '랩장 석사 이상'], [5, 'SCI급 이상'], [6, '전설 이상'], [7, '최상위 석사만'], [99, '멈추지 않기']].map(([v, n]) => `<option value="${v}" ${autoPetStop === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label><button class="btn ${autoPet ? 'red' : 'pri'} sm" id="apBtn">${autoPet ? '⏹ 멈추기' : '▶ 자동 10회씩 뽑기'}</button>` : `<b>🤖 자동 리크루팅</b> <small>10회씩 계속 뽑고, 정한 등급이 나오면 멈춰요</small><button class="btn gold sm" id="apBuy" ${S.money >= AUTO_PET_PRICE ? '' : 'disabled'}>구매 ${won(AUTO_PET_PRICE)}</button>`}</div>
+      <table class="pt"><tr><th>석사 용병</th><th>그림</th><th>실제 확률</th><th>이속</th><th>자력 범위</th></tr>${PETS.map((p, i) => `<tr><td>${petName(i, 0)}</td><td><img src="${petThumb(i)}" style="width:34px;height:34px;vertical-align:middle"></td><td><b>${pct(p.w)}</b></td><td>+${Math.round(p.spd * 100)}%</td><td>${p.mag}m</td></tr>`).join('')}</table><p class="sub">석사는 최대 ${TEAM_MAX}명까지 함께 다녀요.</p>`;
   } else if (petTab === 'team') {
     const team = teamPets();
     body = `<p class="sub">함께 다니는 석사 <b>${team.length}/${TEAM_MAX}</b> · 이속은 모두 더하고(최대 +200%), 자력 범위는 가장 센 석사 + 나머지 1명당 0.4m.</p>
       <div class="prow" style="margin-bottom:10px;border-color:rgba(255,210,94,.45)"><span class="dot" style="background:#ffd25e;display:grid;place-items:center;font-size:17px">🤖</span><div style="flex:1"><b>석사 자동 채굴</b><small>${S.autoMine ? (S.autoMineOn ? '켜짐 · 석사들이 내 근처 9m 안의 광석을 직접 캐요 (내 기구 위력의 50%, 강화 1단계마다 +10%)' : '꺼짐') : '1,000만 원에 사면 석사들이 내 근처 광석을 직접 캐요 (영구)'}</small></div>${S.autoMine ? `<button class="btn sm" id="amToggle2">${S.autoMineOn ? '끄기' : '켜기'}</button>` : `<button class="btn gold sm" id="buyAM2" ${S.money >= AUTO_MINE_PRICE ? '' : 'disabled'}>${won(AUTO_MINE_PRICE)}</button>`}</div>
-      <div class="teamrow">${[0, 1, 2, 3].map(i => { const p = team[i]; return p ? `<div class="tslot on"><span class="dot" style="background:${PETS[p.k].col}"></span><div>${petName(p.k, p.lv)}<small>이속 +${Math.round(petSpd(p) * 100)}% · 자력 ${petMag(p).toFixed(1)}m</small></div><button class="btn sm" data-out="${p.id}">빼기</button></div>` : `<div class="tslot">빈 자리</div>`; }).join('')}</div>
-      <div class="plist">${petGroups().map(g => { const free = g.ids.filter(id => !inTeam(id)); return `<div class="prow"><span class="dot" style="background:${PETS[g.k].col}${PETS[g.k].gold || g.lv >= 10 ? ';box-shadow:0 0 12px #ffd25e' : ''}"></span><div style="flex:1">${petName(g.k, g.lv)} <b class="cnt">×${g.ids.length}</b><small>이속 +${Math.round(PETS[g.k].spd * (1 + 0.12 * g.lv) * 100)}% · 자력 ${(PETS[g.k].mag * (1 + 0.1 * g.lv)).toFixed(1)}m${g.ids.length - free.length ? ' · 팀 ' + (g.ids.length - free.length) + '명' : ''}</small></div><button class="btn pri sm" data-in="${free[0] || ''}" ${free.length && S.team.length < TEAM_MAX ? '' : 'disabled'}>팀에 넣기</button></div>`; }).join('') || '<p class="sub">아직 석사가 없어요. 리크루팅에서 뽑아요.</p>'}</div>`;
+      <div class="teamrow">${[0, 1, 2, 3].map(i => { const p = team[i]; return p ? `<div class="tslot on"><span class="dot" style="background:${PETS[p.k].col}"></span><div>${petName(p.k, p.lv)}<small>이속 +${Math.round(petSpd(p) * 100)}% · 자력 ${petMag(p).toFixed(1)}m${PETS[p.k].sk ? ` · <b style="color:#ffd25e">${PETS[p.k].sk}</b>` : ''}</small></div><button class="btn sm" data-out="${p.id}">빼기</button></div>` : `<div class="tslot">빈 자리</div>`; }).join('')}</div>
+      <div class="plist">${petGroups().map(g => { const free = g.ids.filter(id => !inTeam(id)); return `<div class="prow"><span class="dot" style="background:${PETS[g.k].col}${PETS[g.k].gold || g.lv >= 10 ? ';box-shadow:0 0 12px #ffd25e' : ''}"></span><div style="flex:1">${petName(g.k, g.lv)} <b class="cnt">×${g.ids.length}</b><small>${PETS[g.k].sk ? `<b style="color:#ffd25e">👑 ${PETS[g.k].sk}</b> · ` : ''}이속 +${Math.round(PETS[g.k].spd * (1 + 0.12 * g.lv) * 100)}% · 자력 ${(PETS[g.k].mag * (1 + 0.1 * g.lv)).toFixed(1)}m${g.ids.length - free.length ? ' · 팀 ' + (g.ids.length - free.length) + '명' : ''}</small></div><button class="btn pri sm" data-in="${free[0] || ''}" ${free.length && S.team.length < TEAM_MAX ? '' : 'disabled'}>팀에 넣기</button></div>`; }).join('') || '<p class="sub">아직 석사가 없어요. 리크루팅에서 뽑아요.</p>'}</div>`;
   } else if (petTab === 'up') {
     body = `<p class="sub">석사를 강화하면 이속 +12%·자력 +10%씩 늘고 발밑에 오라가 생겨요 (+1 하늘 · +4 보라 · +7 분홍 · +10 금빛). 실패해도 석사는 그대로예요.</p>
       <div class="plist">${petGroups().map(g => { const id = g.ids.find(x => inTeam(x)) || g.ids[0]; const max = g.lv >= PET_MAXLV, cost = petUpCost(g.k, g.lv);
         return `<div class="prow"><span class="dot" style="background:${PETS[g.k].col}"></span><div style="flex:1">${petName(g.k, g.lv)} <b class="cnt">×${g.ids.length}</b><small>${max ? '최고 강화' : `+${g.lv}→+${g.lv + 1} · 성공 ${PET_UP_RATE[g.lv]}% · ${won(cost)}`}</small></div><button class="btn gold sm" data-up="${id}" ${!max && S.money >= cost ? '' : 'disabled'}>강화</button></div>`; }).join('') || '<p class="sub">석사가 없어요.</p>'}</div>`;
   } else {
     body = `<p class="sub">같은 등급 석사 3명을 합치면 확률적으로 <b>한 등급 위</b> 석사가 나와요. 실패하면 같은 등급 석사 1명이 남아요. 팀에 있는 석사와 강화된 석사는 마지막에 쓰여요.</p>
-      <div class="plist">${PETS.map((p, k) => { const n = S.pets.filter(x => x.k === k).length; if (k >= PETS.length - 1) return n ? `<div class="prow"><span class="dot" style="background:${p.col};box-shadow:0 0 12px #ffd25e"></span><div style="flex:1">${petName(k, 0)} <b class="cnt">×${n}</b><small>최고 등급이라 합성할 수 없어요</small></div></div>` : '';
+      <div class="plist">${PETS.map((p, k) => { const n = S.pets.filter(x => x.k === k).length; if (k === LEGEND) return `<div class="prow"><span class="dot" style="background:${p.col};box-shadow:0 0 12px #ffd25e"></span><div style="flex:1">${petName(k, 0)} <b class="cnt">×${n}</b><small>3명 → 👑 최상위 석사 5종 중 하나 ${MASTER_FUSE}%</small></div><button class="btn pri sm" data-fuse="${k}" ${n >= 3 ? '' : 'disabled'}>합성</button><button class="btn sm" data-fuseall="${k}" ${n >= 3 ? '' : 'disabled'}>모두</button></div>`; if (k > LEGEND) return n ? `<div class="prow"><span class="dot" style="background:${p.col};box-shadow:0 0 12px #ffd25e"></span><div style="flex:1">${petName(k, 0)} <b class="cnt">×${n}</b><small>최고 등급이라 합성할 수 없어요</small></div></div>` : '';
         return `<div class="prow"><span class="dot" style="background:${p.col}"></span><div style="flex:1">${petName(k, 0)} <b class="cnt">×${n}</b><small>3명 → ${PETS[k + 1].name} ${FUSE_RATE[k]}%</small></div><button class="btn pri sm" data-fuse="${k}" ${n >= 3 ? '' : 'disabled'}>합성</button><button class="btn sm" data-fuseall="${k}" ${n >= 3 ? '' : 'disabled'}>모두</button></div>`; }).join('')}</div>
       <div class="res" id="fRes"></div>`;
   }
@@ -830,7 +942,7 @@ function petPull(n, auto) {
   petSpin = true; const els = [0, 1, 2].map(i => $('q' + i)), res = $('pRes'); res.classList.remove('jackpot'); res.textContent = auto ? '🤖 자동 리크루팅 중…' : '리크루팅 중…';
   $('pull1').disabled = $('pull10').disabled = true;
   els.forEach(e => e.classList.add('spin'));
-  const ticker = setInterval(() => { AU.tick(); els.forEach(e => { if (e.classList.contains('spin')) e.querySelector('img').src = petThumb(Math.floor(Math.random() * 7)); }); }, 70);
+  const ticker = setInterval(() => { AU.tick(); els.forEach(e => { if (e.classList.contains('spin')) e.querySelector('img').src = petThumb(Math.floor(Math.random() * PETS.length)); }); }, 70);
   els.forEach((e, i) => setTimeout(() => { e.classList.remove('spin'); e.querySelector('img').src = petThumb(best); e.classList.toggle('glow', best >= 4); AU.slotStop(); if (i === 2) { clearInterval(ticker); done(); } }, (fast ? 220 : 650) + i * (fast ? 130 : 380) + (best >= 4 && !fast ? i * 250 : 0)));
   function done() {
     petSpin = false;
@@ -843,7 +955,7 @@ function petPull(n, auto) {
     const cnt = {}; got.forEach(k => cnt[k] = (cnt[k] || 0) + 1);
     const r = $('pRes'); r.innerHTML = Object.keys(cnt).sort((a, b) => b - a).map(k => `<img src="${petThumb(+k)}" style="width:26px;height:26px;vertical-align:middle"> ${petName(+k, 0)} ×${cnt[k]}`).join(' · ');
     [0, 1, 2].forEach(i => { const e = $('q' + i); if (e) { e.querySelector('img').src = petThumb(best); e.classList.toggle('glow', best >= 4); } });
-    if (best >= 4) { r.classList.add('jackpot'); bigWin(petThumb(best), best >= 6 ? '🌟 전설 등장!!' : best >= 5 ? '💎 SCI급 천재!' : '✨ 랩장 석사!', PETS[best].name + ' 합류', best >= 6 ? 'rainbow' : best >= 5 ? 'red' : 'gold'); }
+    if (best >= 4) { r.classList.add('jackpot'); bigWin(petThumb(best), best >= MASTER0 ? '👑 최상위 석사 등장!!!' : best >= 6 ? '🌟 전설 등장!!' : best >= 5 ? '💎 SCI급 천재!' : '✨ 랩장 석사!', PETS[best].name + ' 합류' + (PETS[best].sk ? ' · ' + PETS[best].sk : ''), best >= 6 ? 'rainbow' : best >= 5 ? 'red' : 'gold'); }
     if (autoPet) { if (best >= autoPetStop) { autoPet = false; openPet('pull'); toast('🤖 자동 리크루팅 멈춤', PETS[best].name + ' 등장!', 1800); } else setTimeout(() => { if (autoPet && $('pRes')) petPull(10, true); else autoPet = false; }, best >= 4 ? 1400 : 260); }
   }
 }
@@ -862,27 +974,33 @@ function petFuse(k, all) {
     if (pool.length < 3) break;
     const use = pool.slice(0, 3).map(x => x.id);
     S.pets = S.pets.filter(x => !use.includes(x.id)); const wasTeam = use.filter(inTeam).length; S.team = S.team.filter(x => !use.includes(x));
-    const ok = Math.random() * 100 < FUSE_RATE[k], np = {id: newId(), k: ok ? k + 1 : k, lv: 0}; S.pets.push(np);
+    if (k > LEGEND) break; const ok = Math.random() * 100 < (k === LEGEND ? MASTER_FUSE : FUSE_RATE[k]), np = {id: newId(), k: ok ? (k === LEGEND ? MASTER0 + Math.floor(Math.random() * 5) : k + 1) : k, lv: 0}; S.pets.push(np); if (ok && k === LEGEND) setTimeout(() => bigWin(petThumb(np.k), '👑 최상위 석사 탄생!', PETS[np.k].name + ' · ' + PETS[np.k].sk, 'rainbow'), 300);
     if (wasTeam && S.team.length < TEAM_MAX) S.team.push(np.id);
     made++; if (ok) up++;
   } while (all);
   if (!made) return;
   AU.hammer(); setTimeout(() => up ? (AU.success(), up && k + 1 >= 5 && (fireworks(), AU.jackpot())) : AU.fail(), 150);
   refreshPet(); hudDirty = true; save(); openPet('fuse');
-  const r = $('fRes'); if (r) { r.innerHTML = `합성 ${made}번 · <span style="color:#9ff5dc">${PETS[k + 1].name} ${up}명</span> · 실패 ${made - up}번`; if (up) r.classList.add('jackpot'); }
+  const r = $('fRes'); if (r) { r.innerHTML = `합성 ${made}번 · <span style="color:#9ff5dc">${k === LEGEND ? '👑 최상위 석사' : PETS[k + 1].name} ${up}명</span> · 실패 ${made - up}번`; if (up) r.classList.add('jackpot'); }
 }
 
 /* ======================= 실험복 부티크 ======================= */
+function coatReq(i) { return i === PROF ? 4 : i > PROF ? i - 1 : -1; }   // 교수 전직은 양자 가운, 그다음은 바로 앞 실험복이 있어야 해요
+function coatFx(i) { const c = COATS[i]; if (!c.prof && i < PROF) return ''; const up = i > PROF ? 1 + 0.1 * (i - PROF) : 1, f = x => (x * up).toFixed(2).replace(/\.?0+$/, '');
+  return i >= PROF ? `교수 효과${up > 1 ? ` (+${Math.round((up - 1) * 100)}%)` : ''}: 강화 확률 ×${f(1.3)} · 채굴 위력 ×${f(1.5)} · 이동 ×${f(1.2)} · 연구비·재료 ×${f(1.5)}` : ''; }
 function openCoat() {
-  const m = modal(`<h2>🥼 실험복 부티크</h2><p class="sub">💰 ${won(S.money)} · 실험복을 입으면 모습과 오라가 바뀌고 <b>채굴 범위</b>가 넓어져요 (기본 ${BASE_RANGE}m).</p>
-    <div class="plist">${COATS.map((c, i) => { const own = S.coats.includes(i), on = S.coat === i;
-      return `<div class="prow"><img src="${coatThumb(i)}" style="width:64px;height:64px;flex:none"><div style="flex:1"><b style="font-size:15px">${c.name}</b>${on ? ' <span class="lv">입는 중</span>' : ''}<small>채굴 범위 +${c.range}m → ${(BASE_RANGE + c.range).toFixed(1)}m · 오라 <i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#${new THREE.Color(c.aura).getHexString()}"></i></small></div>
-        ${c.prof ? `<small style="color:#ffd25e">전직 효과: 강화 확률 ×1.3 · 채굴 위력 ×1.5 · 채굴 속도 ×1.25 · 이동 속도 ×1.2 · 연구비 ×1.5 · 재료 ×1.5${S.coats.includes(4) ? '' : ' · <b style="color:#ff9aa6">양자 연구원 가운이 있어야 전직할 수 있어요</b>'}</small>` : ''}</div>
-        ${own ? `<button class="btn ${on ? '' : 'pri'} sm" data-wear="${i}" ${on ? 'disabled' : ''}>${on ? '입는 중' : '입기'}</button>` : `<button class="btn gold sm" data-buy="${i}" ${S.money >= c.price && (!c.prof || S.coats.includes(4)) ? '' : 'disabled'}>${c.prof ? '🎓 전직 ' : ''}${won(c.price)}</button>`}</div>`; }).join('')}
-      <div class="prow"><img src="${coatThumb(-1)}" style="width:64px;height:64px;flex:none"><div style="flex:1"><b style="font-size:15px">기본 흰 가운</b><small>채굴 범위 ${BASE_RANGE}m</small></div><button class="btn sm" data-wear="-1" ${S.coat < 0 ? 'disabled' : ''}>${S.coat < 0 ? '입는 중' : '입기'}</button></div></div>
+  const row = (img, title, badge, lines, btn) => `<div class="prow coat"><img src="${img}" alt=""><div class="cinfo"><b>${title}${badge}</b>${lines.filter(Boolean).map(l => `<small>${l}</small>`).join('')}</div>${btn}</div>`;
+  const list = COATS.map((c, i) => { const own = S.coats.includes(i), on = S.coat === i, rq = coatReq(i), ok = rq < 0 || S.coats.includes(rq);
+    const btn = own ? `<button class="btn ${on ? '' : 'pri'} sm" data-wear="${i}" ${on ? 'disabled' : ''}>${on ? '입는 중' : '입기'}</button>` : `<button class="btn gold sm" data-buy="${i}" ${S.money >= c.price && ok ? '' : 'disabled'}>${i === PROF ? '🎓 전직 · ' : ''}${won(c.price)}</button>`;
+    return row(coatThumb(i), esc(c.name), on ? ' <span class="lv">입는 중</span>' : '', [`채굴 범위 +${c.range}m → <b>${(BASE_RANGE + c.range).toFixed(1)}m</b> · 오라 <i class="sw" style="background:#${new THREE.Color(c.aura).getHexString()}"></i>`,
+      coatFx(i) && `<span style="color:#ffd25e">${coatFx(i)}</span>`, !own && !ok && `<span style="color:#ff9aa6">${esc(COATS[rq].name)}이(가) 있어야 살 수 있어요</span>`], btn); }).join('');
+  const m = modal(`<h2>🥼 실험복 부티크</h2><p class="sub">💰 ${won(S.money)} · 실험복을 입으면 모습과 오라가 바뀌고 <b>채굴 범위</b>가 넓어져요 (기본 ${BASE_RANGE}m). 교수 전직 다음 5벌은 교수 효과가 단계마다 10%씩 더 세져요.</p>
+    <div class="plist">${list}${row(coatThumb(-1), '기본 흰 가운', '', [`채굴 범위 ${BASE_RANGE}m`], `<button class="btn sm" data-wear="-1" ${S.coat < 0 ? 'disabled' : ''}>${S.coat < 0 ? '입는 중' : '입기'}</button>`)}</div>
     <div class="row" style="margin-top:10px"><button class="btn" id="cClose">닫기</button></div>`);
   $('cClose').onclick = closeModal;
-  m.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const i = +b.dataset.buy, c = COATS[i]; if (S.money < c.price || (c.prof && !S.coats.includes(4))) return; S.money -= c.price; S.coats.push(i); S.coat = i; refreshCoat(); AU.success(); fireworks(); if (c.prof) bigWin(coatThumb(i), '🎓 교수 전직!', '모든 능력치가 올랐어요 · 강화 확률 ×1.3', 'gold'); else toast('🥼 ' + c.name, '채굴 범위 ' + mineRange().toFixed(1) + 'm', 1600); hudDirty = true; save(); openCoat(); });
+  m.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const i = +b.dataset.buy, c = COATS[i], rq = coatReq(i); if (S.money < c.price || (rq >= 0 && !S.coats.includes(rq))) return; S.money -= c.price; S.coats.push(i); S.coat = i; refreshCoat(); AU.success(); fireworks();
+    if (i >= PROF) bigWin(coatThumb(i), i === PROF ? '🎓 교수 전직!' : c.name, coatFx(i), i === COATS.length - 1 ? 'rainbow' : 'gold'); else toast('🥼 ' + c.name, '채굴 범위 ' + mineRange().toFixed(1) + 'm', 1600);
+    hudDirty = true; save(); openCoat(); });
   m.querySelectorAll('[data-wear]').forEach(b => b.onclick = () => { S.coat = +b.dataset.wear; refreshCoat(); AU.click(); hudDirty = true; save(); openCoat(); });
 }
 const petCache = {};
@@ -979,9 +1097,11 @@ function helpModal() {
     <b>이동</b>: WASD·방향키, 화면 누르기(그곳으로 걸어감), 휴대폰은 왼쪽 아래 조이스틱.<br>
     <b>채굴</b>: 장착한 실험기구로 가까운 광석을 자동으로 캐요. 채굴 간격은 1.2초 × 0.82^(단계−1)로 단계마다 짧아지고(최소 0.05초) 한 번에 깎는 양도 늘어요.<br>
     <b>7개 광산</b>: 1구역 규사 조각(+1~5 강화) · 2구역 티타늄 광석(+6~9) · 3구역 네오디뮴 광석(+10~13) · 4구역 고순도 실리콘(+14~17) · 5구역 그래핀 결정(+18~21) · 6구역 초전도 결정(+22~25) · 7구역 반물질 코어(+26~30). 바깥 구역일수록 광석이 단단해요.<br>
-    <b>대장간</b>: 기구를 누르면 필요한 재료·연구비·확률이 자동으로 채워져요. +18부터는 실패하면 30% 확률로 파괴되고 재료를 일부 돌려받아요. 🛡 보호권을 쓰면 파괴되지 않아요(100만 원).<br>
-    <b>석사 리크루팅</b>: 3칸 슬롯으로 뽑아요(1만 원). 석사는 최대 4명까지 줄지어 따라오며 이동 속도와 자석 범위를 늘려요. 같은 석사는 개수로 묶여 보이고, 강화하면 오라가 생기며, 같은 등급 3명을 합성하면 확률적으로 상위 석사가 나와요.<br>
-    <b>실험복 부티크</b>: 실험복 5종(가격 8배씩) + 최종 단계 <b>교수 전직</b>(강화 확률 ×1.3 · 채굴 위력 ×1.5 · 이동 ×1.2 · 연구비·재료 ×1.5). 입으면 모습과 오라가 바뀌고 채굴 범위가 넓어져요.<br>
+    <b>⛏ 지하 동굴 광산 8곳</b>: +20 기구를 한 번 만들면 캠퍼스의 <b>지하 동굴 입구</b>가 열려요. 동굴 광석은 훨씬 단단하지만 연구비가 ×24~×200으로 쏟아지고, +31~50 강화에 쓰는 동굴 재료 8종(종유석 방해석 → 지핵 오리하르콘)이 나와요. 중앙 승강기로 지상에 돌아가요.<br>
+    <b>+31~50 강화</b>: 단계마다 성공 확률이 0.72배씩 줄고, 실패하면 40% 확률로 파괴돼요. 동굴 재료로 만드는 강한 촉매(×12~×30)를 써 보세요.<br>
+    <b>대장간</b>: 기구를 누르면 필요한 재료·연구비·확률이 자동으로 채워져요. +18부터는 실패하면 30%(+30부터 40%) 확률로 파괴되고 재료를 일부 돌려받아요. 🛡 보호권을 쓰면 파괴되지 않아요(100만 원).<br>
+    <b>석사 리크루팅</b>: 3칸 슬롯으로 뽑아요(1만 원). 석사는 최대 4명까지 줄지어 따라오며 이동 속도와 자석 범위를 늘려요. 같은 석사는 개수로 묶여 보이고, 강화하면 오라가 생기며, 같은 등급 3명을 합성하면 확률적으로 상위 석사가 나와요. <b>👑 최상위 석사 5종</b>(노벨 연구·지하 탐사왕·연구재단 총괄·수호 연구·시간 연구)은 전설 3명 합성(10%)이나 극악의 리크루팅으로만 나오고, 팀에 있으면 고유 스킬이 켜져요.<br>
+    <b>실험복 부티크</b>: 실험복 5종(가격 8배씩) → <b>교수 전직</b>(강화 확률 ×1.3 · 채굴 위력 ×1.5 · 이동 ×1.2 · 연구비·재료 ×1.5) → 학과장 정장·노벨상 연미복·지하 탐험 엑소슈트·우주 정거장 연구 슈트·만물 이론 대가의 성의(교수 효과가 단계마다 +10%). 입으면 모습과 오라가 바뀌고 채굴 범위가 넓어져요.<br>
     <b>연구비</b>: 바깥 구역일수록 2배씩 많이 나와요 (1구역 ×1 → 7구역 ×16).<br>
     <b>석사 자동 채굴</b>: 1,000만 원(대장간 상점·리크루팅 머신 팀 탭). 함께 다니는 석사들이 근처 광석을 직접 캐요.<br>
     <b>재료 합성</b>: 대장간 [재료 합성]에서 재료 10개 → 위 단계 재료 1개(확정).<br>
@@ -1015,6 +1135,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 if (!localStorage.getItem('labForgeSeen')) { try { localStorage.setItem('labForgeSeen', '1'); } catch (e) {} setTimeout(helpModal, 600); }
 window.LF = {enhance, BOOSTS, setBoost: i => { boostSel = i; }, get S() { return S; }, openForge, spawnDrop, burst, get petObjs() { return petObjs; }, buyAutoMine, ZONE_MONEY_MULT, drops, view, refreshPet, refreshHeld, refreshCoat, COATS, petPull, petUp, petFuse, openPet, openCoat, openForge, mineRange, magnetR, moveSpeed, S, enhance, RATE, PETS, SLOT_TABLE, ores, pl, mineCd, mineDmg, needMat, needMoney, tierOf};   // 시험용
+Object.assign(window.LF, {goCave, caveGate, ZONES, MATS, TOOLS, hasSkill, destroyP, coatReq, get inCave() { return inCave; }});
 </script>
 <script src="../goal.js"></script>
 <script src="../rank.js"></script>
