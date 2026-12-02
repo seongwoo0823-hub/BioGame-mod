@@ -29,6 +29,11 @@ function save() {
 const penCap = () => Math.min(36, 4 + S.penLv + 2 * S.reb), incuCap = () => 1 + S.incuLv, bagCap = () => 1 + S.bagLv, mult = () => 1 + 0.5 * S.reb;
 const petInc = (p) => PETBY[p.s].inc * 2 ** p.st * MUTBY[p.m].mul;
 let EV = null; // 진행 중 이벤트 {id,t}
+/** 랭킹 보내기: 초당 수입이 많은 순 → 같으면 도감이 많은 순 */
+function sendRank() {
+  const inc = Math.floor(income(true)), codex = Object.keys(S.codex).length;
+  window.BioGoal?.result?.('bio-egg', inc, { rankOnly: true, title: '바이오 알 도둑 기록', text: `초당 수입 ${fmt(inc)} · 도감 ${codex}/${PETS.length}종`, rank: { v: BioGoal.key([[Math.min(inc, 9e12), 1e13, 1], [codex, 100, 1]]), f: { inc, codex } } });
+}
 function income(noEvent) { let s = 0; for (const p of S.pets) s += petInc(p); return s * mult() * (!noEvent && EV?.id === 'gold' ? 2 : 1); }
 const spdOf = (pts) => 8 + Math.min(18, 3 * Math.log2(1 + pts / 20));
 const lockDur = () => 60 + 10 * S.reb;
@@ -812,6 +817,7 @@ function renderPanel() {
     h = head('⚙️ 설정') + `<div class="list"><div class="row"><div><b>화질</b><span>느리면 '낮음'을 골라요.</span></div><div class="seg" id="sQ">${['auto:자동', 'low:낮음', 'high:높음'].map((s) => { const [v, n] = s.split(':'); return `<button data-a="q" data-k="${v}" class="${prefs.q === v ? 'on' : ''}">${n}</button>`; }).join('')}</div></div>
       <div class="row"><div><b>소리</b></div><button data-a="snd" class="${prefs.snd ? 'on' : ''}">${prefs.snd ? '켜짐' : '꺼짐'}</button></div>
       <div class="row"><div><b>조작법</b><span>${touchUI ? '왼쪽 화면을 끌어 이동 · 오른쪽 화면을 끌어 시점 · ✋ 꾹 누르기 = 훔치기/열기 · ⤒ = 점프' : 'WASD/방향키 이동 · 마우스 끌기 시점 · 휠 확대 · Space 점프 · E 꾹 = 훔치기/열기 · Esc 닫기'}</span></div></div>
+      ${window.BioRank?.ready?.() ? `<div class="row"><div><b>🏆 랭킹에 보내기</b><span>지금 초당 수입 ${fmt(Math.floor(income(true)))} · 도감 ${Object.keys(S.codex).length}/${PETS.length}종을 학번·이름과 함께 올려요.</span></div><button data-a="rank">보내기</button></div>` : ''}
       <div class="row"><div><b>처음부터 하기</b><span>모든 기록이 지워져요.</span></div><button data-a="reset" class="danger">초기화</button></div></div>`;
   } else if (k === 'help') {
     h = head('❓ 게임 방법') + `<div class="help"><p>🥚 <b>알 훔치기</b> — 섬 곳곳 둥지의 알을 꾹 눌러 훔쳐요. 안쪽 구역일수록 희귀한 알이에요.</p><p>🛡️ <b>경비 세포</b> — 알을 든 도둑을 쫓아와요. 닿으면 기절하고 알이 둥지로 돌아가요. 받침대 위로 피하거나 빨리 달려 따돌려요.</p><p>🐣 <b>부화</b> — 기지로 가져가면 부화기에서 생물이 깨어나요. 운이 좋으면 돌연변이(알비노·흑색증·형광·거대화·키메라)!</p><p>💰 <b>수입</b> — 생물이 초마다 돈을 벌어 노란 발판에 쌓여요. 밟아서 모아요.</p><p>🏃 <b>속도</b> — 광장 러닝 벨트에서 달리면 영원히 빨라져요(환생 전까지). 트레일도 속도를 올려요.</p><p>🐾 <b>습격</b> — 다른 연구원 기지의 생물을 훔칠 수 있어요. 반대로 내 기지도 노려요! 잠금 버튼으로 방어막을 켜고, 침입자는 때려서 막아요.</p><p>🧬 <b>융합 · 🔁 환생</b> — 같은 생물 3마리를 합쳐 별을 올리고, 돈이 모이면 환생해 수입 배율을 올려요.</p></div>`;
@@ -823,6 +829,7 @@ $('#pbox').addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   const a = b.dataset.a, k = b.dataset.k;
   if (a === 'close') return closePanel();
+  if (a === 'rank') { closePanel(); return sendRank(); }
   if (a === 'buy') { const lv = S[k + 'Lv'], cost = lv2cost(k, lv); if (lv >= SHOP[k].max || S.cash < cost) return; S.cash -= cost; S[k + 'Lv']++; snd('buy'); toast(`${SHOP[k].name} Lv.${S[k + 'Lv']}!`); window.ILOG?.game?.('업그레이드', SHOP[k].name); }
   if (a === 'trail') { const t = TRAILBY[k]; if (!S.trails.includes(k)) { if (S.cash < t.cost) return; S.cash -= t.cost; S.trails.push(k); snd('buy'); toast(`✨ ${t.name} 트레일을 샀어요!`); } S.trail = k; }
   if (a === 'sell') { const i = S.pets.findIndex((p) => String(p.id) === k); if (i < 0) return; const p = S.pets[i], v = Math.floor(petInc(p) * mult() * 30); S.pets.splice(i, 1); S.cash += v; snd('coin'); toast(`${PETBY[p.s].name}을(를) ${fmt(v)}에 팔았어요.`); }
@@ -843,6 +850,7 @@ $('#pbox').addEventListener('click', (e) => {
   renderPanel(); hud();
 });
 for (const b of document.querySelectorAll('#menu [data-p]')) b.addEventListener('click', () => (panelKind === b.dataset.p ? closePanel() : openPanel(b.dataset.p)));
+{ const rb = $('#rankBtn'); if (rb) { rb.hidden = !window.BioRank?.ready?.(); rb.addEventListener('click', () => { snd('ui'); sendRank(); }); } }
 
 // ---------------------------------------------------------------- 시작 화면
 function start() {

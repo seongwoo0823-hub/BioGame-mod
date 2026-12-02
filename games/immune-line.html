@@ -348,12 +348,14 @@ const TIPS = [
    전투 시뮬레이션 (그래픽과 분리 — 1/60초 고정 스텝)
    ========================================================= */
 const DT = 1 / 60;
+// 난이도 살짝 낮춤: 병원체 체력 ×0.88 · 웨이브 규모 ×0.88 · 시작 ATP +25
+const EASE = { hp: 0.88, budget: 0.88, atp: 25 };
 let S = null;   // 현재 전투 상태
 function newBattle(stage, deck, seed) {
   const W = WORLDS[stage.world], L = W.lanes;
   const rnd = mulberry32(seed || (Date.now() & 0xffffff));
   S = {
-    stage, W, L, deck, rnd, t: 0, atp: stage.tut ? 150 : W.skyRate ? 100 : 50, uid: 1, events: [], over: null,
+    stage, W, L, deck, rnd, t: 0, atp: stage.tut ? 150 : (W.skyRate ? 100 : 50) + EASE.atp, uid: 1, events: [], over: null,
     grid: Array.from({ length: L }, () => Array.from({ length: 9 }, () => ({ cell: 0, shield: 0 }))),
     cells: new Map(), foes: new Map(), shots: [], drops: [],
     cardCd: Object.fromEntries(deck.map(k => [k, 0])), pulses: Array(L).fill(1), sweeps: [],
@@ -447,7 +449,7 @@ function hurtTile(lane, col, amt) {
 function spawnFoe(type, lane, x, o = {}) {
   const d = FOES[type];
   if (d.wide && lane > S.L - 2) lane = S.L - 2;
-  const f = { id: S.uid++, type, def: d, lane, x: x == null ? 10.4 : x, hp: d.hp * (o.hpMul || 1), maxHp: d.hp * (o.hpMul || 1), armor: d.armor, maxArmor: d.armor, tags: d.tags,
+  const f = { id: S.uid++, type, def: d, lane, x: x == null ? 10.4 : x, hp: d.hp * (o.hpMul || 1) * EASE.hp, maxHp: d.hp * (o.hpMul || 1) * EASE.hp, armor: d.armor, maxArmor: d.armor, tags: d.tags,
     slowT: 0, slowF: 1, eatT: 0, eating: 0, hideT: 0, cycT: d.hide ? d.hide.every : 0, jumped: false, jumpT: 0, rushed: false, gen: o.gen || 0,
     sumT: d.summon ? d.summon.every * 0.6 : 0, divT: d.divide ? d.divide.every : 0, stopDivT: 0, shotT: 1, wide: d.wide ? true : false, phase: 1, resist: null,
     burT: d.burrow ? d.burrow.every : 0, burrowT: 0, darkT: d.dark ? d.dark.every * 0.7 : 0, bob: S.rnd() * 6, flash: 0, wave: o.wave || S.wave, ops: 0 };
@@ -470,7 +472,7 @@ function buildWave(i) {   // i: 0부터
   const diff = st.endless ? 1 + i * 0.07 : st.diff;
   pool = ['cold', ...pool.filter(k => k !== 'cold')];
   if (i < 2) pool = ['cold'];
-  let budget = (1 + i * 0.5) * diff; if (flag) budget = budget * 2 + 2;
+  let budget = (1 + i * 0.5) * diff * EASE.budget; if (flag) budget = budget * 2 + 2;
   if (st.tut && i < 2) budget = 1;
   const list = [];
   if (flag) list.push('flag');
