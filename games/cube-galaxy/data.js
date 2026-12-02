@@ -141,3 +141,60 @@ export function planetInfo(n, seed) {
   const res = [...biome.res].sort(() => r() - 0.5).slice(0, Math.min(biome.res.length, nres));
   return { n, seed, biome, hz, R, res, name: planetName(r), rare: Math.min(4, Math.floor(nh * 0.8 + n / 8)) };
 }
+
+// ================================================================= v2: 수트 12종
+const SU = (id, name, price, suit, trim, dark, visor, helm, pack, desc) => ({ id, name, price, suit, trim, dark, visor, helm, pack, desc });
+export const SUITS = [
+  SU('basic', '기본 탐사복', 0, '#f2f4f8', '#ff8a3a', '#3a4258', '#3a8aff', 'round', 'tank', '처음 받은 튼튼한 흰 탐사복.'),
+  SU('mars', '화성 주황', 900, '#ff9a4a', '#ffffff', '#5a3a2a', '#ffd25a', 'round', 'tank', '붉은 먼지에 강한 주황 수트.'),
+  SU('deep', '심해 청록', 1600, '#2ab8a8', '#ffe85a', '#1a3a4a', '#7affd8', 'square', 'jet', '깊은 바다 압력도 견디는 잠수복.'),
+  SU('jungle', '정글 위장', 2400, '#5a8a3a', '#c8a85a', '#2a3a1a', '#9aff5a', 'antenna', 'pack', '풀숲에 숨는 얼룩 위장복.'),
+  SU('polar', '극지 흰색', 3200, '#ffffff', '#5ac8ff', '#8aa4c0', '#bfefff', 'round', 'tank', '눈보라 속에서도 따뜻한 털 안감.'),
+  SU('magma', '용암 흑적', 4500, '#2a1a1a', '#ff4a1a', '#141010', '#ff8a3a', 'horn', 'jet', '용암 열을 막는 검붉은 갑주.'),
+  SU('star', '별빛 보라', 6000, '#7a5aff', '#ffd8ff', '#2a1a5a', '#ff9aff', 'fin', 'wing', '별가루로 짠 반짝이는 수트.'),
+  SU('noble', '황금 귀족', 8500, '#ffd25a', '#ffffff', '#8a5a1a', '#5ac8ff', 'crown', 'pack', '은하 귀족만 입는 금빛 예복.'),
+  SU('neon', '네온 사이버', 11000, '#1a1a2a', '#3affe8', '#0a0a14', '#ff3aa8', 'square', 'jet', '어둠 속에서 빛나는 줄무늬.'),
+  SU('pirate', '우주 해적', 14000, '#5a2a2a', '#ffd25a', '#2a1414', '#ff5a5a', 'horn', 'pack', '전설의 해적선장 외투.'),
+  SU('knight', '은하 기사', 18000, '#c8d0e0', '#4a7aff', '#4a5468', '#7af0ff', 'fin', 'wing', '은하를 지키는 기사 갑옷.'),
+  SU('rainbow', '무지개', 25000, '#ff7ab8', '#7affd8', '#5a3a8a', '#ffe85a', 'antenna', 'wing', '색이 흐르는 특별한 수트.'),
+];
+
+// ================================================================= v2: 우주선 강화 룰렛 (3줄 × 22종)
+// 희귀도 0~4 + 5 = 최종(★). 칸마다 뽑힐 무게. 최종은 한 줄에 약 25만 분의 1
+export const ROUL_W = [40, 25, 12, 4, 0.8, 0.002];
+export const ROUL_RAR = [
+  { name: '흔함', col: '#a8b4c0' }, { name: '드묾', col: '#5fcf7a' }, { name: '희귀', col: '#4fa0ff' }, { name: '영웅', col: '#b07aff' }, { name: '전설', col: '#ffb84a' }, { name: '최종', col: '#ff4a8a' },
+];
+export const MAT_PTS = [1, 3, 8, 25, 80, 6000]; // 재료 하나가 주는 강화 점수
+const RI = (id, name, rar, ic, b = {}) => ({ id, name, rar, ic, b });
+// 보너스 종류: yield 채집량% · dust 별가루% · speed 이동% · magnet 끌어오기m · shield 피해감소% · luck 희귀%· ticket 티켓 추가% · auto 자동채집 속도%
+export const REELS = [
+  { id: 'mat', name: '재료', ic: 'cube', items: [
+    RI('m_bolt', '녹슨 볼트', 0, 'gear'), RI('m_plate', '철판 조각', 0, 'cube'), RI('m_wire', '구리 전선', 0, 'chain'), RI('m_glass', '강화 유리', 0, 'cube'), RI('m_foam', '단열 폼', 0, 'cube'), RI('m_tape', '우주 테이프', 0, 'cube'), RI('m_spring', '스프링', 0, 'gear'),
+    RI('m_chip', '회로 칩', 1, 'robot'), RI('m_alloy', '경량 합금', 1, 'cube'), RI('m_coil', '전자기 코일', 1, 'magnet'), RI('m_cell', '연료 전지', 1, 'k_charge'), RI('m_lens', '광학 렌즈', 1, 'eye'), RI('m_gyro', '자이로', 1, 'gear'),
+    RI('m_ti', '티타늄 괴', 2, 'cube'), RI('m_quartz', '양자 수정', 2, 'k_crystal'), RI('m_nano', '나노 섬유', 2, 'cube'), RI('m_plasma', '플라즈마 병', 2, 'k_charge'),
+    RI('m_dark', '암흑 물질', 3, 'h_gravity'), RI('m_neutron', '중성자 판', 3, 'shield'), RI('m_star', '별의 파편', 3, 'star'),
+    RI('m_void', '공허 결정', 4, 'k_crystal'),
+    RI('m_core', '★ 은하 핵 결정', 5, 'planet') ] },
+  { id: 'eq', name: '장비', ic: 'tools', items: [
+    RI('e_scan', '기본 스캐너', 0, 'eye', { luck: 1 }), RI('e_net', '수집 그물망', 0, 't_net', { magnet: 0.2 }), RI('e_drill', '보조 드릴', 0, 't_pick', { yield: 1 }), RI('e_lamp', '탐조등', 0, 'star', { luck: 0.5 }), RI('e_boot', '접지 부츠', 0, 'speed', { speed: 1 }), RI('e_pad', '충격 패드', 0, 'shield', { shield: 0.5 }), RI('e_bag', '확장 가방', 0, 'cube', { yield: 1 }),
+    RI('e_vac', '흡입 모듈', 1, 't_vacuum', { magnet: 0.5 }), RI('e_saw', '정밀 톱날', 1, 't_saw', { yield: 2 }), RI('e_radar', '자원 레이더', 1, 'eye', { luck: 2 }), RI('e_jet', '추진 팩', 1, 'rocket', { speed: 2 }), RI('e_field', '방어장 발생기', 1, 'shield', { shield: 1.5 }), RI('e_coin', '정산기', 1, 'coin', { dust: 3 }),
+    RI('e_laser', '고출력 레이저', 2, 't_laser', { yield: 5 }), RI('e_mag', '중력 자석', 2, 'magnet', { magnet: 1.5 }), RI('e_drone', '채집 드론 베이', 2, 't_drone', { auto: 10 }), RI('e_lucky', '행운 부적', 2, 'clover', { luck: 4, ticket: 3 }),
+    RI('e_quant', '양자 채굴기', 3, 'k_crystal', { yield: 12 }), RI('e_vault', '별가루 금고', 3, 'dust', { dust: 15 }), RI('e_warp', '단거리 워프', 3, 'speed', { speed: 6, magnet: 2 }),
+    RI('e_omni', '만능 채집 팔', 4, 'hand', { yield: 30, auto: 25 }),
+    RI('e_omega', '★ 은하 엔진 오메가', 5, 'rocket', { yield: 300, dust: 200, auto: 200 }) ] },
+  { id: 'part', name: '파츠', ic: 'gear', items: [
+    RI('p_nose', '기수 덮개', 0, 'rocket', { shield: 0.5 }), RI('p_fin', '꼬리 날개', 0, 'rocket', { speed: 0.5 }), RI('p_hatch', '해치', 0, 'cube', { yield: 0.5 }), RI('p_ant', '안테나', 0, 'eye', { luck: 0.5 }), RI('p_leg', '착륙 다리', 0, 'up', { shield: 0.5 }), RI('p_pipe', '연료관', 0, 'gear', { dust: 1 }), RI('p_light', '항법등', 0, 'star', { ticket: 0.5 }),
+    RI('p_thrust', '보조 추진기', 1, 'rocket', { speed: 1.5 }), RI('p_shield', '열 차폐판', 1, 'shield', { shield: 1.5 }), RI('p_cargo', '화물칸 확장', 1, 'cube', { yield: 2 }), RI('p_solar', '태양 전지판', 1, 'h_flare', { auto: 4 }), RI('p_comp', '항법 컴퓨터', 1, 'robot', { ticket: 1.5 }), RI('p_tank', '대형 연료 탱크', 1, 'k_charge', { dust: 3 }),
+    RI('p_reactor', '소형 원자로', 2, 'k_charge', { yield: 4, auto: 5 }), RI('p_cloak', '은신 장막', 2, 'eye', { shield: 4 }), RI('p_beam', '견인 광선', 2, 'magnet', { magnet: 2 }), RI('p_ring', '중력 고리', 2, 'h_gravity', { speed: 4 }),
+    RI('p_fold', '공간 접기 엔진', 3, 'planet', { yield: 10, ticket: 4 }), RI('p_ai', '함선 인공지능', 3, 'robot', { auto: 20, luck: 4 }), RI('p_prism', '프리즘 장갑', 3, 'k_crystal', { shield: 8, dust: 8 }),
+    RI('p_heart', '별의 심장 엔진', 4, 'heart', { yield: 25, dust: 25 }),
+    RI('p_genesis', '★ 창조의 코어', 5, 'star', { yield: 500, dust: 300, luck: 50, ticket: 50 }) ] },
+];
+export const ROUL_ALL = REELS.flatMap((r) => r.items);
+export function spinReel(reel, rnd = Math.random) { const tot = reel.items.reduce((a, it) => a + ROUL_W[it.rar], 0); let x = rnd() * tot; for (const it of reel.items) { x -= ROUL_W[it.rar]; if (x <= 0) return it; } return reel.items[0]; }
+// 우주선 강화(무제한): 비용은 재료 점수와 별가루, 채집량은 1.2^L
+export const shipCost = (L) => ({ pts: Math.ceil(10 * Math.pow(1.35, L)), dust: Math.round(250 * Math.pow(1.32, L)) });
+export const shipMul = (L) => Math.pow(1.2, L);
+export const TICKET_PRICE = (n) => Math.round(400 * Math.pow(1.06, n));
+export const AUTO_TIME = 7200; // 2시간 플레이하면 행성 자동 채집 해금
