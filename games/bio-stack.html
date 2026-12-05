@@ -500,15 +500,14 @@ const loadBest = () => { try { return JSON.parse(localStorage.getItem('bioStackB
 const saveBest = b => { try { localStorage.setItem('bioStackBest', JSON.stringify(b)); } catch (e) {} };
 const fmtT = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + s.toFixed(2).padStart(5, '0'); };
 function reportGoal(win) {
-  if (!window.BioGoal) return; const b = G.b;
+  if (!window.BioGoal) return; const b = G.b, LV = ['', '쉬움', '보통', '어려움', '지옥'], tm = +b.time.toFixed(2);
   try {
-    if (G.mode === 'marathon') BioGoal.result('bio-stack', b.lines, {cat: '마라톤', text: `${b.lines}줄 · ${b.score.toLocaleString()}점 · 레벨 ${b.level}`, rank: {v: BioGoal.key([[b.score, 1e8, 1]]), f: {mode: '마라톤', score: b.score, lines: b.lines}}});
-    else if (G.mode === 'sprint' && win) BioGoal.result('bio-stack', 40, {cat: '스프린트', ok: true, text: `40줄 ${fmtT(b.time)}`, rank: {v: BioGoal.key([[Math.round(b.time * 100), 1e6, -1]]), f: {mode: '스프린트', time: fmtT(b.time), lines: 40}}});
-    else if (G.mode === 'ultra') BioGoal.result('bio-stack', b.lines, {cat: '2분 도전', text: `2분 ${b.score.toLocaleString()}점 · ${b.lines}줄`, rank: {v: BioGoal.key([[b.score, 1e8, 1]]), f: {mode: '2분 도전', score: b.score, lines: b.lines}}});
-    else if (G.mode === 'ai') BioGoal.result('bio-stack', win ? 40 : 0, {cat: '컴퓨터 대전', ok: win && G.lvAI >= 2, text: win ? `컴퓨터(${['', '쉬움', '보통', '어려움', '지옥'][G.lvAI]}) 승리 · ${fmtT(b.time)}` : '컴퓨터 대전 패배', rank: win ? {v: BioGoal.key([[G.lvAI, 5, 1], [Math.round(b.time), 10000, -1]]), f: {mode: '컴퓨터 ' + ['', '쉬움', '보통', '어려움', '지옥'][G.lvAI], time: fmtT(b.time), lines: b.lines}} : false});
+    if (G.mode === 'marathon') BioGoal.result('bio-stack', b.lines, {text: `마라톤 ${b.lines}줄 · ${b.score.toLocaleString()}점 · 레벨 ${b.level}`, rank: {v: BioGoal.key([[b.score, 1e8, 1]]), cat: '마라톤', f: {rec: b.score.toLocaleString() + '점', score: b.score, lines: b.lines, time: tm}}});
+    else if (G.mode === 'sprint') BioGoal.result('bio-stack', b.lines, {ok: win, text: win ? `40줄 스프린트 ${fmtT(b.time)}` : `스프린트 ${b.lines}/40줄`, rank: win ? {v: BioGoal.key([[Math.round(b.time * 100), 1e6, -1]]), cat: '40줄 스프린트', f: {rec: fmtT(b.time), time: tm, lines: 40, score: b.score}} : false});
+    else if (G.mode === 'ultra') BioGoal.result('bio-stack', b.lines, {text: `2분 도전 ${b.score.toLocaleString()}점 · ${b.lines}줄`, rank: {v: BioGoal.key([[b.score, 1e8, 1]]), cat: '2분 도전', f: {rec: b.score.toLocaleString() + '점', score: b.score, lines: b.lines, time: 120}}});
+    else if (G.mode === 'ai') BioGoal.result('bio-stack', b.lines, {ok: win && G.lvAI >= 2, text: win ? `컴퓨터(${LV[G.lvAI]}) 승리 · ${fmtT(b.time)}` : `컴퓨터(${LV[G.lvAI]}) 패배`, rank: win ? {v: BioGoal.key([[G.lvAI, 5, 1], [Math.round(b.time), 10000, -1]]), cat: '컴퓨터 대전', f: {rec: LV[G.lvAI] + ' 승리 ' + fmtT(b.time), lv: LV[G.lvAI], time: tm, lines: b.lines, score: b.score}} : false});
   } catch (e) {}
 }
-
 /* =========================================================
    입력 (키보드 · 터치) — DAS / ARR
    ========================================================= */

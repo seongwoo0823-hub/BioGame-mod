@@ -23,6 +23,7 @@
     'bio-bowling':   {tpl: '{t}점 이상 내기', t: 120, unit: '점'},
     'bio-barrage':   {tpl: 'AI {t}단계(1 쉬움·2 보통·3 어려움) 이기기', t: 2, unit: '단계'},
     'bio-synth':     {tpl: '컴퓨터(보통 이상)를 {t}점 이상으로 이기기', t: 15, unit: '점'},
+    'bio-stack':     {tpl: '마라톤 {t}줄 또는 컴퓨터(보통↑) 이기기', t: 40, unit: '줄'},
     'cube-galaxy':   {tpl: '행성 {t}개 정복하기', t: 3, unit: '개'},
     'bio-egg':       {tpl: '초당 수입 {t} 만들기', t: 1000, unit: '/초'},
     'immune-line':   {tpl: '스테이지 {t}개 클리어하기', t: 5, unit: '개'},
