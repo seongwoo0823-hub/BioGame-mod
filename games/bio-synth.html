@@ -996,6 +996,9 @@ function endScreen() {
     <div class="btns">${G.mode === 'online' ? (NET.role === 'host' ? '<button class="btn gold" id="eAgain">같은 방에서 다시</button>' : '') : '<button class="btn gold" id="eAgain">다시 하기</button>'}<button class="btn" id="eHome">처음 화면</button></div>`, true);
   $('#eHome').onclick = () => { if (G.mode === 'online') NET.leave(); G.s = null; closeModal(); $('#game').hidden = true; $('#title').hidden = false; };
   const ag = $('#eAgain'); if (ag) ag.onclick = () => { closeModal(); if (G.mode === 'online') hostStart(); else startGame(G.mode, G.s.players.map(p => ({name: p.name, bot: p.bot}))); };
+  try { const bs = JSON.parse(localStorage.getItem('bioSynthBest') || '{}'), meP = s.players[vi]; bs.games = (bs.games || 0) + 1; bs.best = Math.max(bs.best || 0, meP.pts);
+    if (won && G.mode === 'ai') { const lvW = Math.max(...s.players.filter(p => p.bot).map(p => p.bot)); bs.wins = (bs.wins || 0) + 1; bs.lv = Math.max(bs.lv || 0, lvW); }
+    if (won && G.mode === 'online') bs.onWins = (bs.onWins || 0) + 1; localStorage.setItem('bioSynthBest', JSON.stringify(bs)); } catch (e) {}
   if (G.mode === 'ai' && window.BioGoal) { const me = s.players[vi], bots = s.players.filter(p => p.bot), lv = Math.max(...bots.map(p => p.bot));
     try { BioGoal.result('bio-synth', won ? me.pts : 0, {ok: won && lv >= 2, text: won ? `${me.pts}점으로 승리 (컴퓨터 ${['', '쉬움', '보통', '어려움'][lv]} ${bots.length}명 · ${s.round}라운드)` : `${me.pts}점 · 패배`,
       rank: won ? {v: BioGoal.key([[lv, 4, 1], [bots.length, 4, 1], [s.round, 60, -1], [me.pts, 40, 1]]), f: {lv: ['', '쉬움', '보통', '어려움'][lv], bots: bots.length, rounds: s.round, pts: me.pts}} : false}); } catch (e) {}
