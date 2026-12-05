@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a12">
+<title>바이오 신테시스 · 생명 합성 보드게임</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#f3eeff;--dim:#a69cc4;--panel:#1f1b30;--panel2:#2a2542;--edge:#463e6c;--dark:#120f1e;--gold:#ffc83a;--green:#3fcf6a;--red:#ff4b4b;--blue:#1e9bff;
+  --c0:#ff5a6a;--c1:#4aa8ff;--c2:#4fd47a;--c3:#f2ead2;--c4:#a77bff;--c5:#ffb52a;
+  --px:'Silkscreen','Press Start 2P',monospace;--pp:'Press Start 2P',monospace;--kr:'Do Hyeon','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#0b0a12;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+body{font-family:var(--kr);color:var(--ink);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+canvas.pxc,img.px{image-rendering:pixelated}
+#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+#stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+.pnl{background:rgba(31,27,48,.92);border:2px solid var(--edge);border-radius:8px;box-shadow:0 4px 0 #0a0814}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:6px 16px;border-radius:8px;background:#4a4270;font-size:20px;box-shadow:0 4px 0 #1c1830;transition:transform .06s,filter .1s;white-space:nowrap}
+.btn:hover{filter:brightness(1.15)}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1c1830}
+.btn:disabled{filter:grayscale(.8) brightness(.55);cursor:not-allowed;transform:none}
+.btn.blue{background:#1d86e0;box-shadow:0 4px 0 #0a3d6e}.btn.red{background:#e0453f;box-shadow:0 4px 0 #6e1512}.btn.green{background:#2fae58;box-shadow:0 4px 0 #11522a}
+.btn.gold{background:#e0a020;box-shadow:0 4px 0 #6a4806;color:#1a1200}.btn.big{min-height:54px;font-size:24px;padding:6px 26px}.btn.sm{min-height:30px;font-size:16px;padding:3px 10px;box-shadow:0 3px 0 #1c1830}
+/* 타이틀 */
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+#logo{image-rendering:pixelated;width:820px;height:auto}
+#title .sub{font-size:28px;color:var(--gold);text-shadow:3px 3px 0 #3a2a00;margin-top:-10px}
+#title .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+#title .note{font-size:16px;color:var(--dim)}
+#tBack{position:absolute;left:14px;top:14px}
+#tCards{display:flex;gap:6px;margin:4px 0 8px}
+#tCards .card{transform:rotate(var(--r));pointer-events:none}
+/* 게임 화면 */
+#game{position:absolute;inset:0}
+#top{position:absolute;left:12px;right:12px;top:8px;height:40px;display:flex;align-items:center;gap:10px}
+#top .lg{font-family:var(--pp);font-size:14px;color:#ffb8d8;text-shadow:2px 2px 0 #4a1030}
+#turnTag{font-size:20px;padding:4px 14px;border-radius:8px;background:#2a2542;border:2px solid var(--edge)}
+#turnTag b{color:var(--gold);font-weight:400}
+#roundTag{font-family:var(--pp);font-size:11px;color:var(--dim)}
+#top .sp{flex:1}
+/* 과학자 */
+#nobles{position:absolute;left:240px;top:54px;width:652px;height:94px;display:flex;gap:10px;justify-content:center}
+.noble{width:118px;height:92px;border-radius:8px;background:linear-gradient(#3a2e5a,#2a2244);border:2px solid #6a5a9a;box-shadow:0 3px 0 #0a0814;position:relative;display:flex;gap:4px;padding:4px}
+.noble canvas{width:52px;height:52px;flex:none;border-radius:4px;background:#1c1830}
+.noble .nf{display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.noble .np{font-family:var(--pp);font-size:14px;color:var(--gold);text-shadow:2px 2px 0 #3a2a00}
+.noble .nr{display:flex;flex-direction:column;gap:2px}
+.noble .nm{position:absolute;left:4px;bottom:3px;font-size:14px;width:56px;text-align:center;line-height:1;color:#e8dcff}
+.noble.got{opacity:.35;filter:grayscale(.7)}
+.noble.near{border-color:var(--gold)}
+/* 카드 */
+#board{position:absolute;left:236px;top:150px;width:660px}
+.trow{display:flex;gap:10px;margin-bottom:12px;align-items:flex-start}
+.deck{width:116px;height:164px;border-radius:9px;position:relative;cursor:pointer;flex:none}
+.deck canvas{width:116px;height:164px;border-radius:9px}
+.deck b{position:absolute;left:0;right:0;bottom:8px;text-align:center;font-family:var(--pp);font-size:12px;text-shadow:2px 2px 0 #000}
+.deck.empty{opacity:.25;cursor:default}
+.card{width:116px;height:164px;border-radius:9px;position:relative;flex:none;cursor:pointer;background:#fff;box-shadow:0 4px 0 rgba(0,0,0,.45);transition:transform .12s,box-shadow .12s;overflow:hidden}
+.card:hover{transform:translateY(-4px);box-shadow:0 8px 0 rgba(0,0,0,.4)}
+.card canvas.art{position:absolute;left:0;top:0;width:116px;height:164px}
+.card .pt{position:absolute;left:7px;top:5px;font-family:var(--pp);font-size:18px;color:#fff;text-shadow:2px 2px 0 #2a2030,-1px -1px 0 #2a2030}
+.card .bn{position:absolute;right:5px;top:4px;width:28px;height:28px}
+.card .nm{position:absolute;left:4px;right:4px;top:101px;text-align:right;font-size:14px;color:#2a2030;line-height:1.05;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.card .cs{position:absolute;left:5px;bottom:5px;display:flex;flex-direction:column-reverse;gap:2px}
+.card.can{box-shadow:0 0 0 3px var(--green),0 4px 0 rgba(0,0,0,.45)}
+.card.mini{width:58px;height:82px;border-radius:5px}
+.card.mini canvas.art{width:58px;height:82px}.card.mini .pt{font-size:9px;left:4px;top:3px}.card.mini .bn{width:14px;height:14px;right:3px;top:3px}.card.mini .nm{display:none}
+.card.mini .cs{left:3px;bottom:3px;gap:1px}.card.mini .cc{width:14px;height:14px;font-size:8px}
+.card.back{background:#2a2542}
+.slotE{width:116px;height:164px;border-radius:9px;border:2px dashed #463e6c;flex:none}
+.cc{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-family:var(--pp);font-size:11px;color:#fff;text-shadow:1px 1px 0 #000;box-shadow:inset 0 -2px 0 rgba(0,0,0,.35),0 0 0 1.5px rgba(0,0,0,.45)}
+.cc.l{color:#2a2030;text-shadow:none}
+/* 토큰 은행 */
+#bank{position:absolute;left:12px;top:54px;width:212px;padding:8px 8px 10px}
+#bank h3,#me h3{margin:0 0 6px;font-size:18px;font-weight:400;color:var(--dim);text-align:center}
+.tok{display:flex;align-items:center;gap:8px;width:100%;padding:3px 6px;border-radius:8px;position:relative}
+.tok:hover{background:rgba(255,255,255,.06)}
+.tok canvas{width:56px;height:56px;flex:none}
+.tok .tn{font-size:19px;line-height:1.05;text-align:left;flex:1}
+.tok .tn small{display:block;font-size:13px;color:var(--dim)}
+.tok .tc{font-family:var(--pp);font-size:16px;min-width:34px;text-align:right}
+.tok .ts{position:absolute;right:46px;top:6px;font-family:var(--pp);font-size:11px;color:#1a1200;background:var(--gold);border-radius:4px;padding:3px 4px}
+.tok.dis{opacity:.4}
+.tok.gold{cursor:default}
+#act{position:absolute;left:12px;top:494px;width:212px;padding:8px;display:flex;flex-direction:column;gap:6px}
+#act .msg{font-size:16px;color:#dcd2ff;min-height:42px;line-height:1.3;text-align:center}
+#act .row{display:flex;gap:6px}#act .row .btn{flex:1;font-size:17px;padding:4px 6px}
+/* 선수 */
+#players{position:absolute;left:906px;top:54px;width:362px;bottom:10px;display:flex;flex-direction:column;gap:6px}
+.pp{flex:1;min-height:0;padding:6px 8px;position:relative;display:flex;flex-direction:column;gap:4px;transition:border-color .2s}
+.pp.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,200,58,.35),0 4px 0 #0a0814}
+.pp .ph{display:flex;align-items:center;gap:6px}
+.pp .pn{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.pp .pn small{font-size:14px;color:var(--dim);margin-left:4px}
+.pp .pv{font-family:var(--pp);font-size:20px;color:var(--gold);text-shadow:2px 2px 0 #3a2a00}
+.pp .pv small{font-size:9px;color:var(--dim);text-shadow:none}
+.pp .pr{display:flex;gap:3px}
+.pp .pc{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 0;border-radius:6px;background:rgba(0,0,0,.25)}
+.pp .pc .bc{font-family:var(--pp);font-size:11px;width:30px;height:20px;border-radius:4px;display:grid;place-items:center;color:#fff;text-shadow:1px 1px 0 #000}
+.pp .pc .bc.l{color:#2a2030;text-shadow:none}
+.pp .pc .tk{display:flex;align-items:center;gap:2px;font-family:var(--pp);font-size:10px}
+.pp .pc .tk canvas{width:16px;height:16px}
+.pp .pres{display:flex;gap:4px;align-items:center;min-height:0}
+.pp .pres .lbl{font-size:13px;color:var(--dim)}
+.pp .pnb{display:flex;gap:3px;margin-left:auto}
+.pp .pnb canvas{width:22px;height:22px;border-radius:3px;background:#1c1830}
+.pp .think{position:absolute;right:8px;top:30px;font-size:14px;color:var(--gold);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+/* 창 */
+#modal{position:absolute;inset:0;background:rgba(5,4,12,.66);display:flex;align-items:center;justify-content:center;z-index:40}
+#modalBox{min-width:420px;max-width:760px;max-height:660px;overflow:auto;padding:16px 20px}
+#modalBox h2{margin:0 0 10px;font-size:28px;font-weight:400;color:var(--gold);text-shadow:2px 2px 0 #3a2a00}
+#modalBox p{font-size:18px;line-height:1.45;margin:6px 0}
+#modalBox .btns{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{padding:6px 12px;border-radius:7px;background:#2a2542;font-size:18px;border:2px solid transparent}
+.seg button.on{border-color:var(--gold);background:#3a3260}
+.fld{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:18px}
+.fld>label{min-width:92px;color:var(--dim)}
+.fld input{font:inherit;font-size:20px;padding:4px 10px;border-radius:7px;border:2px solid var(--edge);background:#120f1e;color:var(--ink);width:180px}
+.big2{display:flex;gap:16px;align-items:flex-start}
+.big2 .card{transform:scale(1.6);transform-origin:0 0;margin-right:74px;margin-bottom:98px;pointer-events:none}
+.need{font-size:18px;line-height:1.5}
+.need .row{display:flex;align-items:center;gap:8px}
+.need .ok{color:var(--green)}.need .no{color:#ff8a96}
+.code{font-family:var(--pp);font-size:34px;text-align:center;letter-spacing:8px;color:var(--gold);margin:6px 0 10px}
+.plist{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.plist .pl{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:#2a2542;font-size:19px}
+.plist .pl small{margin-left:auto;color:var(--dim);font-size:15px}
+.help p b{color:var(--gold);font-weight:400}
+.rk{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.rk .r{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;background:#2a2542;font-size:21px}
+.rk .r.w{background:#4a3a10;border:2px solid var(--gold)}
+.rk .r b{font-family:var(--pp);font-size:16px;color:var(--gold);margin-left:auto}
+.rk .r small{color:var(--dim);font-size:15px}
+#toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:50;padding:8px 18px;font-size:20px;border-radius:8px;background:#2a2542;border:2px solid var(--gold);box-shadow:0 4px 0 #0a0814;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+#fly{position:absolute;inset:0;pointer-events:none;z-index:30}
+.flyc{position:absolute;width:30px;height:30px;transition:transform .5s cubic-bezier(.3,.7,.3,1),opacity .5s}
+#rot{position:fixed;inset:0;z-index:80;background:#0b0a12;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:22px;text-align:center;padding:30px}
+@media (orientation:portrait) and (max-width:700px){ #rot.need{display:flex} }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="stage">
+  <div id="title">
+    <button class="btn sm" id="tBack" onclick="location.href='../index.html'">← 게임 목록</button>
+    <canvas id="logo" class="pxc" width="164" height="30"></canvas>
+    <div class="sub">생명 분자를 모아 생명을 합성하라</div>
+    <div id="tCards"></div>
+    <div class="row">
+      <button class="btn blue big" id="tAi">컴퓨터 대전</button>
+      <button class="btn green big" id="tOnline">온라인 대전</button>
+      <button class="btn big" id="tLocal">한 기기에서 같이</button>
+    </div>
+    <div class="row"><button class="btn" id="tHelp">게임 방법</button><button class="btn" id="tOpt">설정</button></div>
+    <div class="note">2~4명 · 15점을 먼저 넘기면 그 라운드 끝에 승부 결정</div>
+  </div>
+  <div id="game" hidden>
+    <div id="top"><span class="lg">BIO SYNTHESIS</span><span id="turnTag"></span><span id="roundTag"></span><span class="sp"></span>
+      <button class="btn sm" id="gHelp">규칙</button><button class="btn sm" id="gMenu">메뉴</button></div>
+    <div id="nobles"></div>
+    <div id="board"></div>
+    <div id="bank" class="pnl"><h3>분자 은행</h3><div id="toks"></div></div>
+    <div id="act" class="pnl"><div class="msg" id="msg"></div><div class="row" id="actBtns"></div></div>
+    <div id="players"></div>
+  </div>
+  <div id="fly"></div>
+  <div id="toast"></div>
+  <div id="modal" hidden><div id="modalBox" class="pnl"></div></div>
+</div>
+<div id="rot"><div>📱 휴대폰을 <b style="color:#ffc83a">가로</b>로 돌려 주세요</div><div style="font-size:16px;color:#a69cc4">보드가 넓어서 가로 화면에서 잘 보여요</div></div>
+
+<script src="../net.js"></script>
+<script src="../vendor/peerjs.min.js"></script>
+<script>
+'use strict';
+/* =========================================================
+   데이터: 분자 5종 + ATP, 카드 90장, 과학자 10명
+   ========================================================= */
+const COL = [
+  {k: 'pro', name: '단백질', sub: '아미노산', c: '#ff5a6a', d: '#a82838', l: '#ffc0c8'},
+  {k: 'dna', name: '핵산', sub: '뉴클레오타이드', c: '#4aa8ff', d: '#1a5aa8', l: '#c0e0ff'},
+  {k: 'cho', name: '탄수화물', sub: '포도당', c: '#4fd47a', d: '#1e8a42', l: '#c8f5d4'},
+  {k: 'lip', name: '지질', sub: '지방산', c: '#f2ead2', d: '#a89a70', l: '#fffaee', light: 1},
+  {k: 'ion', name: '무기질', sub: '이온·물', c: '#a77bff', d: '#5a30b0', l: '#e0d0ff'},
+  {k: 'atp', name: 'ATP', sub: '만능 에너지', c: '#ffb52a', d: '#a86a00', l: '#ffe8a0'}
+];
+const ATP = 5;
+// 비용 무늬 [자기 색, 다음 색, …] · 점수 — 단계마다 색을 돌려 가며 같은 구조로 만듦
+const PAT = [
+  [[0, 1, 1, 1, 1, 0], [0, 1, 2, 1, 1, 0], [0, 2, 2, 0, 1, 0], [1, 3, 0, 0, 1, 0], [0, 0, 2, 1, 0, 0], [0, 2, 0, 2, 0, 0], [0, 0, 0, 3, 0, 0], [0, 0, 4, 0, 0, 1]],
+  [[0, 3, 2, 2, 0, 1], [2, 0, 3, 0, 3, 1], [0, 0, 1, 4, 2, 2], [0, 0, 5, 3, 0, 2], [5, 0, 0, 0, 0, 2], [6, 0, 0, 0, 0, 3]],
+  [[0, 3, 3, 5, 3, 3], [0, 7, 0, 0, 0, 4], [3, 6, 3, 0, 0, 4], [3, 7, 0, 0, 0, 5]]
+];
+// 카드 이름 (색 = 그 카드가 주는 영구 할인 분자) · 3단계는 그림 모양
+const NAMES = [
+  [ ['리보솜', '효소', '헤모글로빈', '항체', '콜라겐', '케라틴', '인슐린', '미오신'],
+    ['뉴클레오솜', '플라스미드', 'mRNA', 'tRNA', '염색체', '유전자', '프라이머', '텔로미어'],
+    ['포도당', '녹말', '셀룰로스', '글리코젠', '엽록체', '키틴', '과당', '리보스'],
+    ['세포막', '인지질', '스테로이드', '중성지방', '콜레스테롤', '왁스층', '지방 방울', '리포솜'],
+    ['나트륨 펌프', '칼슘 이온', '철 이온', '물 분자', '칼륨 통로', '마그네슘', '아연 손가락', '인산'] ],
+  [ ['근육 세포', '백혈구', '대식세포', '혈소판', '섬유아세포', 'T세포'],
+    ['줄기세포', '수정란', '정자', '효모', '대장균', '바이러스'],
+    ['공변세포', '뿌리털 세포', '체관', '물관', '해조류', '남세균'],
+    ['신경 세포', '지방 세포', '적혈구', '상피 세포', '미엘린', '간세포'],
+    ['네프론', '뼈세포', '연골 세포', '위샘 세포', '땀샘', '산호 폴립'] ],
+  [ [['치타', 'quad'], ['독수리', 'bird'], ['문어', 'octo'], ['코끼리', 'big']],
+    [['인간', 'human'], ['초파리', 'bug'], ['생쥐', 'mouse'], ['완두', 'plant']],
+    [['세쿼이아', 'tree'], ['해바라기', 'flower'], ['대나무', 'bamboo'], ['선인장', 'cactus']],
+    [['북극곰', 'big'], ['펭귄', 'peng'], ['고래', 'whale'], ['낙타', 'quad']],
+    [['산호초', 'reef'], ['곰벌레', 'bug'], ['해파리', 'jelly'], ['불가사리', 'star']] ]
+];
+const CELLSH = ['muscle', 'round', 'macro', 'plate', 'fibro', 'round', 'stem', 'egg', 'sperm', 'yeast', 'rod', 'virus', 'guard', 'root', 'tube', 'tube', 'algae', 'rod', 'neuron', 'fat', 'rbc', 'epi', 'myelin', 'round', 'tube', 'bone', 'round', 'round', 'round', 'reef'];
+const CARDS = [];
+for (let t = 0; t < 3; t++) for (let c = 0; c < 5; c++) PAT[t].forEach((p, i) => {
+  const cost = [0, 0, 0, 0, 0]; for (let k = 0; k < 5; k++) cost[(c + k) % 5] = p[k];
+  const nm = t === 2 ? NAMES[2][c][i][0] : NAMES[t][c][i], shape = t === 2 ? NAMES[2][c][i][1] : t === 1 ? CELLSH[c * 6 + i] : null;
+  CARDS.push({id: CARDS.length, t, c, cost, pts: p[5], name: nm, shape, v: i});
+});
+const NOBLES = [
+  {name: '멘델', full: '그레고어 멘델', does: '완두 교배로 유전 법칙 발견', req: [0, 4, 4, 0, 0], hair: '#6a4a2a', coat: '#3a3a5a'},
+  {name: '다윈', full: '찰스 다윈', does: '자연 선택에 의한 진화론', req: [4, 0, 0, 0, 4], hair: '#e8e8e8', coat: '#4a3a2a', beard: 1},
+  {name: '왓슨·크릭', full: '왓슨과 크릭', does: 'DNA 이중 나선 구조 제안', req: [0, 4, 0, 0, 4], hair: '#8a6a3a', coat: '#2a4a6a'},
+  {name: '프랭클린', full: '로절린드 프랭클린', does: 'X선으로 DNA 구조 사진', req: [0, 0, 4, 4, 0], hair: '#3a2a1a', coat: '#5a3a5a', long: 1},
+  {name: '파스퇴르', full: '루이 파스퇴르', does: '미생물 발효·백신 연구', req: [4, 0, 0, 4, 0], hair: '#5a4a3a', coat: '#2a2a3a', beard: 1},
+  {name: '플레밍', full: '알렉산더 플레밍', does: '페니실린 발견', req: [3, 3, 3, 0, 0], hair: '#c8c8c8', coat: '#3a4a5a'},
+  {name: '훅', full: '로버트 훅', does: '현미경으로 세포 발견', req: [0, 3, 3, 3, 0], hair: '#4a3020', coat: '#5a2a2a', long: 1},
+  {name: '매클린톡', full: '바버라 매클린톡', does: '움직이는 유전자 발견', req: [0, 0, 3, 3, 3], hair: '#6a6a6a', coat: '#2a5a4a'},
+  {name: '마굴리스', full: '린 마굴리스', does: '세포 내 공생설', req: [3, 0, 0, 3, 3], hair: '#8a4a2a', coat: '#4a2a5a', long: 1},
+  {name: '카슨', full: '레이첼 카슨', does: '생태계 보전을 일깨움', req: [3, 3, 0, 0, 3], hair: '#5a3a2a', coat: '#3a5a3a', long: 1}
+];
+const WIN_PTS = 15, MAX_TOK = 10, MAX_RES = 3;
+
+/* =========================================================
+   규칙 엔진 (순수 함수 · 저장 가능한 상태)
+   ========================================================= */
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const clone = o => JSON.parse(JSON.stringify(o));
+function newGame(players) {   // players: [{name, bot: 0|1|2|3, id}]
+  const n = players.length, per = n === 2 ? 4 : n === 3 ? 5 : 7;
+  const decks = [0, 1, 2].map(t => shuffle(CARDS.filter(c => c.t === t).map(c => c.id)));
+  const board = decks.map(d => d.splice(0, 4));
+  const nobles = shuffle(NOBLES.map((_, i) => i)).slice(0, n + 1);
+  return {n, bank: [per, per, per, per, per, 5], decks, board, nobles, turn: 0, round: 1, phase: 'play', endTrig: false, over: null, last: null, seq: 0,
+    players: players.map(p => ({name: p.name, bot: p.bot || 0, id: p.id || null, tok: [0, 0, 0, 0, 0, 0], cards: [], res: [], hid: [], nob: [], pts: 0}))};
+}
+const bonusOf = p => { const b = [0, 0, 0, 0, 0]; for (const id of p.cards) b[CARDS[id].c]++; return b; };
+const tokSum = p => p.tok.reduce((a, b) => a + b, 0);
+function goldNeed(p, card, b = bonusOf(p)) { let g = 0; for (let i = 0; i < 5; i++) g += Math.max(0, card.cost[i] - b[i] - p.tok[i]); return g; }
+const canBuy = (p, card) => goldNeed(p, card) <= p.tok[ATP];
+function payPlan(p, card) { const b = bonusOf(p), pay = [0, 0, 0, 0, 0, 0]; for (let i = 0; i < 5; i++) { const need = Math.max(0, card.cost[i] - b[i]), use = Math.min(need, p.tok[i]); pay[i] = use; pay[ATP] += need - use; } return pay; }
+function nobleOk(p, ni) { const b = bonusOf(p), r = NOBLES[ni].req; return r.every((v, i) => b[i] >= v); }
+const availCols = s => [0, 1, 2, 3, 4].filter(i => s.bank[i] > 0);
+function where(s, id) { for (let t = 0; t < 3; t++) { const k = s.board[t].indexOf(id); if (k >= 0) return {t, k}; } return null; }
+// 지금 할 수 있는 행동이 하나라도 있는지 (없으면 넘기기)
+function anyMove(s) {
+  const p = s.players[s.turn];
+  if (availCols(s).length) return true;
+  if (p.res.length < MAX_RES && (s.board.some(r => r.some(x => x != null)) || s.decks.some(d => d.length))) return true;
+  return s.board.some(r => r.some(id => id != null && canBuy(p, CARDS[id]))) || p.res.some(id => canBuy(p, CARDS[id]));
+}
+// 행동 적용: 성공하면 새 상태, 실패하면 {err}
+function apply(s0, a) {
+  const s = clone(s0), p = s.players[s.turn]; if (s.over) return {err: '게임이 끝났어요'};
+  const done = (msg) => { s.last = {who: s.turn, a, msg}; s.seq++; return afterMain(s); };
+  if (s.phase === 'discard') {
+    if (a.k !== 'discard') return {err: '먼저 분자를 10개로 맞춰 반납하세요'};
+    const d = a.toks; if (!Array.isArray(d) || d.length !== 6 || d.some((v, i) => v < 0 || v > p.tok[i])) return {err: '반납할 분자를 확인하세요'};
+    const tot = d.reduce((x, y) => x + y, 0); if (tokSum(p) - tot !== MAX_TOK) return {err: `정확히 ${tokSum(p) - MAX_TOK}개를 반납해야 해요`};
+    for (let i = 0; i < 6; i++) { p.tok[i] -= d[i]; s.bank[i] += d[i]; }
+    s.phase = 'play'; s.seq++; return nobleStep(s);
+  }
+  if (s.phase === 'noble') {
+    if (a.k !== 'noble' || !s.pendNob.includes(a.n)) return {err: '찾아올 과학자를 고르세요'};
+    takeNoble(s, p, a.n); s.pendNob = null; s.phase = 'play'; s.seq++; return endTurn(s);
+  }
+  switch (a.k) {
+    case 'take': {
+      const cs = a.cols; if (!Array.isArray(cs) || !cs.length || new Set(cs).size !== cs.length || cs.some(c => !(c >= 0 && c < 5) || s.bank[c] < 1)) return {err: '서로 다른 분자를 골라요'};
+      const need = Math.min(3, availCols(s).length); if (cs.length !== need) return {err: `서로 다른 분자 ${need}개를 골라요`};
+      for (const c of cs) { s.bank[c]--; p.tok[c]++; }
+      return done(cs.map(c => COL[c].name).join('·') + ' 가져옴');
+    }
+    case 'take2': {
+      const c = a.c; if (!(c >= 0 && c < 5) || s.bank[c] < 4) return {err: '같은 분자 2개는 은행에 4개 이상 있을 때만 가져올 수 있어요'};
+      s.bank[c] -= 2; p.tok[c] += 2; return done(COL[c].name + ' 2개 가져옴');
+    }
+    case 'reserve': {
+      if (p.res.length >= MAX_RES) return {err: '예약은 3장까지예요'};
+      let id;
+      if (a.deck != null) { const d = s.decks[a.deck]; if (!d || !d.length) return {err: '더미가 비었어요'}; id = d.shift(); p.hid.push(id); }
+      else { const w = where(s, a.id); if (!w) return {err: '그 카드는 판에 없어요'}; id = a.id; s.board[w.t][w.k] = s.decks[w.t].length ? s.decks[w.t].shift() : null; }
+      p.res.push(id); let g = ''; if (s.bank[ATP] > 0) { s.bank[ATP]--; p.tok[ATP]++; g = ' + ATP'; }
+      return done((a.deck != null ? `${a.deck + 1}단계 더미 맨 위 카드` : CARDS[id].name) + ' 예약' + g);
+    }
+    case 'buy': {
+      const id = a.id, c = CARDS[id]; if (!c) return {err: '카드가 없어요'};
+      const w = where(s, id), ri = p.res.indexOf(id); if (!w && ri < 0) return {err: '살 수 없는 카드예요'};
+      if (!canBuy(p, c)) return {err: '분자가 모자라요'};
+      const pay = payPlan(p, c); for (let i = 0; i < 6; i++) { p.tok[i] -= pay[i]; s.bank[i] += pay[i]; }
+      if (w) s.board[w.t][w.k] = s.decks[w.t].length ? s.decks[w.t].shift() : null; else { p.res.splice(ri, 1); const h = p.hid.indexOf(id); if (h >= 0) p.hid.splice(h, 1); }
+      p.cards.push(id); p.pts += c.pts;
+      return done(c.name + ' 합성' + (c.pts ? ` (+${c.pts}점)` : ''));
+    }
+    case 'pass': if (anyMove(s)) return {err: '할 수 있는 행동이 있어요'}; return done('할 수 있는 행동이 없어 넘김');
+  }
+  return {err: '알 수 없는 행동'};
+}
+function afterMain(s) { const p = s.players[s.turn]; if (tokSum(p) > MAX_TOK) { s.phase = 'discard'; return s; } return nobleStep(s); }
+function takeNoble(s, p, ni) { s.nobles.splice(s.nobles.indexOf(ni), 1); p.nob.push(ni); p.pts += 3; s.lastNob = {who: s.turn, n: ni, seq: s.seq}; }
+function nobleStep(s) {
+  const p = s.players[s.turn], ok = s.nobles.filter(ni => nobleOk(p, ni));
+  if (ok.length === 1) takeNoble(s, p, ok[0]);
+  else if (ok.length > 1) { if (p.bot) takeNoble(s, p, ok[0]); else { s.phase = 'noble'; s.pendNob = ok; return s; } }
+  return endTurn(s);
+}
+function endTurn(s) {
+  const p = s.players[s.turn]; if (p.pts >= WIN_PTS) s.endTrig = true;
+  s.turn = (s.turn + 1) % s.n;
+  if (s.turn === 0) { if (s.endTrig) return finish(s); s.round++; }
+  return s;
+}
+function finish(s) {
+  const order = s.players.map((p, i) => ({i, pts: p.pts, cards: p.cards.length})).sort((a, b) => b.pts - a.pts || a.cards - b.cards);
+  const top = order[0]; s.over = {order, win: order.filter(o => o.pts === top.pts && o.cards === top.cards).map(o => o.i)}; s.phase = 'end'; return s;
+}
+
+/* =========================================================
+   컴퓨터 (1 쉬움 · 2 보통 · 3 어려움)
+   ========================================================= */
+function botMove(s) {
+  const me = s.turn, p = s.players[me], lv = p.bot || 2;
+  if (s.phase === 'discard') return {k: 'discard', toks: botDiscard(s, p)};
+  if (s.phase === 'noble') return {k: 'noble', n: s.pendNob[0]};
+  const acts = legalActs(s), noise = lv === 1 ? 7 : lv === 2 ? 1.2 : 0;
+  let best = null, bv = -1e9;
+  for (const a of acts) { const r = stepFor(s, a, me); if (!r) continue;
+    let v = evalFor(r, me, lv);
+    if (lv === 3 && !r.over) { // 어려움: 내 다음 수까지 내다봄 (상대는 그대로라고 가정)
+      const r2 = clone(r); r2.turn = me; r2.phase = 'play'; let b2 = v;
+      for (const a2 of legalActs(r2)) { const q = stepFor(r2, a2, me); if (q) b2 = Math.max(b2, evalFor(q, me, lv) * 0.93 + v * 0.07); }
+      v = v * 0.45 + b2 * 0.55; }
+    v += (Math.random() - 0.5) * noise; if (lv === 1 && a.k === 'buy') v += 2.5;
+    if (v > bv) { bv = v; best = a; } }
+  return best || {k: 'pass'};
+}
+function stepFor(s, a, me) { let r = apply(s, a); if (r.err) return null; if (r.phase === 'discard' && r.turn === me) { r = apply(r, {k: 'discard', toks: botDiscard(r, r.players[me])}); if (r.err) return null; } return r; }
+function legalActs(s) {
+  const p = s.players[s.turn], out = [], av = availCols(s);
+  const need = Math.min(3, av.length);
+  if (need === 3) { for (let i = 0; i < av.length; i++) for (let j = i + 1; j < av.length; j++) for (let k = j + 1; k < av.length; k++) out.push({k: 'take', cols: [av[i], av[j], av[k]]}); }
+  else if (need === 2) { for (let i = 0; i < av.length; i++) for (let j = i + 1; j < av.length; j++) out.push({k: 'take', cols: [av[i], av[j]]}); }
+  else if (need === 1) out.push({k: 'take', cols: [av[0]]});
+  for (let c = 0; c < 5; c++) if (s.bank[c] >= 4) out.push({k: 'take2', c});
+  s.board.forEach(r => r.forEach(id => { if (id == null) return; if (canBuy(p, CARDS[id])) out.push({k: 'buy', id}); if (p.res.length < MAX_RES) out.push({k: 'reserve', id}); }));
+  for (const id of p.res) if (canBuy(p, CARDS[id])) out.push({k: 'buy', id});
+  if (p.res.length < MAX_RES) for (let t = 0; t < 3; t++) if (s.decks[t].length && s.board[t].every(x => x != null)) { out.push({k: 'reserve', deck: t}); }
+  if (!out.length) out.push({k: 'pass'});
+  return out;
+}
+// 판을 '나' 기준으로 평가
+function evalFor(s, me, lv) {
+  const p = s.players[me], b = bonusOf(p), late = Math.max(...s.players.map(q => q.pts)) >= 11;
+  if (s.over) return s.over.win.includes(me) ? 1e5 : -1e5;
+  let v = p.pts * 10 + (p.pts >= WIN_PTS ? 80 : 0);
+  const nb = b.reduce((x, y) => x + y, 0); v += nb * (late ? 2 : 4.2);
+  for (const ni of s.nobles) { const r = NOBLES[ni].req, gap = r.reduce((a, x, i) => a + Math.max(0, x - b[i]), 0); v += 26 * Math.pow(0.62, gap) * (lv >= 2 ? 1 : 0.6); }
+  const vals = [], tk = p.tok;
+  const consider = (id, mine) => { const c = CARDS[id]; let def = 0, maxc = 0; for (let i = 0; i < 5; i++) { const d = Math.max(0, c.cost[i] - b[i] - tk[i]); def += d; if (d > s.bank[i] + (mine ? 0 : 0)) maxc += d - s.bank[i]; } def = Math.max(0, def - tk[ATP]);
+    const turns = def === 0 ? 0 : Math.ceil(def / 3) + (maxc > tk[ATP] ? 2 : 0);
+    const worth = c.pts * 10 + (late ? 2 : 4.2) + nobleHelp(s, b, c.c) * 5; vals.push(worth * Math.pow(0.72, turns) * (turns === 0 ? 0.85 : 1)); };
+  s.board.forEach(r => r.forEach(id => { if (id != null) consider(id, 0); })); for (const id of p.res) consider(id, 1);
+  vals.sort((x, y) => y - x); v += (vals[0] || 0) * 0.6 + (vals[1] || 0) * 0.3 + (vals[2] || 0) * 0.12;
+  v += tk.slice(0, 5).reduce((x, y) => x + y, 0) * 0.25 + tk[ATP] * 0.8;
+  for (const id of p.res) { const c = CARDS[id]; let def = 0; for (let i = 0; i < 5; i++) def += Math.max(0, c.cost[i] - b[i]); if (def > 9) v -= 2.5; }
+  if (lv === 3) { for (let o = 0; o < s.n; o++) { if (o === me) continue; const q = s.players[o]; let bestPts = 0; s.board.forEach(r => r.forEach(id => { if (id != null && canBuy(q, CARDS[id])) bestPts = Math.max(bestPts, CARDS[id].pts); })); for (const id of q.res) if (canBuy(q, CARDS[id])) bestPts = Math.max(bestPts, CARDS[id].pts);
+      v -= (q.pts + bestPts >= WIN_PTS ? 35 : bestPts * 1.5); } }
+  return v;
+}
+function nobleHelp(s, b, c) { let h = 0; for (const ni of s.nobles) { const r = NOBLES[ni].req; if (r[c] > b[c]) { const gap = r.reduce((a, x, i) => a + Math.max(0, x - b[i]), 0); h += 1 / Math.max(1, gap - 1); } } return h; }
+function botDiscard(s, p) { const over = tokSum(p) - MAX_TOK, d = [0, 0, 0, 0, 0, 0], use = tokUse(s, p);
+  for (let k = 0; k < over; k++) { let best = -1, bv = 1e9; for (let i = 0; i < 5; i++) if (p.tok[i] - d[i] > 0 && use[i] / (1 + (p.tok[i] - d[i])) < bv) { bv = use[i] / (1 + (p.tok[i] - d[i])); best = i; } if (best < 0) best = ATP; d[best]++; } return d; }
+function cardVal(s, p, c, b, late, lv) {
+  let v = c.pts * (late ? 3.2 : 2.4) + (late ? 0 : 1.1);
+  // 과학자에 가까워지는 색이면 가산
+  for (const ni of s.nobles) { const r = NOBLES[ni].req; if (r[c.c] > b[c.c]) { const gap = r.reduce((a, x, i) => a + Math.max(0, x - b[i]), 0); v += (lv >= 2 ? 2.2 : 0.8) / Math.max(1, gap - 1); } }
+  // 판에 있는 다른 카드 비용에 많이 쓰이는 색이면 가산
+  if (!late) { let use = 0; s.board.forEach(r => r.forEach(id => { if (id != null) use += CARDS[id].cost[c.c] > b[c.c] ? 1 : 0; })); v += use * 0.12; }
+  return v;
+}
+function tokUse(s, p) { const b = bonusOf(p), u = [0, 0, 0, 0, 0, 0]; s.board.forEach(r => r.forEach(id => { if (id == null) return; const c = CARDS[id]; for (let i = 0; i < 5; i++) u[i] += Math.max(0, c.cost[i] - b[i]) * (1 + c.pts * 0.3); })); for (const id of p.res) { const c = CARDS[id]; for (let i = 0; i < 5; i++) u[i] += Math.max(0, c.cost[i] - b[i]) * 2; } u[ATP] = 99; return u; }
+
+/* =========================================================
+   픽셀 그림 (바이오트로처럼 작은 캔버스를 크게)
+   ========================================================= */
+function mkc(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; return [c, g]; }
+const P = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+function circ(g, cx, cy, r, c) { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y + r * 0.6)); g.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
+function ring(g, cx, cy, r, c) { g.fillStyle = c; for (let a = 0; a < 64; a++) { const t = a / 64 * Math.PI * 2; g.fillRect(Math.round(cx + Math.cos(t) * r), Math.round(cy + Math.sin(t) * r), 1, 1); } }
+function ell(g, cx, cy, rx, ry, c) { g.fillStyle = c; for (let y = -ry; y <= ry; y++) { const w = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (y * y) / (ry * ry + 0.4)))); g.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
+function line(g, x0, y0, x1, y1, c) { g.fillStyle = c; const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let i = 0; i <= n; i++) g.fillRect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 1, 1); }
+const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; if (f < 1) { r *= f; g *= f; b *= f; } else { r += (255 - r) * (f - 1); g += (255 - g) * (f - 1); b += (255 - b) * (f - 1); } return `rgb(${r | 0},${g | 0},${b | 0})`; };
+const hsh = (a, b) => { const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return x - Math.floor(x); };
+// 분자 무늬 (토큰 · 1단계 카드)
+function motif(g, k, cx, cy, s, C) {
+  const o = '#2a2030';
+  if (k === 0) { for (let i = 0; i < 3; i++) { const x = cx - 4 * s + i * 4 * s, y = cy + (i % 2 ? -s : s); circ(g, x, y, 2 * s, o); circ(g, x, y, 2 * s - 1, i === 1 ? C.l : C.c); if (i < 2) line(g, x + s, y, x + 3 * s, cy + (i % 2 ? s : -s), o); } }
+  else if (k === 1) { for (let y = -5 * s; y <= 5 * s; y++) { const t = y / (2.2 * s), xa = Math.round(Math.sin(t) * 3 * s), xb = -xa; P(g, cx + xa, cy + y, 1 + (s > 1 ? 1 : 0), 1, C.d); P(g, cx + xb, cy + y, 1 + (s > 1 ? 1 : 0), 1, C.c); if (y % (2 * s) === 0) line(g, cx + Math.min(xa, xb) + 1, cy + y, cx + Math.max(xa, xb) - 1, cy + y, C.l); } }
+  else if (k === 2) { const pts = []; for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2 + Math.PI / 6; pts.push([cx + Math.cos(t) * 4 * s, cy + Math.sin(t) * 4 * s]); } circ(g, cx, cy, 3 * s, C.l); for (let i = 0; i < 6; i++) { const [a, b] = pts[i], [c, d] = pts[(i + 1) % 6]; line(g, a, b, c, d, C.d); } P(g, cx - s, cy - s, 2, 2, C.c); }
+  else if (k === 3) { circ(g, cx, cy - 3 * s, 2 * s, o); circ(g, cx, cy - 3 * s, 2 * s - 1, C.c); for (const dx of [-s, s]) for (let y = 0; y < 6 * s; y++) P(g, cx + dx + (y % 4 < 2 ? 0 : (dx > 0 ? 1 : -1)), cy - s + y, 1, 1, C.d); }
+  else if (k === 4) { circ(g, cx, cy, 4 * s, o); circ(g, cx, cy, 4 * s - 1, C.c); P(g, cx - 1 - s, cy, 2 * s + 3, 1 + (s > 1 ? 1 : 0), '#fff'); P(g, cx, cy - 1 - s, 1 + (s > 1 ? 1 : 0), 2 * s + 3, '#fff'); P(g, cx - 2 * s, cy - 3 * s, s, s, C.l); }
+  else { circ(g, cx, cy, 4 * s, o); circ(g, cx, cy, 4 * s - 1, C.c); circ(g, cx - s, cy - s, 2 * s, C.l); const L = [[1, -3], [-1, 0], [1, 0], [-1, 3]]; for (let i = 0; i < 3; i++) line(g, cx + L[i][0] * s, cy + L[i][1] * s, cx + L[i + 1][0] * s, cy + L[i + 1][1] * s, '#7a3a00'); }
+}
+const TOKC = {};
+function tokCanvas(k, big) { const key = k + (big ? 'b' : ''); if (TOKC[key]) return TOKC[key]; const C = COL[k], [c, g] = mkc(28, 28);
+  circ(g, 14, 15, 12, 'rgba(0,0,0,.45)'); circ(g, 14, 14, 12, C.d); circ(g, 14, 13, 11, C.c); ring(g, 14, 13, 9, shade(C.c, 1.25)); circ(g, 14, 13, 8, shade(C.c, 0.92));
+  motif(g, k, 14, 13, 1, {c: shade(C.c, 1.35), d: C.d, l: '#fff'}); P(g, 7, 6, 3, 1, 'rgba(255,255,255,.75)'); P(g, 6, 7, 1, 2, 'rgba(255,255,255,.55)');
+  TOKC[key] = c.toDataURL(); return TOKC[key]; }
+function tokImg(k, cls = '') { return `<canvas class="pxc ${cls}" data-tok="${k}" width="28" height="28"></canvas>`; }
+// 카드 그림 58×82 (화면에서는 2배)
+const ARTC = {};
+function cardArt(id) {
+  if (ARTC[id]) return ARTC[id]; const cd = CARDS[id], C = COL[cd.c], [c, g] = mkc(58, 82), W = 58, H = 82;
+  const bgL = shade(C.c, 1.55), bgM = shade(C.c, 1.25);
+  P(g, 0, 0, W, H, '#fffaf0'); for (let y = 0; y < 52; y++) for (let x = 0; x < W; x++) { const t = y / 52 + hsh(x >> 1, y >> 1) * 0.12; P(g, x, y, 1, 1, t < 0.55 ? bgL : bgM); }
+  // 단계별 그림
+  if (cd.t === 0) {   // 분자: 큰 무늬 + 흩어진 작은 무늬
+    for (let k = 0; k < 6; k++) { const x = 6 + hsh(id, k) * 46, y = 6 + hsh(k, id) * 40; motif(g, cd.c, x, y, 1, {c: shade(C.c, 1.15), d: shade(C.d, 1.3), l: '#fff'}); }
+    P(g, 0, 0, W, 52, 'rgba(255,255,255,.35)');
+    motif(g, cd.c, 29 + (cd.v % 3 - 1) * 4, 28, 2 + (cd.v === 7 ? 1 : 0), C);
+  } else if (cd.t === 1) cellArt(g, cd.shape, C, id);
+  else orgArt(g, cd.shape, C, id);
+  // 아래 이름 띠 · 테두리
+  P(g, 0, 52, W, 30, '#fffaf0'); for (let x = 0; x < W; x += 2) P(g, x, 52, 1, 1, shade(C.c, 0.85));
+  P(g, 0, 0, W, 1, '#2a2030'); P(g, 0, H - 1, W, 1, '#2a2030'); P(g, 0, 0, 1, H, '#2a2030'); P(g, W - 1, 0, 1, H, '#2a2030');
+  P(g, 1, 1, W - 2, 1, cd.t === 2 ? '#ffd34a' : cd.t === 1 ? '#c8d0e0' : '#e8c8a0'); P(g, 1, 1, 1, 51, cd.t === 2 ? '#ffd34a' : 'rgba(255,255,255,.6)');
+  if (cd.t === 2) { P(g, 1, H - 2, W - 2, 1, '#ffd34a'); P(g, W - 2, 1, 1, H - 2, '#ffd34a'); }
+  P(g, 0, 0, 16, 12, cd.pts ? 'rgba(42,32,48,.55)' : 'rgba(0,0,0,0)');
+  ARTC[id] = c.toDataURL(); return ARTC[id];
+}
+function cellArt(g, sh, C, id) {
+  const o = '#2a2030', m = C.d, cy = shade(C.c, 1.35), n = shade(C.c, 0.7), cx = 29, cY = 27;
+  const nuc = (x, y, r = 4) => { circ(g, x, y, r, o); circ(g, x, y, r - 1, n); P(g, x - 1, y - 1, 2, 1, shade(C.c, 1.6)); };
+  switch (sh) {
+    case 'muscle': for (let i = 0; i < 3; i++) { ell(g, cx, 14 + i * 13, 22, 5, o); ell(g, cx, 14 + i * 13, 21, 4, cy); for (let x = 10; x < 50; x += 4) P(g, x, 12 + i * 13, 1, 5, shade(C.c, 0.95)); nuc(cx + (i - 1) * 8, 14 + i * 13, 2); } break;
+    case 'neuron': circ(g, cx, cY, 9, o); circ(g, cx, cY, 8, cy); nuc(cx, cY, 3); for (let a = 0; a < 6; a++) { const t = a / 6 * Math.PI * 2; line(g, cx + Math.cos(t) * 8, cY + Math.sin(t) * 8, cx + Math.cos(t) * 20, cY + Math.sin(t) * 18, o); line(g, cx + Math.cos(t) * 16, cY + Math.sin(t) * 14, cx + Math.cos(t + 0.4) * 22, cY + Math.sin(t + 0.4) * 20, o); } break;
+    case 'rbc': for (const [x, y] of [[20, 20], [38, 32]]) { ell(g, x, y, 12, 9, o); ell(g, x, y, 11, 8, C.c); ell(g, x, y, 5, 3, shade(C.c, 0.82)); P(g, x - 6, y - 5, 4, 1, '#fff'); } break;
+    case 'rod': for (let k = 0; k < 3; k++) { const x = 12 + k * 15, y = 16 + (k % 2) * 16; ell(g, x + 4, y, 9, 5, o); ell(g, x + 4, y, 8, 4, cy); line(g, x + 12, y, x + 18, y + 4, o); P(g, x, y - 1, 6, 2, shade(C.c, 0.9)); } break;
+    case 'virus': circ(g, cx, cY, 11, o); for (let a = 0; a < 12; a++) { const t = a / 12 * Math.PI * 2; line(g, cx + Math.cos(t) * 11, cY + Math.sin(t) * 11, cx + Math.cos(t) * 16, cY + Math.sin(t) * 16, o); circ(g, cx + Math.cos(t) * 17, cY + Math.sin(t) * 17, 1, C.c); } circ(g, cx, cY, 10, cy); motif(g, 1, cx, cY, 1, C); break;
+    case 'sperm': for (let k = 0; k < 2; k++) { const y = 18 + k * 18, x = 14 + k * 8; ell(g, x, y, 6, 4, o); ell(g, x, y, 5, 3, cy); for (let i = 0; i < 26; i++) P(g, x + 6 + i, y + Math.round(Math.sin(i * 0.6) * 2), 1, 1, o); } break;
+    case 'egg': circ(g, cx, cY, 18, shade(C.c, 1.1)); circ(g, cx, cY, 15, o); circ(g, cx, cY, 14, cy); nuc(cx + 3, cY - 2, 5); for (let a = 0; a < 6; a++) { const t = a / 6 * 6.28; P(g, cx + Math.cos(t) * 21, cY + Math.sin(t) * 21, 3, 4, '#fff'); } break;
+    case 'plate': for (let k = 0; k < 5; k++) { const x = 10 + hsh(id, k) * 38, y = 8 + hsh(k, id) * 36; ell(g, x, y, 5, 3, o); ell(g, x, y, 4, 2, C.c); P(g, x - 1, y, 2, 1, n); } break;
+    case 'fat': for (let k = 0; k < 4; k++) { const x = 16 + (k % 2) * 22, y = 14 + Math.floor(k / 2) * 22; circ(g, x, y, 10, o); circ(g, x, y, 9, '#fff6c8'); P(g, x - 8, y + 2, 3, 3, n); } break;
+    case 'guard': for (const dx of [-7, 7]) { ell(g, cx + dx, cY, 7, 16, o); ell(g, cx + dx, cY, 6, 15, cy); for (let y = -10; y <= 10; y += 5) circ(g, cx + dx, cY + y, 1, '#3a9a4a'); } P(g, cx - 1, cY - 12, 2, 24, '#2a2030'); break;
+    case 'root': P(g, 8, 10, 26, 34, o); P(g, 9, 11, 24, 32, cy); nuc(20, 26, 3); P(g, 33, 24, 18, 5, o); P(g, 33, 25, 18, 3, cy); break;
+    case 'tube': for (let k = 0; k < 3; k++) { P(g, 10 + k * 13, 4, 11, 44, o); P(g, 11 + k * 13, 4, 9, 44, cy); for (let y = 8; y < 46; y += 9) P(g, 11 + k * 13, y, 9, 1, o); } break;
+    case 'algae': for (let k = 0; k < 4; k++) { const x = 10 + k * 12; for (let y = 46; y > 8; y--) P(g, x + Math.round(Math.sin(y * 0.25 + k) * 3), y, 3, 1, k % 2 ? C.c : C.d); } break;
+    case 'epi': for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) { const x = 4 + q * 13 + (r % 2) * 6, y = 4 + r * 12; P(g, x, y, 12, 11, o); P(g, x + 1, y + 1, 10, 9, cy); P(g, x + 5, y + 4, 3, 3, n); } break;
+    case 'myelin': P(g, 2, 24, 54, 6, o); for (let k = 0; k < 4; k++) { ell(g, 9 + k * 14, 27, 6, 7, o); ell(g, 9 + k * 14, 27, 5, 6, cy); } P(g, 2, 26, 54, 2, '#ffd34a'); break;
+    case 'bone': for (let r = 4; r < 24; r += 4) ring(g, cx, cY, r, r % 8 ? m : shade(C.c, 1.2)); for (let a = 0; a < 6; a++) { const t = a / 6 * 6.28; P(g, cx + Math.cos(t) * 13, cY + Math.sin(t) * 13, 2, 2, o); } circ(g, cx, cY, 2, o); break;
+    case 'yeast': circ(g, 24, 28, 12, o); circ(g, 24, 28, 11, cy); circ(g, 38, 18, 7, o); circ(g, 38, 18, 6, cy); nuc(24, 28, 3); break;
+    case 'stem': circ(g, cx, cY, 15, o); circ(g, cx, cY, 14, cy); nuc(cx, cY, 6); for (let a = 0; a < 5; a++) { const t = a / 5 * 6.28; circ(g, cx + Math.cos(t) * 21, cY + Math.sin(t) * 19, 3, shade(C.c, 1.1)); } break;
+    case 'macro': circ(g, cx, cY, 14, o); circ(g, cx, cY, 13, cy); for (let a = 0; a < 7; a++) { const t = a / 7 * 6.28; ell(g, cx + Math.cos(t) * 14, cY + Math.sin(t) * 14, 4, 3, cy); } nuc(cx - 3, cY, 4); circ(g, cx + 6, cY + 4, 3, '#4fd47a'); break;
+    case 'fibro': for (let k = 0; k < 2; k++) { const y = 18 + k * 16; ell(g, cx, y, 20, 4, o); ell(g, cx, y, 19, 3, cy); line(g, 6, y + 3, 52, y + 5, shade(C.c, 0.9)); nuc(cx, y, 2); } break;
+    case 'reef': for (let k = 0; k < 5; k++) { const x = 8 + k * 10; for (let y = 48; y > 20 + hsh(k, 3) * 14; y--) P(g, x + Math.round(Math.sin(y * 0.3) * 2), y, 3, 1, k % 2 ? C.c : C.d); circ(g, x + 1, 18 + hsh(k, 3) * 14, 3, shade(C.c, 1.3)); } break;
+    default: circ(g, cx, cY, 16, o); circ(g, cx, cY, 15, cy); nuc(cx + 2, cY - 1, 6); for (let k = 0; k < 6; k++) P(g, 18 + hsh(id, k) * 22, 16 + hsh(k, id) * 22, 2, 2, shade(C.c, 0.85));
+  }
+}
+function orgArt(g, sh, C, id) {
+  const o = '#2a2030', sky = shade(C.c, 1.55), gr = shade(C.c, 0.85);
+  for (let y = 0; y < 52; y++) P(g, 0, y, 58, 1, y < 34 ? (y < 14 ? shade(C.c, 1.7) : sky) : (y < 36 ? shade(C.c, 0.95) : gr));
+  for (let k = 0; k < 4; k++) circ(g, 8 + hsh(id, k) * 42, 6 + hsh(k, id) * 10, 2, 'rgba(255,255,255,.7)');
+  const sil = shade(C.c, 0.45), sil2 = shade(C.c, 0.3), X = 29;
+  switch (sh) {
+    case 'quad': ell(g, X, 30, 13, 6, sil); circ(g, X + 14, 25, 4, sil); P(g, X + 17, 25, 4, 2, sil); for (const dx of [-10, -5, 5, 10]) P(g, X + dx, 34, 2, 10, sil2); line(g, X - 13, 28, X - 20, 22, sil); break;
+    case 'big': ell(g, X, 27, 15, 9, sil); circ(g, X + 14, 24, 6, sil); for (let y = 0; y < 12; y++) P(g, X + 19 - Math.round(y * 0.2), 26 + y, 2, 1, sil2); for (const dx of [-11, -4, 4, 10]) P(g, X + dx, 33, 4, 11, sil2); P(g, X + 13, 21, 2, 2, '#fff'); break;
+    case 'bird': ell(g, X, 22, 7, 4, sil); circ(g, X + 7, 19, 3, sil); P(g, X + 10, 19, 3, 1, '#ffb52a'); for (let i = 0; i < 14; i++) { P(g, X - i, 20 - Math.round(i * 0.6), 2, 1, sil2); P(g, X + i - 2, 20 - Math.round(i * 0.5) - 6, 2, 1, sil2); } break;
+    case 'octo': circ(g, X, 20, 9, sil); for (let k = 0; k < 6; k++) for (let y = 0; y < 18; y++) P(g, X - 9 + k * 3.4 + Math.round(Math.sin(y * 0.5 + k) * 2), 26 + y, 2, 1, sil2); P(g, X - 4, 18, 2, 2, '#fff'); P(g, X + 3, 18, 2, 2, '#fff'); break;
+    case 'human': circ(g, X, 14, 5, sil); P(g, X - 5, 20, 11, 14, sil); P(g, X - 9, 21, 4, 11, sil2); P(g, X + 6, 21, 4, 11, sil2); P(g, X - 5, 34, 4, 12, sil2); P(g, X + 2, 34, 4, 12, sil2); motif(g, 1, X + 16, 22, 1, C); break;
+    case 'bug': ell(g, X, 28, 8, 6, sil); circ(g, X + 9, 26, 4, sil); for (let k = -1; k <= 1; k++) { line(g, X + k * 4, 31, X + k * 6, 40, sil2); line(g, X + k * 4, 25, X + k * 6, 17, sil2); } ell(g, X - 2, 20, 7, 3, 'rgba(255,255,255,.55)'); break;
+    case 'mouse': ell(g, X - 2, 32, 10, 6, sil); circ(g, X + 8, 30, 4, sil); circ(g, X + 6, 25, 3, sil2); for (let i = 0; i < 12; i++) P(g, X - 12 - i, 32 - Math.round(Math.sin(i * 0.5) * 2), 1, 1, sil2); break;
+    case 'plant': for (let y = 46; y > 10; y--) P(g, X + Math.round(Math.sin(y * 0.2) * 4), y, 2, 1, sil); for (let k = 0; k < 4; k++) { ell(g, X + (k % 2 ? 8 : -6), 16 + k * 8, 5, 3, shade(C.c, 0.6)); } for (let k = 0; k < 3; k++) circ(g, X + 10, 18 + k * 9, 2, '#bff0a0'); break;
+    case 'tree': P(g, X - 2, 26, 5, 20, '#5a3a2a'); for (let k = 0; k < 4; k++) { const w = 18 - k * 4; P(g, X - w / 2, 22 - k * 6, w, 7, k % 2 ? sil : sil2); } break;
+    case 'flower': for (let y = 46; y > 22; y--) P(g, X, y, 2, 1, '#3a8a3a'); for (let a = 0; a < 10; a++) { const t = a / 10 * 6.28; circ(g, X + 1 + Math.cos(t) * 8, 16 + Math.sin(t) * 8, 3, '#ffd34a'); } circ(g, X + 1, 16, 5, '#6a3a1a'); ell(g, X - 5, 34, 5, 2, '#3a8a3a'); break;
+    case 'bamboo': for (let k = 0; k < 3; k++) { const x = 16 + k * 12; P(g, x, 4, 5, 44, k % 2 ? sil : sil2); for (let y = 10; y < 46; y += 9) P(g, x - 1, y, 7, 1, '#fff6c8'); ell(g, x + 7, 8 + k * 6, 5, 2, sil); } break;
+    case 'cactus': P(g, X - 4, 12, 9, 34, sil); P(g, X - 12, 22, 8, 4, sil); P(g, X - 12, 16, 4, 8, sil); P(g, X + 5, 26, 8, 4, sil); P(g, X + 9, 18, 4, 10, sil); for (let y = 14; y < 44; y += 4) P(g, X - 2, y, 1, 1, '#fff'); circ(g, X, 11, 2, '#ff7ab8'); break;
+    case 'peng': ell(g, X, 30, 8, 12, sil2); ell(g, X + 1, 32, 5, 9, '#fff'); circ(g, X, 17, 5, sil2); P(g, X + 4, 17, 3, 1, '#ffb52a'); P(g, X - 4, 43, 4, 2, '#ffb52a'); P(g, X + 2, 43, 4, 2, '#ffb52a'); break;
+    case 'whale': ell(g, X - 2, 30, 20, 8, sil); for (let i = 0; i < 6; i++) P(g, X + 17 + i, 28 - i, 2, 1, sil); P(g, X + 20, 22, 6, 2, sil); P(g, X - 14, 28, 2, 2, '#fff'); for (let i = 0; i < 4; i++) P(g, X - 14 + i, 18 - i * 2, 1, 2, '#c8f0ff'); break;
+    case 'reef': for (let k = 0; k < 6; k++) { const x = 6 + k * 9; for (let y = 48; y > 22 + hsh(k, 7) * 12; y--) P(g, x + Math.round(Math.sin(y * 0.4 + k) * 2), y, 3, 1, ['#ff7a9a', '#ffb84a', '#c87aff'][k % 3]); } ell(g, X + 10, 18, 5, 3, '#ffb52a'); P(g, X + 15, 17, 3, 3, '#ffb52a'); break;
+    case 'jelly': ell(g, X, 18, 12, 8, 'rgba(255,255,255,.75)'); ell(g, X, 19, 11, 6, shade(C.c, 1.2)); for (let k = 0; k < 6; k++) for (let y = 0; y < 18; y++) P(g, X - 9 + k * 3.6 + Math.round(Math.sin(y * 0.6 + k) * 1.5), 25 + y, 1, 1, shade(C.c, 0.8)); break;
+    case 'star': for (let a = 0; a < 5; a++) { const t = a / 5 * 6.28 - 1.57; for (let r = 0; r < 14; r++) circ(g, X + Math.cos(t) * r, 28 + Math.sin(t) * r, Math.max(1, 4 - r * 0.25), '#ff8a5a'); } circ(g, X, 28, 4, '#ffb08a'); break;
+    default: ell(g, X, 30, 12, 8, sil);
+  }
+}
+function nobleArt(ni) {
+  const N = NOBLES[ni], [c, g] = mkc(26, 26), skin = '#ffd9b8', o = '#2a2030';
+  for (let y = 0; y < 26; y++) P(g, 0, y, 26, 1, y < 13 ? '#3a3260' : '#2e2850');
+  P(g, 5, 18, 16, 8, o); P(g, 6, 19, 14, 7, '#f4f4f4'); P(g, 11, 19, 4, 7, N.coat); P(g, 12, 20, 2, 2, '#ffd34a');
+  circ(g, 13, 11, 6, o); circ(g, 13, 11, 5, skin); P(g, 7, 4, 13, 4, N.hair); P(g, 7, 6, 2, 5, N.hair); P(g, 18, 6, 2, 5, N.hair);
+  if (N.long) { P(g, 6, 8, 2, 9, N.hair); P(g, 18, 8, 2, 9, N.hair); }
+  if (N.beard) { P(g, 9, 14, 9, 4, N.hair); P(g, 10, 18, 7, 1, N.hair); }
+  P(g, 10, 11, 2, 2, o); P(g, 15, 11, 2, 2, o); if (!N.beard) P(g, 12, 15, 3, 1, '#c0506a');
+  P(g, 9, 11, 4, 1, 'rgba(40,30,50,.0)');
+  return c.toDataURL();
+}
+const NOBC = {}; const nobleImg = ni => NOBC[ni] || (NOBC[ni] = nobleArt(ni));
+function deckArt(t) {
+  const [c, g] = mkc(58, 82), cols = [['#2a6a4a', '#1e4a36'], ['#a87a1e', '#6a4a10'], ['#3a5ad0', '#22388a']][t];
+  P(g, 0, 0, 58, 82, cols[1]); P(g, 2, 2, 54, 78, cols[0]);
+  for (let y = 4; y < 78; y += 6) for (let x = 4 + ((y / 6) % 2) * 3; x < 54; x += 6) P(g, x, y, 2, 2, 'rgba(255,255,255,.12)');
+  motif(g, 1, 29, 34, 2, {c: '#fff', d: '#ffd34a', l: '#ffffff'});
+  for (let i = 0; i <= t; i++) circ(g, 29 + (i - t / 2) * 8, 62, 2, '#ffd34a');
+  P(g, 0, 0, 58, 1, '#000'); P(g, 0, 81, 58, 1, '#000'); P(g, 0, 0, 1, 82, '#000'); P(g, 57, 0, 1, 82, '#000');
+  return c.toDataURL();
+}
+const DECKC = [0, 1, 2].map(deckArt);
+
+/* =========================================================
+   배경: 저해상도 세포질 소용돌이 + 떠다니는 분자
+   ========================================================= */
+const BG = (() => {
+  const cv = document.getElementById('bg'), g = cv.getContext('2d'); cv.width = 320; cv.height = 180;
+  const [sc, sg] = mkc(160, 90), img = sg.createImageData(160, 90), D = img.data;
+  const A = [[14, 52, 58], [36, 26, 78], [20, 90, 86]];
+  const dith = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const floats = Array.from({length: 22}, (_, i) => ({x: Math.random() * 320, y: Math.random() * 180, k: i % 6, z: i % 3, v: 3 + Math.random() * 6, ph: Math.random() * 6}));
+  const FC = floats.map(f => { const [c, gg] = mkc(14, 14); motif(gg, f.k, 7, 7, 1, {c: COL[f.k].c, d: COL[f.k].d, l: '#fff'}); return c; });
+  let acc = 0, slow = 0;
+  function swirl(T) { for (let y = 0, k = 0; y < 90; y++) for (let x = 0; x < 160; x++) { const u = x / 160, v = y / 90;
+      let s = Math.sin(u * 7 + T * 0.35) + Math.sin(v * 9 - T * 0.3 + Math.sin(u * 4 + T * 0.2)) + Math.sin((u + v) * 6 + T * 0.25); s = (s + 3) / 6;
+      s = Math.floor(s * 6 + dith[(x & 3) + (y & 3) * 4] / 16) / 6; const m = s < 0.5 ? s * 2 : (s - 0.5) * 2, p = s < 0.5 ? A[0] : A[1], q = s < 0.5 ? A[1] : A[2];
+      D[k++] = p[0] + (q[0] - p[0]) * m; D[k++] = p[1] + (q[1] - p[1]) * m; D[k++] = p[2] + (q[2] - p[2]) * m; D[k++] = 255; }
+    sg.putImageData(img, 0, 0); }
+  function tick(ts, dt) { acc += dt; if (acc < 1 / 30) return; const st = acc; acc = 0; const T = ts / 1000; slow -= st; if (slow <= 0) { swirl(T); slow = 1 / 12; }
+    g.drawImage(sc, 0, 0, 320, 180);
+    for (let i = 0; i < floats.length; i++) { const f = floats[i]; f.y -= f.v * st * (f.z + 1) * 0.4; f.x += Math.sin(T * 0.6 + f.ph) * 0.2; if (f.y < -14) { f.y = 190; f.x = Math.random() * 320; }
+      g.globalAlpha = [0.18, 0.3, 0.45][f.z]; g.drawImage(FC[i], Math.round(f.x), Math.round(f.y)); }
+    g.globalAlpha = 1; g.fillStyle = 'rgba(8,6,16,.25)'; g.fillRect(0, 0, 320, 180); }
+  return {tick};
+})();
+
+/* =========================================================
+   소리
+   ========================================================= */
+const OPT = (() => { try { return Object.assign({sfx: 0.7, music: 0.35, nick: ''}, JSON.parse(localStorage.getItem('bioSynthOpt') || '{}')); } catch (e) { return {sfx: 0.7, music: 0.35, nick: ''}; } })();
+const saveOpt = () => { try { localStorage.setItem('bioSynthOpt', JSON.stringify(OPT)); } catch (e) {} };
+const SND = (() => {
+  let ac = null, sg = null, mg = null, mt = null, step = 0, nextT = 0;
+  function init() { if (ac) { if (ac.state !== 'running') ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); sg = ac.createGain(); mg = ac.createGain(); sg.connect(ac.destination); mg.connect(ac.destination); vol(); mt = setInterval(music, 60); } catch (e) { ac = null; } }
+  function vol() { if (sg) { sg.gain.value = OPT.sfx * 0.5; mg.gain.value = OPT.music * 0.22; } }
+  function t(f, d, type = 'square', v = 0.2, at = 0, f2, dest) { if (!ac) return; const T = ac.currentTime + at, o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, T); if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + d); a.gain.setValueAtTime(0.0001, T); a.gain.exponentialRampToValueAtTime(v, T + 0.008); a.gain.exponentialRampToValueAtTime(0.0001, T + d); o.connect(a); a.connect(dest || sg); o.start(T); o.stop(T + d + 0.05); }
+  const N = m => 440 * Math.pow(2, (m - 69) / 12);
+  const play = k => { if (!ac || ac.state !== 'running') return; switch (k) {
+    case 'click': t(880, 0.05, 'square', 0.08); break;
+    case 'chip': t(1320 + Math.random() * 200, 0.06, 'square', 0.1); t(1760, 0.05, 'triangle', 0.06, 0.04); break;
+    case 'buy': [72, 76, 79, 84].forEach((m, i) => t(N(m), 0.14, 'square', 0.1, i * 0.06)); break;
+    case 'res': t(N(67), 0.1, 'triangle', 0.12); t(N(74), 0.16, 'triangle', 0.1, 0.08); break;
+    case 'noble': [60, 64, 67, 72, 76, 79, 84].forEach((m, i) => t(N(m), 0.22, 'square', 0.09, i * 0.08)); break;
+    case 'bad': t(220, 0.18, 'sawtooth', 0.08, 0, 140); break;
+    case 'turn': t(N(79), 0.08, 'triangle', 0.1); t(N(86), 0.12, 'triangle', 0.08, 0.07); break;
+    case 'win': [72, 76, 79, 84, 79, 84, 88, 91].forEach((m, i) => { t(N(m), 0.24, 'square', 0.09, i * 0.12); t(N(m - 24), 0.24, 'triangle', 0.1, i * 0.12); }); break;
+    case 'lose': [67, 63, 60, 55].forEach((m, i) => t(N(m), 0.3, 'triangle', 0.1, i * 0.18)); break; } };
+  const PROG = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 55, 59]], MEL = [76, 74, 72, 74, 76, 79, 76, 72, 74, 72, 69, 71, 72, 74, 71, 67];
+  function music() { if (!ac || ac.state !== 'running' || OPT.music <= 0) { if (ac) nextT = ac.currentTime + 0.1; return; } const spb = 60 / 96 / 2;
+    while (nextT < ac.currentTime + 0.2) { const at = Math.max(0, nextT - ac.currentTime), bar = Math.floor(step / 8) % 4, ch = PROG[bar];
+      if (step % 8 === 0) ch.forEach(m => t(N(m), spb * 7.5, 'triangle', 0.05, at, 0, mg));
+      if (step % 2 === 0) t(N(ch[0] - 12), spb * 1.5, 'square', 0.04, at, 0, mg);
+      if (step % 4 === 2) t(N(MEL[(step / 2) % 16 | 0]), spb * 1.6, 'square', 0.035, at, 0, mg);
+      step++; nextT += spb; } }
+  return {init, vol, play};
+})();
+['pointerdown', 'keydown'].forEach(e => addEventListener(e, () => SND.init(), {capture: true}));
+
+/* =========================================================
+   화면 맞추기 · 공통
+   ========================================================= */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+function fit() { const k = Math.min(innerWidth / 1280, innerHeight / 720), st = $('#stage'); st.style.transform = `translate(${(innerWidth - 1280 * k) / 2}px,${(innerHeight - 720 * k) / 2}px) scale(${k})`; $('#rot').classList.toggle('need', innerHeight > innerWidth && innerWidth < 700); }
+addEventListener('resize', fit); fit();
+function paintToks(root = document) { root.querySelectorAll('canvas[data-tok]').forEach(c => { if (c.dataset.done) return; c.dataset.done = 1; const i = new Image(); i.onload = () => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0); }; i.src = tokCanvas(+c.dataset.tok); }); }
+let toastT = null; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 1800); }
+function modal(html, noClose, kind = '') { $('#modalBox').innerHTML = html; $('#modalBox').dataset.kind = kind; $('#modal').hidden = false; paintToks($('#modalBox')); $('#modal').onclick = e => { if (!noClose && e.target === $('#modal')) closeModal(); }; }
+function closeModal() { $('#modal').hidden = true; }
+const ccHtml = (i, v, cls = '') => `<span class="cc ${COL[i].light ? 'l' : ''} ${cls}" style="background:${COL[i].c}">${v}</span>`;
+function cardHtml(id, o = {}) {
+  if (id == null) return '<div class="slotE"></div>'; const c = CARDS[id];
+  const cs = c.cost.map((v, i) => v ? ccHtml(i, v) : '').join('');
+  return `<div class="card ${o.mini ? 'mini' : ''} ${o.can ? 'can' : ''}" data-card="${id}" title="${esc(c.name)} · ${COL[c.c].name} 할인${c.pts ? ' · ' + c.pts + '점' : ''}"><img class="art px" src="${cardArt(id)}" style="position:absolute;left:0;top:0;width:100%;height:100%" alt="">
+    ${c.pts ? `<span class="pt">${c.pts}</span>` : ''}<canvas class="pxc bn" data-tok="${c.c}" width="28" height="28"></canvas><span class="nm">${esc(c.name)}</span><span class="cs">${cs}</span></div>`;
+}
+function backHtml(t, mini) { return `<div class="card back ${mini ? 'mini' : ''}"><img class="px" src="${DECKC[t]}" style="position:absolute;inset:0;width:100%;height:100%" alt=""></div>`; }
+
+/* =========================================================
+   게임 진행 (컴퓨터 · 한 기기 · 온라인 공통)
+   ========================================================= */
+const G = {mode: null, s: null, me: 0, sel: [], dis: [0, 0, 0, 0, 0, 0], busy: false, botT: null, lastSeq: -1};
+const isMine = () => G.s && !G.s.over && (G.mode === 'local' ? !G.s.players[G.s.turn].bot : G.s.turn === G.me && !G.s.players[G.s.turn].bot);
+const viewer = () => (G.mode === 'local' ? G.s.turn : G.me);
+function startGame(mode, players, me = 0, state = null) {
+  G.mode = mode; G.me = me; G.sel = []; G.dis = [0, 0, 0, 0, 0, 0]; G.lastSeq = -1; clearTimeout(G.botT);
+  G.s = state || newGame(players); $('#title').hidden = true; $('#game').hidden = false; closeModal(); render(); schedule();
+  if (window.BioGoal && BioGoal.show) BioGoal.show('bio-synth');
+}
+// 행동 보내기: 온라인 손님은 방장에게, 나머지는 바로 적용
+function act(a) {
+  if (G.mode === 'online' && NET.role === 'guest') { NET.send({t: 'act', a, seq: G.s.seq}); G.busy = true; render(); return; }
+  const r = apply(G.s, a); if (r.err) { toast(r.err); SND.play('bad'); return false; }
+  commit(r); return true;
+}
+function commit(ns) {
+  const prev = G.s; G.s = ns; G.sel = []; G.dis = [0, 0, 0, 0, 0, 0]; G.busy = false;
+  if (G.mode === 'online' && NET.role === 'host') NET.send({t: 'st', s: ns});
+  fx(prev, ns); render(); schedule();
+}
+function fx(prev, s) {
+  if (!s.last || s.seq === G.lastSeq) return; G.lastSeq = s.seq; const a = s.last.a;
+  if (s.lastNob && (!prev || !prev.lastNob || prev.lastNob.n !== s.lastNob.n)) { const n = NOBLES[s.lastNob.n]; toast(`🔬 ${n.full}이(가) ${s.players[s.lastNob.who].name}을(를) 찾아왔어요! +3점`); SND.play('noble'); }
+  else if (a) { SND.play(a.k === 'buy' ? 'buy' : a.k === 'reserve' ? 'res' : a.k === 'take' || a.k === 'take2' ? 'chip' : 'click'); }
+  if (s.last && s.last.who !== viewer()) toast(`${s.players[s.last.who].name}: ${s.last.msg}`);
+  if (s.over) setTimeout(endScreen, 700);
+  else if (isMine() && prev && prev.turn !== s.turn) SND.play('turn');
+}
+function schedule() {
+  clearTimeout(G.botT); const s = G.s; if (!s || s.over) return;
+  const p = s.players[s.turn]; if (!p.bot) return;
+  if (G.mode === 'online' && NET.role !== 'host') return;
+  G.botT = setTimeout(() => { if (G.s !== s) return; const a = botMove(s); let r = apply(s, a); if (r.err) { r = apply(s, fallbackMove(s)); } if (!r.err) commit(r); }, s.phase === 'play' ? 900 + Math.random() * 500 : 450);
+}
+function fallbackMove(s) { const av = availCols(s); if (s.phase === 'discard') return botMove(s); if (av.length) return {k: 'take', cols: av.slice(0, Math.min(3, av.length))}; const p = s.players[s.turn]; if (p.res.length < MAX_RES) for (let t = 0; t < 3; t++) if (s.decks[t].length) return {k: 'reserve', deck: t}; return {k: 'pass'}; }
+
+/* ---------------- 그리기 ---------------- */
+function render() {
+  const s = G.s; if (!s) return; const mine = isMine(), vi = viewer(), V = s.players[vi], cur = s.players[s.turn];
+  if (!$('#modal').hidden && $('#modalBox').dataset.kind === 'noble' && !(mine && s.phase === 'noble')) closeModal();
+  $('#turnTag').innerHTML = s.over ? '게임 끝' : mine ? '<b>내 차례</b>' + (s.phase === 'discard' ? ' · 분자 반납' : s.phase === 'noble' ? ' · 과학자 고르기' : '') : `${esc(cur.name)} 차례${cur.bot ? ' (생각 중…)' : ''}`;
+  $('#roundTag').textContent = `ROUND ${s.round}${s.endTrig ? ' · LAST' : ''}`;
+  // 과학자
+  $('#nobles').innerHTML = s.nobles.map(ni => { const N = NOBLES[ni], b = bonusOf(V), gap = N.req.reduce((a, x, i) => a + Math.max(0, x - b[i]), 0);
+    return `<div class="noble ${gap <= 2 ? 'near' : ''}" title="${esc(N.full)} · ${esc(N.does)}"><img class="px" src="${nobleImg(ni)}" style="width:52px;height:52px;border-radius:4px"><div class="nf"><span class="np">3</span><span class="nr">${N.req.map((v, i) => v ? `<span style="display:flex;align-items:center;gap:3px">${ccHtml(i, v)}<small style="font-size:12px;color:${b[i] >= v ? '#7dffb0' : '#a69cc4'}">${Math.min(b[i], v)}/${v}</small></span>` : '').join('')}</span></div><span class="nm">${esc(N.name)}</span></div>`; }).join('');
+  // 판
+  $('#board').innerHTML = [2, 1, 0].map(t => `<div class="trow"><div class="deck ${s.decks[t].length ? '' : 'empty'}" data-deck="${t}" title="${t + 1}단계 더미 · 맨 위 카드를 몰래 예약"><img class="px" src="${DECKC[t]}" style="width:116px;height:164px;border-radius:9px"><b>${s.decks[t].length}</b></div>${s.board[t].map(id => cardHtml(id, {can: mine && s.phase === 'play' && id != null && canBuy(V, CARDS[id])})).join('')}</div>`).join('');
+  // 은행
+  $('#toks').innerHTML = COL.map((C, i) => { const n = G.sel.filter(x => x === i).length; return `<button class="tok ${i === ATP ? 'gold' : ''} ${s.bank[i] ? '' : 'dis'}" data-tok-i="${i}">${tokImg(i)}<span class="tn">${C.name}<small>${C.sub}</small></span>${n ? `<span class="ts">+${n}</span>` : ''}<span class="tc">${s.bank[i]}</span></button>`; }).join('');
+  // 선수
+  $('#players').innerHTML = s.players.map((p, i) => { const b = bonusOf(p), meP = i === vi;
+    return `<div class="pp pnl ${i === s.turn && !s.over ? 'on' : ''}"><div class="ph"><span class="pn">${esc(p.name)}${meP ? '<small>(나)</small>' : p.bot ? `<small>컴퓨터 ${['', '쉬움', '보통', '어려움'][p.bot]}</small>` : ''}</span>
+      <span class="pnb">${p.nob.map(n => `<img class="px" src="${nobleImg(n)}" title="${esc(NOBLES[n].full)}" style="width:22px;height:22px;border-radius:3px">`).join('')}</span><span class="pv">${p.pts}<small>점</small></span></div>
+      <div class="pr">${[0, 1, 2, 3, 4, 5].map(c => `<div class="pc">${c < 5 ? `<span class="bc ${COL[c].light ? 'l' : ''}" style="background:${COL[c].c}" title="${COL[c].name} 카드(영구 할인)">${b[c]}</span>` : `<span class="bc" style="background:#3a3260;font-size:9px" title="가진 분자 합">${tokSum(p)}/10</span>`}<span class="tk">${tokImg(c)}${p.tok[c]}</span></div>`).join('')}</div>
+      <div class="pres"><span class="lbl">예약 ${p.res.length}/3</span>${p.res.map(id => (meP || !p.hid.includes(id)) ? cardHtml(id, {mini: 1, can: meP && mine && s.phase === 'play' && canBuy(p, CARDS[id])}) : backHtml(CARDS[id].t, 1)).join('')}</div>
+      ${i === s.turn && p.bot && !s.over ? '<span class="think">생각 중…</span>' : ''}</div>`; }).join('');
+  paintToks($('#game'));
+  renderAct();
+}
+function renderAct() {
+  const s = G.s, mine = isMine(), p = s.players[s.turn], msg = $('#msg'), btns = $('#actBtns');
+  if (s.over) { msg.textContent = '게임이 끝났어요'; btns.innerHTML = '<button class="btn gold" id="aEnd">결과 보기</button>'; $('#aEnd').onclick = endScreen; return; }
+  if (!mine) { msg.textContent = G.busy ? '방장에게 보내는 중…' : `${p.name}의 차례를 기다리는 중…`; btns.innerHTML = ''; return; }
+  if (s.phase === 'discard') { const over = tokSum(p) - MAX_TOK, chosen = G.dis.reduce((a, b) => a + b, 0); msg.innerHTML = `분자가 10개를 넘어요! 반납할 분자 <b style="color:#ffc83a">${over}개</b>를 은행에서 눌러 고르세요 (${chosen}/${over})`;
+    btns.innerHTML = `<button class="btn gold" id="aDis" ${chosen === over ? '' : 'disabled'}>반납</button><button class="btn" id="aDisC">다시</button>`;
+    $('#aDis').onclick = () => act({k: 'discard', toks: G.dis.slice()}); $('#aDisC').onclick = () => { G.dis = [0, 0, 0, 0, 0, 0]; renderAct(); };
+    $('#toks').innerHTML = COL.map((C, i) => `<button class="tok ${p.tok[i] ? '' : 'dis'}" data-dis="${i}">${tokImg(i)}<span class="tn">${C.name}<small>가진 것 ${p.tok[i]}</small></span>${G.dis[i] ? `<span class="ts">-${G.dis[i]}</span>` : ''}<span class="tc">${p.tok[i] - G.dis[i]}</span></button>`).join(''); paintToks($('#toks')); return; }
+  if (s.phase === 'noble') { msg.textContent = '조건을 채운 과학자가 둘 이상이에요. 찾아올 한 명을 고르세요'; btns.innerHTML = ''; nobleModal(); return; }
+  const n = G.sel.length;
+  msg.innerHTML = n ? `${G.sel.map(i => COL[i].name).join(' · ')} 선택` : '분자를 누르거나(서로 다른 3개 · 같은 것 2개) 카드를 눌러 합성·예약하세요';
+  const ok = n && validSel();
+  btns.innerHTML = `<button class="btn green" id="aTake" ${ok ? '' : 'disabled'}>가져오기</button><button class="btn" id="aClr" ${n ? '' : 'disabled'}>취소</button>` + (!anyMove(s) ? '<button class="btn red" id="aPass">넘기기</button>' : '');
+  $('#aTake').onclick = () => { const a = G.sel.length === 2 && G.sel[0] === G.sel[1] ? {k: 'take2', c: G.sel[0]} : {k: 'take', cols: G.sel.slice()}; act(a); };
+  $('#aClr').onclick = () => { G.sel = []; render(); }; const ps = $('#aPass'); if (ps) ps.onclick = () => act({k: 'pass'});
+}
+function validSel() { const s = G.s, sel = G.sel; if (sel.length === 2 && sel[0] === sel[1]) return s.bank[sel[0]] >= 4; if (new Set(sel).size !== sel.length) return false; return sel.length === Math.min(3, availCols(s).length); }
+function pickTok(i) {
+  const s = G.s; if (!isMine() || s.phase !== 'play' || i === ATP) { if (i === ATP && isMine()) toast('ATP는 카드를 예약할 때만 받아요'); return; }
+  if (s.bank[i] <= 0) return; const sel = G.sel, cnt = sel.filter(x => x === i).length;
+  if (cnt) { // 같은 것 한 번 더 → 2개 가져오기 시도, 아니면 빼기
+    if (sel.length === 1 && s.bank[i] >= 4) sel.push(i); else sel.splice(sel.indexOf(i), 1);
+  } else { if (sel.length === 2 && sel[0] === sel[1]) G.sel = [i]; else if (sel.length < 3) sel.push(i); else { toast('서로 다른 분자는 3개까지예요'); return; } }
+  SND.play('click'); render();
+}
+function pickDis(i) { const p = G.s.players[G.s.turn], over = tokSum(p) - MAX_TOK; if (G.dis[i] < p.tok[i] && G.dis.reduce((a, b) => a + b, 0) < over) { G.dis[i]++; SND.play('click'); renderAct(); } else if (G.dis[i]) { G.dis[i]--; renderAct(); } }
+function cardModal(id) {
+  const s = G.s, mine = isMine() && s.phase === 'play', p = s.players[viewer()], c = CARDS[id], b = bonusOf(p), onBoard = !!where(s, id), mineRes = p.res.includes(id);
+  const need = c.cost.map((v, i) => { if (!v) return ''; const have = b[i] + p.tok[i], lack = Math.max(0, v - have); return `<div class="row">${ccHtml(i, v)}<span>${COL[i].name} ${v}</span><span class="${lack ? 'no' : 'ok'}">카드 ${b[i]} + 분자 ${p.tok[i]}${lack ? ` → ${lack} 모자람` : ' ✓'}</span></div>`; }).join('');
+  const gn = goldNeed(p, c), can = gn <= p.tok[ATP];
+  modal(`<h2>${esc(c.name)}</h2><div class="big2">${cardHtml(id)}<div class="need"><p style="margin:0 0 6px">${c.t + 1}단계 · <b style="color:${COL[c.c].c}">${COL[c.c].name}</b> 영구 할인 +1${c.pts ? ` · <b style="color:#ffc83a">${c.pts}점</b>` : ''}</p>${need}
+    <p style="margin-top:8px">${gn ? `모자란 ${gn}개는 ATP로 대신 내요 (가진 ATP ${p.tok[ATP]}개)` : '가진 분자로 바로 합성할 수 있어요'}</p></div></div>
+    <div class="btns">${mine ? `<button class="btn green" id="mBuy" ${can && (onBoard || mineRes) ? '' : 'disabled'}>합성하기${can ? '' : ' (분자 부족)'}</button>${onBoard ? `<button class="btn gold" id="mRes" ${p.res.length < MAX_RES ? '' : 'disabled'}>예약하기${s.bank[ATP] ? ' + ATP' : ''}</button>` : ''}` : ''}<button class="btn" id="mX">닫기</button></div>`);
+  $('#mX').onclick = closeModal; const bb = $('#mBuy'); if (bb) bb.onclick = () => { closeModal(); act({k: 'buy', id}); }; const rb = $('#mRes'); if (rb) rb.onclick = () => { closeModal(); act({k: 'reserve', id}); };
+}
+function deckModal(t) {
+  const s = G.s; if (!isMine() || s.phase !== 'play' || !s.decks[t].length) return; const p = s.players[viewer()];
+  modal(`<h2>${t + 1}단계 더미</h2><p>맨 위 카드를 보지 않고 예약해요. 다른 사람은 무슨 카드인지 몰라요.${s.bank[ATP] ? ' ATP 1개도 받아요.' : ''}</p><div class="btns"><button class="btn gold" id="mR" ${p.res.length < MAX_RES ? '' : 'disabled'}>몰래 예약하기</button><button class="btn" id="mX">닫기</button></div>`);
+  $('#mX').onclick = closeModal; $('#mR').onclick = () => { closeModal(); act({k: 'reserve', deck: t}); };
+}
+function nobleModal() {
+  const s = G.s; modal(`<h2>과학자 고르기</h2><p>조건을 채운 과학자가 여럿이에요. 한 차례에 한 명만 찾아와요.</p><div class="btns">${s.pendNob.map(ni => `<button class="btn" data-pn="${ni}" style="flex-direction:column;min-height:120px"><img class="px" src="${nobleImg(ni)}" style="width:64px;height:64px">${esc(NOBLES[ni].full)}</button>`).join('')}</div>`, true, 'noble');
+  $$('[data-pn]').forEach(b => b.onclick = () => { closeModal(); act({k: 'noble', n: +b.dataset.pn}); });
+}
+$('#game').addEventListener('click', e => {
+  if (!G.s) return; const t = e.target;
+  const dk = t.closest('[data-deck]'); if (dk) return deckModal(+dk.dataset.deck);
+  const cd = t.closest('[data-card]'); if (cd) { SND.play('click'); return cardModal(+cd.dataset.card); }
+  const ds = t.closest('[data-dis]'); if (ds) return pickDis(+ds.dataset.dis);
+  const tk = t.closest('[data-tok-i]'); if (tk) return pickTok(+tk.dataset.tokI);
+});
+function endScreen() {
+  const s = G.s; if (!s || !s.over) return; const vi = viewer(), won = s.over.win.includes(vi);
+  SND.play(won || G.mode === 'local' ? 'win' : 'lose');
+  modal(`<h2>${G.mode === 'local' ? '🏆 ' + s.over.win.map(i => esc(s.players[i].name)).join(', ') + ' 승리!' : won ? '🏆 승리!' : '아쉬워요!'}</h2>
+    <div class="rk">${s.over.order.map((o, k) => { const p = s.players[o.i]; return `<div class="r ${s.over.win.includes(o.i) ? 'w' : ''}">${k + 1}. ${esc(p.name)} <small>카드 ${p.cards.length}장 · 과학자 ${p.nob.length}명</small><b>${p.pts}점</b></div>`; }).join('')}</div>
+    <p style="font-size:15px;color:#a69cc4">점수가 같으면 카드를 적게 가진 쪽이 이겨요 · ${s.round}라운드</p>
+    <div class="btns">${G.mode === 'online' ? (NET.role === 'host' ? '<button class="btn gold" id="eAgain">같은 방에서 다시</button>' : '') : '<button class="btn gold" id="eAgain">다시 하기</button>'}<button class="btn" id="eHome">처음 화면</button></div>`, true);
+  $('#eHome').onclick = () => { if (G.mode === 'online') NET.leave(); G.s = null; closeModal(); $('#game').hidden = true; $('#title').hidden = false; };
+  const ag = $('#eAgain'); if (ag) ag.onclick = () => { closeModal(); if (G.mode === 'online') hostStart(); else startGame(G.mode, G.s.players.map(p => ({name: p.name, bot: p.bot}))); };
+  // 목표: 컴퓨터를 이긴 점수
+  if (G.mode === 'ai' && window.BioGoal) { const me = s.players[vi], bots = s.players.filter(p => p.bot), lv = Math.max(...bots.map(p => p.bot));
+    try { BioGoal.result('bio-synth', won ? me.pts : 0, {ok: won && lv >= 2, text: won ? `${me.pts}점으로 승리 (컴퓨터 ${['', '쉬움', '보통', '어려움'][lv]} ${bots.length}명 · ${s.round}라운드)` : `${me.pts}점 · 패배`,
+      rank: won ? {v: BioGoal.key([[lv, 4, 1], [bots.length, 4, 1], [s.round, 60, -1], [me.pts, 40, 1]]), f: {lv: ['', '쉬움', '보통', '어려움'][lv], bots: bots.length, rounds: s.round, pts: me.pts}} : false}); } catch (e) {}
+  }
+}
+
+/* =========================================================
+   타이틀 · 설정 창
+   ========================================================= */
+function drawLogo() {
+  const F = {B: ['1110', '1001', '1110', '1001', '1110'], I: ['111', '010', '010', '010', '111'], O: ['0110', '1001', '1001', '1001', '0110'], S: ['0111', '1000', '0110', '0001', '1110'], Y: ['10001', '01010', '00100', '00100', '00100'],
+    N: ['10001', '11001', '10101', '10011', '10001'], T: ['11111', '00100', '00100', '00100', '00100'], H: ['1001', '1001', '1111', '1001', '1001'], E: ['1111', '1000', '1110', '1000', '1111']};
+  const txt = 'BIO SYNTHESIS', U = 4, gap = 3, c = $('#logo'), g = c.getContext('2d');
+  let W = 4; for (const ch of txt) W += ch === ' ' ? U * 3 : F[ch][0].length * U + gap; c.width = W + 2; c.height = 5 * 5 + 6;
+  let x = 3; for (const ch of txt) { if (ch === ' ') { x += U * 3; continue; } const f = F[ch];
+    for (let y = 0; y < 5; y++) for (let i = 0; i < f[y].length; i++) if (f[y][i] === '1') { const X = x + i * U, Y = 2 + y * 5; g.fillStyle = '#4a1030'; g.fillRect(X + 1, Y + 1, U, 5); g.fillStyle = y < 2 ? '#ffffff' : y < 4 ? '#ffd0e4' : '#ff8ab8'; g.fillRect(X, Y, U, 5); }
+    x += f[0].length * U + gap; }
+  c.style.width = Math.min(860, c.width * 4.6) + 'px';
+}
+drawLogo();
+$('#tCards').innerHTML = [3, 47, 75, 88, 20].map((id, k) => `<div style="--r:${(k - 2) * 6}deg">${cardHtml(id)}</div>`).join('').replace(/class="card /g, 'style="transform:rotate(var(--r))" class="card '); paintToks($('#tCards'));
+$$('#tCards .card').forEach((c, k) => c.style.transform = `rotate(${(k - 2) * 6}deg) translateY(${Math.abs(k - 2) * 8}px)`);
+let AI_CFG = (() => { try { return Object.assign({n: 1, lv: 2}, JSON.parse(localStorage.getItem('bioSynthAi') || '{}')); } catch (e) { return {n: 1, lv: 2}; } })();
+const seg = (k, opts, cur) => `<div class="seg" data-seg="${k}">${opts.map(([v, n]) => `<button data-v="${v}" class="${cur === v ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+function bindSeg(obj, after) { $$('#modalBox [data-seg]').forEach(sg => sg.querySelectorAll('button').forEach(b => b.onclick = () => { obj[sg.dataset.seg] = +b.dataset.v; sg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); SND.play('click'); after && after(); })); }
+$('#tAi').onclick = () => {
+  modal(`<h2>컴퓨터 대전</h2><div class="fld"><label>내 이름</label><input id="aiNick" maxlength="8" value="${esc(OPT.nick || '나')}"></div>
+    <div class="fld"><label>컴퓨터 수</label>${seg('n', [[1, '1명 (2인전)'], [2, '2명 (3인전)'], [3, '3명 (4인전)']], AI_CFG.n)}</div>
+    <div class="fld"><label>난이도</label>${seg('lv', [[1, '쉬움'], [2, '보통'], [3, '어려움']], AI_CFG.lv)}</div>
+    <p style="font-size:15px;color:#a69cc4">순서는 무작위로 정해요. 처음 차례인 사람부터 시작하고, 15점을 넘는 사람이 나오면 그 라운드를 끝까지 한 뒤 승부를 가려요.</p>
+    <div class="btns"><button class="btn blue big" id="aiGo">시작</button><button class="btn" id="aiX">닫기</button></div>`);
+  bindSeg(AI_CFG); $('#aiX').onclick = closeModal;
+  $('#aiGo').onclick = () => { OPT.nick = ($('#aiNick').value || '나').trim().slice(0, 8); saveOpt(); try { localStorage.setItem('bioSynthAi', JSON.stringify(AI_CFG)); } catch (e) {}
+    const BOTN = ['효소봇', '리보봇', '미토봇', '골지봇', '라이소봇'], names = shuffle(BOTN.slice());
+    const ps = [{name: OPT.nick, bot: 0}].concat(Array.from({length: AI_CFG.n}, (_, i) => ({name: names[i], bot: AI_CFG.lv})));
+    const order = shuffle(ps.map((p, i) => i)); const seated = order.map(i => ps[i]);
+    startGame('ai', seated, seated.findIndex(p => !p.bot)); };
+};
+$('#tLocal').onclick = () => {
+  let LC = {n: 2}; const draw = () => { $('#lcNames').innerHTML = Array.from({length: LC.n}, (_, i) => `<div class="fld"><label>${i + 1}번</label><input data-ln="${i}" maxlength="8" value="${['빨강', '파랑', '초록', '보라'][i]} 연구원"></div>`).join(''); };
+  modal(`<h2>한 기기에서 같이</h2><div class="fld"><label>인원</label>${seg('n', [[2, '2명'], [3, '3명'], [4, '4명']], 2)}</div><div id="lcNames"></div><p style="font-size:15px;color:#a69cc4">한 화면을 돌려 가며 해요. 몰래 예약한 카드는 자기 차례에만 보여요.</p><div class="btns"><button class="btn green big" id="lcGo">시작</button><button class="btn" id="lcX">닫기</button></div>`);
+  draw(); bindSeg(LC, draw); $('#lcX').onclick = closeModal;
+  $('#lcGo').onclick = () => { const ps = $$('[data-ln]').map(i => ({name: (i.value || '연구원').trim().slice(0, 8), bot: 0})); startGame('local', shuffle(ps)); };
+};
+function helpModal() {
+  modal(`<h2>게임 방법</h2><div class="help">
+    <p><b>목표</b> — 생명 분자(토큰)를 모아 분자·세포·생물 카드를 <b>합성</b>해 점수를 얻어요. 누군가 <b>15점</b> 이상이 되면 그 라운드를 끝까지 하고, 점수가 가장 높은 사람이 이겨요 (같으면 카드가 적은 쪽).</p>
+    <p><b>내 차례에는 4가지 중 하나만</b><br>① 서로 다른 분자 <b>3개</b> 가져오기<br>② 같은 분자 <b>2개</b> 가져오기 — 그 분자가 은행에 <b>4개 이상</b> 있을 때만<br>③ 카드 <b>예약</b> — 판의 카드나 더미 맨 위 카드를 내 손에 두고 <b>ATP 1개</b>를 받아요 (예약은 3장까지)<br>④ 카드 <b>합성</b> — 판이나 내 예약 카드의 비용만큼 분자를 은행에 내고 가져와요</p>
+    <p><b>영구 할인</b> — 합성한 카드는 오른쪽 위 분자를 <b>매번 1개씩 깎아 줘요</b>. 카드가 쌓일수록 공짜로 합성할 수 있어요.</p>
+    <p><b>ATP</b> — 어떤 분자로도 쓸 수 있는 만능 분자예요. 예약할 때만 받아요.</p>
+    <p><b>과학자</b> — 위쪽 과학자가 요구하는 카드 색(할인)을 모두 갖추면 차례 끝에 <b>저절로 찾아와 3점</b>을 줘요. 한 차례에 한 명만.</p>
+    <p><b>분자는 10개까지</b> — 넘으면 차례 끝에 골라서 반납해요.</p>
+    <p><b>단계</b> — 1단계 분자(0~1점) · 2단계 세포(1~3점) · 3단계 생물(3~5점).</p></div><div class="btns"><button class="btn" id="hX">닫기</button></div>`);
+  $('#hX').onclick = closeModal;
+}
+$('#tHelp').onclick = helpModal; $('#gHelp').onclick = helpModal;
+$('#tOpt').onclick = () => { modal(`<h2>설정</h2><div class="fld"><label>효과음</label><input type="range" id="oS" min="0" max="1" step="0.05" value="${OPT.sfx}"></div><div class="fld"><label>배경 음악</label><input type="range" id="oM" min="0" max="1" step="0.05" value="${OPT.music}"></div><div class="btns"><button class="btn" id="oX">닫기</button></div>`);
+  $('#oS').oninput = e => { OPT.sfx = +e.target.value; SND.vol(); saveOpt(); }; $('#oM').oninput = e => { OPT.music = +e.target.value; SND.vol(); saveOpt(); }; $('#oX').onclick = closeModal; };
+$('#gMenu').onclick = () => { modal(`<h2>메뉴</h2><div class="btns" style="flex-direction:column"><button class="btn" id="gmR">계속하기</button><button class="btn" id="gmO">설정</button><button class="btn red" id="gmQ">그만하고 처음 화면</button><button class="btn" onclick="location.href='../index.html'">게임 목록</button></div>`);
+  $('#gmR').onclick = closeModal; $('#gmO').onclick = () => $('#tOpt').onclick(); $('#gmQ').onclick = () => { if (G.mode === 'online') NET.leave(); clearTimeout(G.botT); G.s = null; closeModal(); $('#game').hidden = true; $('#title').hidden = false; }; };
+
+/* =========================================================
+   온라인 (방 코드 · 2~4명 · 빈자리는 컴퓨터) — 방장이 판정하고 상태를 나눠 줌
+   ========================================================= */
+const NET = (() => {
+  const PREFIX = 'biosynth-v1-', BC = 'biosynth-bc-v1-', VER = 1, MAXP = 4;
+  const genCode = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)]; return s; };
+  const opts = () => ({debug: 0, config: {iceServers: [{urls: ['stun:stun.l.google.com:19302']}, {urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp'}]}});
+  const N = {role: null, code: '', myId: 's' + Math.random().toString(36).slice(2, 10), peer: null, hostConn: null, bc: null, conns: new Map(), seen: new Map(), lastHost: 0, players: [], on: {}, started: false, cfg: {bots: 0, lv: 2}};
+  N.listen = (t, f) => (N.on[t] = N.on[t] || []).push(f); N.emit = (t, m) => (N.on[t] || []).forEach(f => f(m));
+  function openPeer(id) { return new Promise((ok, no) => { if (!window.Peer) return no(new Error('no-peer')); let p; try { p = id ? new Peer(id, opts()) : new Peer(opts()); } catch (e) { return no(e); }
+    const wait = window.BioRelay && BioRelay.wait ? BioRelay.wait(9000) : 9000; const to = setTimeout(() => { try { p.destroy(); } catch (e) {} no(new Error('timeout')); }, typeof wait === 'number' ? wait : 9000);
+    p.on('open', () => { clearTimeout(to); ok(p); }); p.on('error', e => { clearTimeout(to); no(e); }); }); }
+  function openBc(code) { try { N.bc = new BroadcastChannel(BC + code); N.bc.onmessage = e => { const m = e.data; if (!m) return; if (N.role === 'host' && m.from && m.from !== N.myId) onHost(m, null); else if (N.role === 'guest' && !m.from && (!m.to || m.to === N.myId) && m.src !== N.myId) onGuest(m); }; } catch (e) { N.bc = null; } }
+  const sendC = (c, m) => { if (c && c.open) try { c.send(m); } catch (e) {} };
+  function broadcast(m, except) { for (const [pid, c] of N.conns) if (pid !== except) sendC(c, m); if (N.bc) try { N.bc.postMessage(m); } catch (e) {} }
+  function sendTo(pid, m) { const c = N.conns.get(pid); if (c) sendC(c, m); else if (N.bc) try { N.bc.postMessage(Object.assign({to: pid}, m)); } catch (e) {} }
+  function toHost(m) { m.from = N.myId; if (N.hostConn && N.hostConn.open) sendC(N.hostConn, m); if (N.bc) try { N.bc.postMessage(m); } catch (e) {} }
+  N.send = m => { if (N.role === 'host') broadcast(m); else if (N.role === 'guest') toHost(Object.assign({}, m)); };
+  N.host = async nick => { N.leave(); N.role = 'host'; N.players = [{id: N.myId, name: nick}];
+    for (let k = 0; k < 3 && !N.peer; k++) { N.code = genCode(); try { N.peer = await openPeer(PREFIX + N.code); } catch (e) { if (!(e && e.type === 'unavailable-id')) break; } }
+    if (!N.code) N.code = genCode(); openBc(N.code);
+    if (N.peer) { N.peer.on('connection', c => { c.on('data', m => onHost(m, c)); c.on('close', () => { if (c.pid) drop(c.pid); }); }); try { if (window.BioRelay && BioRelay.setInfo) BioRelay.setInfo(N.peer, {name: nick + '의 연구실', playing: false}); } catch (e) {} }
+    N.online = !!N.peer; N.emit('lobby'); return N.code; };
+  const lobbyMsg = () => ({t: 'lobby', players: N.players, code: N.code, cfg: N.cfg});
+  N.pushLobby = () => { broadcast(lobbyMsg()); N.emit('lobby'); };
+  function onHost(m, c) { if (!m || !m.t) return; const pid = m.from; if (!pid) return; N.seen.set(pid, performance.now()); const reply = r => c ? sendC(c, r) : sendTo(pid, r);
+    if (m.t === 'hello') { if (m.v !== VER) return reply({t: 'deny', why: '게임 버전이 달라요. 새로고침해 주세요.'}); if (c) { c.pid = pid; N.conns.set(pid, c); }
+      if (!N.players.find(p => p.id === pid)) { if (N.started) { const seat = G.s && G.s.players.findIndex(p => p.id === pid); if (seat >= 0) { reply({t: 'st', s: G.s}); return; } return reply({t: 'deny', why: '이미 게임이 시작됐어요.'}); }
+        if (N.players.length + N.cfg.bots >= MAXP) return reply({t: 'deny', why: '방이 가득 찼어요 (4명).'}); N.players.push({id: pid, name: String(m.name || '연구원').slice(0, 8)}); }
+      N.pushLobby(); if (N.started && G.s) reply({t: 'st', s: G.s}); return; }
+    if (m.t === 'bye') return drop(pid); if (m.t === 'ping') return;
+    if (!N.players.find(p => p.id === pid)) return;
+    if (m.t === 'act') { N.emit('act', {a: m.a, src: pid}); return; }
+    if (m.t === 'sync') { reply({t: 'st', s: G.s}); return; } }
+  function drop(pid) { N.conns.delete(pid); N.seen.delete(pid); const i = N.players.findIndex(p => p.id === pid); if (i >= 0) { const nm = N.players[i].name; N.players.splice(i, 1); broadcast(lobbyMsg()); N.emit('left', {id: pid, name: nm}); N.emit('lobby'); } }
+  N.join = async (code, nick) => { N.leave(); code = String(code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{3,6}$/.test(code)) { toast('방 코드를 확인하세요'); return; }
+    N.code = code; N.role = 'guest'; openBc(code); const hello = () => toHost({t: 'hello', v: VER, name: nick}); hello();
+    openPeer().then(p => { if (N.role !== 'guest') { try { p.destroy(); } catch (e) {} return; } N.peer = p; N.hostConn = p.connect(PREFIX + code, {reliable: true}); N.hostConn.on('open', hello); N.hostConn.on('data', onGuest); N.hostConn.on('close', () => { if (N.role === 'guest') N.emit('lost', {}); }); }).catch(() => {});
+    setTimeout(() => { if (N.role === 'guest' && !N.lastHost) { toast(`방 [${code}]을 찾지 못했어요`); N.leave(); N.emit('fail', {}); } }, 12000); };
+  function onGuest(m) { if (!m || !m.t) return; if (m.src === N.myId) return; N.lastHost = performance.now();
+    if (m.t === 'deny') { toast('참가할 수 없어요: ' + m.why); N.leave(); N.emit('fail', {}); return; }
+    if (m.t === 'lobby') { N.players = m.players; N.cfg = m.cfg || N.cfg; N.emit('lobby'); return; } N.emit(m.t, m); }
+  N.leave = () => { if (N.role === 'guest') toHost({t: 'bye'}); if (N.role === 'host') broadcast({t: 'deny', why: '방장이 방을 닫았어요.'}); try { if (N.peer) N.peer.destroy(); } catch (e) {} try { if (N.bc) N.bc.close(); } catch (e) {}
+    N.peer = null; N.hostConn = null; N.bc = null; N.conns.clear(); N.seen.clear(); N.role = null; N.code = ''; N.lastHost = 0; N.players = []; N.started = false; };
+  setInterval(() => { if (N.role === 'guest') toHost({t: 'ping'}); if (N.role === 'host') { const now = performance.now(); for (const [pid, t] of N.seen) if (now - t > 15000) drop(pid); } }, 3000);
+  addEventListener('beforeunload', () => N.leave());
+  return N;
+})();
+$('#tOnline').onclick = () => {
+  modal(`<h2>온라인 대전</h2><div class="fld"><label>닉네임</label><input id="onNick" maxlength="8" value="${esc(OPT.nick || '연구원' + Math.floor(Math.random() * 90 + 10))}"></div>
+    <div class="btns" style="justify-content:flex-start"><button class="btn green" id="onHost">방 만들기</button></div>
+    <div class="fld"><label>방 코드</label><input id="onCode" maxlength="6" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase"><button class="btn blue" id="onJoin">참가</button></div>
+    <p style="font-size:15px;color:#a69cc4">2~4명이 함께해요. 방장이 빈자리를 컴퓨터로 채울 수 있어요. 같은 와이파이가 아니어도 인터넷으로 연결돼요.</p><div class="btns"><button class="btn" id="onX">닫기</button></div>`);
+  const nick = () => { OPT.nick = ($('#onNick').value || '연구원').trim().slice(0, 8); saveOpt(); return OPT.nick; };
+  $('#onX').onclick = closeModal;
+  $('#onHost').onclick = async () => { $('#onHost').disabled = true; $('#onHost').textContent = '방 여는 중…'; await NET.host(nick()); lobbyModal(); };
+  $('#onJoin').onclick = () => { const code = $('#onCode').value; $('#onJoin').disabled = true; $('#onJoin').textContent = '찾는 중…'; NET.join(code, nick()); };
+};
+function lobbyModal() {
+  if (!NET.role || (G.s && G.mode === 'online' && !G.s.over && !$('#game').hidden)) return; const host = NET.role === 'host', cfg = NET.cfg, total = NET.players.length + cfg.bots;
+  modal(`<h2>대기실</h2>${host ? `<p style="text-align:center">친구에게 이 방 코드를 알려 주세요</p><div class="code">${NET.code}</div>${NET.online === false ? '<p style="font-size:15px;color:#ff9aa6;text-align:center">인터넷 서버에 연결하지 못했어요. 지금은 같은 브라우저의 다른 탭에서만 들어올 수 있어요.</p>' : ''}` : `<p style="text-align:center">방 <b style="color:#ffc83a">${NET.code}</b>에 들어왔어요</p>`}
+    <div class="plist">${NET.players.map((p, i) => `<div class="pl">${esc(p.name)}${p.id === NET.myId ? ' (나)' : ''}<small>${i === 0 ? '방장' : '참가자'}</small></div>`).join('')}${Array.from({length: cfg.bots}, (_, i) => `<div class="pl" style="opacity:.8">컴퓨터 ${i + 1}<small>${['', '쉬움', '보통', '어려움'][cfg.lv]}</small></div>`).join('')}${total < 2 ? '<div class="pl" style="opacity:.6">함께할 사람을 기다리는 중…</div>' : ''}</div>
+    ${host ? `<div class="fld"><label>컴퓨터</label>${seg('bots', [[0, '없음'], [1, '1명'], [2, '2명'], [3, '3명']], cfg.bots)}</div><div class="fld"><label>난이도</label>${seg('lv', [[1, '쉬움'], [2, '보통'], [3, '어려움']], cfg.lv)}</div>` : '<p style="text-align:center">방장이 시작하기를 기다리는 중…</p>'}
+    <div class="btns">${host ? `<button class="btn gold big" id="lbGo" ${total >= 2 && total <= 4 ? '' : 'disabled'}>시작 (${total}명)</button>` : ''}<button class="btn red" id="lbX">나가기</button></div>`, true);
+  if (host) bindSeg(cfg, () => { if (NET.players.length + cfg.bots > 4) cfg.bots = 4 - NET.players.length; NET.pushLobby(); lobbyModal(); });
+  const go = $('#lbGo'); if (go) go.onclick = hostStart;
+  $('#lbX').onclick = () => { NET.leave(); closeModal(); };
+}
+function hostStart() {
+  if (NET.role !== 'host') return; const cfg = NET.cfg; if (NET.players.length + cfg.bots < 2) return;
+  NET.started = true; const BOTN = shuffle(['효소봇', '리보봇', '미토봇', '골지봇']);
+  const ps = NET.players.map(p => ({name: p.name, bot: 0, id: p.id})).concat(Array.from({length: cfg.bots}, (_, i) => ({name: BOTN[i], bot: cfg.lv, id: 'bot' + i})));
+  const seated = shuffle(ps), s = newGame(seated);
+  startGame('online', null, seated.findIndex(p => p.id === NET.myId), s); NET.send({t: 'st', s});
+}
+NET.listen('lobby', () => { if ($('#game').hidden || !G.s || G.s.over) lobbyModal(); });
+NET.listen('fail', () => { const b = $('#onJoin'); if (b) { b.disabled = false; b.textContent = '참가'; } });
+NET.listen('st', m => { // 손님: 방장이 보낸 상태
+  if (NET.role !== 'guest' || !m.s) return; NET.started = true; const me = m.s.players.findIndex(p => p.id === NET.myId);
+  if (G.mode !== 'online' || !G.s || $('#game').hidden) { startGame('online', null, me < 0 ? 0 : me, m.s); G.lastSeq = m.s.seq; return; }
+  if (m.s.seq < G.s.seq && !m.s.over && m.s.seq !== 0) return; const prev = G.s; G.s = m.s; G.me = me < 0 ? 0 : me; G.busy = false; G.sel = []; G.dis = [0, 0, 0, 0, 0, 0]; fx(prev, m.s); render();
+});
+NET.listen('act', ({a, src}) => { // 방장: 손님 행동 판정
+  if (NET.role !== 'host' || !G.s || G.s.over) return; const s = G.s, p = s.players[s.turn];
+  if (p.id !== src) { NET.send({t: 'st', s}); return; }
+  const r = apply(s, a); if (r.err) { NET.send({t: 'st', s}); return; } commit(r);
+});
+NET.listen('left', m => { if (G.mode !== 'online' || !G.s || G.s.over) return; const i = G.s.players.findIndex(p => p.id === m.id); if (i < 0) return;
+  if (NET.role === 'host') { const s = clone(G.s); s.players[i].bot = 2; s.players[i].name += '(봇)'; toast(`${m.name}이(가) 나가서 컴퓨터가 대신해요`); commit(s); } });
+NET.listen('lost', () => { if (G.mode === 'online' && G.s && !G.s.over) { toast('방장과 연결이 끊겼어요'); modal('<h2>연결 끊김</h2><p>방장과의 연결이 끊어졌어요.</p><div class="btns"><button class="btn" id="lsX">처음 화면</button></div>', true); $('#lsX').onclick = () => { NET.leave(); G.s = null; closeModal(); $('#game').hidden = true; $('#title').hidden = false; }; } });
+
+/* ---------------- 루프 ---------------- */
+let lastTs = 0; function loop(ts) { requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0, (ts - (lastTs || ts)) / 1000)); lastTs = ts; BG.tick(ts, dt); }
+requestAnimationFrame(loop);
+window.BS = {G, CARDS, NOBLES, newGame, apply, botMove, canBuy, bonusOf, anyMove, startGame, NET, render, act};
+</script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>
