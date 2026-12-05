@@ -152,7 +152,38 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .burst{position:absolute;width:10px;height:10px;border-radius:50%;pointer-events:none;animation:burst .8s ease-out forwards}
 @keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
 #rot{position:fixed;inset:0;z-index:80;background:#1a0e06;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;font-size:22px;text-align:center;padding:30px}
-@media (orientation:portrait) and (max-width:700px){ #rot.need{display:flex} }
+/* 세로 화면 배치 */
+#stage.port{background:linear-gradient(#5a3418,#7a4a22 50%,#4a2a12)}
+#stage.port #table{display:none}
+#stage.port #game:not([hidden]){position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:6px 10px 10px}
+#stage.port #top,#stage.port #nobles,#stage.port #board,#stage.port #bank,#stage.port #act,#stage.port #players{position:relative;left:auto;top:auto;right:auto}
+#stage.port #top{order:1;width:100%;height:46px;justify-content:flex-start;padding-left:4px}
+#stage.port #topR{top:10px;right:10px}
+#stage.port #players{order:2;width:100%;height:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#stage.port .pp{min-height:128px;padding:6px 7px}#stage.port .pp .pn{font-size:20px}#stage.port .pp .bc{width:26px;height:30px;font-size:16px}#stage.port .pp .tk{font-size:14px}#stage.port .pp .pres .lbl{font-size:14px;width:34px}
+#stage.port #nobles{order:3;width:100%;height:auto;gap:8px}
+#stage.port .noble,#stage.port .noble img{width:94px;height:81px}
+#stage.port #board{order:4;width:auto;padding:12px 10px 4px;border-radius:20px;background:radial-gradient(ellipse at 50% 45%,#2e5a52,#1c3a36 60%,#0e1e1c);border:5px solid #c8901e;box-shadow:inset 0 0 0 2px rgba(0,0,0,.4),0 10px 24px rgba(0,0,0,.55)}
+#stage.port .trow{gap:7px;height:auto;margin-bottom:10px}
+#stage.port #board .c3,#stage.port #board .slotE{width:104px;height:146px}
+#stage.port .deck{width:72px;height:101px;align-self:center}#stage.port .deck .pile img{width:72px;height:101px;border-radius:8px}
+#stage.port #bank{order:5;width:100%;padding:6px 6px 4px}#stage.port #bank h3{font-size:17px;margin-bottom:2px}
+#stage.port #toks{display:flex;gap:4px}
+#stage.port .tok{flex:1;flex-direction:column;height:auto;padding:3px 1px 5px;gap:1px;min-width:0}
+#stage.port .tok .stk{width:54px;height:50px}#stage.port .tok .stk img{left:4px}
+#stage.port .tok .tn{text-align:center;font-size:16px;flex:none;white-space:nowrap}#stage.port .tok .tn small{display:none}
+#stage.port .tok .tc{text-align:center;min-width:0;font-size:24px}#stage.port .tok .ts{left:34px}
+#stage.port #act{order:6;width:100%;height:auto;flex-direction:row;align-items:center;padding:8px 10px;gap:10px}
+#stage.port #act h3{display:none}#stage.port #act .msg{min-height:44px;font-size:18px;text-align:left;display:flex;align-items:center}
+#stage.port #act .row{flex-direction:column;flex:none;width:170px}
+#stage.port #toast{left:50%;top:42%}
+#stage.port #title .logo{font-size:62px}#stage.port #title .en{font-size:16px;letter-spacing:7px}#stage.port #title .sub{font-size:20px;text-align:center;padding:0 16px}
+#stage.port #tCards{width:520px;height:190px;transform:scale(.78)}
+#stage.port #title .row{padding:0 16px}#stage.port #title .row .btn.big{min-width:300px}
+#stage.port #modalBox{min-width:0;width:calc(100% - 24px);max-width:540px;max-height:calc(100% - 40px)}
+#stage.port .big2{flex-direction:column;align-items:center}
+#stage.port .fld{flex-wrap:wrap}
+
 @media (hover:none){ .c3:hover .ci{--z:0px} .c3:hover .gl{opacity:0} }
 </style>
 </head>
@@ -831,8 +862,13 @@ const SND = (() => {
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 let SCALE = 1;
-function fit() { const k = Math.min(innerWidth / 1280, innerHeight / 720), st = $('#stage'); SCALE = k; st.style.transform = `translate(${(innerWidth - 1280 * k) / 2}px,${(innerHeight - 720 * k) / 2}px) scale(${k})`; $('#rot').classList.toggle('need', innerHeight > innerWidth && innerWidth < 700); }
-addEventListener('resize', fit); fit();
+function fit() {   // 가로 화면: 1280×720 판 / 세로 화면(휴대폰·태블릿): 560 폭 세로 판
+  const vv = window.visualViewport, W = vv ? vv.width : innerWidth, H = vv ? vv.height : innerHeight, st = $('#stage'), port = H > W * 1.05;
+  st.classList.toggle('port', port); document.body.classList.toggle('port', port);
+  const SW = port ? 560 : 1280, SH = port ? Math.max(1100, Math.round(560 * H / W)) : 720; st.style.width = SW + 'px'; st.style.height = SH + 'px';
+  const k = Math.min(W / SW, H / SH); SCALE = k; st.style.transform = `translate(${(W - SW * k) / 2}px,${(H - SH * k) / 2}px) scale(${k})`;
+}
+addEventListener('resize', fit); if (window.visualViewport) visualViewport.addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 200)); fit();
 function sRect(el) { const r = el.getBoundingClientRect(), s = $('#stage').getBoundingClientRect(); return {x: (r.left - s.left) / SCALE, y: (r.top - s.top) / SCALE, w: r.width / SCALE, h: r.height / SCALE}; }
 let toastT = null; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 2000); }
 function modal(html, noClose, kind = '') { $('#modalBox').innerHTML = html; $('#modalBox').dataset.kind = kind; $('#modal').hidden = false; $('#modal').onclick = e => { if (!noClose && e.target === $('#modal')) closeModal(); }; }
