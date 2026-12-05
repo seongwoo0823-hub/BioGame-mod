@@ -44,11 +44,17 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .res div{display:flex;justify-content:space-between;font-size:20px;padding:6px 12px;background:#2a2542;border-radius:8px}
 .res b{font-family:var(--pp);font-size:15px;color:var(--gold);font-weight:400}
 /* 터치 조작 */
-#touch{position:fixed;left:0;right:0;bottom:0;z-index:10;pointer-events:none;padding:0 10px calc(10px + env(safe-area-inset-bottom,0px))}
-#touch .tb{position:absolute;pointer-events:auto;width:64px;height:64px;border-radius:14px;background:rgba(60,50,110,.7);border:2px solid rgba(180,160,255,.6);box-shadow:0 4px 0 rgba(10,8,20,.6);font-family:var(--pp);font-size:18px;color:#fff;display:grid;place-items:center;touch-action:none}
-#touch .tb.on{background:rgba(140,110,255,.85);transform:translateY(2px)}
-#topbar{position:fixed;right:10px;top:10px;z-index:12;display:flex;gap:6px}
-@media (orientation:portrait){#topbar{right:auto;left:10px}}
+#touch{position:fixed;inset:0;z-index:10;pointer-events:none}
+#touch .tb{position:absolute;pointer-events:auto;border-radius:16px;background:rgba(48,40,92,.78);border:2px solid rgba(170,150,255,.55);box-shadow:0 4px 0 rgba(8,6,18,.7),inset 0 2px 0 rgba(255,255,255,.12);color:#f3eeff;display:grid;place-items:center;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;font-family:var(--pp)}
+#touch .tb svg{width:46%;height:46%;pointer-events:none}#touch .tb span{pointer-events:none;letter-spacing:1px}
+#touch .tb-hard{background:rgba(26,110,140,.82);border-color:rgba(120,230,255,.6)}#touch .tb-hold{background:rgba(110,60,150,.8)}
+#touch .tb.on{background:rgba(150,120,255,.9);transform:translateY(3px);box-shadow:0 1px 0 rgba(8,6,18,.7)}
+#topbar{position:fixed;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));z-index:12;display:flex;gap:6px}
+#topbar .btn{margin:0;min-height:40px;width:44px;padding:0}
+.ov{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.box{max-height:100%;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+@media (max-width:520px),(max-height:520px){.box{padding:14px 14px}.box h2{font-size:15px}.btn.big{min-height:50px;font-size:21px}.box p{font-size:16px}.keys{font-size:15px}.pcs{grid-template-columns:repeat(4,1fr);gap:5px}.pcs div{font-size:13px}}
+@media (max-height:520px) and (orientation:landscape){.col{flex-direction:row;flex-wrap:wrap;justify-content:center;max-width:none}.col .btn{flex:1 1 30%}}
 #toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:30;padding:8px 16px;font-size:18px;border-radius:8px;background:#2a2542;border:2px solid var(--gold);opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1}
 </style>
@@ -270,7 +276,7 @@ const BG = (() => {
   const fl = Array.from({length: 24}, (_, i) => ({x: Math.random() * VW, y: Math.random() * VH, k: PT[i % 7], z: i % 3, v: 4 + Math.random() * 8, ph: Math.random() * 6}));
   function swirl(T) { for (let y = 0, k = 0; y < 90; y++) for (let x = 0; x < 160; x++) { const u = x / 160, v = y / 90; let s = Math.sin(u * 7 + T * 0.3) + Math.sin(v * 9 - T * 0.25 + Math.sin(u * 4 + T * 0.2)) + Math.sin((u + v) * 6 + T * 0.22); s = (s + 3) / 6; s = Math.floor(s * 6 + dith[(x & 3) + (y & 3) * 4] / 16) / 6;
       const m = s < 0.5 ? s * 2 : (s - 0.5) * 2, p = s < 0.5 ? pal[0] : pal[1], q = s < 0.5 ? pal[1] : pal[2]; D[k++] = p[0] + (q[0] - p[0]) * m; D[k++] = p[1] + (q[1] - p[1]) * m; D[k++] = p[2] + (q[2] - p[2]) * m; D[k++] = 255; } sg.putImageData(img, 0, 0); }
-  return {set(p) { pal = p; t0 = 0; }, draw(g, T, dt, heat = 0) { const vw = g.canvas.width, vh = g.canvas.height; acc -= dt; if (acc <= 0) { swirl(T * (1 + heat)); acc = 1 / 12; } g.drawImage(sc, 0, 0, vw, vh);
+  return {set(p) { pal = p; t0 = 0; }, draw(g, T, dt, heat = 0) { const vw = GEO.LW, vh = GEO.LH; acc -= dt; if (acc <= 0) { swirl(T * (1 + heat)); acc = 1 / 12; } g.drawImage(sc, 0, 0, vw, vh);
       for (const f of fl) { f.y -= f.v * dt * (f.z + 1) * 0.35 * (1 + heat * 2); f.x += Math.sin(T * 0.7 + f.ph) * 0.15; if (f.y < -14) { f.y = vh + 10; f.x = Math.random() * vw; } g.globalAlpha = [0.18, 0.3, 0.42][f.z]; g.drawImage(cellSpr(f.k, [8, 10, 12][f.z]), Math.round(f.x), Math.round(f.y)); }
       g.globalAlpha = 1; g.fillStyle = 'rgba(6,4,14,.28)'; g.fillRect(0, 0, vw, vh); }};
 })();
@@ -291,7 +297,7 @@ function drawFx(g) {
   g.globalAlpha = 1;
   for (const t of FX.texts) { const k = t.life / t.max, pop = k > 0.85 ? 1 + (k - 0.85) * 4 : 1; g.globalAlpha = Math.min(1, k * 3); txt(g, t.s, t.x, t.y, Math.max(1, Math.round(t.sc * pop)), t.col, 'c'); }
   g.globalAlpha = 1;
-  if (FX.flash > 0) { g.globalAlpha = FX.flash * 0.35; P(g, 0, 0, g.canvas.width, g.canvas.height, FX.flashC); g.globalAlpha = 1; }
+  if (FX.flash > 0) { g.globalAlpha = FX.flash * 0.35; P(g, 0, 0, GEO.LW, GEO.LH, FX.flashC); g.globalAlpha = 1; }
 }
 
 /* =========================================================
@@ -347,24 +353,48 @@ const SND = (() => {
    화면 배치 (가로 · 세로)
    ========================================================= */
 let PORT = false;
+// GEO: K = 화면 1점(논리 픽셀)이 CSS 몇 px인지, F = 캔버스 내부 배율(정수), LW·LH = 논리 화면 크기, ox·oy = 내용 시작점, v = 배치 종류
+const GEO = {K: 2, F: 2, LW: VW, LH: VH, ox: 0, oy: 0, v: 'plain', R: {x: 0, y: 0, w: VW, h: VH}, TZ: null};
+const useTouch = () => OPT.touch === 'on' || (OPT.touch === 'auto' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));
+const insets = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.appendChild(d);
+  return () => { const c = getComputedStyle(d); return {t: parseFloat(c.paddingTop) || 0, r: parseFloat(c.paddingRight) || 0, b: parseFloat(c.paddingBottom) || 0, l: parseFloat(c.paddingLeft) || 0}; }; })();
+const SIZES = {plain: [230, 256], legend: [392, 256], wide: [472, 256], narrow: [254, 256]};
 function resize() {
-  PORT = innerHeight > innerWidth * 1.15;
-  const vw = PORT ? VH : VW, vh = PORT ? VW : VH; cv.width = vw; cv.height = vh;
-  const touchUI = useTouch(), availH = innerHeight - (touchUI && PORT ? 0 : 0);
-  let k = Math.min(innerWidth / vw, availH / vh); if (k >= 2) k = Math.floor(k * 2) / 2;
-  cv.style.width = vw * k + 'px'; cv.style.height = vh * k + 'px'; cv.style.left = (innerWidth - vw * k) / 2 + 'px'; cv.style.top = (PORT ? 0 : (innerHeight - vh * k) / 2) + 'px';
+  const vv = window.visualViewport, W = Math.round(vv ? vv.width : innerWidth), H = Math.round(vv ? vv.height : innerHeight), ins = insets();
+  PORT = H > W; const inGame = G.state !== 'menu' && !!G.b, touch = useTouch() && inGame;
+  // 1) 조작 버튼 자리 (화면 가장자리) → 2) 남은 칸에 판을 최대한 크게
+  let R, TZ = null;
+  if (touch && PORT) {
+    const gap0 = 8, s = Math.round(Math.max(48, Math.min(84, (W - ins.l - ins.r - 6 * gap0 - 16) / 5, H * 0.095))), gap = Math.max(6, Math.round(s * 0.14));
+    const zh = ins.b + 2 * s + 3 * gap + 4; TZ = {port: true, s, gap, ins, W, H, zh};
+    R = {x: ins.l + 4, y: ins.t + 4, w: W - ins.l - ins.r - 8, h: H - zh - ins.t - 8};
+  } else if (touch) {
+    const gap = 8, s = Math.round(Math.max(44, Math.min(80, (H - ins.t - ins.b) / 4.3, W * 0.085))), gw = 2 * s + 3 * gap;
+    TZ = {port: false, s, gap, ins, W, H, gl: ins.l + gw, gr: ins.r + gw};
+    R = {x: ins.l + gw, y: ins.t + 4, w: W - ins.l - ins.r - 2 * gw, h: H - ins.t - ins.b - 8};
+  } else R = {x: ins.l + 8, y: ins.t + 46, w: W - ins.l - ins.r - 16, h: H - ins.t - ins.b - 54};
+  // 배치 종류 고르기: 정보가 많은 쪽(넓은 대전·도감)을 먼저, 너무 작아지면 좁은 배치
+  const cand = G.opp ? ['wide', 'narrow'] : touch && PORT ? ['plain'] : ['legend', 'plain'];
+  const kOf = v => Math.min(R.w / SIZES[v][0], R.h / SIZES[v][1]);
+  let v = cand[cand.length - 1]; if (cand.length > 1 && kOf(cand[0]) >= kOf(cand[1]) * 0.8) v = cand[0];
+  let K = Math.max(0.5, kOf(v)); if (K > 2) K = Math.floor(K * 4) / 4;   // 큰 화면은 1/4 단위로 → 고르게 보임
+  const dpr = window.devicePixelRatio || 1, F = Math.max(1, Math.min(3, Math.round(K * dpr)));
+  const LW = W / K, LH = H / K, [cw, ch] = SIZES[v];
+  Object.assign(GEO, {K, F, LW, LH, v, TZ, R: {x: R.x / K, y: R.y / K, w: R.w / K, h: R.h / K},
+    ox: Math.round((R.x + (R.w - cw * K) / 2) / K), oy: Math.round((R.y + (R.h - ch * K) / 2) / K)});
+  cv.width = Math.ceil(LW * F); cv.height = Math.ceil(LH * F); cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.style.left = '0px'; cv.style.top = '0px';
   ctx.imageSmoothingEnabled = false; layoutTouch();
 }
-const useTouch = () => OPT.touch === 'on' || (OPT.touch === 'auto' && (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window));
-function layout() {   // 판 위치
-  const vs = !!G.opp;
-  if (!PORT) {
-    if (!vs) return {me: {x: 180, y: 15, c: 12, hold: [124, 15], next: [310, 15], nextN: 5, stats: [124, 80], side: 'l'}};
-    return {me: {x: 58, y: 18, c: 12, hold: [6, 18], next: [182, 18], nextN: 4, stats: [6, 80], meter: 52}, op: {x: 302, y: 18, c: 12, hold: [250, 18], next: [426, 18], nextN: 4, stats: [250, 80], meter: 296}};
-  }
-  if (!vs) return {me: {x: 75, y: 36, c: 12, hold: [8, 36], next: [202, 36], nextN: 5, stats: [8, 110], side: 'l'}};
-  return {me: {x: 58, y: 142, c: 12, hold: [6, 142], next: [184, 142], nextN: 4, stats: [6, 212], meter: 52}, op: {x: 200, y: 6, c: 6, mini: 1}};
+function full(ox, oy, nn) { return {x: ox + 58, y: oy + 3, c: 12, hold: [ox, oy], next: [ox + 184, oy], nextN: nn, stats: [ox, oy + 50], statsW: 46, meter: ox + 49}; }
+function layout() {   // 판 위치 (논리 좌표)
+  const {ox, oy, v} = GEO;
+  if (v === 'wide') return {me: full(ox, oy, 4), op: full(ox + 242, oy, 4)};
+  if (v === 'narrow') return {me: {x: ox + 58, y: oy + 3, c: 12, hold: [ox, oy], next: [ox, oy + 46], nextN: 3, stats: [ox, oy + 144], statsW: 46, meter: ox + 49}, op: {x: ox + 184, y: oy + 3, c: 7, mini: 1, stats: [ox + 184, oy + 160], statsW: 70}};
+  if (v === 'legend') return {me: full(ox, oy, 5), legend: [ox + 242, oy + 168]};
+  return {me: full(ox, oy, 5)};
 }
+// 좁은 칸에 들어가도록 숫자 크기 고르기
+function statRows(g, rows, x, y, w, nameCol) { rows.forEach(([k, v], i) => { const sv = String(v), sc = sv.length * 8 - 2 <= w ? 2 : 1; txt(g, k, x, y + i * 20, 1, '#a69cc4', 'l', null); txt(g, sv, x, y + i * 20 + 7, sc, '#ffffff', 'l'); }); }
 
 /* =========================================================
    판 그리기
@@ -394,13 +424,13 @@ function drawBoard(g, b, L, T, info) {
   g.restore();
   // 방해 줄 막대
   if (L.meter != null) { const pg = b.pendingG ? b.pendingG() : (b.pend || 0), mh = Math.min(H, pg) * c; P(g, L.meter, by, 4, bh, '#1a1430'); if (pg) { P(g, L.meter, by + bh - mh, 4, mh, Math.sin(T * 12) > 0 ? '#ff3a4a' : '#ff8a3a'); } }
-  if (L.mini) { txt(g, info.name || 'RIVAL', bx - 6, by + 4, 1, info.col, 'r'); (info.stats || []).forEach(([k, v], i) => { txt(g, k, bx - 6, by + 18 + i * 22, 1, '#a69cc4', 'r', null); txt(g, v, bx - 6, by + 25 + i * 22, 2, '#ffffff', 'r'); }); return; }
+  if (L.mini) { txt(g, info.name || 'RIVAL', bx, by + bh + 5, 1, info.col, 'l'); statRows(g, info.stats || [], L.stats[0], L.stats[1], L.statsW); return; }
   // 홀드 · 다음
   const [hx, hy] = L.hold; panel(g, hx, hy, 46, 40, 'HOLD'); if (b.hold) { g.globalAlpha = b.canHold === false ? 0.4 : 1; drawPiece(g, b.hold, hx + 23, hy + 25, 8); g.globalAlpha = 1; }
   const [nx, ny] = L.next, nn = L.nextN || 5; panel(g, nx, ny, 46, 12 + nn * 26, 'NEXT'); const q = b.queue || []; for (let i = 0; i < nn && i < q.length; i++) drawPiece(g, q[i], nx + 23, ny + 24 + i * 26, i ? 6 : 8);
   // 점수판
   const [stx, sty] = L.stats, rows = info.stats || [];
-  rows.forEach(([k, v], i) => { txt(g, k, stx, sty + i * 20, 1, '#a69cc4', 'l', null); txt(g, v, stx, sty + i * 20 + 7, 2, '#ffffff', 'l'); });
+  statRows(g, rows, stx, sty, L.statsW || 46);
   if (info.name) txt(g, info.name, bx + bw / 2, by + bh + 6, 1, info.col, 'c');
 }
 function dangerOf(b) { let top = RT; for (let y = 0; y < RT; y++) if (b.grid[y].some(v => v)) { top = y; break; } return Math.max(0, (RT - top) / H - 0.5) * 2; }
@@ -408,10 +438,10 @@ function drawOppSnap(g, o, L, T) {   // 온라인 상대 판 (받은 그림)
   const c = L.c, bx = L.x, by = L.y, bw = W * c, bh = H * c; frame(g, bx, by, bw, bh, o.over ? '#5a5a6a' : '#ff6a8a'); P(g, bx, by, bw, bh, 'rgba(8,6,20,.86)');
   const s = o.snap || ''; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (ch === '.') continue; const x = i % W, y = (i / W) | 0; g.drawImage(cellSpr(ch.toUpperCase(), c), bx + x * c, by + y * c); }
   if (L.meter != null) { const mh = Math.min(H, o.pend || 0) * c; P(g, L.meter, by, 4, bh, '#1a1430'); if (o.pend) P(g, L.meter, by + bh - mh, 4, mh, '#ff3a4a'); }
+  const oRows = [['SCORE', o.score || 0], ['LINES', o.lines || 0], ['SENT', o.sent || 0]];
   if (!L.mini) { const [hx, hy] = L.hold; panel(g, hx, hy, 46, 40, 'HOLD'); if (o.hold) drawPiece(g, o.hold, hx + 23, hy + 25, 8); const [nx, ny] = L.next; panel(g, nx, ny, 46, 12 + 4 * 26, 'NEXT'); (o.next || '').split('').slice(0, 4).forEach((t, i) => drawPiece(g, t, nx + 23, ny + 24 + i * 26, i ? 6 : 8));
-    const [stx, sty] = L.stats; [['SCORE', o.score || 0], ['LINES', o.lines || 0], ['SENT', o.sent || 0]].forEach(([k, v], i) => { txt(g, k, stx, sty + i * 20, 1, '#a69cc4', 'l', null); txt(g, v, stx, sty + i * 20 + 7, 2, '#ffffff', 'l'); }); }
-  if (L.mini) { txt(g, o.name || 'RIVAL', bx - 6, by + 4, 1, '#ff8aa8', 'r'); [['SCORE', o.score || 0], ['LINES', o.lines || 0], ['SENT', o.sent || 0]].forEach(([k, v], i) => { txt(g, k, bx - 6, by + 18 + i * 22, 1, '#a69cc4', 'r', null); txt(g, v, bx - 6, by + 25 + i * 22, 2, '#ffffff', 'r'); }); }
-  else txt(g, o.name || 'RIVAL', bx + bw / 2, by + bh + 6, 1, '#ff8aa8', 'c');
+    statRows(g, oRows, L.stats[0], L.stats[1], L.statsW || 46); txt(g, o.name || 'RIVAL', bx + bw / 2, by + bh + 6, 1, '#ff8aa8', 'c'); }
+  else { txt(g, o.name || 'RIVAL', bx, by + bh + 5, 1, '#ff8aa8', 'l'); statRows(g, oRows, L.stats[0], L.stats[1], L.statsW); }
   if (o.over) { P(g, bx, by + bh / 2 - 10, bw, 20, 'rgba(0,0,0,.7)'); txt(g, 'K.O.', bx + bw / 2, by + bh / 2 - 4, L.mini ? 1 : 2, '#ff6a6a', 'c'); }
 }
 
@@ -532,49 +562,72 @@ function handleInput(dt) {
   if (held.soft && b.cur && !b.clearing) { b.soft = true; }
 }
 // 터치 버튼 + 화면 밀기
+const ICON = {
+  left: '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/></svg>',
+  soft: '<svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square"/></svg>',
+  hard: '<svg viewBox="0 0 24 24"><path d="m5 4 7 7 7-7M5 11l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/><path d="M4 21h16" stroke="currentColor" stroke-width="3"/></svg>',
+  ccw: '<svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1" fill="none" stroke="currentColor" stroke-width="3"/><path d="M3 3v6h6" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
+  cw: '<svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1" fill="none" stroke="currentColor" stroke-width="3"/><path d="M21 3v6h-6" fill="none" stroke="currentColor" stroke-width="3"/></svg>',
+  hold: '<span>HOLD</span>'};
+const TLABEL = {left: '왼쪽', right: '오른쪽', soft: '천천히 내리기', hard: '바로 떨어뜨리기', ccw: '왼쪽으로 돌리기', cw: '오른쪽으로 돌리기', hold: '홀드'};
 function buildTouch() {
   const T = $('#touch'); if (!useTouch() || G.state === 'menu') { T.hidden = true; return; } T.hidden = false;
-  T.innerHTML = [['left', '◀'], ['right', '▶'], ['soft', '▼'], ['hard', '⤓'], ['ccw', '⟲'], ['cw', '⟳'], ['hold', 'H']].map(([a, s]) => `<button class="tb" data-a="${a}">${s}</button>`).join('');
-  T.querySelectorAll('.tb').forEach(btn => { const a = btn.dataset.a;
-    btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.setPointerCapture(e.pointerId); btn.classList.add('on'); press(a); });
-    const up = () => { btn.classList.remove('on'); release(a); }; btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up); });
+  T.innerHTML = Object.keys(ICON).map(a => `<button class="tb tb-${a}" data-a="${a}" aria-label="${TLABEL[a]}">${ICON[a]}</button>`).join('');
+  T.querySelectorAll('.tb').forEach(btn => { const a = btn.dataset.a; let pid = null;
+    btn.addEventListener('pointerdown', e => { e.preventDefault(); if (pid !== null) return; pid = e.pointerId; try { btn.setPointerCapture(e.pointerId); } catch (er) {} btn.classList.add('on'); press(a); if (navigator.vibrate && a === 'hard') try { navigator.vibrate(8); } catch (er) {} });
+    const up = e => { if (pid === null || (e && e.pointerId !== pid)) return; pid = null; btn.classList.remove('on'); release(a); };
+    btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
+    ['contextmenu', 'touchstart', 'touchend', 'dblclick', 'selectstart'].forEach(t => btn.addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, {passive: false})); });
   layoutTouch();
 }
 function layoutTouch() {
-  const T = $('#touch'); if (T.hidden) return; const r = cv.getBoundingClientRect(), s = Math.max(52, Math.min(74, innerWidth / 7)), gap = 8, bot = 14;
-  const pos = PORT ? {left: [gap, null, 2], right: [gap * 2 + s, null, 2], soft: [gap * 1.5 + s / 2, null, 1], hard: [innerWidth - gap * 3 - s * 2.5, null, 1], ccw: [innerWidth - gap * 2 - s * 2, null, 2], cw: [innerWidth - gap - s, null, 2], hold: [innerWidth - gap * 2 - s * 1.5, null, 0]}
-    : {left: [gap, null, 1], right: [gap * 2 + s * 2, null, 1], soft: [gap * 1.5 + s, null, 0], hard: [gap * 1.5 + s, null, 2], ccw: [innerWidth - gap * 2 - s * 2, null, 1], cw: [innerWidth - gap - s, null, 1], hold: [innerWidth - gap * 1.5 - s * 1.5, null, 2]};
-  T.querySelectorAll('.tb').forEach(btn => { const p = pos[btn.dataset.a]; btn.style.width = btn.style.height = s + 'px'; btn.style.left = p[0] + 'px'; btn.style.bottom = (bot + p[2] * (s * 0.62 + gap)) + 'px'; });
+  const T = $('#touch'), Z = GEO.TZ, pb = $('#topbar');
+  if (!Z || T.hidden) { pb.style.cssText = ''; return; }
+  const {s, gap, ins, W, H} = Z, pos = {};
+  if (Z.port) {
+    const y2 = H - ins.b - gap - s, y1 = y2 - gap - s, lx = i => ins.l + gap + i * (s + gap), rx0 = W - ins.r - gap - 2 * s - gap;
+    Object.assign(pos, {hold: [lx(0), y1, s], left: [lx(0), y2, s], soft: [lx(1), y2, s], right: [lx(2), y2, s], ccw: [rx0, y1, s], cw: [rx0 + s + gap, y1, s], hard: [rx0, y2, 2 * s + gap]});
+    pb.style.cssText = `left:${Math.round(W / 2 - 22)}px;top:${Math.round(y1 + (s - 40) / 2)}px;right:auto`;
+  } else {
+    const y2 = H - ins.b - gap - s - 4, y1 = y2 - gap - s, lx = i => ins.l + gap + i * (s + gap), rx0 = W - ins.r - gap - 2 * s - gap;
+    Object.assign(pos, {hold: [lx(0), y1, s], soft: [lx(1), y1, s], left: [lx(0), y2, s], right: [lx(1), y2, s], ccw: [rx0, y1, s], cw: [rx0 + s + gap, y1, s], hard: [rx0, y2, 2 * s + gap]});
+    pb.style.cssText = `left:${Math.round(ins.l + gap)}px;top:${Math.round(ins.t + gap)}px;right:auto`;
+  }
+  T.querySelectorAll('.tb').forEach(btn => { const [x, y, w] = pos[btn.dataset.a]; Object.assign(btn.style, {left: Math.round(x) + 'px', top: Math.round(y) + 'px', width: Math.round(w) + 'px', height: Math.round(s) + 'px', fontSize: Math.round(s * 0.22) + 'px'}); });
 }
-// 화면 밀기: 좌우 끌기 = 이동, 빠르게 아래로 = 떨어뜨리기, 톡 = 회전
+// 화면 밀기 (판 근처에서만): 좌우 끌기 = 이동, 빠르게 아래로 = 떨어뜨리기, 위로 = 홀드, 톡 = 회전
 (() => { let sx = 0, sy = 0, lx = 0, t0 = 0, moved = false, id = null;
-  cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || G.state !== 'play') return; id = e.pointerId; sx = lx = e.clientX; sy = e.clientY; t0 = performance.now(); moved = false; });
-  cv.addEventListener('pointermove', e => { if (e.pointerId !== id || !G.b) return; const step = 22; while (e.clientX - lx > step) { G.b.move(1); lx += step; moved = true; } while (lx - e.clientX > step) { G.b.move(-1); lx -= step; moved = true; } if (e.clientY - sy > 40) { G.b.soft = true; moved = true; } });
-  cv.addEventListener('pointerup', e => { if (e.pointerId !== id || !G.b) return; id = null; G.b.soft = false; const dt = performance.now() - t0, dy = e.clientY - sy;
-    if (dy > 70 && dt < 260) G.b.hardDrop(); else if (dy < -60 && dt < 300) G.b.doHold(); else if (!moved && dt < 250) G.b.rotate(e.clientX > innerWidth / 2 ? 1 : -1); });
+  const inBoard = e => { const L = layout().me, K = GEO.K, x = e.clientX / K, y = e.clientY / K; return x > L.x - 30 && x < L.x + 150 && y > L.y - 10 && y < L.y + 250; };
+  cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || G.state !== 'play' || G.paused || id !== null || !inBoard(e)) return; id = e.pointerId; sx = lx = e.clientX; sy = e.clientY; t0 = performance.now(); moved = false; });
+  cv.addEventListener('pointermove', e => { if (e.pointerId !== id || !G.b) return; const step = Math.max(18, 12 * GEO.K); while (e.clientX - lx > step) { G.b.move(1); lx += step; moved = true; } while (lx - e.clientX > step) { G.b.move(-1); lx -= step; moved = true; } if (e.clientY - sy > 40) { G.b.soft = true; moved = true; } });
+  const end = e => { if (e.pointerId !== id || !G.b) return; id = null; G.b.soft = false; const dt = performance.now() - t0, dy = e.clientY - sy;
+    if (e.type === 'pointercancel') return;
+    if (dy > 70 && dt < 260) G.b.hardDrop(); else if (dy < -60 && dt < 300) G.b.doHold(); else if (!moved && dt < 250) { const L = layout().me; G.b.rotate(e.clientX / GEO.K > L.x + 60 ? 1 : -1); } };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('contextmenu', e => e.preventDefault());
 })();
 
 /* =========================================================
    그리기 루프
    ========================================================= */
 function render(T, dt) {
-  const g = ctx, vw = cv.width, vh = cv.height; BG.draw(g, T, dt, G.b && G.state === 'play' ? dangerOf(G.b) * 0.5 : 0);
-  if (PORT) { g.save(); }
+  const g = ctx, vw = GEO.LW, vh = GEO.LH; g.setTransform(GEO.F, 0, 0, GEO.F, 0, 0); g.imageSmoothingEnabled = false;
+  BG.draw(g, T, dt, G.b && G.state === 'play' ? dangerOf(G.b) * 0.5 : 0);
   if (G.state === 'menu' || !G.b) { drawMenuBg(g, T); return; }
-  const L = layout(), b = G.b, sTime = G.mode === 'sprint' ? fmtT(b.time) : G.mode === 'ultra' ? fmtT(Math.max(0, 120 - b.time)) : fmtT(b.time);
+  const L = layout(), b = G.b, sTime = G.mode === 'ultra' ? fmtT(Math.max(0, 120 - b.time)) : fmtT(b.time);
   const meStats = G.mode === 'sprint' ? [['LINES', `${b.lines}/40`], ['TIME', sTime], ['PIECES', b.pieces]] : G.mode === 'ultra' ? [['SCORE', b.score], ['TIME', sTime], ['LINES', b.lines]] : G.opp ? [['SCORE', b.score], ['LINES', b.lines], ['SENT', b.atkSent]] : [['SCORE', b.score], ['LEVEL', b.level], ['LINES', b.lines], ['TIME', sTime]];
   drawBoard(g, b, L.me, T, {me: true, col: '#7a6aff', stats: meStats, name: OPT.nick || 'YOU'});
   if (G.opp && L.op) { if (G.opp.grid) drawBoard(g, G.opp, L.op, T, {me: false, col: '#ff6a8a', stats: [['SCORE', G.opp.score], ['LINES', G.opp.lines], ['SENT', G.opp.atkSent]], name: G.opp.name}); else drawOppSnap(g, G.opp, L.op, T); }
-  if (!G.opp && !PORT) { // 싱글: 블록 도감
-    const lx = 316, ly = 168, NM = {I: 'DNA', O: 'GLUCOSE', T: 'ANTIBODY', S: 'CHLORO', Z: 'RBC', J: 'NEURON', L: 'MITO'}; panel(g, lx, ly, 150, 84, 'BIO BLOCKS');
+  if (L.legend) { // 싱글: 블록 도감
+    const [lx, ly] = L.legend, NM = {I: 'DNA', O: 'GLUCOSE', T: 'ANTIBODY', S: 'CHLORO', Z: 'RBC', J: 'NEURON', L: 'MITO'}; panel(g, lx, ly, 150, 84, 'BIO BLOCKS');
     PT.forEach((t, i) => { const x = lx + 6 + (i % 2) * 74, y = ly + 14 + Math.floor(i / 2) * 17; g.drawImage(cellSpr(t, 12), x, y); txt(g, NM[t], x + 16, y + 4, 1, PINFO[t].l, 'l', null); }); }
   drawFx(g);
   if (G.state === 'count') { const n = Math.ceil(G.count), k = G.count - Math.floor(G.count); const cx = L.me.x + W * L.me.c / 2, cy = L.me.y + 100; txt(g, n > 0 ? String(n) : 'GO!', cx, cy, n > 0 ? 6 + Math.round(k * 3) : 5, n > 0 ? '#ffffff' : '#7affd8', 'c'); }
-  if (G.paused) { P(g, 0, 0, vw, vh, 'rgba(0,0,0,.55)'); txt(g, 'PAUSE', vw / 2, vh / 2 - 10, 4, '#ffd23a', 'c'); }
-  if (PORT) g.restore();
+  if (G.paused) { P(g, 0, 0, vw, vh, 'rgba(0,0,0,.55)'); }
 }
 function drawMenuBg(g, T) {   // 메뉴 뒤 떨어지는 블록 장식
-  const vw = cv.width, vh = cv.height; MB.forEach(m => { m.y += m.v * 0.016; if (m.y > vh + 30) { m.y = -40; m.x = Math.random() * vw; m.t = PT[(Math.random() * 7) | 0]; m.r = (Math.random() * 4) | 0; } g.globalAlpha = 0.55; for (const [x, y] of CELLS[m.t][m.r]) g.drawImage(cellSpr(m.t, 10), Math.round(m.x + x * 10), Math.round(m.y + y * 10)); });
+  const vw = GEO.LW, vh = GEO.LH; MB.forEach(m => { m.y += m.v * 0.016; if (m.y > vh + 30) { m.y = -40; m.x = Math.random() * vw; m.t = PT[(Math.random() * 7) | 0]; m.r = (Math.random() * 4) | 0; } g.globalAlpha = 0.55; for (const [x, y] of CELLS[m.t][m.r]) g.drawImage(cellSpr(m.t, 10), Math.round(m.x + x * 10), Math.round(m.y + y * 10)); });
   g.globalAlpha = 1;
 }
 const MB = Array.from({length: 10}, () => ({x: Math.random() * 480, y: Math.random() * 300 - 40, v: 10 + Math.random() * 20, t: PT[(Math.random() * 7) | 0], r: (Math.random() * 4) | 0}));
@@ -591,7 +644,7 @@ function ov(html) { $('#box').innerHTML = html; $('#ov').hidden = false; $$('#bo
 function closeOv() { $('#ov').hidden = true; }
 const pcLegend = () => `<div class="pcs">${PT.map(t => `<div><canvas data-pc="${t}" width="48" height="48"></canvas>${PINFO[t].name}</div>`).join('')}<div><canvas data-pc="O" width="48" height="48" style="opacity:0"></canvas>${PINFO.G.name}<small style="color:#a69cc4">(방해 줄)</small></div></div>`;
 function menu() {
-  clearTimeout(G.resT); G.state = 'menu'; G.b = null; G.opp = null; $('#touch').hidden = true; $('#topbar').hidden = true; SND.music('menu'); const best = loadBest();
+  clearTimeout(G.resT); G.state = 'menu'; G.b = null; G.opp = null; $('#touch').hidden = true; $('#topbar').hidden = true; resize(); SND.music('menu'); const best = loadBest();
   ov(`<h2>BIO STACK<br><span style="font-size:13px;color:#7affd8">바이오 스택</span></h2><p style="margin-top:-4px">생명 블록을 쌓아 줄을 지우는 세포 퍼즐</p>
     <div class="col"><button class="btn c big" id="mSingle">혼자 하기</button><button class="btn p big" id="mAi">컴퓨터 대전</button><button class="btn g big" id="mOn">온라인 대전</button></div>
     <div><button class="btn sm" id="mHelp">게임 방법</button><button class="btn sm" id="mOpt">설정</button><button class="btn sm" onclick="location.href='../index.html'">게임 목록</button></div>
@@ -723,7 +776,7 @@ NET.listen('left', () => { if (G.mode === 'online' && (G.state === 'play' || G.s
 NET.listen('lost', () => { if (G.mode === 'online') { toast('방장과 연결이 끊겼어요'); if (G.state === 'play') { G.oppNet.over = true; finish(true); } } });
 
 /* ---------------- 시작 ---------------- */
-addEventListener('resize', resize); resize(); menu(); requestAnimationFrame(loop);
+addEventListener('resize', resize); if (window.visualViewport) visualViewport.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200)); menu(); resize(); requestAnimationFrame(loop);
 window.BX = {G, Board, Bot, aiPlan, startMode, NET, press, release, CELLS, update, render, menu, resultOv};
 </script>
 <script src="../goal.js"></script>

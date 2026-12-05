@@ -69,18 +69,23 @@
   var no = function (e) { if (e.cancelable) e.preventDefault(); };
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, no, {passive: false}); });
   document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) no(e); }, {passive: false});
-  var lastTouch = 0;
-  document.addEventListener('touchend', function (e) {
-    var t = e.target, now = Date.now();
-    if (now - lastTouch < 320 && !(t.closest && t.closest('input,textarea,select,[contenteditable]'))) no(e);
-    lastTouch = now;
-  }, {passive: false});
-  document.addEventListener('contextmenu', function (e) { var t = e.target; if (touch && !(t.closest && t.closest('input,textarea,a'))) e.preventDefault(); });
+  // 두 번 탭 확대는 touch-action:manipulation(아래 CSS)으로 막음 → 빠르게 연타해도 두 번째 탭이 먹히지 않음
+  var editable = function (t) { return !!(t && t.closest && t.closest('input,textarea,select,[contenteditable],[contenteditable=""]')); };
+  // 길게 누르기: 메뉴(복사·저장)·글자 선택·돋보기·끌기가 떠서 버튼이 풀리던 문제 막기
+  document.addEventListener('contextmenu', function (e) { if (touch && !editable(e.target)) e.preventDefault(); });
+  document.addEventListener('selectstart', function (e) { if (!editable(e.target)) e.preventDefault(); });
+  document.addEventListener('dragstart', function (e) { var t = e.target; if (t && (t.tagName === 'IMG' || t.tagName === 'CANVAS' || t.tagName === 'BUTTON' || (t.closest && t.closest('button')))) e.preventDefault(); });
+  // 길게 눌러 생긴 선택이 남아 있으면 지움
+  document.addEventListener('touchend', function () { try { var sel = window.getSelection && getSelection(); if (sel && sel.rangeCount && !editable(document.activeElement)) sel.removeAllRanges(); } catch (e) {} }, {passive: true});
 
   // 공통 CSS: 실제 보이는 높이로 꽉 채우기, 글자 크기 자동 확대 끄기, 탭 강조색 없애기
   var css = document.createElement('style');
   css.textContent = 'html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}' +
     'html.is-touch body{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}body{overflow-x:hidden}' +
+    'html.is-touch *{-webkit-touch-callout:none}' +
+    'html.is-touch body,html.is-touch button,html.is-touch canvas,html.is-touch img,html.is-touch [role=button]{-webkit-user-select:none;user-select:none}' +
+    'html.is-touch input,html.is-touch textarea,html.is-touch [contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}' +
+    'img,canvas{-webkit-user-drag:none}button,canvas,[role=button]{touch-action:manipulation}' +
     'html.is-touch button,html.is-touch [role=button]{min-height:32px}' +
     'html.is-touch input,html.is-touch textarea,html.is-touch select{font-size:max(16px,1em)}';
   (document.head || root).appendChild(css);
