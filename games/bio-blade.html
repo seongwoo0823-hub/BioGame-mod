@@ -112,10 +112,10 @@ float panel(vec3 p, vec3 a, vec3 b, vec3 ctr, float w0, float w1, float ph, floa
   vec3 pa=p-a; float h=dot(pa,T); float u=clamp(h/L,0.,1.);
   float w=mix(w0,w1,u); float x=dot(pa,S); float y=dot(pa,rad);
   float uu=u0+u*0.25;
-  y += x*x*1.6;                                   // 몸을 감싸는 곡면
-  y -= (0.012+0.022*uu)*sin(x*(26.+8.*uu)+ph+uu*3.); // 세로 주름
-  vec3 q=vec3(abs(x)-w, abs(y)-0.011, abs(h-L*0.5)-L*0.5-0.012);
-  return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-0.005;
+  y += x*x*2.6;                                   // 몸을 감싸는 곡면
+  y -= (0.006+0.012*uu)*sin(x*(42.+12.*uu)+ph+uu*3.); // 세로 주름
+  vec3 q=vec3(abs(x)-w, abs(y)-0.008, abs(h-L*0.5)-L*0.5-0.008);
+  return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-0.004;
 }
 
 // 검사 (재질: 1피부 2코트 3안감 4머리 5금속 6가죽 7스카프 8청록 장식)
@@ -127,85 +127,91 @@ vec2 mapChar(vec3 p){
   mat3 Mp=uM[0], Mc=uM[1], Mh=uM[2];
   vec3 qc=transpose(Mc)*(p-Jc), qp=transpose(Mp)*(p-Jp);
 
-  // ---- 몸통·머리
-  float bT=sdCap(p, Jp-vec3(0.,0.1,0.), Jh+vec3(0.,0.2,0.), 0.42);
+  // ---- 몸통·머리 (2등신 치비: 머리가 키의 절반)
+  float bT=sdCap(p, Jp-vec3(0.,0.08,0.), Jh+vec3(0.,0.5,0.), 0.36);
   float coat=1e5;
   if(bT<res.x){
-    float dChest=sdEll(qc-vec3(0.,0.03,0.), vec3(0.165,0.155,0.112));
-    float dAbd=sdEll(qp-vec3(0.,0.13,0.005), vec3(0.135,0.13,0.098));
-    float dHip=sdEll(qp-vec3(0.,-0.02,0.), vec3(0.155,0.1,0.108));
-    float body=smin(smin(dChest,dAbd,0.07),dHip,0.06);
+    float dChest=sdEll(qc-vec3(0.,0.02,0.), vec3(0.1,0.075,0.075));
+    float dAbd=sdEll(qp-vec3(0.,0.065,0.005), vec3(0.088,0.07,0.068));
+    float dHip=sdEll(qp-vec3(0.,-0.005,0.), vec3(0.095,0.055,0.07));
+    float body=smin(smin(dChest,dAbd,0.04),dHip,0.035);
     res=opU(res, vec2(body,3.));
-    // 코트 몸판 (앞이 V자로 열림, 옷깃 두께)
-    float cT=smin(sdEll(qc-vec3(0.,0.045,-0.004), vec3(0.182,0.172,0.128)), sdEll(qp-vec3(0.,0.13,-0.004), vec3(0.152,0.15,0.116)), 0.08);
-    float vw=0.03+0.42*clamp(0.17-qc.y,0.,0.5);
-    float vcut=max(0.03-qc.z, abs(qc.x)-vw);
+    // 코트 몸판 (앞이 V자로 열림)
+    float cT=smin(sdEll(qc-vec3(0.,0.025,-0.003), vec3(0.113,0.088,0.086)), sdEll(qp-vec3(0.,0.07,-0.003), vec3(0.101,0.086,0.081)), 0.05);
+    float vw=0.018+0.42*clamp(0.09-qc.y,0.,0.3);
+    float vcut=max(0.02-qc.z, abs(qc.x)-vw);
     cT=max(cT,-vcut);
-    cT-=0.007*smoothstep(0.03,0.,abs(vcut))*step(0.,qc.z);
+    cT-=0.005*smoothstep(0.02,0.,abs(vcut))*step(0.,qc.z);
     coat=cT;
     // 허리띠
-    vec3 qb=qp-vec3(0.,0.03,0.); float rb=length(vec2(qb.x, qb.z*1.36))-0.152;
-    float dBelt=length(vec2(rb, qb.y))-0.024; dBelt=max(dBelt, 0.0); dBelt=sqrt(rb*rb+qb.y*qb.y*0.9)-0.022;
+    vec3 qb=qp-vec3(0.,0.02,0.); float rb=length(vec2(qb.x, qb.z*1.25))-0.099;
+    float dBelt=sqrt(rb*rb+qb.y*qb.y*0.9)-0.016;
     res=opU(res, vec2(dBelt*0.9,6.));
-    float dBuck=sdBox(qb-vec3(0.,0.,0.118), vec3(0.03,0.026,0.012));
+    float dBuck=sdBox(qb-vec3(0.,0.,0.08), vec3(0.021,0.018,0.008));
     res=opU(res, vec2(dBuck,5.));
     // 높은 옷깃
-    float cr=length(qc.xz*vec2(1.,1.12))-(0.095+0.06*clamp(qc.y-0.17,0.,0.2));
-    float dCol=max(abs(cr)-0.014, abs(qc.y-0.21)-0.055);
-    dCol=max(dCol, qc.z-0.035-0.25*clamp(qc.y-0.17,0.,1.));
-    coat=smin(coat, dCol, 0.02);
-    // 목·머리
-    float dNeck=sdCap(p, Jn-Mc[1]*0.04, Jh+Mh[1]*0.03, 0.044);
+    float cr=length(qc.xz*vec2(1.,1.12))-(0.062+0.04*clamp(qc.y-0.09,0.,0.1));
+    float dCol=max(abs(cr)-0.011, abs(qc.y-0.115)-0.035);
+    dCol=max(dCol, qc.z-0.02-0.25*clamp(qc.y-0.09,0.,1.));
+    coat=smin(coat, dCol, 0.015);
+    // 목·큰 머리
+    float dNeck=sdCap(p, Jn-Mc[1]*0.02, Jh+Mh[1]*0.06, 0.032);
     vec3 qh=transpose(Mh)*(p-Jh);
-    float skull=sdEll(qh-vec3(0.,0.105,0.), vec3(0.087,0.104,0.1));
-    float jaw=sdEll(qh-vec3(0.,0.045,0.032), vec3(0.062,0.055,0.064));
-    float face=smin(skull,jaw,0.045);
-    face=smin(face, sdEll(qh-vec3(0.,0.083,0.098), vec3(0.011,0.02,0.016)), 0.012);
+    float skull=sdEll(qh-vec3(0.,0.235,0.), vec3(0.236,0.226,0.226));
+    float cheek=sdEll(qh-vec3(0.,0.15,0.045), vec3(0.2,0.13,0.165));
+    float face=smin(skull,cheek,0.06);
     face=smin(face, dNeck, 0.03);
     res=opU(res, vec2(face,1.));
-    float eyes=min(sdEll(qh-vec3(0.032,0.1,0.083), vec3(0.017,0.0065,0.012)), sdEll(qh-vec3(-0.032,0.1,0.083), vec3(0.017,0.0065,0.012)));
+    // 큰 눈 + 반짝임, 작은 입
+    vec3 qe=vec3(abs(qh.x),qh.y,qh.z);
+    float eyes=sdEll(qe-vec3(0.084,0.185,0.19), vec3(0.042,0.06,0.03));
     res=opU(res, vec2(eyes,3.));
-    // 머리카락: 뒤로 넘긴 뾰족한 머리 + 앞머리
-    float cap=sdEll(qh-vec3(0.,0.128,-0.014), vec3(0.099,0.103,0.107));
-    float cutY=mix(0.03,0.155,smoothstep(-0.05,0.07,qh.z));
-    float hair=max(cap, cutY-qh.y);
-    hair=smin(hair, sdRC(qh, vec3(0.,0.2,-0.02), vec3(0.,0.27,-0.15), 0.045, 0.006), 0.03);
-    hair=smin(hair, sdRC(qh, vec3(0.055,0.185,-0.03), vec3(0.12,0.225,-0.16), 0.04, 0.006), 0.03);
-    hair=smin(hair, sdRC(qh, vec3(-0.055,0.185,-0.03), vec3(-0.12,0.225,-0.16), 0.04, 0.006), 0.03);
-    hair=smin(hair, sdRC(qh, vec3(0.07,0.12,-0.06), vec3(0.135,0.075,-0.17), 0.036, 0.006), 0.03);
-    hair=smin(hair, sdRC(qh, vec3(-0.07,0.12,-0.06), vec3(-0.135,0.075,-0.17), 0.036, 0.006), 0.03);
-    hair=smin(hair, sdRC(qh, vec3(0.03,0.175,0.07), vec3(0.055,0.075,0.115), 0.032, 0.005), 0.02);
-    hair=smin(hair, sdRC(qh, vec3(-0.035,0.175,0.07), vec3(-0.075,0.085,0.11), 0.03, 0.005), 0.02);
-    hair=smin(hair, sdRC(qh, vec3(0.085,0.15,0.03), vec3(0.1,0.06,0.04), 0.03, 0.005), 0.02);
-    hair=smin(hair, sdRC(qh, vec3(-0.085,0.15,0.03), vec3(-0.1,0.06,0.04), 0.03, 0.005), 0.02);
+    float shine=length(qe-vec3(0.071,0.21,0.214))-0.015;
+    res=opU(res, vec2(shine,2.));
+    float mouth=sdEll(qh-vec3(0.,0.098,0.198), vec3(0.016,0.006,0.012));
+    res=opU(res, vec2(mouth,3.));
+    // 머리카락: 어른 머리 모양을 2.45배로 키워 큰 머리에 씌움 (뾰족한 뒷머리 + 앞머리)
+    const float HS=2.45; vec3 hq=(qh-vec3(0.,0.235,0.))/HS+vec3(0.,0.105,0.);
+    float cap=sdEll(hq-vec3(0.,0.128,-0.014), vec3(0.099,0.103,0.107));
+    float cutY=mix(0.03,0.15,smoothstep(-0.05,0.07,hq.z));
+    float hair=max(cap, cutY-hq.y);
+    hair=smin(hair, sdRC(hq, vec3(0.,0.2,-0.02), mix(vec3(0.,0.2,-0.02), vec3(0.,0.27,-0.15), 0.62), 0.045, 0.006), 0.03);
+    hair=smin(hair, sdRC(hq, vec3(0.055,0.185,-0.03), mix(vec3(0.055,0.185,-0.03), vec3(0.12,0.225,-0.16), 0.62), 0.04, 0.006), 0.03);
+    hair=smin(hair, sdRC(hq, vec3(-0.055,0.185,-0.03), mix(vec3(-0.055,0.185,-0.03), vec3(-0.12,0.225,-0.16), 0.62), 0.04, 0.006), 0.03);
+    hair=smin(hair, sdRC(hq, vec3(0.07,0.12,-0.06), mix(vec3(0.07,0.12,-0.06), vec3(0.135,0.075,-0.17), 0.62), 0.036, 0.006), 0.03);
+    hair=smin(hair, sdRC(hq, vec3(-0.07,0.12,-0.06), mix(vec3(-0.07,0.12,-0.06), vec3(-0.135,0.075,-0.17), 0.62), 0.036, 0.006), 0.03);
+    hair=smin(hair, sdRC(hq, vec3(0.03,0.175,0.07), vec3(0.05,0.1,0.112), 0.03, 0.005), 0.02);
+    hair=smin(hair, sdRC(hq, vec3(-0.035,0.175,0.07), vec3(-0.065,0.105,0.108), 0.028, 0.005), 0.02);
+    hair=smin(hair, sdRC(hq, vec3(0.085,0.15,0.03), vec3(0.1,0.06,0.04), 0.03, 0.005), 0.02);
+    hair=smin(hair, sdRC(hq, vec3(-0.085,0.15,0.03), vec3(-0.1,0.06,0.04), 0.03, 0.005), 0.02);
+    hair*=HS;
     // 뒤로 묶은 머리 (물리)
-    for(int i=26;i<30;i++) hair=smin(hair, sdRC(p, uC[i].xyz, uC[i+1].xyz, mix(0.034,0.012,float(i-26)/4.), mix(0.03,0.008,float(i-25)/4.)), 0.02);
+    for(int i=26;i<30;i++) hair=smin(hair, sdRC(p, uC[i].xyz, uC[i+1].xyz, mix(0.06,0.022,float(i-26)/4.), mix(0.054,0.014,float(i-25)/4.)), 0.03);
     res=opU(res, vec2(hair,4.));
-    // 스카프: 목에 감긴 부분 + 휘날리는 끝
-    float sc=length(vec2(length(qc.xz*vec2(1.,1.15)-vec2(0.,-0.005))-0.088, (qc.y-0.165)*1.1))-0.034;
-    for(int i=20;i<25;i++) sc=smin(sc, sdRC(p, uC[i].xyz, uC[i+1].xyz, mix(0.04,0.03,float(i-20)/5.), mix(0.04,0.028,float(i-19)/5.)), 0.025);
+    // 스카프
+    float sc=length(vec2(length(qc.xz*vec2(1.,1.15)-vec2(0.,-0.004))-0.062, (qc.y-0.088)*1.1))-0.026;
+    for(int i=20;i<25;i++) sc=smin(sc, sdRC(p, uC[i].xyz, uC[i+1].xyz, mix(0.032,0.024,float(i-20)/5.), mix(0.032,0.022,float(i-19)/5.)), 0.02);
     res=opU(res, vec2(sc,7.));
   }
-  // ---- 팔 (소매는 코트와 매끈하게 이어짐)
+  // ---- 짧고 통통한 팔
   vec3 sL=uJ[6].xyz, eL=uJ[7].xyz, wL=uJ[8].xyz, sR=uJ[9].xyz, eR=uJ[10].xyz, wR=uJ[11].xyz;
-  if(sdCap(p,sL,wL,0.16)<res.x){
-    float a=sdRC(p,sL,eL,0.064,0.05); a=smin(a, sdRC(p,eL,wL,0.05,0.04),0.03);
-    coat=smin(coat,a,0.05);
-    float cuff=sdRC(p, mix(eL,wL,0.72), wL+(wL-eL)*0.06, 0.044, 0.054); res=opU(res, vec2(cuff,8.));
+  if(sdCap(p,sL,wL,0.12)<res.x){
+    float a=sdRC(p,sL,eL,0.038,0.032); a=smin(a, sdRC(p,eL,wL,0.032,0.028),0.02);
+    coat=smin(coat,a,0.03);
+    float cuff=sdRC(p, mix(eL,wL,0.6), wL+(wL-eL)*0.08, 0.03, 0.036); res=opU(res, vec2(cuff,8.));
     mat3 Mf=uM[4]; vec3 qf=transpose(Mf)*(p-wL);
-    float hand=sdEll(qf-vec3(0.,0.,0.055), vec3(0.034,0.022,0.058)); hand=smin(hand, sdCap(qf, vec3(0.025,0.,0.02), vec3(0.035,0.01,0.065), 0.012), 0.015);
+    float hand=sdEll(qf-vec3(0.,0.,0.03), vec3(0.03,0.026,0.036));
     res=opU(res, vec2(hand,6.));
   }
-  if(sdCap(p,sR,wR,0.2)<res.x){
-    float a=sdRC(p,sR,eR,0.064,0.05); a=smin(a, sdRC(p,eR,wR,0.05,0.04),0.03);
-    coat=smin(coat,a,0.05);
-    float cuff=sdRC(p, mix(eR,wR,0.72), wR+(wR-eR)*0.06, 0.044, 0.054); res=opU(res, vec2(cuff,8.));
-    // 오른쪽 어깨 갑옷 (두 겹)
+  if(sdCap(p,sR,wR,0.14)<res.x){
+    float a=sdRC(p,sR,eR,0.038,0.032); a=smin(a, sdRC(p,eR,wR,0.032,0.028),0.02);
+    coat=smin(coat,a,0.03);
+    float cuff=sdRC(p, mix(eR,wR,0.6), wR+(wR-eR)*0.08, 0.03, 0.036); res=opU(res, vec2(cuff,8.));
     vec3 qs=transpose(Mc)*(p-sR);
-    float pa=abs(sdEll(qs-vec3(-0.015,0.035,0.), vec3(0.105,0.075,0.098)))-0.009;
-    pa=max(pa, -0.01-qs.y);
-    float pa2=abs(sdEll(qs-vec3(-0.04,-0.005,0.), vec3(0.1,0.07,0.095)))-0.008;
-    pa2=max(pa2, -0.045-qs.y); pa2=max(pa2, qs.y-0.035);
+    float pa=abs(sdEll(qs-vec3(-0.01,0.022,0.), vec3(0.068,0.05,0.064)))-0.007;
+    pa=max(pa, -0.006-qs.y);
+    float pa2=abs(sdEll(qs-vec3(-0.026,-0.004,0.), vec3(0.065,0.046,0.062)))-0.006;
+    pa2=max(pa2, -0.03-qs.y); pa2=max(pa2, qs.y-0.022);
     res=opU(res, vec2(min(pa,pa2),5.));
   }
   if(bT<1e4 || coat<1e4) res=opU(res, vec2(coat,2.));
@@ -213,35 +219,36 @@ vec2 mapChar(vec3 p){
   vec3 hL=uJ[12].xyz,kL=uJ[13].xyz,aL=uJ[14].xyz,tL=uJ[15].xyz, hR=uJ[16].xyz,kR=uJ[17].xyz,aR=uJ[18].xyz,tR=uJ[19].xyz;
   for(int s=0;s<2;s++){
     vec3 H=s==0?hL:hR, K=s==0?kL:kR, A=s==0?aL:aR, T=s==0?tL:tR; mat3 Mf=s==0?uM[5]:uM[6];
-    if(sdCap(p,H,T,0.2)<res.x){
-      float leg=sdRC(p,H,K,0.085,0.058); leg=smin(leg, sdRC(p,K,A,0.056,0.044),0.03);
-      leg=smin(leg, sdEll(p-mix(H,K,0.35), vec3(0.075)), 0.04);
+    if(sdCap(p,H,T,0.14)<res.x){
+      float leg=sdRC(p,H,K,0.05,0.04); leg=smin(leg, sdRC(p,K,A,0.04,0.035),0.02);
+      leg=smin(leg, sdEll(p-mix(H,K,0.35), vec3(0.05)), 0.03);
       res=opU(res, vec2(leg,3.));
-      float boot=sdRC(p, mix(K,A,0.42), A, 0.062, 0.056);
+      float boot=sdRC(p, mix(K,A,0.35), A, 0.045, 0.042);
       vec3 qf=transpose(Mf)*(p-A);
-      float foot=sdRC(qf, vec3(0.,-0.025,-0.03), vec3(0.,-0.045,0.13), 0.05, 0.036);
-      foot=smin(foot, sdBox(qf-vec3(0.,-0.074,0.04), vec3(0.042,0.01,0.115))-0.008, 0.02);
-      boot=smin(boot, foot, 0.035);
-      boot=min(boot, sdRC(p, K+(K-H)*0.02, mix(K,A,0.2), 0.064, 0.058));   // 무릎 보호대
+      float foot=sdRC(qf, vec3(0.,-0.018,-0.025), vec3(0.,-0.028,0.075), 0.04, 0.032);
+      foot=smin(foot, sdBox(qf-vec3(0.,-0.05,0.02), vec3(0.034,0.008,0.07))-0.006, 0.015);
+      boot=smin(boot, foot, 0.025);
+      boot=min(boot, sdRC(p, K+(K-H)*0.02, mix(K,A,0.2), 0.046, 0.042));
       res=opU(res, vec2(boot,6.));
     }
   }
   // ---- 코트 자락 4갈래 (천 물리)
   for(int c=0;c<4;c++){
     vec3 a0=uC[c*5].xyz, a4=uC[c*5+4].xyz;
-    if(sdCap(p,a0,a4,0.24)<res.x){
-      float w0=c<2?0.115:0.1, w1=c<2?0.15:0.12; float d=1e5;
+    if(sdCap(p,a0,a4,0.16)<res.x){
+      float w0=c<2?0.068:0.06, w1=c<2?0.095:0.075; float d=1e5;
       for(int k=0;k<4;k++){
         float u0=float(k)*0.25;
-        d=smin(d, panel(p, uC[c*5+k].xyz, uC[c*5+k+1].xyz, Jp, mix(w0,w1,u0), mix(w0,w1,u0+0.25), float(c)*1.7, u0), 0.03);
+        d=smin(d, panel(p, uC[c*5+k].xyz, uC[c*5+k+1].xyz, Jp, mix(w0,w1,u0), mix(w0,w1,u0+0.25), float(c)*1.7, u0), 0.018);
       }
       res=opU(res, vec2(d,2.));
     }
   }
   // ---- 검
   vec3 G=uJ[20].xyz; mat3 Mw=uM[3];
-  if(sdCap(p, G-Mw[2]*0.15, G+Mw[2]*1.1, 0.12)<res.x){
-    vec3 q=transpose(Mw)*(p-G);
+  const float SW=0.62;
+  if(sdCap(p, G-Mw[2]*0.15*SW, G+Mw[2]*1.1*SW, 0.12*SW)<res.x){
+    vec3 q=transpose(Mw)*(p-G)/SW; vec2 rs=res; res=vec2(1e5,0.);
     float grip=sdCap(q, vec3(0.,0.,-0.11), vec3(0.,0.,0.085), 0.017);
     res=opU(res, vec2(grip,6.));
     float fist=sdEll(q-vec3(0.,0.,-0.005), vec3(0.042,0.05,0.058));
@@ -255,6 +262,7 @@ vec2 mapChar(vec3 p){
     float th=0.0055+0.004*(1.-clamp(abs(q.y)/w,0.,1.));
     float blade=sdBox(vec3(q.x,q.y,q.z-0.62), vec3(th, w, 0.49));
     res=opU(res, vec2(blade*0.8, 9.));
+    res.x*=SW; res=opU(rs,res);
   }
   return res;
 }
@@ -275,12 +283,12 @@ vec2 mapEnemy(vec3 p){
 // 대시 잔상 (단순 골격)
 float ghostOne(vec3 p, int o){
   float d=1e5;
-  d=min(d, sdCap(p,uGh[o].xyz,uGh[o+1].xyz,0.11));
-  d=min(d, length(p-uGh[o+2].xyz)-0.1);
-  d=min(d, sdCap(p,uGh[o+3].xyz,uGh[o+4].xyz,0.05)); d=min(d, sdCap(p,uGh[o+4].xyz,uGh[o+5].xyz,0.045));
-  d=min(d, sdCap(p,uGh[o+6].xyz,uGh[o+7].xyz,0.05)); d=min(d, sdCap(p,uGh[o+7].xyz,uGh[o+8].xyz,0.045));
-  d=min(d, sdCap(p,uGh[o+9].xyz,uGh[o+10].xyz,0.07)); d=min(d, sdCap(p,uGh[o+10].xyz,uGh[o+11].xyz,0.055));
-  d=min(d, sdCap(p,uGh[o+12].xyz,uGh[o+13].xyz,0.07)); d=min(d, sdCap(p,uGh[o+13].xyz,uGh[o+14].xyz,0.055));
+  d=min(d, sdCap(p,uGh[o].xyz,uGh[o+1].xyz,0.08));
+  d=min(d, length(p-uGh[o+2].xyz)-0.24);
+  d=min(d, sdCap(p,uGh[o+3].xyz,uGh[o+4].xyz,0.034)); d=min(d, sdCap(p,uGh[o+4].xyz,uGh[o+5].xyz,0.03));
+  d=min(d, sdCap(p,uGh[o+6].xyz,uGh[o+7].xyz,0.034)); d=min(d, sdCap(p,uGh[o+7].xyz,uGh[o+8].xyz,0.03));
+  d=min(d, sdCap(p,uGh[o+9].xyz,uGh[o+10].xyz,0.048)); d=min(d, sdCap(p,uGh[o+10].xyz,uGh[o+11].xyz,0.04));
+  d=min(d, sdCap(p,uGh[o+12].xyz,uGh[o+13].xyz,0.048)); d=min(d, sdCap(p,uGh[o+13].xyz,uGh[o+14].xyz,0.04));
   return d;
 }
 vec2 mapScene(vec3 p){
@@ -302,7 +310,7 @@ vec3 albedo(float m){
   if(m<1.5) return vec3(0.96,0.76,0.62);
   if(m<2.5) return vec3(0.93,0.95,0.97);
   if(m<3.5) return vec3(0.13,0.14,0.17);
-  if(m<4.5) return vec3(0.1,0.11,0.16);
+  if(m<4.5) return vec3(0.2,0.25,0.4);
   if(m<5.5) return vec3(0.72,0.78,0.86);
   if(m<6.5) return vec3(0.32,0.22,0.16);
   if(m<7.5) return vec3(0.9,0.16,0.12);
@@ -369,7 +377,7 @@ void main(){
       float term=smoothstep(0.0,0.35,dif);  // 명암 경계를 날카롭게
       col = alb*(0.02 + 1.3*mix(dif,term,0.5)*(0.35+0.65*ao) + 0.2*difc*difc*difc)*ao + vec3(0.55,0.8,1.)*rim*0.9*ao + alb*back*0.22 + vec3(1.)*spec*sk;
       if(mat>8.5&&mat<9.5){ // 칼날: 날 끝 광택 + 화염 기운
-        vec3 q=transpose(uM[3])*(p-uJ[20].xyz);
+        vec3 q=transpose(uM[3])*(p-uJ[20].xyz)/0.62;
         float edge=smoothstep(0.6,1.,abs(q.y)/max(mix(0.034,0.016,clamp((q.z-0.13)/0.97,0.,1.)),0.01));
         col+=vec3(0.4,0.95,1.)*edge*0.5;
         col+=vec3(2.6,1.0,0.25)*uGlow*(0.6+0.4*sin(q.z*30.-uTime*25.));
@@ -653,26 +661,36 @@ function ik2(A, T, l1, l2, pole) {
 }
 
 const SK = {J: new Float32Array(22 * 4), M: new Float32Array(7 * 9), world: {}, edge: [0, 1, 0], prevZ: null};
+// 2등신 치비 골격: 동작 데이터는 어른 비율로 만든 그대로 두고, 여기서 치비 비율로 옮겨 계산(리타깃)
+//  - 골반 높이·발 위치는 다리 비율로, 손은 '어깨에서의 상대 위치'를 팔 비율로 줄임 → 모든 동작이 그대로 살아남
+const RIG = {kL: 0.42, kZ: 0.55, kX: 0.5, kA: 0.41, thigh: 0.17, shin: 0.165, up: 0.12, fore: 0.11, sp1: 0.06, sp2: 0.075, neck: 0.1, shW: 0.1, shUp: 0.065, hipW: 0.065, hipDn: 0.03, SW: 0.62};
 function buildSkeleton(ps, root) {
   const Ry = rotY(root.yaw), O = [root.x, root.y, root.z];
   const W = v => add(O, mv(Ry, v)), Wd = v => mv(Ry, v);
-  const Mp = mm(Ry, euler(ps.pelR)), pel = W(ps.pel);
+  // 어른 골격의 어깨(캐릭터 공간) — 손 위치를 옮기는 기준
+  const MpA = euler(ps.pelR), MsA = mm(MpA, euler(mul(ps.spR, 0.45))), McA = mm(MpA, euler(ps.spR));
+  const chA = add(add(ps.pel, mv(MpA, [0, 0.11, 0])), mv(MsA, [0, 0.15, 0]));
+  const shAL = add(chA, mv(McA, [0.165, 0.11, -0.015])), shAR = add(chA, mv(McA, [-0.165, 0.11, -0.015]));
+  const pelC = [ps.pel[0] * RIG.kL, ps.pel[1] * RIG.kL, ps.pel[2] * RIG.kZ];
+  const chC = add(add(pelC, mv(MpA, [0, RIG.sp1, 0])), mv(MsA, [0, RIG.sp2, 0]));
+  const shCL = add(chC, mv(McA, [RIG.shW, RIG.shUp, -0.01])), shCR = add(chC, mv(McA, [-RIG.shW, RIG.shUp, -0.01]));
+  const hLc = add(shCL, mul(sub(ps.hL, shAL), RIG.kA)), hRc = add(shCR, mul(sub(ps.hR, shAR), RIG.kA));
+  const Mp = mm(Ry, MpA), pel = W(pelC);
   const Ms = mm(Mp, euler(mul(ps.spR, 0.45))), Mc = mm(Mp, euler(ps.spR));
-  const spine = add(pel, mv(Mp, [0, 0.11, 0])), chest = add(spine, mv(Ms, [0, 0.15, 0]));
-  const neck = add(chest, mv(Mc, [0, 0.175, -0.01])), Mh = mm(Mc, euler(ps.hdR)), head = add(neck, mv(Mh, [0, 0.05, 0.01]));
-  // 팔을 들면 어깨도 따라 올라감
-  const hRw = W(ps.hR), hLw = W(ps.hL);
-  const shBase = s => add(chest, mv(Mc, [0.165 * s, 0.11, -0.015]));
-  const raise = (sh, hand) => clamp((hand[1] - sh[1]) * 0.12, -0.01, 0.035);
+  const spine = add(pel, mv(Mp, [0, RIG.sp1, 0])), chest = add(spine, mv(Ms, [0, RIG.sp2, 0]));
+  const neck = add(chest, mv(Mc, [0, RIG.neck, -0.005])), Mh = mm(Mc, euler(ps.hdR)), head = add(neck, mv(Mh, [0, 0.02, 0]));
+  const hRw = W(hRc), hLw = W(hLc);
+  const shBase = s => add(chest, mv(Mc, [RIG.shW * s, RIG.shUp, -0.01]));
+  const raise = (sh, hand) => clamp((hand[1] - sh[1]) * 0.1, -0.006, 0.02);
   let shL = shBase(1), shR = shBase(-1); shL = add(shL, mv(Mc, [0, raise(shL, hLw), 0])); shR = add(shR, mv(Mc, [0, raise(shR, hRw), 0]));
-  const aL = ik2(shL, hLw, 0.29, 0.27, Wd(ps.eL)), aR = ik2(shR, hRw, 0.29, 0.27, Wd(ps.eR));
-  const hipL = add(pel, mv(Mp, [0.093, -0.055, 0])), hipR = add(pel, mv(Mp, [-0.093, -0.055, 0]));
+  const aL = ik2(shL, hLw, RIG.up, RIG.fore, Wd(ps.eL)), aR = ik2(shR, hRw, RIG.up, RIG.fore, Wd(ps.eR));
+  const hipL = add(pel, mv(Mp, [RIG.hipW, -RIG.hipDn, 0])), hipR = add(pel, mv(Mp, [-RIG.hipW, -RIG.hipDn, 0]));
   const leg = (hip, f) => {
     const Mf = mm(Ry, mm(rotY(f[4]), rotX(f[3])));
-    const ball = W([f[0], f[1], f[2]]);
-    const ank = add(ball, mv(Mf, [0, 0.082, -0.13]));
-    const r = ik2(hip, ank, 0.45, 0.44, add(mv(Mf, [0, 0, 1]), [0, 0.05, 0]));
-    return {knee: r.mid, ank: r.end, toe: add(ball, mv(Mf, [0, 0.0, 0.06])), Mf};
+    const ball = W([f[0] * RIG.kX, f[1] * RIG.kL, f[2] * RIG.kZ]);
+    const ank = add(ball, mv(Mf, [0, 0.048, -0.075]));
+    const r = ik2(hip, ank, RIG.thigh, RIG.shin, add(mv(Mf, [0, 0, 1]), [0, 0.05, 0]));
+    return {knee: r.mid, ank: r.end, toe: add(ball, mv(Mf, [0, 0.0, 0.04])), Mf};
   };
   const lL = leg(hipL, ps.fL), lR = leg(hipR, ps.fR);
   // 검: 방향(z)과, 휘두르는 방향으로 날(y)이 향하게
@@ -681,10 +699,10 @@ function buildSkeleton(ps, root) {
   if (SK.prevZ) { const dz = sub(z, SK.prevZ); const sp = len(dz); if (sp > 0.004) { const dm = norm(sub(dz, mul(z, dot(dz, z)))); e = norm(lerp3(e, dm, clamp(sp * 6, 0.05, 0.6))); } }
   e = norm(sub(e, mul(z, dot(e, z)))); if (!isFinite(e[0]) || len(e) < 0.5) e = norm(cross(z, [0.01, 1, 0])); SK.edge = e; SK.prevZ = z;
   const Mw = basis(cross(e, z), e, z);
-  const grip = add(aR.end, mul(z, 0.03));
+  const grip = add(aR.end, mul(z, 0.02));
   // 왼손 방향
   const fz = norm(sub(aL.end, aL.mid)); const fx = norm(cross([0, 1, 0], fz)); const Mfl = basis(fx, cross(fz, fx), fz);
-  const Jl = [O, pel, spine, chest, neck, head, shL, aL.mid, aL.end, shR, aR.mid, aR.end, hipL, lL.knee, lL.ank, lL.toe, hipR, lR.knee, lR.ank, lR.toe, grip, add(grip, mul(z, 1.1))];
+  const Jl = [O, pel, spine, chest, neck, head, shL, aL.mid, aL.end, shR, aR.mid, aR.end, hipL, lL.knee, lL.ank, lL.toe, hipR, lR.knee, lR.ank, lR.toe, grip, add(grip, mul(z, 1.1 * RIG.SW))];
   Jl.forEach((v, i) => SK.J.set([v[0], v[1], v[2], 0], i * 4));
   [Mp, Mc, Mh, Mw, Mfl, lL.Mf, lR.Mf].forEach((m, i) => SK.M.set(m, i * 9));
   SK.world = {O, pel, spine, chest, neck, head, shL, shR, eL: aL.mid, eR: aR.mid, wL: aL.end, wR: aR.end, hipL, hipR, kL: lL.knee, kR: lR.knee, aL: lL.ank, aR: lR.ank, tL: lL.toe, tR: lR.toe, grip, tip: Jl[21], Mp, Mc, Mh, Mw, z};
@@ -692,29 +710,29 @@ function buildSkeleton(ps, root) {
 
 /* ---------- 천 물리 (코트 자락 4갈래·스카프·묶은 머리) ---------- */
 const CL = {pts: [], prev: [], ready: false};
-const COAT = [{a: 2.32, seg: 0.13}, {a: -2.32, seg: 0.13}, {a: 1.05, seg: 0.125}, {a: -1.05, seg: 0.125}];
+const COAT = [{a: 2.32}, {a: -2.32}, {a: 1.05}, {a: -1.05}];
 function clothRoots() {
   const w = SK.world, roots = [];
-  COAT.forEach(c => roots.push(add(w.pel, mv(w.Mp, [Math.sin(c.a) * 0.158, -0.035, Math.cos(c.a) * 0.118]))));
-  roots.push(add(w.chest, mv(w.Mc, [0, 0.15, -0.095])));       // 스카프
-  roots.push(add(w.head, mv(w.Mh, [0, 0.15, -0.095])));        // 묶은 머리
+  COAT.forEach(c => roots.push(add(w.pel, mv(w.Mp, [Math.sin(c.a) * 0.098, -0.012, Math.cos(c.a) * 0.078]))));
+  roots.push(add(w.chest, mv(w.Mc, [0, 0.085, -0.075])));      // 스카프
+  roots.push(add(w.head, mv(w.Mh, [0, 0.33, -0.23])));         // 묶은 머리
   return roots;
 }
-const CHAINS = [[0, 5, 0.13], [5, 5, 0.13], [10, 5, 0.125], [15, 5, 0.125], [20, 6, 0.12], [26, 5, 0.075]];
+const CHAINS = [[0, 5, 0.052], [5, 5, 0.052], [10, 5, 0.05], [15, 5, 0.05], [20, 6, 0.075], [26, 5, 0.075]];
 function clothReset() { const r = clothRoots(); CL.pts = []; CL.prev = [];
   CHAINS.forEach(([s, n, seg], ci) => { for (let k = 0; k < n; k++) { const p = add(r[ci], [0, -k * seg * (ci < 4 ? 1 : 0.4), ci >= 4 ? -k * seg * 0.9 : 0]); CL.pts[s + k] = p; CL.prev[s + k] = p.slice(); } });
   CL.ready = true; }
 function clothStep(dt, wind) {
   if (!CL.ready) clothReset();
   const w = SK.world, r = clothRoots(); const sub_ = 3, h = dt / sub_;
-  const caps = [[w.hipL, w.kL, 0.1], [w.kL, w.aL, 0.085], [w.hipR, w.kR, 0.1], [w.kR, w.aR, 0.085]];
+  const caps = [[w.hipL, w.kL, 0.062], [w.kL, w.aL, 0.055], [w.hipR, w.kR, 0.062], [w.kR, w.aR, 0.055]];
   for (let s = 0; s < sub_; s++) {
     CHAINS.forEach(([st, n, seg], ci) => {
       const coat = ci < 4, g = coat ? -9.8 : (ci === 4 ? -3.2 : -6), damp = coat ? 0.985 : 0.975, stiff = coat ? 0.06 : (ci === 4 ? 0.006 : 0.04);
       CL.pts[st] = r[ci].slice(); CL.prev[st] = r[ci].slice();
       // 쉬는 모양 (몸에서 바깥·아래로)
       let restDir;
-      if (coat) { const a = COAT[ci].a; restDir = norm(mv(w.Mp, [Math.sin(a) * 0.22, -1, Math.cos(a) * 0.16])); }
+      if (coat) { const a = COAT[ci].a; restDir = norm(mv(w.Mp, [Math.sin(a) * 0.32, -1, Math.cos(a) * 0.26])); }
       else restDir = norm(mv(ci === 4 ? w.Mc : w.Mh, [0, -0.55, -1]));
       for (let k = 1; k < n; k++) { const i = st + k, p = CL.pts[i], q = CL.prev[i];
         const v = mul(sub(p, q), damp); CL.prev[i] = p.slice();
@@ -726,8 +744,8 @@ function clothStep(dt, wind) {
       // 몸과 다리를 뚫지 않게
       for (let k = 1; k < n; k++) { const i = st + k; let p = CL.pts[i];
         const pushS = (c, rr) => { const d = sub(p, c), l = len(d); if (l < rr) p = add(c, mul(d, rr / (l || 1e-4))); };
-        if (coat) { for (const [a, b, rr] of caps) { const ab = sub(b, a), t = clamp(dot(sub(p, a), ab) / (dot(ab, ab) || 1), 0, 1), c = add(a, mul(ab, t)); pushS(c, rr); } pushS(w.pel, 0.16); }
-        else { pushS(w.chest, 0.19); pushS(w.pel, 0.17); if (ci === 5) pushS(add(w.head, mv(w.Mh, [0, 0.1, 0])), 0.13); }
+        if (coat) { for (const [a, b, rr] of caps) { const ab = sub(b, a), t = clamp(dot(sub(p, a), ab) / (dot(ab, ab) || 1), 0, 1), c = add(a, mul(ab, t)); pushS(c, rr); } pushS(w.pel, 0.1); }
+        else { pushS(w.chest, 0.115); pushS(w.pel, 0.105); if (ci === 5) pushS(add(w.head, mv(w.Mh, [0, 0.22, 0])), 0.27); }
         if (p[1] < 0.02) p[1] = 0.02;
         CL.pts[i] = p; }
     });
@@ -760,7 +778,7 @@ A.atk2 = {T: 0.52, hit: [0.11, 0.22], cancel: 0.26, dash: 0.2, move: [[0.06, 0],
   {t: 0.31, e: 'out', p: pose({pel: [0, 0.92, 0.34], pelR: [-0.42, -0.02, 0.02], spR: [-0.7, -0.12, -0.04], hdR: [0.6, -0.1, 0], hR: [-0.36, 1.6, -0.06], sD: [-0.48, 0.78, -0.4], hL: [0.42, 1.05, -0.05], eR: [-1, -0.2, -0.3], fL: [0.16, 0, 0.62, 0, 0.35], fR: [-0.16, 0, -0.05, 0.3, -0.5]})},
   {t: 0.52, e: 'io', p: 'END'}]};
 // 3타: 한 바퀴 회전베기 → 뛰어올라 내려찍기 (불길 폭발)
-A.atk3 = {T: 0.9, hit: [0.08, 0.33], hit2: [0.53, 0.6], cancel: 0.7, dash: 0.62, move: [[0.34, 0], [0.53, 0.75]], spin: [0.06, 0.34], jump: [0.34, 0.53, 0.95], arc: [-3.2, 3.2], range: 2.4, dmg: 9, knock: 2.6, dmg2: 26, knock2: 6, keys: [
+A.atk3 = {T: 0.9, hit: [0.08, 0.33], hit2: [0.53, 0.6], cancel: 0.7, dash: 0.62, move: [[0.34, 0], [0.53, 0.75]], spin: [0.06, 0.34], jump: [0.34, 0.53, 0.6], arc: [-3.2, 3.2], range: 2.4, dmg: 9, knock: 2.6, dmg2: 26, knock2: 6, keys: [
   {t: 0, p: null},
   {t: 0.06, e: 'out', p: pose({pel: [0, 0.82, 0], pelR: [-0.4, 0.1, 0], spR: [-0.6, 0.12, 0.08], hdR: [0.5, 0, 0], hR: [-0.6, 1.16, 0.08], sD: [-0.98, 0.02, -0.15], hL: [0.42, 1.18, 0.05], eR: [-0.2, -1, 0], eL: [0.2, -1, 0], fL: [0.12, 0, 0.12, 0, 0.3], fR: [-0.2, 0, -0.18, 0.1, -0.6]})},
   {t: 0.2, e: 'lin', p: pose({pel: [0, 0.84, 0], pelR: [-0.1, 0.1, 0], spR: [-0.25, 0.08, 0.15], hdR: [0.25, 0, 0], hR: [-0.64, 1.16, 0.18], sD: [-0.96, 0.0, 0.26], hL: [0.46, 1.2, -0.06], eR: [-0.2, -1, 0], eL: [0.2, -1, 0], fL: [0.08, 0, 0.06, 0, 0.3], fR: [-0.24, 0.06, -0.1, 0.3, -0.6]})},
@@ -795,10 +813,10 @@ function resolveTrack(tr, from, endPose) { // 시작 자세(지금 자세)와 �
 /* =========================================================
    게임 상태
    ========================================================= */
-const RUN = 6.2, WALK_ACC = 34;
+const RUN = 5.4, WALK_ACC = 34;
 const P = {x: 0, z: 0, y: 0, yaw: 0, vx: 0, vz: 0, spd: 0, phase: 0, yawVel: 0, act: null, at: 0, track: null, combo: 0, comboT: 0, queue: null,
   hp: 100, hurtT: 0, inv: 0, dashCD: 0, dashN: 0, skillCD: 0, dashDir: [0, 1], spinBase: 0, startX: 0, startZ: 0, hitSet: null, hitSet2: null, lastPose: cp(STANCE), lean: 0, dashStartVel: 0};
-const CAM = {yaw: Math.PI, pitch: 0.3, dist: 5.4, tdist: 5.4, x: 0, y: 1.1, z: 0, shake: 0, kick: [0, 0, 0]};
+const CAM = {yaw: Math.PI, pitch: 0.26, dist: 3.7, tdist: 3.7, x: 0, y: 1.1, z: 0, shake: 0, kick: [0, 0, 0]};
 const EN = [];
 const FX = {list: [], trail: [], waves: [], crack: [0, 0, 0, 0]};
 let freeze = 0, perfT = 0, hits = 0, hitsT = 0, demo = false, started = false;
@@ -817,7 +835,7 @@ function gaitFoot(q, s, D, lift, side, run) {
 }
 function locoPose(dt, t) {
   const sp = P.spd, run = sat(sp / RUN), mov = smooth(0.05, 1.4, sp);
-  const D = lerp(1.25, 2.45, run); P.phase = (P.phase + sp * dt / D) % 1;
+  const D = lerp(1.25, 2.45, run); P.phase = (P.phase + sp * dt / (D * RIG.kZ)) % 1;
   const s = lerp(0.6, 0.37, run), lift = lerp(0.08, 0.22, run), ph = P.phase;
   // 대기: 숨쉬기 + 무게 옮김
   const br = Math.sin(t * 1.7), sw = Math.sin(t * 0.55);
@@ -873,7 +891,7 @@ function startAct(name) {
   else { if (il > 0.1) P.yaw = Math.atan2(input.mx, input.mz); const t = nearestTarget(4.5, 0.2); if (t) P.yaw = Math.atan2(t.x - P.x, t.z - P.z); }
   const ry = rotY(P.yaw);
   const endP = cp(STANCE);
-  if (tr.move) { const mz = tr.move[tr.move.length - 1][1]; endP.fL[2] += mz; endP.fR[2] += mz; endP.pel[2] += mz; }
+  if (tr.move) { const mz = tr.move[tr.move.length - 1][1]; endP.fL[2] += mz / RIG.kZ; endP.fR[2] += mz / RIG.kZ; endP.pel[2] += mz / RIG.kZ; }
   P.act = name; P.at = 0; P.track = resolveTrack(tr, cp(P.lastPose), endP); P.startX = P.x; P.startZ = P.z; P.spinBase = P.yaw;
   P.hitSet = new Set(); P.hitSet2 = new Set(); P.queue = null;
   if (name !== 'dash') { P.vx *= 0.2; P.vz *= 0.2; }
@@ -892,7 +910,7 @@ function strike(tr, set, dmg, knock, range, arc, lift, center) {
   const f = face(P.yaw);
   for (const e of EN) { if (!e.alive || set.has(e)) continue;
     const cx = center ? center[0] : P.x, cz = center ? center[1] : P.z;
-    const dx = e.x - cx, dz = e.z - cz, d = Math.hypot(dx, dz); if (d > range + e.r) continue;
+    const dx = e.x - cx, dz = e.z - cz, d = Math.hypot(dx, dz); if (d > range * 0.8 + e.r) continue;
     const ang = Math.atan2(dx * f[1] - dz * f[0], dx * f[0] + dz * f[1]);   // 정면 기준 각도
     if (!center && Math.abs(ang) > Math.abs(arc[1]) + 0.2 && d > e.r + 0.6) continue;
     set.add(e); hitEnemy(e, dmg, knock, lift || 0, dx / (d || 1), dz / (d || 1));
@@ -967,7 +985,7 @@ function updFx(dt) {
   FX.crack[3] = Math.max(0, FX.crack[3] - dt * 0.7);
   // 칼 궤적 기록
   const w = SK.world; const TW = {atk1: [0.06, 0.27], atk2: [0.05, 0.28], atk3: [0.04, 0.6], skill: [0.28, 0.5]}[P.act];
-  if (w.grip) { FX.trail.push({b: add(w.grip, mul(w.z, 0.18)), t: add(w.grip, mul(w.z, 1.08)), age: 0, on: !!(TW && P.at >= TW[0] && P.at <= TW[1])}); }
+  if (w.grip) { FX.trail.push({b: add(w.grip, mul(w.z, 0.18 * RIG.SW)), t: add(w.grip, mul(w.z, 1.08 * RIG.SW)), age: 0, on: !!(TW && P.at >= TW[0] && P.at <= TW[1])}); }
   FX.trail.forEach(s => s.age += dt); while (FX.trail.length > 2 && FX.trail[0].age > 0.16) FX.trail.shift();
 }
 const FXBUF = new Float32Array(160000), fxVbo = gl.createBuffer(), fxVao = gl.createVertexArray();
@@ -1090,7 +1108,7 @@ function step(dt, t) {
     // 끝부분은 이동 자세로 부드럽게 넘김
     const raw = sampleTrack(P.track, at);
     const mz = P.act === 'dash' ? 0 : rootMove(tr, at);
-    raw.fL = raw.fL.slice(); raw.fR = raw.fR.slice(); raw.pel = raw.pel.slice(); raw.fL[2] -= mz; raw.fR[2] -= mz; raw.pel[2] -= mz;
+    raw.fL = raw.fL.slice(); raw.fR = raw.fR.slice(); raw.pel = raw.pel.slice(); raw.fL[2] -= mz / RIG.kZ; raw.fR[2] -= mz / RIG.kZ; raw.pel[2] -= mz / RIG.kZ;
     const fade = 1 - smooth(tr.T - 0.16, tr.T, at);
     ps = lerpPose(locoPose(dt, t), raw, fade);
     // 연속 입력 처리
@@ -1115,7 +1133,7 @@ function step(dt, t) {
   updEnemies(dt); updFx(dt);
   for (let i = 0; i < GH_N; i++) GHOST[i].a = Math.max(0, GHOST[i].a - dt * 3.2);
 }
-function bladeFire(g) { const w = SK.world; for (let k = 0; k < 3; k++) { const u = 0.2 + Math.random() * 0.85; const p = add(w.grip, mul(w.z, u)); fire(add(p, [(Math.random() - 0.5) * 0.05, 0, (Math.random() - 0.5) * 0.05]), [(Math.random() - 0.5) * 0.4, 0.8 + Math.random(), (Math.random() - 0.5) * 0.4], 0.05 + 0.05 * g, 0.25 + Math.random() * 0.25); } }
+function bladeFire(g) { const w = SK.world; for (let k = 0; k < 3; k++) { const u = (0.2 + Math.random() * 0.85) * RIG.SW; const p = add(w.grip, mul(w.z, u)); fire(add(p, [(Math.random() - 0.5) * 0.05, 0, (Math.random() - 0.5) * 0.05]), [(Math.random() - 0.5) * 0.4, 0.8 + Math.random(), (Math.random() - 0.5) * 0.4], 0.05 + 0.05 * g, 0.25 + Math.random() * 0.25); } }
 function fireWave() { const f = face(P.yaw); FX.waves.push({x: P.x + f[0] * 1.0, z: P.z + f[1] * 1.0, dx: f[0], dz: f[1], sp: 15, t: 0, T: 0.75, hit: new Set()});
   CAM.shake = 0.35; freeze = 0.05; SFX.fire(); burst(add(SK.world.grip, mul(SK.world.z, 0.6)), 40, [3, 1.2, 0.3], 5, 0.5, 'fire');
   strike(A.skill, P.hitSet, A.skill.dmg, A.skill.knock, A.skill.range, A.skill.arc, 2); }
@@ -1128,13 +1146,13 @@ function slam() { const f = face(P.yaw); const c = [P.x + f[0] * 1.0, P.z + f[1]
 /* ---------- 대시 잔상 ---------- */
 const GH_N = 2, GHOST = [{a: 0, J: new Float32Array(60)}, {a: 0, J: new Float32Array(60)}]; let ghI = 0;
 function pushGhost() { const w = SK.world, g = GHOST[ghI]; ghI = (ghI + 1) % GH_N;
-  const pts = [w.pel, w.chest, add(w.head, mv(w.Mh, [0, 0.1, 0])), w.shL, w.eL, w.wL, w.shR, w.eR, w.wR, w.hipL, w.kL, w.aL, w.hipR, w.kR, w.aR];
+  const pts = [w.pel, w.chest, add(w.head, mv(w.Mh, [0, 0.22, 0])), w.shL, w.eL, w.wL, w.shR, w.eR, w.wR, w.hipL, w.kL, w.aL, w.hipR, w.kR, w.aR];
   pts.forEach((p, i) => g.J.set([p[0], p[1], p[2], 0], i * 4)); g.a = 1; }
 
 /* ---------- 카메라 ---------- */
 function camUpdate(dt) {
   CAM.dist = lerp(CAM.dist, CAM.tdist, 1 - Math.pow(0.001, dt));
-  const tx = P.x, ty = 1.05 + P.y * 0.5, tz = P.z, k = 1 - Math.pow(0.0008, dt);
+  const tx = P.x, ty = 0.58 + P.y * 0.5, tz = P.z, k = 1 - Math.pow(0.0008, dt);
   CAM.x = lerp(CAM.x, tx, k); CAM.y = lerp(CAM.y, ty, k); CAM.z = lerp(CAM.z, tz, k);
   CAM.shake = Math.max(0, CAM.shake - dt * 1.4);
   if (demo) CAM.yaw += dt * 0.12;
@@ -1241,12 +1259,12 @@ cv.addEventListener('pointerdown', e => { SFX.resume(); if (!started) return;
   else { if (!drag) { drag = {x: e.clientX, y: e.clientY, id: e.pointerId}; } else if (!drag.pinch) { drag.pinch = {id: e.pointerId, x: e.clientX, y: e.clientY, d: Math.hypot(e.clientX - drag.x, e.clientY - drag.y), z: CAM.tdist}; } } });
 cv.addEventListener('pointermove', e => { if (!drag) return;
   if (drag.pinch && (e.pointerId === drag.id || e.pointerId === drag.pinch.id)) { if (e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; } else { drag.pinch.x = e.clientX; drag.pinch.y = e.clientY; }
-    const d = Math.hypot(drag.pinch.x - drag.x, drag.pinch.y - drag.y); CAM.tdist = clamp(drag.pinch.z * drag.pinch.d / Math.max(d, 10), 3, 24); return; }
+    const d = Math.hypot(drag.pinch.x - drag.x, drag.pinch.y - drag.y); CAM.tdist = clamp(drag.pinch.z * drag.pinch.d / Math.max(d, 10), 2, 20); return; }
   if (e.pointerId !== drag.id) return;
   CAM.yaw -= (e.clientX - drag.x) * 0.006; CAM.pitch = clamp(CAM.pitch + (e.clientY - drag.y) * 0.004, 0.05, 1.2); drag.x = e.clientX; drag.y = e.clientY; });
 const endDrag = e => { if (drag && (e.pointerId === drag.id || (drag.pinch && e.pointerId === drag.pinch.id))) drag = null; };
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
-cv.addEventListener('wheel', e => { e.preventDefault(); CAM.tdist = clamp(CAM.tdist * (e.deltaY > 0 ? 1.1 : 0.91), 3, 24); }, {passive: false});
+cv.addEventListener('wheel', e => { e.preventDefault(); CAM.tdist = clamp(CAM.tdist * (e.deltaY > 0 ? 1.1 : 0.91), 2, 20); }, {passive: false});
 // 휴대폰: 막대·버튼
 const stEl = $('#stick'), knob = $('#stick i');
 stEl.addEventListener('pointerdown', e => { e.preventDefault(); stick.on = true; stick.id = e.pointerId; stEl.setPointerCapture(e.pointerId); moveStick(e); });
@@ -1257,8 +1275,8 @@ function moveStick(e) { const r = stEl.getBoundingClientRect(); let x = (e.clien
 const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SFX.resume(); b.classList.add('on'); if (started) f(); }); const off = () => b.classList.remove('on'); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); };
 btn('#bAtk', tryAttack); btn('#bDash', tryDash); btn('#bSkill', trySkill);
 $('#bDen').onclick = () => { densI = (densI + 2) % 3; try { localStorage.setItem('bioBladeDen', densI); } catch (e) {} resize(); };
-$('#bZin').onclick = () => { CAM.tdist = clamp(CAM.tdist * 0.8, 3, 24); };
-$('#bZout').onclick = () => { CAM.tdist = clamp(CAM.tdist * 1.25, 3, 24); };
+$('#bZin').onclick = () => { CAM.tdist = clamp(CAM.tdist * 0.8, 2, 20); };
+$('#bZout').onclick = () => { CAM.tdist = clamp(CAM.tdist * 1.25, 2, 20); };
 $('#bHelp').onclick = () => { $('#intro').style.display = 'flex'; };
 $('#bExit').onclick = () => { location.href = '../index.html'; };
 $('#bStart').onclick = () => { $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); };
