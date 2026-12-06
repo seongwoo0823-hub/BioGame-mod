@@ -826,12 +826,24 @@ function locoPose(dt, t) {
   m.pelR = [pyaw, lean * 0.6, proll + bank * 0.6];
   m.spR = [-pyaw * 1.5, lean * 0.9 + 0.04, -proll * 0.4 + bank];
   m.hdR = [pyaw * 0.8, -lean * 1.1, -bank * 0.6];
-  const armZ = lerp(0.12, 0.3, run) * -Math.cos(TAU * ph);
-  m.hL = [lerp(0.22, 0.24, run), lerp(0.92, 1.02, run) + 0.05 * Math.max(0, armZ) / 0.3, lerp(0.05, 0.12, run) * 0 + armZ];
-  m.eL = [1, -0.5, -0.6];
-  m.hR = [lerp(-0.24, -0.3, run), lerp(0.88, 0.78, run) + 0.02 * Math.sin(TAU * ph), lerp(0.05, -0.28, run) - armZ * 0.25];
-  m.sD = norm(lerp3([0.05, -0.3, 0.95], [-0.25, -0.38, -0.9], run));
-  m.eR = [-1, -0.4, -0.5];
+  // 팔: 가슴(척추가 비튼 방향) 기준으로 계산 → 어깨가 돌면 팔도 같이 돈다
+  //  왼팔은 다리와 반대로 크게 흔들고(앞에선 팔꿈치를 접어 가슴 높이, 뒤에선 엉덩이 뒤로),
+  //  검을 쥔 오른팔은 작게 반대로 흔들며 칼끝을 뒤로 끈다. 다리보다 살짝 늦게(겹침 동작).
+  const Mp = euler(m.pelR), Ms = mm(Mp, euler(mul(m.spR, 0.45))), Mc = mm(Mp, euler(m.spR));
+  const chest = add(add(m.pel, mv(Mp, [0, 0.11, 0])), mv(Ms, [0, 0.15, 0]));
+  const shL = add(chest, mv(Mc, [0.165, 0.11, -0.015])), shR = add(chest, mv(Mc, [-0.165, 0.11, -0.015]));
+  const aph = TAU * (ph - 0.04), asw = -Math.cos(aph), u = (asw + 1) / 2;          // asw: -1 뒤 … +1 앞 (왼팔)
+  const vel = Math.sin(aph);                                                    // 흔드는 속도(앞으로 갈 때 +)
+  const F = lerp3([0.03, -0.4, 0.17], [-0.05, -0.17, 0.3], run), B = lerp3([0.06, -0.48, -0.14], [0.08, -0.43, -0.27], run);
+  const lo = lerp3(B, F, EASE.io(u)); lo[1] -= Math.sin(Math.PI * u) * lerp(0.03, 0.07, run); lo[0] += vel * 0.02 * run;
+  m.hL = add(shL, mv(Mc, lo));
+  m.eL = mv(Mc, norm(lerp3([0.4, -0.55, -1], [0.35, -1, -0.25], u)));          // 팔꿈치: 뒤로 흔들 땐 뒤쪽, 앞으로 올 땐 아래쪽
+  const rsw = -asw * lerp(0.07, 0.11, run);
+  const ro = [lerp(-0.04, -0.06, run), lerp(-0.47, -0.46, run) + Math.abs(rsw) * 0.2, lerp(-0.02, -0.1, run) + rsw];
+  m.hR = add(shR, mv(Mc, ro));
+  m.eR = mv(Mc, norm([-0.35, -1, -0.45]));
+  const sdRun = mv(Mc, norm([-0.22, -0.4 - 0.1 * rsw, -0.88 + rsw * 0.6]));       // 칼은 뒤로 늘어뜨리고 팔 흔들림을 따라감
+  m.sD = norm(lerp3([0.05, -0.3, 0.95], sdRun, smooth(0, 0.5, run)));
   m.fL = fL; m.fR = fR;
   return lerpPose(idle, m, mov);
 }
