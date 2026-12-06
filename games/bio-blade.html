@@ -384,7 +384,7 @@ void main(){
     vec3 v=voro(p.xz*0.55); vec3 v2=voro(p.xz*2.3+7.);
     float mem=smoothstep(0.09,0.0,v.y);           // 세포막
     float nuc=smoothstep(0.17,0.1,v.x)*step(0.55,v.z);  // 세포핵
-    float tex=0.11+0.07*v.z + 0.06*smoothstep(0.12,0.,v2.y);
+    float tex=0.1+0.09*v.z + 0.09*smoothstep(0.12,0.,v2.y) + 0.05*smoothstep(0.3,0.05,v2.x);
     float sh=charShadow(p);
     for(int i=0;i<6;i++){ if(uEn[i].w>0.){ float d=length(p.xz-uEn[i].xz); sh*=mix(0.35,1.,smoothstep(uEn[i].w*0.4,uEn[i].w*1.4,d)); } }
     col = vec3(0.32,0.62,0.45)*tex + vec3(0.5,0.95,0.7)*mem*0.42 + vec3(0.7,0.4,0.9)*nuc*0.22;
@@ -449,7 +449,7 @@ void main(){
   float v[6]; vec3 cs=vec3(0.); float flag=0.; float fxw=0.;
   for(int sy=0;sy<3;sy++) for(int sx=0;sx<2;sx++){
     float l=0.;
-    for(int a=0;a<2;a++) for(int b=0;b<2;b++){
+    for(int a=0;a<3;a++) for(int b=0;b<3;b++){
       if(a>=uS||b>=uS) continue;
       ivec2 tx=cell*ivec2(2*uS,3*uS)+ivec2(sx*uS+a, sy*uS+b);
       vec4 sc=texelFetch(uCol,tx,0); vec4 fx=texelFetch(uFx,tx,0); vec4 inf=texelFetch(uInfo,tx,0);
@@ -461,18 +461,21 @@ void main(){
   }
   float m=0., mean=0.; for(int i=0;i<6;i++){ m=max(m,v[i]); mean+=v[i]; } mean/=6.;
   if(uCoarse>0.5){ // 배경: 거칠게 (깜빡이는 잡음)
-    float n=fract(sin(dot(vec2(cell)+floor(uTime*3.)*0.37, vec2(12.9898,78.233)))*43758.5453);
-    for(int i=0;i<6;i++) v[i]*=0.8+0.4*n;
-    m*=0.8+0.4*n;
+    float n=fract(sin(dot(vec2(cell)+floor(uTime*2.)*0.37, vec2(12.9898,78.233)))*43758.5453);
+    float gn=4.2*(0.88+0.24*n);                 // 배경은 밝게 끌어올려 화면을 기호로 가득 채움
+    for(int i=0;i<6;i++) v[i]=min(v[i]*gn,1.);
+    m=min(m*gn,1.); mean*=gn;
   }
   float idx=0.;
-  if(m>0.035){
+  if(m>(uCoarse>0.5?0.06:0.035)){
     float mm=min(m,1.);
     for(int i=0;i<6;i++) v[i]=pow(clamp(v[i]/m,0.,1.),1.7)*mm;
     float best=1e9;
     for(int g=0;g<128;g++){
       if(g>=uNG) break;
-      vec3 a=texelFetch(uGV, ivec2(g,0),0).rgb, b=texelFetch(uGV, ivec2(g,1),0).rgb;
+      vec4 A4=texelFetch(uGV, ivec2(g,0),0), B4=texelFetch(uGV, ivec2(g,1),0);
+      if((uCoarse>0.5 ? B4.a : A4.a) < 0.5) continue;   // 캐릭터용 / 배경용 글자 묶음
+      vec3 a=A4.rgb, b=B4.rgb;
       vec3 d1=a-vec3(v[0],v[1],v[2]), d2=b-vec3(v[3],v[4],v[5]);
       float d=dot(d1,d1)+dot(d2,d2);
       if(d<best){ best=d; idx=float(g); }
@@ -488,20 +491,23 @@ void main(){
 
 <script type="x-shader" id="fsFinal">#version 300 es
 precision highp float;
-uniform sampler2D uGf, uGc, uAtlas; uniform vec2 uCell; uniform vec2 uAtl; uniform vec2 uLod; uniform ivec2 uGridF; uniform vec3 uBg;
+uniform sampler2D uGf, uGc, uAtlas; uniform vec2 uCell; uniform vec2 uAtl; uniform vec2 uLod; uniform ivec2 uGridF; uniform vec3 uBg; uniform int uK;
 out vec4 o;
 void main(){
-  vec2 px=gl_FragCoord.xy; ivec2 fc=ivec2(px/uCell); ivec2 cc=fc/2;
-  bool fine=false;
-  for(int j=0;j<2;j++) for(int i=0;i<2;i++){ ivec2 c=min(cc*2+ivec2(i,j), uGridF-1); if(texelFetch(uGf,c,0).r*255.>127.5) fine=true; }
-  vec4 g; vec2 uv; float lod;
-  if(fine){ g=texelFetch(uGf,min(fc,uGridF-1),0); uv=fract(px/uCell); lod=uLod.x; }
-  else { g=texelFetch(uGc,cc,0); uv=fract(px/(uCell*2.)); lod=uLod.y; }
+  vec2 px=gl_FragCoord.xy; ivec2 fc=ivec2(px/uCell); ivec2 cc=fc/uK;
+  bool block=false;
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ if(i>=uK||j>=uK) continue; ivec2 c=min(cc*uK+ivec2(i,j), uGridF-1); if(texelFetch(uGf,c,0).r*255.>127.5) block=true; }
+  vec4 g; vec2 uv; float lod; bool fine=block;
+  if(block){
+    g=texelFetch(uGf,min(fc,uGridF-1),0); uv=fract(px/uCell); lod=uLod.x;
+    // 캐릭터 둘레의 빈칸은 비워 두어 거친 배경과 사이에 검은 테두리가 생기게
+    if(g.r*255.<127.5){ o=vec4(uBg,1.); return; }
+  } else { g=texelFetch(uGc,cc,0); uv=fract(px/(uCell*float(uK))); lod=uLod.y; }
   float idx=mod(floor(g.r*255.+0.5),128.);
   vec2 a=vec2(mod(idx,uAtl.x), floor(idx/uAtl.x));
   vec2 auv=(a+vec2(uv.x,1.-uv.y))/uAtl;
   float cov=textureLod(uAtlas, auv, lod).r;
-  vec3 col=g.gba*(fine?1.:0.72);
+  vec3 col=fine ? g.gba : mix(g.gba, vec3(dot(g.gba,vec3(0.33))), 0.45)*0.78;
   o=vec4(uBg+col*cov, 1.);
 }
 </script>
@@ -555,6 +561,9 @@ const VAO0 = gl.createVertexArray();
 
 /* ---------- 글자 지도(아틀라스)와 글자별 2×3 모양 ---------- */
 const GLYPHS = ` .'\`,:;-_~"^!|/\\()<>+=*?ilIjrtfcxvunzsoeaLJTYC17FZ3[]{}XUOQ0VKEHPRDGASkhdbqpgmwy5249#%&$8BWMN@`;
+// 캐릭터: 결을 따라 채우는 굵은 글자(Z N S # …)와 윤곽용 획 / 배경: 큼직한 기호(+ > < ; = ~ …)
+const CH_SET = ` .'\`,:;-~^!|/\\()<>+=*?xvunzsZNSXVYT7#%$WM`;
+const BG_SET = ` .'\`,:;-_~^+=<>*"`;
 const NG = GLYPHS.length, AC = 16, AR = Math.ceil(NG / AC), GW = 36, GH = 62;
 const atlasTex = gl.createTexture(), gvTex = gl.createTexture();
 function buildAtlas() {
@@ -575,7 +584,8 @@ function buildAtlas() {
   const mx = [0, 1, 2, 3, 4, 5].map(k => Math.max(...vec.map(v => v[k])) || 1);
   const px = new Uint8Array(NG * 2 * 4);
   vec.forEach((v, i) => { const n = v.map((x, k) => Math.round(clamp(x / mx[k], 0, 1) * 255));
-    px.set([n[0], n[1], n[2], 255], i * 4); px.set([n[3], n[4], n[5], 255], (NG + i) * 4); });
+    const ch = GLYPHS[i];
+    px.set([n[0], n[1], n[2], CH_SET.includes(ch) ? 255 : 0], i * 4); px.set([n[3], n[4], n[5], BG_SET.includes(ch) ? 255 : 0], (NG + i) * 4); });
   gl.bindTexture(gl.TEXTURE_2D, gvTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, NG, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 }
@@ -584,17 +594,17 @@ function toR8(rgba) { const o = new Uint8Array(rgba.length / 4); for (let i = 0;
 /* ---------- 화면 크기·글자 칸 ---------- */
 const DENS = [{n: '초고', w: 3, h: 5}, {n: '고', w: 4, h: 7}, {n: '보통', w: 5, h: 9}];
 let densI = 1; try { const v = localStorage.getItem('bioBladeDen'); if (v !== null && +v >= 0 && +v < 3) densI = +v; } catch (e) {}
-const R = {};
+const R = {}; const KC = 3;   // 배경 글자는 캐릭터 글자의 3배 크기
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
   cv.width = W; cv.height = H;
   const d = DENS[densI]; const cw = Math.max(2, Math.round(d.w * dpr)), ch = Math.max(3, Math.round(d.h * dpr));
-  const cols = Math.ceil(W / cw / 2) * 2 + 2, rows = Math.ceil(H / ch / 2) * 2 + 2;
+  const K = KC, cols = Math.ceil(W / cw / K) * K + K, rows = Math.ceil(H / ch / K) * K + K;
   Object.assign(R, {dpr, W, H, cw, ch, cols, rows, sw: cols * 2, sh: rows * 3});
   const F = FLOAT ? 'rgba16f' : 'rgba8';
   [R.tCol, R.tInfo, R.tFx, R.tGf, R.tGc].forEach(t => t && gl.deleteTexture(t));
   R.tCol = tex(R.sw, R.sh, F); R.tInfo = tex(R.sw, R.sh, F); R.tFx = tex(R.sw, R.sh, F);
-  R.tGf = tex(cols, rows, 'rgba8'); R.tGc = tex(cols / 2, rows / 2, 'rgba8');
+  R.tGf = tex(cols, rows, 'rgba8'); R.tGc = tex(cols / K, rows / K, 'rgba8');
   [R.fScene, R.fFx, R.fGf, R.fGc].forEach(f => f && gl.deleteFramebuffer(f));
   R.fScene = fbo([R.tCol, R.tInfo]); R.fFx = fbo([R.tFx]); R.fGf = fbo([R.tGf]); R.fGc = fbo([R.tGc]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1186,11 +1196,11 @@ function render(t) {
   [[R.tCol, 0, 'uCol'], [R.tInfo, 1, 'uInfo'], [R.tFx, 2, 'uFx'], [gvTex, 3, 'uGV']].forEach(([tx, i, n]) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(cu[n], i); });
   gl.uniform1i(cu.uNG, NG); gl.uniform1f(cu.uTime, t);
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.fGf); gl.viewport(0, 0, R.cols, R.rows); gl.uniform1i(cu.uS, 1); gl.uniform1f(cu.uCoarse, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, R.fGc); gl.viewport(0, 0, R.cols / 2, R.rows / 2); gl.uniform1i(cu.uS, 2); gl.uniform1f(cu.uCoarse, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, R.fGc); gl.viewport(0, 0, R.cols / KC, R.rows / KC); gl.uniform1i(cu.uS, KC); gl.uniform1f(cu.uCoarse, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
   // 화면에 글자 찍기
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, R.W, R.H); gl.useProgram(P_FINAL); const fu = P_FINAL.u;
   [[R.tGf, 0, 'uGf'], [R.tGc, 1, 'uGc'], [atlasTex, 2, 'uAtlas']].forEach(([tx, i, n]) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(fu[n], i); });
-  gl.uniform2f(fu.uCell, R.cw, R.ch); gl.uniform2f(fu.uAtl, AC, AR); gl.uniform2f(fu.uLod, Math.log2(GW / R.cw), Math.log2(GW / (R.cw * 2))); gl.uniform2i(fu.uGridF, R.cols, R.rows);
+  gl.uniform2f(fu.uCell, R.cw, R.ch); gl.uniform2f(fu.uAtl, AC, AR); gl.uniform2f(fu.uLod, Math.log2(GW / R.cw), Math.log2(GW / (R.cw * KC))); gl.uniform2i(fu.uGridF, R.cols, R.rows); gl.uniform1i(fu.uK, KC);
   gl.uniform3f(fu.uBg, 0.008, 0.014, 0.018);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 }
