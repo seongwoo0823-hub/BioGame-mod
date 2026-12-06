@@ -46,18 +46,26 @@ html.is-touch #help{display:none}
 #bDash{right:calc(122px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:62px;height:62px;font-size:11px}
 #bSkill{right:calc(36px + env(safe-area-inset-right));bottom:calc(130px + env(safe-area-inset-bottom));width:62px;height:62px;font-size:11px;color:var(--fire);border-color:#7a4a20}
 #bSkill .cd{position:absolute;inset:0;border-radius:50%;background:rgba(4,6,10,.92);display:none;align-items:center;justify-content:center;font-size:15px}
-@media (max-width:640px){#tl{font-size:11px}#combo .n{font-size:32px}}
+#mini{position:fixed;right:max(8px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 40px);width:150px;height:150px;border:1px solid #2a3b4c;border-radius:6px;background:rgba(4,8,12,.55);pointer-events:none;z-index:3}
+#zone{position:fixed;left:50%;top:9%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .6s;text-shadow:0 0 10px #000}
+#zone b{display:block;font-size:22px;letter-spacing:.3em;color:var(--acc)} #zone span{font-size:12px;color:var(--dim);letter-spacing:.2em}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .3s;z-index:8}
+#npcs{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#npcs .nm{position:absolute;transform:translate(-50%,-100%);font-size:11px;color:#ffe9a8;text-shadow:0 0 4px #000,0 0 2px #000;white-space:nowrap}
+#npcs .sp{position:absolute;transform:translate(-50%,-100%);max-width:240px;font-size:12px;line-height:1.45;color:#e8f6ff;background:rgba(6,12,18,.88);border:1px solid #3b6b5f;border-radius:8px;padding:6px 9px;white-space:normal;text-align:center}
+@media (max-width:640px){#tl{font-size:11px}#combo .n{font-size:32px}#mini{width:104px;height:104px;top:calc(max(8px,env(safe-area-inset-top)) + 40px)}}
 @media (max-width:560px){#tl{top:calc(max(8px,env(safe-area-inset-top)) + 40px)}#tr button{padding:6px 7px}}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
 <div id="dmg"></div>
-<div class="hud" id="tl"><div class="t">BIO BLADE // ASCII</div><div class="bar" id="hpbar"></div><div class="bar" id="skbar"></div><div class="bar" id="fps" style="color:#4a6070"></div></div>
+<div class="hud" id="tl"><div class="t">BIO BLADE // ASCII</div><div class="bar" id="hpbar"></div><div class="bar" id="skbar"></div><div class="bar" id="zbar" style="color:#a8e8c8"></div><div class="bar" id="fps" style="color:#4a6070"></div></div>
 <div id="combo"><div class="n" id="cN">0</div><div class="l">HIT COMBO</div></div>
 <div id="msg"></div>
+<canvas id="mini" width="300" height="300"></canvas><div id="zone"><b></b><span></span></div><div id="npcs"></div><div id="fade"></div>
 <div id="tr"><button id="bCls" title="캐릭터 바꾸기 (C)">검사</button><button id="bDen" title="글자 밀도">밀도: 고</button><button id="bZin" title="가까이">＋</button><button id="bZout" title="멀리">－</button><button id="bHelp">?</button><button id="bExit">목록</button></div>
-<div class="hud" id="help">이동 WASD · 공격 J/클릭 · 대시 Space/Shift · <span id="hsk">화염 참격</span> K · 캐릭터 C · 카메라 우클릭 드래그/Q·E · 확대 휠</div>
+<div class="hud" id="help">이동 오른쪽 클릭/WASD · 공격 왼쪽 클릭/J · 대시 Space(마우스 쪽) · <span id="hsk">화염 참격</span> K · 캐릭터 C · 확대 휠</div>
 <div id="touch"><div id="stick"><i></i></div><button class="tb" id="bAtk">공격</button><button class="tb" id="bDash">대시</button><button class="tb" id="bSkill"><span id="skl">화염<br>참격</span><span class="cd" id="skcd"></span></button></div>
 <div id="intro"><div class="box"><h1>BIO BLADE</h1><div class="sub">생명과학 3D 아스키 액션 · 메인 캐릭터 「검사」 · 「법사」 · 「궁수」</div>
 <pre>세포 조직 위에 나타난 바이러스를 물리치세요.
@@ -67,12 +75,15 @@ html.is-touch #help{display:none}
 법사  마법탄 → 지팡이 내려찍기 · 스킬 「플라즈마 메테오」
 궁수  연속 사격 → 뒤로 뛰며 관통 화살 · 스킬 「폭풍 화살비」
 
-이동    WASD / 방향키 (휴대폰: 왼쪽 원)
-공격    J / 클릭 · 연타하면 3타 콤보
-대시    Space / Shift · 무적 · 연속 2회
-스킬    K
+마을 북쪽의 동굴 입구로 들어가면 던전이에요.
+
+이동    오른쪽 클릭(누르고 있으면 계속) / WASD
+        휴대폰: 왼쪽 원
+공격    왼쪽 클릭(누르고 있으면 연속) / J
+대시    Space / Shift · 마우스 쪽으로 · 무적
+스킬    K · 마우스 쪽으로
 캐릭터  C / 오른쪽 위 버튼 (검사 → 법사 → 궁수)
-카메라  우클릭 드래그 · Q/E · 휠</pre>
+확대    마우스 휠 / ＋ －</pre>
 <div class="row"><button id="bStart">검사로 시작</button><button id="bStartM">법사로 시작</button><button id="bStartA">궁수로 시작</button><button class="g" id="bView">감상 모드 (자동 시연)</button></div></div></div>
 
 <!-- ===================== 셰이더 ===================== -->
@@ -88,6 +99,7 @@ uniform vec4 uJ[22]; uniform mat3 uM[7]; uniform vec4 uC[31];
 uniform vec4 uBnd; uniform vec4 uEn[6]; uniform vec4 uEnS[6];
 uniform vec4 uGh[30]; uniform vec3 uGhA;
 uniform float uTime; uniform float uGlow; uniform vec3 uLight; uniform vec4 uCrack; uniform float uCls; uniform vec3 uCrackC; uniform float uDraw;
+uniform sampler2D uDF; uniform vec4 uDFI; uniform vec4 uOb[60]; uniform int uNOb; uniform float uZone; uniform vec3 uCutA, uCutB, uPl;
 float fMg(){ return (uCls>0.5&&uCls<1.5)?1.:0.; }
 float fAr(){ return uCls>1.5?1.:0.; }
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oInfo;
@@ -387,6 +399,67 @@ float ghostOne(vec3 p, int o){
   d=min(d, sdCap(p,uGh[o+12].xyz,uGh[o+13].xyz,0.048)); d=min(d, sdCap(p,uGh[o+13].xyz,uGh[o+14].xyz,0.04));
   return d;
 }
+
+/* ---------- 지형·건물 (마을/던전) ---------- */
+int gSel[6]; int gNSel=0;
+vec4 dfAt(vec2 xz){ return texture(uDF, (xz-uDFI.xy)*uDFI.zw); }
+float dfType(vec2 xz, int ch){ vec2 uv=(xz-uDFI.xy)*uDFI.zw; if(uv.x<0.||uv.y<0.||uv.x>=1.||uv.y>=1.) return 5.; vec4 t=texelFetch(uDF, ivec2(uv*vec2(textureSize(uDF,0))), 0); return (ch==1?t.g:t.b)*255.; }
+float objD(vec3 p, int i, out float m){
+  vec4 A=uOb[i*3], B=uOb[i*3+1], C=uOb[i*3+2]; vec3 q=p-A.xyz; float c=cos(B.w), s=sin(B.w);
+  q.xz=vec2(c*q.x-s*q.z, s*q.x+c*q.z);
+  int ty=int(A.w+0.5); float fi=float(i)*0.01; float d=1e5; m=0.;
+  if(ty==1){ // 세포 모양 돔 집: 납작한 반구 + 핵 꼭지 + 문 + 둥근 창
+    d=sdEll(q, B.xyz); d=max(d,-q.y); m=22.+fi;
+    float zf=B.z*sqrt(max(1.-pow(0.7/B.y,2.),0.))-0.05;
+    float door=sdBox(q-vec3(0.,0.62,zf), vec3(0.42,0.66,0.32)); d=max(d,-door);
+    float pl=sdBox(q-vec3(0.,0.62,zf-0.16), vec3(0.4,0.64,0.04)); if(pl<d){ d=pl; m=23.; }
+    float nu=length(q-vec3(0.,B.y*0.93,0.))-0.42; if(nu<d){ d=nu; m=27.; }
+    float rim=length(vec2(length(q.xz/B.xz)*B.x-B.x, q.y-0.06))-0.12; if(rim<d){ d=rim; m=27.; }
+    for(int k=0;k<2;k++){ float a=k==0?0.95:-0.95; vec3 w=vec3(sin(a)*B.x*0.93, 1.15, cos(a)*B.z*0.93)*vec3(1.,1.,1.); w.xz*=sqrt(max(1.-pow(1.15/B.y,2.),0.)); float wd=length(q-w)-0.27; if(wd<d){ d=wd; m=24.; } }
+  } else if(ty==2){ // 나무 (둥근 잎 덩어리)
+    d=sdRC(q, vec3(0.), vec3(0.,B.y*0.6,0.), 0.22, 0.14); m=25.;
+    float cn=length(q-vec3(0.,B.y*0.72,0.))-B.x; cn=smin(cn, length(q-vec3(B.x*0.55,B.y*0.6,0.2))-B.x*0.7, 0.3); cn=smin(cn, length(q-vec3(-B.x*0.5,B.y*0.62,-0.25))-B.x*0.72, 0.3);
+    cn+=0.06*sin(q.x*7.)*sin(q.y*6.)*sin(q.z*7.); if(cn<d){ d=cn*0.85; m=26.+fi; }
+  } else if(ty==3){ // 우물
+    d=max(abs(length(q.xz)-0.85)-0.17, abs(q.y-0.4)-0.4); m=27.;
+    float wt=max(length(q.xz)-0.72, abs(q.y-0.55)-0.03); if(wt<d){ d=wt; m=32.; }
+    float po=min(sdCap(q,vec3(0.85,0.,0.),vec3(0.85,1.6,0.),0.07), sdCap(q,vec3(-0.85,0.,0.),vec3(-0.85,1.6,0.),0.07)); if(po<d){ d=po; m=25.; }
+    float rf=sdBox(q-vec3(0.,1.7,0.), vec3(1.1,0.08,0.5)); if(rf<d){ d=rf; m=22.+fi; }
+  } else if(ty==4){ // 동굴 입구 / 출구 포털 (살덩이 아치 + 소용돌이 막)
+    vec2 a=vec2(q.x, q.y); float rr=length(a);
+    d=length(vec2(rr-B.x, q.z))-B.y; d=max(d,-q.y); d+=0.05*sin(atan(a.y,a.x)*9.)*sin(q.z*8.); d*=0.85; m=20.;
+    float mb=max(rr-B.x+0.05, abs(q.z)-0.05); mb=max(mb,-q.y); if(mb<d){ d=mb; m=28.; }
+  } else if(ty==5){ // 마을 사람 (작은 세포 주민)
+    d=sdRC(q, vec3(0.,0.06,0.), vec3(0.,0.55,0.), 0.3, 0.2); m=30.+fi;
+    float hd=length(q-vec3(0.,0.92,0.))-0.3; if(hd<d){ d=hd; m=31.; }
+    vec3 qe=vec3(abs(q.x),q.y,q.z); float ey=length(qe-vec3(0.11,0.95,0.26))-0.05; if(ey<d){ d=ey; m=33.; }
+  } else if(ty==6){ // 가로등
+    d=sdCap(q, vec3(0.), vec3(0.,1.8,0.), 0.05); m=27.;
+    float gl=length(q-vec3(0.,1.95,0.))-0.17; if(gl<d){ d=gl; m=29.; }
+  } else if(ty==8){ // 바이러스 알주머니 (던전 장식)
+    d=sdEll(q-vec3(0.,B.y*0.5,0.), vec3(B.x,B.y*0.5,B.x))+0.03*sin(q.y*12.+uTime*3.); m=34.;
+    float st=sdRC(q, vec3(0.), vec3(0.,0.2,0.), B.x*0.8, B.x*0.5); if(st<d){ d=st; m=20.; }
+  }
+  return d;
+}
+vec2 mapEnv(vec3 p){
+  vec4 df=dfAt(p.xz); float d2=(df.r*255.-64.)/48.;
+  float hedge=df.g>1.5/255.?1.:0.;
+  float H=hedge>0.5?1.0:1.45;
+  float dw=length(vec2(max(d2,0.), max(p.y-H,0.)))+min(max(d2,p.y-H),0.);
+  if(uZone>0.5) dw-=0.04*sin(p.x*5.+sin(p.z*3.)*2.)*sin(p.z*4.+p.y*3.)+0.02*sin(p.y*14.);
+  else dw-=0.035*sin(p.x*9.)*sin(p.z*8.)*sin(p.y*9.);
+  vec2 res=vec2(dw*0.85, hedge>0.5?21.:20.);
+  for(int k=0;k<6;k++){ if(k>=gNSel) break; float m; float d=objD(p, gSel[k], m); if(d<res.x) res=vec2(d,m); }
+  // 카메라와 주인공 사이를 가리는 벽·건물은 원기둥 모양으로 파냄
+  vec3 ab=uCutB-uCutA; float hh=clamp(dot(p-uCutA,ab)/dot(ab,ab),0.,1.); float dl=length(p-uCutA-ab*hh);
+  if(hh<0.97) res.x=max(res.x, 1.15-dl);
+  return res;
+}
+vec3 envN(vec3 p){ const vec2 k=vec2(1,-1); float e=0.01;
+  return normalize(k.xyy*mapEnv(p+k.xyy*e).x + k.yyx*mapEnv(p+k.yyx*e).x + k.yxy*mapEnv(p+k.yxy*e).x + k.xxx*mapEnv(p+k.xxx*e).x); }
+vec3 hue3(float h){ return 0.5+0.5*cos(6.2831*(h+vec3(0.,0.33,0.67))); }
+float torch(vec3 p){ if(uZone<0.5) return 1.; float d=length(p.xz-uPl.xz); return 0.22+1.15*exp(-d*d/42.); }
 vec2 mapScene(vec3 p){
   vec2 r=mapChar(p);
   r=opU(r, mapEnemy(p));
@@ -456,8 +529,40 @@ void main(){
       if(t>t1) break;
     }
   }
+  // 지형·건물 행진
+  float envT=-1., envM=0.;
+  { gNSel=0; float te0=rd.y<-1e-4 ? (ro.y-1.6)/(-rd.y) : 1e5;
+    for(int i=0;i<20;i++){ if(i>=uNOb) break; vec4 A=uOb[i*3], C=uOb[i*3+2]; vec2 t2;
+      if(sphere(ro,rd,vec4(A.xyz+vec3(0.,C.x*0.35,0.),C.x),t2) && t2.x<tg && gNSel<6){ gSel[gNSel]=i; gNSel++; te0=min(te0,t2.x); } }
+    float t=max(te0,0.05); float tEnd=min(tg, hitT>0.?hitT:1e5);
+    for(int i=0;i<72;i++){ if(t>tEnd) break; vec2 h=mapEnv(ro+rd*t); if(h.x<0.0015*t){ envT=t; envM=h.y; break; } t+=max(h.x,0.012); }
+  }
   vec3 col; float id=0.; float depth=1e4;
   vec3 L=uLight;
+  if(envT>0.){
+    vec3 p=ro+rd*envT; vec3 n=envN(p); depth=dot(p-ro,uCamF); id=1.;
+    float bm=floor(envM+0.001); float oi=floor((envM-bm)*100.+0.5); vec4 OC=uOb[int(oi)*3+2];
+    vec3 alb=vec3(0.5); vec3 em=vec3(0.);
+    if(bm<20.5) alb = uZone>0.5 ? vec3(0.62,0.24,0.3) : vec3(0.58,0.32,0.36);
+    else if(bm<21.5) alb=vec3(0.26,0.58,0.3);
+    else if(bm<22.5) { vec3 lq=p-uOb[int(oi)*3].xyz; alb=mix(vec3(0.85,0.82,0.7), hue3(OC.y), 0.5)*(0.72+0.28*sin(lq.y*7.+0.6*sin(atan(lq.z,lq.x)*6.))); }
+    else if(bm<23.5) alb=vec3(0.35,0.22,0.14);
+    else if(bm<24.5) em=vec3(2.2,1.5,0.6);
+    else if(bm<25.5) alb=vec3(0.4,0.27,0.17);
+    else if(bm<26.5) alb=mix(vec3(0.25,0.62,0.3), hue3(OC.y)*vec3(0.6,1.,0.6), 0.25);
+    else if(bm<27.5) alb=vec3(0.6,0.62,0.6);
+    else if(bm<28.5) { float a=atan(p.y-OC.z, p.x-uOb[int(oi)*3].x); em=(uZone>0.5?vec3(0.3,1.2,1.6):vec3(1.5,0.4,1.6))*(0.6+0.4*sin(a*5.+uTime*4.+length(p.xy)*6.)); }
+    else if(bm<29.5) em=vec3(2.4,1.9,1.0);
+    else if(bm<30.5) alb=hue3(OC.y)*0.8+0.15;
+    else if(bm<31.5) alb=vec3(0.96,0.78,0.64);
+    else if(bm<32.5) em=vec3(0.3,0.8,1.2)*(0.7+0.3*sin(uTime*3.+p.x*5.));
+    else if(bm<33.5) alb=vec3(0.05);
+    else em=vec3(0.5,1.6,0.4)*(0.6+0.4*sin(uTime*3.+p.y*6.));
+    float dif=max(dot(n,L),0.); float term=smoothstep(0.,0.35,dif);
+    float ao=clamp(mapEnv(p+n*0.25).x/0.25,0.,1.); ao=0.45+0.55*ao;
+    col = alb*(0.08+1.15*mix(dif,term,0.5))*ao + alb*0.12*max(n.y,0.) + em;
+    col *= torch(p);
+  } else
   if(hitT>0.){
     vec3 p=ro+rd*hitT; vec3 n=calcN(p, 0.0012+0.0006*hitT);
     depth=dot(p-ro,uCamF);
@@ -493,14 +598,20 @@ void main(){
     }
   } else if(tg<1e4){
     vec3 p=ro+rd*tg; depth=dot(p-ro,uCamF); id=1.;
+    float gt=dfType(p.xz,2);
     vec3 v=voro(p.xz*0.55); vec3 v2=voro(p.xz*2.3+7.);
     float mem=smoothstep(0.09,0.0,v.y);           // 세포막
     float nuc=smoothstep(0.17,0.1,v.x)*step(0.55,v.z);  // 세포핵
     float tex=0.1+0.09*v.z + 0.09*smoothstep(0.12,0.,v2.y) + 0.05*smoothstep(0.3,0.05,v2.x);
     float sh=charShadow(p);
     for(int i=0;i<6;i++){ if(uEn[i].w>0.){ float d=length(p.xz-uEn[i].xz); sh*=mix(0.35,1.,smoothstep(uEn[i].w*0.4,uEn[i].w*1.4,d)); } }
-    col = vec3(0.32,0.62,0.45)*tex + vec3(0.5,0.95,0.7)*mem*0.42 + vec3(0.7,0.4,0.9)*nuc*0.22;
-    col *= 0.35+0.65*sh;
+    for(int i=0;i<20;i++){ if(i>=uNOb) break; vec4 A=uOb[i*3], C=uOb[i*3+2]; float d=length(p.xz-A.xz-vec2(0.35,0.3)*C.x*0.3); sh*=mix(0.45,1.,smoothstep(C.x*0.45,C.x*0.95,d)); }
+    if(uZone>0.5) col = vec3(0.5,0.2,0.24)*tex*1.2 + vec3(0.95,0.3,0.35)*mem*0.4 + vec3(0.5,1.0,0.4)*nuc*0.2;
+    else if(gt>2.5) { vec3 st=voro(p.xz*1.6); col = vec3(0.7,0.62,0.48)*(0.26+0.14*st.z)*(1.-0.6*smoothstep(0.07,0.,st.y)); }
+    else col = vec3(0.3,0.55,0.4)*(tex*0.75+0.02) + vec3(0.5,0.95,0.7)*mem*0.1;
+    float dW=(dfAt(p.xz).r*255.-64.)/48.; col*=0.4+0.6*smoothstep(0.,1.1,dW);
+    col *= 0.35+0.65*sh; col *= torch(p);
+    if(gt>4.5){ col=vec3(0.); id=0.; }
     // 내려찍기 자국 (불 균열)
     if(uCrack.w>0.){ vec2 d=p.xz-uCrack.xz; float r=length(d); float a=atan(d.y,d.x);
       float cr=smoothstep(0.06,0.,abs(sin(a*7.+floor(r*3.)*0.7))*r*0.35)*smoothstep(2.6,0.3,r);
@@ -999,7 +1110,7 @@ function resolveTrack(tr, from, endPose) { // 시작 자세(지금 자세)와 �
 const RUN = 5.4, WALK_ACC = 34;
 const P = {x: 0, z: 0, y: 0, yaw: 0, vx: 0, vz: 0, spd: 0, phase: 0, yawVel: 0, act: null, at: 0, track: null, combo: 0, comboT: 0, queue: null,
   hp: 100, hurtT: 0, inv: 0, dashCD: 0, dashN: 0, skillCD: 0, dashDir: [0, 1], spinBase: 0, startX: 0, startZ: 0, hitSet: null, hitSet2: null, lastPose: cp(STANCE), lean: 0, dashStartVel: 0};
-const CAM = {yaw: Math.PI, pitch: 0.26, dist: 3.7, tdist: 3.7, x: 0, y: 1.1, z: 0, shake: 0, kick: [0, 0, 0]};
+const CAM = {yaw: Math.PI, pitch: 0.94, dist: 7.6, tdist: 7.6, x: 0, y: 0.58, z: 0, shake: 0, kick: [0, 0, 0]};   // 디아블로·로스트아크처럼 위에서 비스듬히 내려다보는 고정 시점
 const EN = [];
 const FX = {list: [], trail: [], waves: [], crack: [0, 0, 0, 0], crackC: [2.4, 0.9, 0.2], meteors: [], rains: []};
 const PJ = [];
@@ -1073,8 +1184,9 @@ function startAct(name) {
   const tr = A[name];
   // 방향: 입력 방향 → 가까운 적 자동 조준
   const il = Math.hypot(input.mx, input.mz);
-  if (name === 'dash') { const d = il > 0.1 ? [input.mx / il, input.mz / il] : face(P.yaw); P.dashDir = d; P.yaw = Math.atan2(d[0], d[1]); P.inv = 0.42; P.dashStartVel = Math.hypot(P.vx, P.vz); }
-  else { if (il > 0.1) P.yaw = Math.atan2(input.mx, input.mz); const t = nearestTarget(CLS === 'sword' ? 4.5 : 10, 0.2); if (t) P.yaw = Math.atan2(t.x - P.x, t.z - P.z); }
+  const ap = mouseAim() ? aimPoint() : null, apd = ap ? Math.hypot(ap[0] - P.x, ap[2] - P.z) : 0;
+  if (name === 'dash') { const d = il > 0.1 && !MOVE.target ? [input.mx / il, input.mz / il] : ap && apd > 0.2 ? [(ap[0] - P.x) / apd, (ap[2] - P.z) / apd] : face(P.yaw); MOVE.target = null; P.dashDir = d; P.yaw = Math.atan2(d[0], d[1]); P.inv = 0.42; P.dashStartVel = Math.hypot(P.vx, P.vz); }
+  else { MOVE.target = null; if (ap && apd > 0.2) P.yaw = Math.atan2(ap[0] - P.x, ap[2] - P.z); else { if (il > 0.1) P.yaw = Math.atan2(input.mx, input.mz); const t = nearestTarget(CLS === 'sword' ? 4.5 : 10, 0.2); if (t) P.yaw = Math.atan2(t.x - P.x, t.z - P.z); } }
   const ry = rotY(P.yaw);
   const endP = cp(STANCE);
   if (tr.move) { const mz = tr.move[tr.move.length - 1][1]; endP.fL[2] += mz / RIG.kZ; endP.fR[2] += mz / RIG.kZ; endP.pel[2] += mz / RIG.kZ; }
@@ -1115,34 +1227,35 @@ function hitEnemy(e, dmg, knock, lift, nx, nz) {
   if (e.hp <= 0) killEnemy(e);
 }
 function killEnemy(e) {
-  e.alive = false; e.respawn = 3.2;
+  e.alive = false; if (e.boss) { flashMsg('바이러스 여왕 처치!'); CAM.shake = 0.8; }
   burst([e.x, e.y + e.r, e.z], 60, [0.5, 1.3, 0.45], 6, 0.9, 'goo'); burst([e.x, e.y + e.r, e.z], 30, [1.4, 1.2, 0.8], 9, 0.35, 'spark');
   SFX.kill();
 }
 
 /* ---------- 바이러스 ---------- */
-function spawnEnemy(e) {
-  const a = Math.random() * TAU, d = 7 + Math.random() * 5;
-  Object.assign(e, {x: P.x + Math.cos(a) * d, z: P.z + Math.sin(a) * d, y: 0, vx: 0, vz: 0, vy: 0, r: 0.42 + Math.random() * 0.14, hp: 60, alive: true, flash: 0, stun: 0, squash: 0, ph: Math.random() * 6, atkT: 0, state: 'move', hopT: Math.random()});
+function spawnEnemy(e, p, boss) {
+  Object.assign(e, {x: p[0], z: p[1], hx: p[0], hz: p[1], y: 0, vx: 0, vz: 0, vy: 0, r: boss ? 0.85 : 0.42 + Math.random() * 0.14, hp: boss ? 320 : 60, boss: !!boss, alive: true, flash: 0, stun: 0, squash: 0, ph: Math.random() * 6, atkT: 0, state: 'move', hopT: Math.random(), aggro: false});
 }
-for (let i = 0; i < 4; i++) { const e = {}; spawnEnemy(e); EN.push(e); }
 function updEnemies(dt) {
   for (const e of EN) {
-    if (!e.alive) { e.respawn -= dt; if (e.respawn <= 0) { spawnEnemy(e); burst([e.x, 0.5, e.z], 24, [0.4, 1.2, 0.4], 3, 0.6, 'goo'); } continue; }
+    if (!e.alive) continue;
     e.ph += dt * 1.5; e.flash = Math.max(0, e.flash - dt * 6); e.squash *= Math.pow(0.02, dt);
     const dx = P.x - e.x, dz = P.z - e.z, d = Math.hypot(dx, dz) || 1;
+    if (d < (e.boss ? 11 : 8.5) || e.hp < (e.boss ? 320 : 60)) e.aggro = true;
     if (e.stun > 0) e.stun -= dt;
+    else if (!e.aggro) { e.hopT -= dt; if (e.hopT <= 0 && e.y <= 0) { const a = Math.random() * TAU; e.vx = Math.cos(a) * 0.8 + (e.hx - e.x) * 0.5; e.vz = Math.sin(a) * 0.8 + (e.hz - e.z) * 0.5; e.vy = 2.4; e.hopT = 1 + Math.random(); e.squash = -0.3; } }
     else if (!demo || true) {
-      if (e.state === 'move') { e.hopT -= dt; if (e.hopT <= 0 && e.y <= 0) { const sp = d > 2 ? 2.6 : 0; e.vx = dx / d * sp; e.vz = dz / d * sp; e.vy = 3.2; e.hopT = 0.7 + Math.random() * 0.4; e.squash = -0.35; }
-        if (d < 1.7 && e.y <= 0) { e.state = 'wind'; e.atkT = 0.55; } }
+      if (e.state === 'move') { e.hopT -= dt; if (e.hopT <= 0 && e.y <= 0) { const sp = d > 2 ? (e.boss ? 2.0 : 2.6) : 0; e.vx = dx / d * sp; e.vz = dz / d * sp; e.vy = 3.2; e.hopT = 0.7 + Math.random() * 0.4; e.squash = -0.35; }
+        if (d < (e.boss ? 2.4 : 1.7) && e.y <= 0) { e.state = 'wind'; e.atkT = e.boss ? 0.8 : 0.55; } }
       else if (e.state === 'wind') { e.atkT -= dt; e.squash = 0.45 * (1 - e.atkT / 0.55); if (e.atkT <= 0) { e.state = 'lunge'; e.vx = dx / d * 7; e.vz = dz / d * 7; e.vy = 2.5; e.atkT = 0.35; e.squash = -0.4; } }
-      else if (e.state === 'lunge') { e.atkT -= dt; if (d < e.r + 0.45 && P.inv <= 0 && P.hurtT <= 0 && !demo) { hurt(8, dx / d, dz / d); } if (e.atkT <= 0) e.state = 'move'; }
+      else if (e.state === 'lunge') { e.atkT -= dt; if (d < e.r + 0.45 && P.inv <= 0 && P.hurtT <= 0 && !demo) { hurt(e.boss ? 15 : 8, dx / d, dz / d); } if (e.atkT <= 0) e.state = 'move'; }
     }
     e.vy -= 12 * dt; e.x += e.vx * dt; e.z += e.vz * dt; e.y += e.vy * dt;
     if (e.y <= 0) { if (e.vy < -2) e.squash = 0.4; e.y = 0; e.vy = 0; e.vx *= Math.pow(0.002, dt); e.vz *= Math.pow(0.002, dt); }
     // 서로 겹치지 않게
     for (const o of EN) if (o !== e && o.alive) { const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz) || 1, md = e.r + o.r + 0.1; if (od < md) { e.x += ox / od * (md - od) * 0.5; e.z += oz / od * (md - od) * 0.5; } }
     if (d < e.r + 0.35) { e.x -= dx / d * (e.r + 0.35 - d); e.z -= dz / d * (e.r + 0.35 - d); }
+    [e.x, e.z] = collide(e.x, e.z, e.r * 0.85);
   }
 }
 function hurt(dmg, nx, nz) { P.hp -= dmg; P.hurtT = 0.6; CAM.shake = 0.35; freeze = 0.08; P.vx += nx * 4; P.vz += nz * 4; burst([P.x, 1.2, P.z], 20, [1.5, 0.3, 0.2], 4, 0.4, 'spark'); hits = 0;
@@ -1267,6 +1380,12 @@ function readInput() {
   // 카메라 기준 → 세계 방향
   const fy = CAM.yaw + Math.PI, f = [Math.sin(fy), Math.cos(fy)], r = [-Math.cos(fy), Math.sin(fy)];
   input.mx = f[0] * z + r[0] * x; input.mz = f[1] * z + r[1] * x;
+  if (l > 0.05) MOVE.target = null;
+  else {
+    if (MOUSE.R && started) { const g = mouseGround(0); if (g) MOVE.target = g; }
+    if (MOVE.target) { const dx = MOVE.target[0] - P.x, dz = MOVE.target[2] - P.z, d = Math.hypot(dx, dz);
+      if (d < 0.18) MOVE.target = null; else { const k = Math.min(1, d / 0.5); input.mx = dx / d * k; input.mz = dz / d * k; } } }
+  if (MOUSE.L && started && !P.act) tryAttack();
 }
 function tryAttack() {
   if (P.act === 'dash' && P.at < A.dash.cancel) { P.queue = 'atk'; return; }
@@ -1342,11 +1461,12 @@ function step(dt, t) {
     if (sp > 0.3) { const ty = Math.atan2(P.vx, P.vz); P.yaw += wrapA(ty - P.yaw) * (1 - Math.pow(0.0005, dt)); }
     ps = locoPose(dt, t);
   }
+  [P.x, P.z] = collide(P.x, P.z, 0.3);
   P.yawVel = lerp(P.yawVel, wrapA(P.yaw - prevYaw) / Math.max(dt, 1e-3), 0.2);
   P.lastPose = ps;
   buildSkeleton(ps, {x: P.x, y: P.y, z: P.z, yaw: P.yaw});
   clothStep(dt, [-P.vx * 0.8 + Math.sin(t * 0.7) * 0.6, 0, -P.vz * 0.8 + Math.cos(t * 0.5) * 0.6]);
-  updEnemies(dt); updRain(dt); updPJ(dt); updFx(dt);
+  updEnemies(dt); updRain(dt); updPJ(dt); updFx(dt); updWorld(dt);
   for (let i = 0; i < GH_N; i++) GHOST[i].a = Math.max(0, GHOST[i].a - dt * 3.2);
 }
 function bladeFire(g) { const w = SK.world; for (let k = 0; k < 3; k++) { const u = (0.2 + Math.random() * 0.85) * RIG.SW; const p = add(w.grip, mul(w.z, u)); fire(add(p, [(Math.random() - 0.5) * 0.05, 0, (Math.random() - 0.5) * 0.05]), [(Math.random() - 0.5) * 0.4, 0.8 + Math.random(), (Math.random() - 0.5) * 0.4], 0.05 + 0.05 * g, 0.25 + Math.random() * 0.25); } }
@@ -1374,6 +1494,7 @@ function updPJ(dt) {
     if (b.kind) { if (updArrow(b, dt)) PJ.splice(i, 1); continue; }
     if (b.tgt && b.tgt.alive) { const d = norm([b.tgt.x - b.p[0], 0, b.tgt.z - b.p[2]]), sp = len(b.v); b.v = mul(norm(lerp3(norm(b.v), d, sat(dt * 7))), sp); }
     b.p = add(b.p, mul(b.v, dt));
+    if (solidAt(b.p[0], b.p[2], b.p[1])) { for (let k = 0; k < 10; k++) arcPart(b.p, mul(norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 1.5), 0.3, 0.05); PJ.splice(i, 1); continue; }
     for (let k = 0; k < 2; k++) arcPart(add(b.p, [(Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1]), mul(b.v, -0.08), 0.22, 0.05);
     let hit = null; for (const e of EN) { if (!e.alive) continue; if (Math.hypot(e.x - b.p[0], e.z - b.p[2]) < e.r + 0.28 && Math.abs(b.p[1] - (e.y + e.r)) < e.r + 0.55) { hit = e; break; } }
     if (hit) { const vl = len(b.v) || 1; hitEnemy(hit, b.dmg, 3.2, 1.2, b.v[0] / vl, b.v[2] / vl); SFX.zap();
@@ -1418,6 +1539,7 @@ function shootArrow(tr) {
 function updArrow(b, dt) {
   if (b.tgt && b.tgt.alive) { const d = norm([b.tgt.x - b.p[0], 0, b.tgt.z - b.p[2]]), sp = len(b.v); b.v = mul(norm(lerp3(norm(b.v), d, sat(dt * 9))), sp); }
   b.p = add(b.p, mul(b.v, dt));
+  if (b.kind === 'arrow' && solidAt(b.p[0], b.p[2], b.p[1])) { burst(b.p, 6, [0.6, 0.6, 0.5], 1.5, 0.3, 'spark'); return true; }
   if (b.kind === 'arrow' && Math.random() < (b.pierce ? 1 : 0.5)) part(b.p, mul(b.v, -0.05), b.pierce ? [1.2, 2.2, 0.6] : [0.7, 1.5, 0.8], 0.18, b.pierce ? 0.06 : 0.035, 'line');
   if (b.kind === 'rain') { if (b.p[1] > 0.12) return b.life <= 0;
     for (let k = 0; k < 4; k++) part([b.p[0], 0.06, b.p[2]], [(Math.random() - 0.5) * 2, 0.6 + Math.random(), (Math.random() - 0.5) * 2], [0.55, 0.6, 0.5], 0.4, 0.07, 'dust');
@@ -1447,6 +1569,138 @@ function updRain(dt) {
         PJ.push({kind: 'rain', p: [gx - r.dx * h * 0.15, h, gz - r.dz * h * 0.15], v: [r.dx * 21 * 0.15, -21, r.dz * 21 * 0.15], life: 1, dmg: r.dmg, hit: new Set()}); } }
     if (r.t > r.T + 0.4) FX.rains.splice(i, 1); } }
 
+/* =========================================================
+   세계: 마을과 던전 (1칸 = 1m 바둑판 + 건물·나무 같은 물체)
+   ========================================================= */
+const T_FLOOR = 0, T_WALL = 1, T_HEDGE = 2, T_PATH = 3, T_VOID = 5;
+const dfTex = gl.createTexture();
+let MAP = null;
+function newMap(name, W, H) { return {name, W, H, ox: -W / 2, oz: -H / 2, t: new Uint8Array(W * H).fill(T_VOID), obj: [], portals: [], spawns: [], npcs: [], dark: false}; }
+const tileAt = (M, tx, tz) => (tx < 0 || tz < 0 || tx >= M.W || tz >= M.H) ? T_VOID : M.t[tz * M.W + tx];
+function fill(M, x0, z0, x1, z1, v) { for (let z = Math.min(z0, z1); z <= Math.max(z0, z1); z++) for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) if (x >= 0 && z >= 0 && x < M.W && z < M.H) M.t[z * M.W + x] = v; }
+function wallify(M, v) { const o = M.t.slice(); for (let z = 0; z < M.H; z++) for (let x = 0; x < M.W; x++) { if (o[z * M.W + x] !== T_VOID) continue;
+  let near = false; for (let j = -1; j <= 1 && !near; j++) for (let i = -1; i <= 1; i++) { const t = (x + i < 0 || z + j < 0 || x + i >= M.W || z + j >= M.H) ? T_VOID : o[(z + j) * M.W + x + i]; if (t === T_FLOOR || t === T_PATH) { near = true; break; } }
+  if (near) M.t[z * M.W + x] = v; } }
+const solidT = t => t === T_WALL || t === T_HEDGE || t === T_VOID;
+function wx(M, tx) { return M.ox + tx + 0.5; } function wz(M, tz) { return M.oz + tz + 0.5; }
+// 물체: type 1 돔 집 · 2 나무 · 3 우물 · 4 포털 · 5 주민 · 6 가로등 · 8 알주머니
+function obj(M, type, x, z, s, rot, r, col, extra) { const o = Object.assign({type, x, y: 0, z, s, rot: rot || 0, r, col: col || 0, hue: Math.abs(Math.sin(x * 12.9 + z * 78.2)) % 1}, extra || {}); M.obj.push(o); return o; }
+function facing(x, z, tx, tz) { return Math.atan2(tx - x, tz - z); }
+
+function buildVillage() {
+  const M = newMap('village', 46, 46);
+  fill(M, 2, 2, 43, 43, T_FLOOR);
+  fill(M, 21, 3, 24, 41, T_PATH); fill(M, 5, 21, 40, 24, T_PATH);
+  for (let z = 17; z <= 28; z++) for (let x = 17; x <= 28; x++) if (Math.hypot(x - 22.5, z - 22.5) < 5.6) M.t[z * M.W + x] = T_PATH;
+  wallify(M, T_HEDGE);
+  obj(M, 3, 0, 0, [1, 1, 1], 0, 1.4, 1.05);
+  [[-11, -9, 2.6, 2.2], [10.5, -10, 2.4, 2.1], [-12, 8, 2.8, 2.4], [11.5, 9, 2.5, 2.2], [-8, 15.5, 2.2, 1.9], [8.5, -1 - 15, 2.0, 1.8]].forEach(([x, z, r, h]) =>
+    obj(M, 1, x, z, [r, h, r], facing(x, z, x * 0.55, z - 9), Math.max(r, h) + 0.4, r * 0.92));
+  [[-18, -18, 1.3, 3.2], [-17, -2, 1.1, 2.8], [-18, 14, 1.4, 3.4], [17.5, -17, 1.2, 3.0], [18, 2, 1.3, 3.2], [17, 16, 1.1, 2.7], [-5, -18, 1.0, 2.6], [6, 18, 1.2, 3.0], [-15, -12.5, 0.9, 2.4], [15, -4.5, 0.9, 2.3]].forEach(([x, z, r, h]) =>
+    obj(M, 2, x, z, [r, h, r], 0, h * 0.75 + r * 0.5, 0.35));
+  [[-3.2, -10], [3.2, -10], [-3.2, 10], [3.2, 10], [-10, 3.2], [10, -3.2]].forEach(([x, z]) => obj(M, 6, x, z, [1, 1, 1], 0, 1.3, 0.12));
+  M.npcs = [
+    obj(M, 5, 2.3, 1.6, [1, 1, 1], facing(2.3, 1.6, 0, -6), 1.3, 0.35, {name: '촌장 리보솜', lines: ['마을 북쪽 동굴에서 바이러스가 쏟아져 나오고 있어요.', '동굴 안쪽 둥지에 바이러스 여왕이 있대요. 조심하세요!']}),
+    obj(M, 5, -7.5, -5.5, [1, 1, 1], facing(-7.5, -5.5, 0, -5), 1.3, 0.35, {name: '상인 미토콘드리아', lines: ['에너지(ATP)는 언제나 넉넉하답니다.', '언젠가 장비도 팔 거예요. 지금은 준비 중!']}),
+    obj(M, 5, 6.5, 13.5, [1, 1, 1], facing(6.5, 13.5, 0, 17), 1.3, 0.35, {name: '경비병 백혈구', lines: ['이 앞이 감염된 동굴이에요.', '포털에 들어가면 던전으로 이동해요.']})];
+  M.portals.push(Object.assign(obj(M, 4, 0, 19, [1.75, 0.5, 1], Math.PI, 2.3, 0), {to: 'dungeon', label: '감염된 동굴'}));
+  M.spawn = [0, -15, 0]; M.back = [0, 15.8, Math.PI];
+  M.title = '세포 마을'; M.sub = '안전한 마을 · 북쪽 동굴로 가면 던전';
+  return M;
+}
+const ROOMS = [[5, 5, 13, 13], [22, 6, 32, 14], [40, 4, 52, 15], [39, 24, 50, 35], [21, 25, 30, 33], [5, 23, 15, 33], [14, 42, 38, 55]];
+function buildDungeon() {
+  const M = newMap('dungeon', 60, 60); M.dark = true;
+  ROOMS.forEach(r => fill(M, r[0], r[1], r[2], r[3], T_FLOOR));
+  const cen = r => [Math.round((r[0] + r[2]) / 2), Math.round((r[1] + r[3]) / 2)];
+  for (let i = 0; i < ROOMS.length - 1; i++) { const a = cen(ROOMS[i]), b = cen(ROOMS[i + 1]); fill(M, a[0], a[1] - 1, b[0], a[1] + 1, T_FLOOR); fill(M, b[0] - 1, a[1], b[0] + 1, b[1], T_FLOOR); }
+  wallify(M, T_WALL);
+  const W = (tx, tz) => [wx(M, tx), wz(M, tz)];
+  const ex = W(7, 7); M.portals.push(Object.assign(obj(M, 4, ex[0], ex[1] - 1.2, [1.6, 0.48, 1], 0, 2.2, 0), {to: 'village', label: '마을로'}));
+  M.spawn = [ex[0] + 2.5, ex[1] + 1.5, Math.PI * 0.5]; M.back = M.spawn;
+  [[24, 7], [31, 13], [41, 5], [51, 14], [40, 34], [49, 25], [22, 32], [6, 24], [14, 32], [15, 43], [37, 54], [15, 54], [37, 43]].forEach(([x, z], i) => { const p = W(x, z); obj(M, 8, p[0], p[1], [0.32 + (i % 3) * 0.08, 0.7 + (i % 2) * 0.3, 1], 0, 0.9, 0.3); });
+  const sp = [[27, 9], [29, 12], [25, 12], [45, 7], [48, 11], [43, 12], [42, 27], [47, 31], [44, 33], [24, 28], [27, 31], [8, 26], [12, 30], [10, 31], [20, 46], [32, 46], [22, 52], [30, 52], [26, 45]];
+  M.spawns = sp.map(([x, z]) => W(x, z)); M.boss = W(26, 50);
+  M.title = '감염된 동굴'; M.sub = '바이러스 둥지 · 모두 물리치면 정화 완료';
+  return M;
+}
+function buildDF(M) {
+  const S = 4, w = M.W * S, h = M.H * S, data = new Uint8Array(w * h * 4);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = (i + 0.5) / S, z = (j + 0.5) / S, tx = Math.floor(x), tz = Math.floor(z), own = tileAt(M, tx, tz);
+    let d = 9, ty = 0;
+    const isW = t => t === T_WALL || t === T_HEDGE;
+    if (isW(own)) { ty = own; let m = 9; for (let k = 1; k <= 2; k++) for (let b = -k; b <= k; b++) for (let a = -k; a <= k; a++) { const t = tileAt(M, tx + a, tz + b); if (isW(t)) continue;
+          const cx = Math.max(tx + a, Math.min(x, tx + a + 1)), cz = Math.max(tz + b, Math.min(z, tz + b + 1)); m = Math.min(m, Math.hypot(x - cx, z - cz)); } d = -Math.min(m, 1.3); }
+    else { for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const t = tileAt(M, tx + a, tz + b); if (!isW(t)) continue;
+        const cx = Math.max(tx + a, Math.min(x, tx + a + 1)), cz = Math.max(tz + b, Math.min(z, tz + b + 1)), dd = Math.hypot(x - cx, z - cz); if (dd < d) { d = dd; ty = t; } } }
+    const o = (j * w + i) * 4; data[o] = clamp(Math.round(64 + d * 48), 0, 255); data[o + 1] = ty; data[o + 2] = own; data[o + 3] = 255; }
+  gl.bindTexture(gl.TEXTURE_2D, dfTex); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+// 원(반지름 r)을 벽·물체 밖으로 밀어냄
+function collide(x, z, r) {
+  const M = MAP; if (!M) return [x, z];
+  for (let it = 0; it < 2; it++) {
+    const tx0 = Math.floor(x - r - M.ox), tx1 = Math.floor(x + r - M.ox), tz0 = Math.floor(z - r - M.oz), tz1 = Math.floor(z + r - M.oz);
+    for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= tx1; tx++) { if (!solidT(tileAt(M, tx, tz))) continue;
+      const bx0 = M.ox + tx, bz0 = M.oz + tz, cx = clamp(x, bx0, bx0 + 1), cz = clamp(z, bz0, bz0 + 1), dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+      if (d < 1e-5) { const l = x - bx0, rr = bx0 + 1 - x, b = z - bz0, t = bz0 + 1 - z, m = Math.min(l, rr, b, t); if (m === l) x = bx0 - r; else if (m === rr) x = bx0 + 1 + r; else if (m === b) z = bz0 - r; else z = bz0 + 1 + r; }
+      else if (d < r) { x = cx + dx / d * r; z = cz + dz / d * r; } }
+    for (const o of M.obj) { if (!o.col) continue; const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), rr = r + o.col; if (d < rr && d > 1e-5) { x = o.x + dx / d * rr; z = o.z + dz / d * rr; } }
+  }
+  return [x, z];
+}
+function solidAt(x, z, y) { const M = MAP; if (!M) return false; const t = tileAt(M, Math.floor(x - M.ox), Math.floor(z - M.oz)); if (t === T_WALL || t === T_HEDGE) return y < (t === T_HEDGE ? 1.0 : 1.45); if (t === T_VOID) return true;
+  for (const o of M.obj) if (o.col && o.type !== 4 && Math.hypot(x - o.x, z - o.z) < o.col && y < 1.8) return true; return false; }
+
+/* ---------- 지도 바꾸기 ---------- */
+const MINI = {base: null, s: 1};
+function buildMini(M) { const c = document.createElement('canvas'), s = Math.floor(300 / Math.max(M.W, M.H)); c.width = M.W * s; c.height = M.H * s; const x = c.getContext('2d');
+  for (let z = 0; z < M.H; z++) for (let i = 0; i < M.W; i++) { const t = tileAt(M, i, z); if (t === T_VOID) continue;
+    x.fillStyle = t === T_WALL ? '#a05060' : t === T_HEDGE ? '#3d8a4a' : t === T_PATH ? '#7a7058' : M.dark ? '#3a1c22' : '#24503a'; x.fillRect((M.W - 1 - i) * s, (M.H - 1 - z) * s, s, s); }
+  for (const o of M.obj) { if (o.type !== 1 && o.type !== 3) continue; x.fillStyle = o.type === 1 ? '#d8cfa8' : '#9aa'; x.beginPath(); x.arc((M.W - (o.x - M.ox)) * s, (M.H - (o.z - M.oz)) * s, Math.max(2, o.s[0] * s), 0, TAU); x.fill(); }
+  MINI.base = c; MINI.s = s; }
+function drawMini() { const cv2 = $('#mini'), x = cv2.getContext('2d'), M = MAP; if (!M || !MINI.base) return;
+  x.clearRect(0, 0, 300, 300); const s = MINI.s, ox = (300 - M.W * s) / 2, oy = (300 - M.H * s) / 2; x.drawImage(MINI.base, ox, oy);
+  const X = wx_ => ox + (M.W - (wx_ - M.ox)) * s, Y = wz_ => oy + (M.H - (wz_ - M.oz)) * s;
+  for (const p of M.portals) { x.fillStyle = p.to === 'dungeon' ? '#d070ff' : '#60e0ff'; x.beginPath(); x.arc(X(p.x), Y(p.z), 6, 0, TAU); x.fill(); }
+  for (const n of M.npcs) { x.fillStyle = '#ffe070'; x.fillRect(X(n.x) - 3, Y(n.z) - 3, 6, 6); }
+  for (const e of EN) { if (!e.alive) continue; x.fillStyle = e.boss ? '#ff3030' : '#ff7a6a'; x.beginPath(); x.arc(X(e.x), Y(e.z), e.boss ? 6 : 3.5, 0, TAU); x.fill(); }
+  const f = face(P.yaw); x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(X(P.x + f[0] * 1.6), Y(P.z + f[1] * 1.6)); x.lineTo(X(P.x - f[1] * 0.9 - f[0] * 0.6), Y(P.z + f[0] * 0.9 - f[1] * 0.6)); x.lineTo(X(P.x + f[1] * 0.9 - f[0] * 0.6), Y(P.z - f[0] * 0.9 - f[1] * 0.6)); x.fill(); }
+let zoneT = 0; function showZone(a, b) { const z = $('#zone'); z.querySelector('b').textContent = a; z.querySelector('span').textContent = b; z.style.opacity = 1; zoneT = 2.6; }
+const npcEls = [];
+function loadMap(name, at) {
+  MAP = name === 'dungeon' ? buildDungeon() : buildVillage(); buildDF(MAP); buildMini(MAP);
+  const sp = at === 'back' ? MAP.back : MAP.spawn; P.x = sp[0]; P.z = sp[1]; P.yaw = sp[2]; P.vx = P.vz = 0; P.spd = 0; P.act = null; P.y = 0; P.glow = 0; P.draw = 0; P.portalLock = 1.0;
+  PJ.length = 0; FX.list.length = 0; FX.waves.length = 0; FX.meteors.length = 0; FX.rains.length = 0; FX.trail.length = 0; FX.crack[3] = 0; MOVE.target = null;
+  EN.length = 0;
+  if (name === 'dungeon') { MAP.spawns.forEach(p => { const e = {}; spawnEnemy(e, p); EN.push(e); }); const b = {}; spawnEnemy(b, MAP.boss, true); EN.push(b); }
+  npcEls.forEach(e => e.remove()); npcEls.length = 0;
+  MAP.npcs.forEach(n => { const a = document.createElement('div'); a.className = 'nm'; a.textContent = n.name; const b = document.createElement('div'); b.className = 'sp'; b.style.display = 'none'; $('#npcs').append(a, b); n.el = a; n.bub = b; n.li = 0; npcEls.push(a, b); });
+  buildSkeleton(P.lastPose, {x: P.x, y: P.y, z: P.z, yaw: P.yaw}); clothReset(); SK.prevZ = null;
+  CAM.x = P.x; CAM.z = P.z; CAM.y = 0.58; MAP.cleared = false;
+  showZone(MAP.title, MAP.sub);
+}
+let warping = false;
+function warp(to) { if (warping) return; warping = true; $('#fade').style.opacity = 1;
+  setTimeout(() => { loadMap(to, to === 'village' ? 'back' : 'spawn'); $('#fade').style.opacity = 0; warping = false; }, 320); }
+function updWorld(dt) {
+  if (!MAP) return; P.portalLock = Math.max(0, (P.portalLock || 0) - dt);
+  for (const p of MAP.portals) { if (Math.random() < 0.5) part([p.x + (Math.random() - 0.5) * 2.4, 0.1 + Math.random() * 2, p.z + (Math.random() - 0.5) * 0.4], [0, 0.6, 0], p.to === 'dungeon' ? [1.4, 0.5, 1.6] : [0.4, 1.4, 1.6], 0.6, 0.05, 'arc');
+    if (P.portalLock <= 0 && Math.hypot(P.x - p.x, P.z - p.z) < 1.1 && !demo) { warp(p.to); P.portalLock = 2; } }
+  if (MAP.name === 'dungeon' && !MAP.cleared && EN.length && EN.every(e => !e.alive)) { MAP.cleared = true; showZone('정화 완료', '모든 바이러스를 물리쳤어요 · 출구 포털로 마을에 돌아가요'); if (demo) setTimeout(() => { if (demo) { loadMap('dungeon'); demoPlace(); } }, 2500); }
+  zoneT -= dt; if (zoneT <= 0) $('#zone').style.opacity = 0;
+}
+function updNpcs() { if (!MAP) return; for (const n of MAP.npcs) { const s = project([n.x, 1.55, n.z]); if (!s) { n.el.style.display = n.bub.style.display = 'none'; continue; }
+    n.el.style.display = ''; n.el.style.left = s[0] + 'px'; n.el.style.top = s[1] + 'px';
+    const near = Math.hypot(P.x - n.x, P.z - n.z) < 2.8;
+    if (near && !n.talk) { n.talk = true; n.bub.textContent = n.lines[n.li % n.lines.length]; n.li++; }
+    if (!near) n.talk = false;
+    n.bub.style.display = near ? '' : 'none'; if (near) { const s2 = project([n.x, 2.05, n.z]); if (s2) { n.bub.style.left = s2[0] + 'px'; n.bub.style.top = s2[1] + 'px'; } } } }
+
 /* ---------- 캐릭터 바꾸기 ---------- */
 function skillName() { return isMage() ? '플라즈마 메테오' : isArcher() ? '폭풍 화살비' : '화염 참격'; }
 function setClass(c, quiet) {
@@ -1472,8 +1726,6 @@ function camUpdate(dt) {
   const tx = P.x, ty = 0.58 + P.y * 0.5, tz = P.z, k = 1 - Math.pow(0.0008, dt);
   CAM.x = lerp(CAM.x, tx, k); CAM.y = lerp(CAM.y, ty, k); CAM.z = lerp(CAM.z, tz, k);
   CAM.shake = Math.max(0, CAM.shake - dt * 1.4);
-  if (demo) CAM.yaw += dt * 0.12;
-  if (keys.KeyQ) CAM.yaw -= dt * 1.9; if (keys.KeyE) CAM.yaw += dt * 1.9;
 }
 function camMatrices() {
   const cy = CAM.yaw, cpch = CAM.pitch;
@@ -1493,9 +1745,9 @@ function camMatrices() {
 /* =========================================================
    그리기
    ========================================================= */
-const EU = new Float32Array(24), ES = new Float32Array(24), GU = new Float32Array(120);
+const EU = new Float32Array(24), ES = new Float32Array(24), GU = new Float32Array(120), OBU = new Float32Array(240);
 function render(t) {
-  const C = camMatrices();
+  const C = camMatrices(); LASTC = C;
   // 장면
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.fScene); gl.viewport(0, 0, R.sw, R.sh); gl.disable(gl.BLEND);
   gl.useProgram(P_SCENE); const u = P_SCENE.u;
@@ -1508,10 +1760,16 @@ function render(t) {
   for (let i = 0; i < 31; i++) { const p = CL.pts[i]; if (p) br = Math.max(br, len(sub(p, bc)) + 0.2); }
   gl.uniform4f(u.uBnd, bc[0], bc[1], bc[2], br);
   EU.fill(0); ES.fill(0); let k = 0;
-  for (const e of EN) { if (k >= 6) break; if (e.alive) { const sq = e.squash; EU.set([e.x, e.y + e.r * (1 - sq * 0.4), e.z, e.r], k * 4); ES.set([1 + sq * 0.35, 1 - sq * 0.4, e.flash, e.ph], k * 4); } k++; }
+  for (const e of EN.filter(e => e.alive).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))) { if (k >= 6) break; if (e.alive) { const sq = e.squash; EU.set([e.x, e.y + e.r * (1 - sq * 0.4), e.z, e.r], k * 4); ES.set([1 + sq * 0.35, 1 - sq * 0.4, e.flash, e.ph], k * 4); } k++; }
   gl.uniform4fv(u.uEn, EU); gl.uniform4fv(u.uEnS, ES);
   GU.set(GHOST[0].J, 0); GU.set(GHOST[1].J, 60); gl.uniform4fv(u.uGh, GU); gl.uniform3f(u.uGhA, GHOST[0].a * 0.8, GHOST[1].a * 0.8, 0);
   gl.uniform1f(u.uTime, t); gl.uniform1f(u.uGlow, P.glow || 0); const fh = norm([C.f[0], 0, C.f[2]]); gl.uniform3fv(u.uLight, norm(add(add(mul(C.r, -0.62), [0, 0.95, 0]), mul(fh, -0.5))));  // 주광은 항상 카메라 왼쪽 위 앞에서
+  // 지도: 가까운 물체 20개만
+  if (MAP) { const list = MAP.obj.map(o => [o, Math.hypot(o.x - P.x, o.z - P.z) - o.r]).filter(a => a[1] < 16).sort((a, b) => a[1] - b[1]).slice(0, 20);
+    OBU.fill(0); list.forEach(([o], i) => { OBU.set([o.x, o.y, o.z, o.type, o.s[0], o.s[1], o.s[2], o.rot, o.r, o.hue, o.type === 4 ? o.y : 0, 0], i * 12); });
+    gl.uniform4fv(u.uOb, OBU); gl.uniform1i(u.uNOb, list.length); gl.uniform1f(u.uZone, MAP.dark ? 1 : 0);
+    gl.uniform4f(u.uDFI, MAP.ox, MAP.oz, 1 / MAP.W, 1 / MAP.H); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dfTex); gl.uniform1i(u.uDF, 0); }
+  gl.uniform3fv(u.uCutA, C.pos); gl.uniform3f(u.uCutB, P.x, 0.45 + P.y, P.z); gl.uniform3f(u.uPl, P.x, 0, P.z);
   gl.uniform4fv(u.uCrack, FX.crack); gl.uniform3fv(u.uCrackC, FX.crackC); gl.uniform1f(u.uCls, isMage() ? 1 : isArcher() ? 2 : 0); gl.uniform1f(u.uDraw, P.draw || 0);
   gl.bindVertexArray(VAO0); gl.drawArrays(gl.TRIANGLES, 0, 3);
   // 이펙트
@@ -1548,6 +1806,7 @@ let demoT = 0; const PAUSE = {on: false, t: 0};
 const DEMO = [[1.2, 'run', [0, 1]], [0.4, 'atk'], [0.35, 'atk'], [0.9, 'atk'], [1.0, 'run', [1, 0.3]], [0.4, 'dash'], [0.7, 'idle'], [1.1, 'skill'], [0.9, 'run', [-1, -0.4]], [0.5, 'dash'], [0.3, 'atk'], [0.5, 'atk'], [1.0, 'atk'], [1.2, 'idle']];
 let demoI = 0, demoLeft = 0, demoDir = [0, 0];
 function demoInput() { return demoDir; }
+function demoPlace() { P.x = MAP.boss[0]; P.z = MAP.boss[1] - 4; P.yaw = 0; CAM.x = P.x; CAM.z = P.z; }
 function demoStep(dt) {
   demoLeft -= dt; if (demoLeft > 0) return;
   const [d, a, dir] = DEMO[demoI]; demoI = (demoI + 1) % DEMO.length; demoLeft = d;
@@ -1572,17 +1831,27 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let drag = null;
 cv.addEventListener('contextmenu', e => e.preventDefault());
+// 마우스: 커서가 가리키는 바닥 지점 (공격·스킬·대시 방향, 오른쪽 클릭 이동)
+const MOUSE = {sx: 0, sy: 0, t: -1e9, L: false, R: false}, MOVE = {target: null};
+let LASTC = null;
+function mouseGround(y) { if (!LASTC) return null; const C = LASTC, nx = MOUSE.sx / innerWidth * 2 - 1, ny = 1 - MOUSE.sy / innerHeight * 2;
+  const d = norm(add(add(C.f, mul(C.r, nx * C.tanH * C.asp)), mul(C.u, ny * C.tanH))); if (d[1] > -1e-3) return null; const t = (C.pos[1] - y) / -d[1]; return add(C.pos, mul(d, t)); }
+const mouseAim = () => started && performance.now() - MOUSE.t < 2500;
+function aimPoint() { const g = mouseGround(0.4); if (!g) return null; let best = null, bd = 1.4; for (const e of EN) { if (!e.alive) continue; const d = Math.hypot(e.x - g[0], e.z - g[2]) - e.r * 0.5; if (d < bd) { bd = d; best = e; } } return best ? [best.x, 0, best.z] : g; }
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { MOUSE.sx = e.clientX; MOUSE.sy = e.clientY; MOUSE.t = performance.now(); } });
+cv.addEventListener('pointerup', e => { if (e.pointerType === 'mouse') { if (e.button === 0) MOUSE.L = false; if (e.button === 2) MOUSE.R = false; } });
+function moveMark(g) { for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; part([g[0] + Math.cos(a) * 0.35, 0.05, g[2] + Math.sin(a) * 0.35], [Math.cos(a) * -0.6, 0.2, Math.sin(a) * -0.6], [0.5, 1.6, 1.0], 0.35, 0.05, 'line'); } }
 cv.addEventListener('pointerdown', e => { SFX.resume(); if (!started) return;
-  if (e.pointerType === 'mouse') { if (e.button === 0) tryAttack(); else if (e.button === 2 || e.button === 1) { drag = {x: e.clientX, y: e.clientY, id: e.pointerId}; cv.setPointerCapture(e.pointerId); } }
+  if (e.pointerType === 'mouse') { MOUSE.sx = e.clientX; MOUSE.sy = e.clientY; MOUSE.t = performance.now(); if (e.button === 0) { MOUSE.L = true; tryAttack(); } else if (e.button === 2) { MOUSE.R = true; const g = mouseGround(0); if (g) { MOVE.target = g; moveMark(g); } } }
   else { if (!drag) { drag = {x: e.clientX, y: e.clientY, id: e.pointerId}; } else if (!drag.pinch) { drag.pinch = {id: e.pointerId, x: e.clientX, y: e.clientY, d: Math.hypot(e.clientX - drag.x, e.clientY - drag.y), z: CAM.tdist}; } } });
 cv.addEventListener('pointermove', e => { if (!drag) return;
   if (drag.pinch && (e.pointerId === drag.id || e.pointerId === drag.pinch.id)) { if (e.pointerId === drag.id) { drag.x = e.clientX; drag.y = e.clientY; } else { drag.pinch.x = e.clientX; drag.pinch.y = e.clientY; }
-    const d = Math.hypot(drag.pinch.x - drag.x, drag.pinch.y - drag.y); CAM.tdist = clamp(drag.pinch.z * drag.pinch.d / Math.max(d, 10), 2, 20); return; }
+    const d = Math.hypot(drag.pinch.x - drag.x, drag.pinch.y - drag.y); CAM.tdist = clamp(drag.pinch.z * drag.pinch.d / Math.max(d, 10), 4.5, 14); return; }
   if (e.pointerId !== drag.id) return;
-  CAM.yaw -= (e.clientX - drag.x) * 0.006; CAM.pitch = clamp(CAM.pitch + (e.clientY - drag.y) * 0.004, 0.05, 1.2); drag.x = e.clientX; drag.y = e.clientY; });
+  drag.x = e.clientX; drag.y = e.clientY; });
 const endDrag = e => { if (drag && (e.pointerId === drag.id || (drag.pinch && e.pointerId === drag.pinch.id))) drag = null; };
 cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
-cv.addEventListener('wheel', e => { e.preventDefault(); CAM.tdist = clamp(CAM.tdist * (e.deltaY > 0 ? 1.1 : 0.91), 2, 20); }, {passive: false});
+cv.addEventListener('wheel', e => { e.preventDefault(); CAM.tdist = clamp(CAM.tdist * (e.deltaY > 0 ? 1.1 : 0.91), 4.5, 14); }, {passive: false});
 // 휴대폰: 막대·버튼
 const stEl = $('#stick'), knob = $('#stick i');
 stEl.addEventListener('pointerdown', e => { e.preventDefault(); stick.on = true; stick.id = e.pointerId; stEl.setPointerCapture(e.pointerId); moveStick(e); });
@@ -1593,15 +1862,15 @@ function moveStick(e) { const r = stEl.getBoundingClientRect(); let x = (e.clien
 const btn = (id, f) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SFX.resume(); b.classList.add('on'); if (started) f(); }); const off = () => b.classList.remove('on'); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); };
 btn('#bAtk', tryAttack); btn('#bDash', tryDash); btn('#bSkill', trySkill);
 $('#bDen').onclick = () => { densI = (densI + 2) % 3; try { localStorage.setItem('bioBladeDen', densI); } catch (e) {} resize(); };
-$('#bZin').onclick = () => { CAM.tdist = clamp(CAM.tdist * 0.8, 2, 20); };
-$('#bZout').onclick = () => { CAM.tdist = clamp(CAM.tdist * 1.25, 2, 20); };
+$('#bZin').onclick = () => { CAM.tdist = clamp(CAM.tdist * 0.8, 4.5, 14); };
+$('#bZout').onclick = () => { CAM.tdist = clamp(CAM.tdist * 1.25, 4.5, 14); };
 $('#bHelp').onclick = () => { $('#intro').style.display = 'flex'; };
 $('#bExit').onclick = () => { location.href = '../index.html'; };
-$('#bStart').onclick = () => { setClass('sword', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); };
-$('#bStartM').onclick = () => { setClass('mage', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); flashMsg('법사 · 마법탄과 플라즈마 메테오'); };
+$('#bStart').onclick = () => { if (demo || MAP.name !== 'village') loadMap('village'); setClass('sword', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); };
+$('#bStartM').onclick = () => { if (demo || MAP.name !== 'village') loadMap('village'); setClass('mage', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); flashMsg('법사 · 마법탄과 플라즈마 메테오'); };
 $('#bCls').onclick = () => setClass(CLS_NEXT[CLS], !started);
-$('#bStartA').onclick = () => { setClass('archer', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); flashMsg('궁수 · 연속 사격과 폭풍 화살비'); };
-$('#bView').onclick = () => { $('#intro').style.display = 'none'; started = true; demo = true; demoI = 0; demoLeft = 0; SFX.resume(); flashMsg('감상 모드 · 아무 키나 누르면 직접 조작'); };
+$('#bStartA').onclick = () => { if (demo || MAP.name !== 'village') loadMap('village'); setClass('archer', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); flashMsg('궁수 · 연속 사격과 폭풍 화살비'); };
+$('#bView').onclick = () => { $('#intro').style.display = 'none'; started = true; demo = true; demoI = 0; demoLeft = 0; SFX.resume(); loadMap('dungeon'); demoPlace(); flashMsg('감상 모드 · 아무 키나 누르면 직접 조작'); };
 addEventListener('keydown', e => { if (demo && started && !['Escape'].includes(e.code)) { demo = false; flashMsg('직접 조작'); } }, true);
 
 /* =========================================================
@@ -1615,6 +1884,8 @@ function hud(dt) {
   const sk = $('#skcd'); sk.style.display = cd > 0 ? 'flex' : 'none'; sk.textContent = cd > 0 ? cd.toFixed(1) : '';
   const cb = $('#combo'); cb.style.opacity = hits > 1 ? 1 : 0; $('#cN').textContent = hits;
   msgT -= dt; if (msgT <= 0) $('#msg').style.opacity = 0;
+  if (frameN % 10 === 0 && MAP) { const left = EN.filter(e => e.alive).length; $('#zbar').textContent = MAP.title + (MAP.name === 'dungeon' ? (left ? ` · 남은 바이러스 ${left}` : ' · 정화 완료') : ''); }
+  if (frameN % 4 === 0) drawMini();
   if (frameN % 20 === 0) $('#fps').textContent = `${Math.round(1000 / fpsA)} fps · ${R.cols}×${R.rows} 칸`;
 }
 function frame(now) {
@@ -1627,16 +1898,15 @@ function frame(now) {
   let dt = rdt; if (freeze > 0) { freeze -= rdt; dt = rdt * 0.06; }
   const t = now / 1000;
   if (demo) demoStep(rdt);
-  if (!started) { CAM.yaw += rdt * 0.08; }
-  step(dt, t); camUpdate(rdt); updPops(rdt); hud(rdt);
+  step(dt, t); camUpdate(rdt); updPops(rdt); updNpcs(); hud(rdt);
   render(t);
 }
 buildAtlas(); resize(); addEventListener('resize', resize);
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
-P.yaw = 2.35; CAM.yaw = Math.PI * 0.82;
-buildSkeleton(cp(STANCE), {x: 0, y: 0, z: 0, yaw: 0}); setClass(CLS, true);
+P.yaw = 0;
+buildSkeleton(cp(STANCE), {x: 0, y: 0, z: 0, yaw: 0}); setClass(CLS, true); loadMap('village'); zoneT = 0; $('#zone').style.opacity = 0;
 requestAnimationFrame(frame);
-window.BB = {PAUSE, camUpdate, P, A, CAM, EN, SK, FX, PJ, setClass, get CLS() { return CLS; }, step, render, startAct, tryAttack, tryDash, trySkill, R, setDen: i => { densI = i; resize(); }, get demo() { return demo; }, set demo(v) { demo = v; }, start: v => { $('#intro').style.display = 'none'; started = true; demo = !!v; }, freeze: v => { freeze = v; }};
+window.BB = {PAUSE, camUpdate, P, A, CAM, EN, SK, FX, PJ, setClass, loadMap, get MAP() { return MAP; }, MOVE, collide, get CLS() { return CLS; }, step, render, startAct, tryAttack, tryDash, trySkill, R, setDen: i => { densI = i; resize(); }, get demo() { return demo; }, set demo(v) { demo = v; }, start: v => { $('#intro').style.display = 'none'; started = true; demo = !!v; }, freeze: v => { freeze = v; }};
 </script>
 </body>
 </html>
