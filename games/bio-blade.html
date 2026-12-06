@@ -1389,7 +1389,7 @@ vec3 matV(float bm, int oi, vec3 p, vec3 n, vec3 rd, out vec3 em){
   if(bm<77.5){ float sw=sin(atan(lq.y-1.6,lq.x)*3.+length(lq.xy-vec2(0.,1.6))*14.-uTime*4.); em=vec3(1.6,0.5,2.4)*(0.6+0.4*sw); return vec3(0.); }
   return vec3(0.5);
 }
-float torch(vec3 p){ if(uZone<0.5) return 1.; float d=length(p.xz-uPl.xz); return 0.22+1.15*exp(-d*d/42.); }
+float torch(vec3 p){ if(uZone<0.5) return 1.; float d=length(p.xz-uPl.xz); return 0.42+1.1*exp(-d*d/110.); }
 vec2 mapScene(vec3 p){
   vec2 r=mapChar(p);
   r=opU(r, mapEnemy(p));
@@ -2386,8 +2386,13 @@ const RARE_PRE = ['피에 굶주린', '썩어가는', '저주받은', '불길한
 const RARE_SUF = ['도살자', '포식자', '파괴자', '사냥꾼', '군주', '망령', '송곳니', '칼날', '역병', '심판자', '약탈자', '수호자'];
 
 // --- 수치 (레벨·난이도·대균열) ---
-const mHP = L => 26 * Math.pow(1.118, L - 1) * (1 + L * 0.04);
-const mDmg = L => 5 * Math.pow(1.088, L - 1) * (1 + L * 0.02);
+// 같은 레벨 장비를 갖춘 기준 캐릭터에 맞춰 체력·공격력을 정함 (보통 난이도: 일반 몬스터는 기본 공격 2~3번, 한 대에 생명력 약 6%)
+const refG = L => Math.min(1, L / 15);
+const refHit = L => { const g = refG(L), main = 7 + 3 * (L - 1) + g * 6 * (8 + 7.2 * L) * 0.85, wv = 3 + g * (2.5 + 1.6 * L + 0.52 * L * L - 3); return 12 * (1 + main / 100) * wv / 3; };
+const refLife = L => { const g = refG(L), vit = 7 + 2 * (L - 1) + g * 5 * (6 + 6.4 * L) * 0.85; return (40 + 4 * L + vit * (L < 35 ? 10 : 10 + (L - 35) * 0.4)) * (1 + g * 0.2); };
+const mHP = L => 2.4 * refHit(L);
+const mDmg = L => 0.06 * refLife(L);
+
 function grMul(t) { return t > 0 ? {hp: 1.9 * Math.pow(1.14, t - 1), dmg: 1.6 * Math.pow(1.07, t - 1)} : null; }
 
 // --- 소환 ---
@@ -2819,7 +2824,7 @@ function step(dt, t) {
   updLoot(dt); updInter(dt); updDeath(dt); if (saveT > 0) { saveT -= dt; if (saveT <= 0) saveNow(); }
   if (RIFT.on && RIFT.gr && !RIFT.done && (perfT - RIFT.t0) / 1000 > 900 && !RIFT.late) { RIFT.late = true; showZone('시간 초과', '15분이 지났어요 · 끝내도 단계는 오르지 않아요'); }
   if (P.bless > 0) P.bless -= dt; if (P.sharp > 0) P.sharp -= dt;
-  if (MAP && MAP.name === 'village') updVillage(dt, t);
+  if (MAP && (MAP.name === 'village' || (MAP.npcs && MAP.npcs.length))) updVillage(dt, t);
   if (MOVE.loot) { const L = MOVE.loot; if (!LOOT.includes(L)) MOVE.loot = null; else if (Math.hypot(P.x - L.x, P.z - L.z) < 1.3) { MOVE.target = null; MOVE.loot = null; pickLoot(L); } else if (!MOVE.target) MOVE.loot = null; }
   if (MOVE.inter) { const o = MOVE.inter; if (Math.hypot(P.x - o.x, P.z - o.z) < 2.3) { MOVE.target = null; MOVE.inter = null; useInter(o); } else if (!MOVE.target) MOVE.inter = null; }
   if (MOVE.talk) { const n = MOVE.talk; if (Math.hypot(P.x - n.x, P.z - n.z) < 2.0) { MOVE.target = null; openTalk(n); } else if (!MOVE.target) MOVE.talk = null; }
@@ -3409,6 +3414,7 @@ function updVillage(dt, t) {
     if (n.chatT <= 0) { n.chatT = 7 + Math.random() * 9; if (dP < 9 && !TALK && n !== near) { n.say = n.chat[Math.floor(Math.random() * n.chat.length)]; n.sayT = 2.6; } }
     if (n.sayT > 0) n.sayT -= dt;
   }
+  if (MAP.name !== 'village') return;
   // 닭: 닭장 안을 돌아다니며 모이를 쪼고, 가까이 가면 달아남
   for (const c of MAP.critters) {
     if (c.duck) { c.a += dt * 0.14; const r = 2.6 + 0.6 * Math.sin(c.a * 1.7 + c.s[2] * 5), nx = 14.5 + Math.cos(c.a) * r * 1.2, nz = -15.5 + Math.sin(c.a) * r * 0.75;
@@ -4555,7 +4561,10 @@ const CH_PROPS = {
   3: {f: ['pine', 'pine', 'ice', 'rock', 'ice'], s: ['ice', 'ice', 'pine', 'rock'], c: ['ice', 'ice', 'crystal', 'rock'], i: ['pillar', 'statue', 'ice', 'chest'], t: ['pine', 'ice', 'pillar', 'tent'], tent: ['tent', 'tent', 'pine', 'rock'], ruin: ['pillar', 'statue', 'ice', 'pine']},
   4: {f: ['crystal', 'dead', 'crystal', 'vine', 'rock'], s: ['crystal', 'vine', 'dead', 'egg'], c: ['crystal', 'egg', 'vine', 'crystal'], i: ['pillar', 'statue', 'crystal', 'chest'], t: ['pillar', 'crystal', 'dead', 'statue'], ruin: ['pillar', 'pillar', 'statue', 'crystal']},
   5: {f: ['obs', 'dead', 'bones', 'rock', 'obs'], s: ['obs', 'obs', 'bones', 'dead'], c: ['obs', 'egg', 'bones', 'obs'], i: ['pillar', 'tomb', 'bones', 'statue', 'chest'], t: ['pillar', 'obs', 'bones', 'statue'], ruin: ['pillar', 'pillar', 'statue', 'bones', 'obs']}};
-function themeFor(ch, ty) { const k = 'c' + ch + (ty === 'c' ? 'd' : ty === 'i' ? 'i' : ty === 's' && ch === 1 ? 's' : ''); return Object.assign({}, TH['c' + ch], TH[k]); }
+function themeFor(ch, ty) { const k = 'c' + ch + (ty === 'c' ? 'd' : ty === 'i' ? 'i' : ty === 's' && ch === 1 ? 's' : ''); const T = Object.assign({}, TH['c' + ch], TH[k]);
+  const sc = (key, m) => { if (T[key]) T[key] = T[key].map(v => Math.min(1.6, v * m)); };
+  if (ty === 'c' || ty === 'i') { sc('amb', 1.55); sc('flA', 2.0); sc('flB', 1.6); ['grassA', 'grassB', 'dirt', 'stone', 'wall'].forEach(x => sc(x, 1.25)); } else if (ch >= 4) sc('amb', 1.2);
+  return T; }
 // --- 들판·늪·동굴·폐허 생성 (구불구불한 길 + 공터) ---
 function genOpen(id, def, o) {
   const R = srng(id), dark = def.ty === 'c', W = o.W || 76, H = o.H || 70, M = newMap(id, W, H); M.dark = dark; M.critters = []; M.smoke = []; M.forge = [9999, 9999];
@@ -4633,6 +4642,9 @@ function buildCamp(id) { const def = ZONE[id], ch = def.ch, R = srng(id), W = 44
   M.npcs = [npc(3, 3, -6, {rot: Math.PI, name: '대장장이 하겔', role: '떠돌이 대장장이', svc: 'forge', talk: ['어떤 장비든 맡기게. 분해든 제작이든 재조정이든 다 해 주지.'], chat: ['쇠는 거짓말을 안 하지.', '좋은 칼이 필요하면 말하게.']}),
     npc(0, -2.5, -6.5, {rot: Math.PI, name: '탐험가 엘라', role: ch + '장 안내인', svc: 'lore', talk: [W0.story, '다음 지역으로 가는 길은 남쪽 포털이에요. 체크포인트를 찾으면 지도(M)로 언제든 돌아올 수 있어요.'], chat: ['조심하세요, 밖은 위험해요.', '체크포인트를 꼭 찾아 두세요.']})];
   const z1 = 'c' + ch + '_z1'; const o = V(M, 4, 0, -H / 2 + 4.5, {s: [1.6, 0.48, 1], rot: 0, r: 2.2, cy: 1.2, kind: 1.2}); o.to = z1; o.label = ZONE[z1].n + '(으)로'; M.portals.push(o);
+  M.npcs[0].work = 'hammer'; M.anvil = [M.npcs[0].x, M.npcs[0].z - 1.1];
+  M.npcs.push(npc(4, -6, 2, {name: '야영지 병사', role: '순찰 중인 병사', svc: 'lore', talk: ['이 근처는 아직 안전해요. 포털 너머부터는 조심하세요.'], chat: ['오늘도 무사히…', '불 꺼뜨리지 마!', '저기서 뭔가 움직였나?'], path: [[-6, 2], [6, 2], [7, 9], [-7, 9]]}));
+  M.npcs.push(npc(4, 5, 11, {name: '피난민', role: '쉬고 있는 피난민', svc: 'lore', talk: ['마을이 무너졌어요… 여기까지 겨우 도망쳤죠.'], chat: ['배고파…', '언제 집에 돌아갈 수 있을까.'], path: [[5, 11], [9, 12], [8, 15], [4, 14]]}));
   M.spawn = [0, 6, Math.PI]; M.back = [0, -H / 2 + 7, 0];
   return M; }
 // --- 균열 (무작위 지역) ---
