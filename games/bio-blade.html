@@ -56,19 +56,23 @@ html.is-touch #help{display:none}
 <div class="hud" id="tl"><div class="t">BIO BLADE // ASCII</div><div class="bar" id="hpbar"></div><div class="bar" id="skbar"></div><div class="bar" id="fps" style="color:#4a6070"></div></div>
 <div id="combo"><div class="n" id="cN">0</div><div class="l">HIT COMBO</div></div>
 <div id="msg"></div>
-<div id="tr"><button id="bDen" title="글자 밀도">밀도: 고</button><button id="bZin" title="가까이">＋</button><button id="bZout" title="멀리">－</button><button id="bHelp">?</button><button id="bExit">목록</button></div>
-<div class="hud" id="help">이동 WASD · 공격 J/클릭 · 대시 Space/Shift · 화염 참격 K · 카메라 우클릭 드래그/Q·E · 확대 휠</div>
-<div id="touch"><div id="stick"><i></i></div><button class="tb" id="bAtk">공격</button><button class="tb" id="bDash">대시</button><button class="tb" id="bSkill">화염<br>참격<span class="cd" id="skcd"></span></button></div>
-<div id="intro"><div class="box"><h1>BIO BLADE</h1><div class="sub">생명과학 3D 아스키 액션 · 메인 캐릭터 1호 「검사」</div>
-<pre>세포 조직 위에 나타난 바이러스를 검으로 베어 내세요.
-화면의 모든 그림은 글자로만 그려져요. 검사는 아주 촘촘한 글자로, 배경은 거친 글자로 그려요.
+<div id="tr"><button id="bCls" title="캐릭터 바꾸기 (C)">검사</button><button id="bDen" title="글자 밀도">밀도: 고</button><button id="bZin" title="가까이">＋</button><button id="bZout" title="멀리">－</button><button id="bHelp">?</button><button id="bExit">목록</button></div>
+<div class="hud" id="help">이동 WASD · 공격 J/클릭 · 대시 Space/Shift · <span id="hsk">화염 참격</span> K · 캐릭터 C · 카메라 우클릭 드래그/Q·E · 확대 휠</div>
+<div id="touch"><div id="stick"><i></i></div><button class="tb" id="bAtk">공격</button><button class="tb" id="bDash">대시</button><button class="tb" id="bSkill"><span id="skl">화염<br>참격</span><span class="cd" id="skcd"></span></button></div>
+<div id="intro"><div class="box"><h1>BIO BLADE</h1><div class="sub">생명과학 3D 아스키 액션 · 메인 캐릭터 「검사」 · 「법사」</div>
+<pre>세포 조직 위에 나타난 바이러스를 물리치세요.
+화면의 모든 그림은 글자로만 그려져요.
 
-  이동      WASD / 방향키        (휴대폰: 왼쪽 원)
-  공격      J / 마우스 클릭      3타 콤보 (연타)
-  대시      Space / Shift        무적 · 연속 2회
-  화염 참격 K                    불길이 앞으로 날아가요
-  카메라    우클릭 드래그 · Q/E · 휠로 확대/축소</pre>
-<div class="row"><button id="bStart">시작하기</button><button class="g" id="bView">감상 모드 (자동 시연)</button></div></div></div>
+검사  3타 베기 콤보 · 스킬 「화염 참격」
+법사  마법탄 → 지팡이 내려찍기 · 스킬 「플라즈마 메테오」
+
+이동    WASD / 방향키 (휴대폰: 왼쪽 원)
+공격    J / 클릭 · 연타하면 3타 콤보
+대시    Space / Shift · 무적 · 연속 2회
+스킬    K
+캐릭터  C / 오른쪽 위 버튼
+카메라  우클릭 드래그 · Q/E · 휠</pre>
+<div class="row"><button id="bStart">검사로 시작</button><button id="bStartM">법사로 시작</button><button class="g" id="bView">감상 모드 (자동 시연)</button></div></div></div>
 
 <!-- ===================== 셰이더 ===================== -->
 <script type="x-shader" id="vsQuad">#version 300 es
@@ -82,7 +86,7 @@ uniform vec3 uCamP, uCamF, uCamR, uCamU; uniform vec2 uTanAsp;
 uniform vec4 uJ[22]; uniform mat3 uM[7]; uniform vec4 uC[31];
 uniform vec4 uBnd; uniform vec4 uEn[6]; uniform vec4 uEnS[6];
 uniform vec4 uGh[30]; uniform vec3 uGhA;
-uniform float uTime; uniform float uGlow; uniform vec3 uLight; uniform vec4 uCrack;
+uniform float uTime; uniform float uGlow; uniform vec3 uLight; uniform vec4 uCrack; uniform float uCls; uniform vec3 uCrackC;
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oInfo;
 
 float smin(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*k*0.25; }
@@ -128,7 +132,7 @@ vec2 mapChar(vec3 p){
   vec3 qc=transpose(Mc)*(p-Jc), qp=transpose(Mp)*(p-Jp);
 
   // ---- 몸통·머리 (2등신 치비: 머리가 키의 절반)
-  float bT=sdCap(p, Jp-vec3(0.,0.08,0.), Jh+vec3(0.,0.5,0.), 0.36);
+  float bT=sdCap(p, Jp-vec3(0.,0.08,0.), Jh+vec3(0.,0.5+0.45*uCls,0.), 0.36+0.04*uCls);
   float coat=1e5;
   if(bT<res.x){
     float dChest=sdEll(qc-vec3(0.,0.02,0.), vec3(0.1,0.075,0.075));
@@ -148,7 +152,7 @@ vec2 mapChar(vec3 p){
     float dBelt=sqrt(rb*rb+qb.y*qb.y*0.9)-0.016;
     res=opU(res, vec2(dBelt*0.9,6.));
     float dBuck=sdBox(qb-vec3(0.,0.,0.08), vec3(0.021,0.018,0.008));
-    res=opU(res, vec2(dBuck,5.));
+    res=opU(res, vec2(dBuck, uCls>0.5?13.:5.));
     // 높은 옷깃
     float cr=length(qc.xz*vec2(1.,1.12))-(0.062+0.04*clamp(qc.y-0.09,0.,0.1));
     float dCol=max(abs(cr)-0.011, abs(qc.y-0.115)-0.035);
@@ -167,27 +171,54 @@ vec2 mapChar(vec3 p){
     float eyes=sdEll(qe-vec3(0.084,0.185,0.19), vec3(0.042,0.06,0.03));
     res=opU(res, vec2(eyes,3.));
     float shine=length(qe-vec3(0.071,0.21,0.214))-0.015;
-    res=opU(res, vec2(shine,2.));
+    res=opU(res, vec2(shine,15.));
     float mouth=sdEll(qh-vec3(0.,0.098,0.198), vec3(0.016,0.006,0.012));
     res=opU(res, vec2(mouth,3.));
     // 머리카락: 어른 머리 모양을 2.45배로 키워 큰 머리에 씌움 (뾰족한 뒷머리 + 앞머리)
     const float HS=2.45; vec3 hq=(qh-vec3(0.,0.235,0.))/HS+vec3(0.,0.105,0.);
-    float cap=sdEll(hq-vec3(0.,0.128,-0.014), vec3(0.099,0.103,0.107));
-    float cutY=mix(0.03,0.15,smoothstep(-0.05,0.07,hq.z));
-    float hair=max(cap, cutY-hq.y);
-    hair=smin(hair, sdRC(hq, vec3(0.,0.2,-0.02), mix(vec3(0.,0.2,-0.02), vec3(0.,0.27,-0.15), 0.62), 0.045, 0.006), 0.03);
-    hair=smin(hair, sdRC(hq, vec3(0.055,0.185,-0.03), mix(vec3(0.055,0.185,-0.03), vec3(0.12,0.225,-0.16), 0.62), 0.04, 0.006), 0.03);
-    hair=smin(hair, sdRC(hq, vec3(-0.055,0.185,-0.03), mix(vec3(-0.055,0.185,-0.03), vec3(-0.12,0.225,-0.16), 0.62), 0.04, 0.006), 0.03);
-    hair=smin(hair, sdRC(hq, vec3(0.07,0.12,-0.06), mix(vec3(0.07,0.12,-0.06), vec3(0.135,0.075,-0.17), 0.62), 0.036, 0.006), 0.03);
-    hair=smin(hair, sdRC(hq, vec3(-0.07,0.12,-0.06), mix(vec3(-0.07,0.12,-0.06), vec3(-0.135,0.075,-0.17), 0.62), 0.036, 0.006), 0.03);
-    hair=smin(hair, sdRC(hq, vec3(0.03,0.175,0.07), vec3(0.05,0.1,0.112), 0.03, 0.005), 0.02);
-    hair=smin(hair, sdRC(hq, vec3(-0.035,0.175,0.07), vec3(-0.065,0.105,0.108), 0.028, 0.005), 0.02);
-    hair=smin(hair, sdRC(hq, vec3(0.085,0.15,0.03), vec3(0.1,0.06,0.04), 0.03, 0.005), 0.02);
-    hair=smin(hair, sdRC(hq, vec3(-0.085,0.15,0.03), vec3(-0.1,0.06,0.04), 0.03, 0.005), 0.02);
+    float hair;
+    if(uCls<0.5){
+      float cap=sdEll(hq-vec3(0.,0.128,-0.014), vec3(0.099,0.103,0.107));
+      float cutY=mix(0.03,0.15,smoothstep(-0.05,0.07,hq.z));
+      hair=max(cap, cutY-hq.y);
+      hair=smin(hair, sdRC(hq, vec3(0.,0.2,-0.02), mix(vec3(0.,0.2,-0.02), vec3(0.,0.27,-0.15), 0.62), 0.045, 0.006), 0.03);
+      hair=smin(hair, sdRC(hq, vec3(0.055,0.185,-0.03), mix(vec3(0.055,0.185,-0.03), vec3(0.12,0.225,-0.16), 0.62), 0.04, 0.006), 0.03);
+      hair=smin(hair, sdRC(hq, vec3(-0.055,0.185,-0.03), mix(vec3(-0.055,0.185,-0.03), vec3(-0.12,0.225,-0.16), 0.62), 0.04, 0.006), 0.03);
+      hair=smin(hair, sdRC(hq, vec3(0.07,0.12,-0.06), mix(vec3(0.07,0.12,-0.06), vec3(0.135,0.075,-0.17), 0.62), 0.036, 0.006), 0.03);
+      hair=smin(hair, sdRC(hq, vec3(-0.07,0.12,-0.06), mix(vec3(-0.07,0.12,-0.06), vec3(-0.135,0.075,-0.17), 0.62), 0.036, 0.006), 0.03);
+      hair=smin(hair, sdRC(hq, vec3(0.03,0.175,0.07), vec3(0.05,0.1,0.112), 0.03, 0.005), 0.02);
+      hair=smin(hair, sdRC(hq, vec3(-0.035,0.175,0.07), vec3(-0.065,0.105,0.108), 0.028, 0.005), 0.02);
+      hair=smin(hair, sdRC(hq, vec3(0.085,0.15,0.03), vec3(0.1,0.06,0.04), 0.03, 0.005), 0.02);
+      hair=smin(hair, sdRC(hq, vec3(-0.085,0.15,0.03), vec3(-0.1,0.06,0.04), 0.03, 0.005), 0.02);
+    } else {
+      // 법사: 단발(보브) + 앞머리 + 길게 내린 옆머리
+      float cap=sdEll(hq-vec3(0.,0.12,-0.012), vec3(0.104,0.112,0.11));
+      float cutY=mix(0.005,0.15,smoothstep(-0.01,0.085,hq.z));
+      hair=max(cap, cutY-hq.y);
+      hair=smin(hair, sdRC(hq, vec3(0.,0.18,0.075), vec3(0.,0.125,0.108), 0.034, 0.008), 0.022);
+      hair=smin(hair, sdRC(hq, vec3(0.045,0.175,0.072), vec3(0.07,0.115,0.1), 0.03, 0.007), 0.02);
+      hair=smin(hair, sdRC(hq, vec3(-0.045,0.175,0.072), vec3(-0.07,0.115,0.1), 0.03, 0.007), 0.02);
+      hair=smin(hair, sdRC(hq, vec3(0.088,0.13,0.035), vec3(0.096,0.03,0.05), 0.03, 0.014), 0.02);
+      hair=smin(hair, sdRC(hq, vec3(-0.088,0.13,0.035), vec3(-0.096,0.03,0.05), 0.03, 0.014), 0.02);
+    }
     hair*=HS;
     // 뒤로 묶은 머리 (물리)
-    for(int i=26;i<30;i++) hair=smin(hair, sdRC(p, uC[i].xyz, uC[i+1].xyz, mix(0.06,0.022,float(i-26)/4.), mix(0.054,0.014,float(i-25)/4.)), 0.03);
+    for(int i=26;i<30;i++){ float u0=float(i-26)/4., u1=float(i-25)/4.;
+      float r0=uCls>0.5?mix(0.042,0.024,u0):mix(0.06,0.022,u0), r1=uCls>0.5?mix(0.042,0.024,u1):mix(0.054,0.014,u1);
+      hair=smin(hair, sdRC(p, uC[i].xyz, uC[i+1].xyz, r0, r1), 0.03); }
     res=opU(res, vec2(hair,4.));
+    if(uCls>0.5){
+      // 고깔 마법사 모자: 처진 챙 + 끝이 뒤로 꺾인 원뿔 + 금색 띠
+      vec3 qt=qh-vec3(0.,0.425,-0.02); float rr=length(qt.xz*vec2(1.,1.04));
+      float brim=max(rr-0.36, abs(qt.y+0.24*rr*rr)-0.013)*0.85-0.003;
+      float cone=sdRC(qh, vec3(0.,0.43,-0.02), vec3(0.02,0.72,-0.12), 0.205, 0.088);
+      cone=smin(cone, sdRC(qh, vec3(0.02,0.72,-0.12), vec3(0.1,0.85,-0.31), 0.088, 0.02), 0.035);
+      cone=max(cone, 0.41-qh.y);
+      res=opU(res, vec2(smin(brim,cone,0.03),14.));
+      float band=length(vec2(length((qh.xz-vec2(0.,-0.025))*vec2(1.,1.04))-0.2, qh.y-0.475))-0.024;
+      res=opU(res, vec2(band,7.));
+      vec3 qs2=qh-vec3(0.,0.5,0.17); float star=length(qs2)-0.03; res=opU(res, vec2(star,13.));
+    }
     // 스카프
     float sc=length(vec2(length(qc.xz*vec2(1.,1.15)-vec2(0.,-0.004))-0.062, (qc.y-0.088)*1.1))-0.026;
     for(int i=20;i<25;i++) sc=smin(sc, sdRC(p, uC[i].xyz, uC[i+1].xyz, mix(0.032,0.024,float(i-20)/5.), mix(0.032,0.022,float(i-19)/5.)), 0.02);
@@ -204,7 +235,8 @@ vec2 mapChar(vec3 p){
     res=opU(res, vec2(hand,6.));
   }
   if(sdCap(p,sR,wR,0.14)<res.x){
-    float a=sdRC(p,sR,eR,0.038,0.032); a=smin(a, sdRC(p,eR,wR,0.032,0.028),0.02);
+    float a=sdRC(p,sR,eR,0.038,0.032);
+    bool pd=uCls<0.5; a=smin(a, sdRC(p,eR,wR,0.032,0.028),0.02);
     coat=smin(coat,a,0.03);
     float cuff=sdRC(p, mix(eR,wR,0.6), wR+(wR-eR)*0.08, 0.03, 0.036); res=opU(res, vec2(cuff,8.));
     vec3 qs=transpose(Mc)*(p-sR);
@@ -212,7 +244,7 @@ vec2 mapChar(vec3 p){
     pa=max(pa, -0.006-qs.y);
     float pa2=abs(sdEll(qs-vec3(-0.026,-0.004,0.), vec3(0.065,0.046,0.062)))-0.006;
     pa2=max(pa2, -0.03-qs.y); pa2=max(pa2, qs.y-0.022);
-    res=opU(res, vec2(min(pa,pa2),5.));
+    if(pd) res=opU(res, vec2(min(pa,pa2),5.));
   }
   if(bT<1e4 || coat<1e4) res=opU(res, vec2(coat,2.));
   // ---- 다리
@@ -236,7 +268,7 @@ vec2 mapChar(vec3 p){
   for(int c=0;c<4;c++){
     vec3 a0=uC[c*5].xyz, a4=uC[c*5+4].xyz;
     if(sdCap(p,a0,a4,0.16)<res.x){
-      float w0=c<2?0.068:0.06, w1=c<2?0.095:0.075; float d=1e5;
+      float w0=c<2?mix(0.068,0.078,uCls):mix(0.06,0.07,uCls), w1=c<2?mix(0.095,0.125,uCls):mix(0.075,0.105,uCls); float d=1e5;
       for(int k=0;k<4;k++){
         float u0=float(k)*0.25;
         d=smin(d, panel(p, uC[c*5+k].xyz, uC[c*5+k+1].xyz, Jp, mix(w0,w1,u0), mix(w0,w1,u0+0.25), float(c)*1.7, u0), 0.018);
@@ -247,6 +279,24 @@ vec2 mapChar(vec3 p){
   // ---- 검
   vec3 G=uJ[20].xyz; mat3 Mw=uM[3];
   const float SW=0.62;
+  if(uCls>0.5){
+    if(sdCap(p, G-Mw[2]*0.72*SW, G+Mw[2]*1.4*SW, 0.18*SW)<res.x){
+      vec3 q=transpose(Mw)*(p-G)/SW; vec2 rs=res; res=vec2(1e5,0.);
+      float rod=sdRC(q, vec3(0.,0.,-0.68), vec3(0.,0.,1.08), 0.021, 0.028);
+      rod+=0.004*sin(q.z*55.+atan(q.y,q.x)*2.)*smoothstep(0.7,0.85,q.z);   // 위쪽 감은 덩굴
+      res=opU(res, vec2(rod*0.85,6.));
+      float fist=sdEll(q-vec3(0.,0.,-0.005), vec3(0.042,0.05,0.058));
+      res=opU(res, vec2(fist,6.));
+      vec3 qo=q-vec3(0.,0.,1.24);
+      float cr=length(vec2(length(qo.yz)-0.13, qo.x))-0.022; cr=max(cr, qo.z-0.07);
+      float cap2=sdRC(q, vec3(0.,0.,1.05), vec3(0.,0.,1.13), 0.036, 0.03);
+      float foot=length(q-vec3(0.,0.,-0.69))-0.03;
+      res=opU(res, vec2(min(min(cr,cap2),foot),5.));
+      float orb=length(qo)-0.092;
+      res=opU(res, vec2(orb,13.));
+      res.x*=SW; res=opU(rs,res);
+    }
+  } else
   if(sdCap(p, G-Mw[2]*0.15*SW, G+Mw[2]*1.1*SW, 0.12*SW)<res.x){
     vec3 q=transpose(Mw)*(p-G)/SW; vec2 rs=res; res=vec2(1e5,0.);
     float grip=sdCap(q, vec3(0.,0.,-0.11), vec3(0.,0.,0.085), 0.017);
@@ -307,6 +357,8 @@ bool sphere(vec3 ro, vec3 rd, vec4 s, out vec2 t){
   if(h<0.) return false; h=sqrt(h); t=vec2(-b-h,-b+h); return t.y>0.;
 }
 vec3 albedo(float m){
+  if(m>12.5){ if(m<13.5) return vec3(0.78,0.5,1.); if(m<14.5) return vec3(0.3,0.26,0.7); return vec3(0.93,0.95,0.97); }
+  if(uCls>0.5){ if(m>1.5&&m<2.5) return vec3(0.66,0.58,0.98); if(m>3.5&&m<4.5) return vec3(0.8,0.82,0.95); if(m>6.5&&m<8.5) return vec3(1.,0.78,0.25); }
   if(m<1.5) return vec3(0.96,0.76,0.62);
   if(m<2.5) return vec3(0.93,0.95,0.97);
   if(m<3.5) return vec3(0.13,0.14,0.17);
@@ -361,11 +413,11 @@ void main(){
   if(hitT>0.){
     vec3 p=ro+rd*hitT; vec3 n=calcN(p, 0.0012+0.0006*hitT);
     depth=dot(p-ro,uCamF);
-    if(mat>10.9){ // 잔상
+    if(mat>10.9&&mat<12.5){ // 잔상
       float a = mat<11.5?uGhA.x:uGhA.y; float f=pow(1.-abs(dot(n,-rd)),1.5);
-      col=vec3(0.25,0.8,1.0)*(0.35+1.4*f)*a; id=4.;
+      col=mix(vec3(0.25,0.8,1.0),vec3(0.75,0.4,1.0),uCls)*(0.35+1.4*f)*a; id=4.;
     } else {
-      vec3 alb=albedo(mat); id = mat>=10. ? 3. : 2.;
+      vec3 alb=albedo(mat); id = (mat>=10.&&mat<10.5) ? 3. : 2.;
       float dif=max(dot(n,L),0.); float wrap=max(dot(n,L)*0.6+0.4,0.);
       float ao=clamp(mapScene(p+n*0.04).x/0.04,0.,1.); ao=0.55+0.45*ao;
       float rim=pow(1.-max(dot(n,-rd),0.),3.);
@@ -382,7 +434,11 @@ void main(){
         col+=vec3(0.4,0.95,1.)*edge*0.5;
         col+=vec3(2.6,1.0,0.25)*uGlow*(0.6+0.4*sin(q.z*30.-uTime*25.));
       }
-      if(mat>=10.){ int ei=int(floor((mat-10.)*100.+0.5)); vec4 S=uEnS[ei];
+      if(mat>12.5&&mat<13.5){ // 마력 구슬: 스스로 빛남
+        float f=pow(1.-max(dot(n,-rd),0.),2.);
+        col = vec3(0.85,0.45,1.7)*(0.75+0.6*f) + vec3(1.5,1.0,2.4)*uGlow*(0.75+0.25*sin(uTime*22.));
+      }
+      if(mat>=10.&&mat<10.5){ int ei=int(floor((mat-10.)*100.+0.5)); vec4 S=uEnS[ei];
         col = alb*(0.12+0.95*dif)*ao + vec3(0.7,1.,0.5)*rim*0.5;
         col = mix(col, vec3(1.6), S.z);
       }
@@ -400,7 +456,7 @@ void main(){
     // 내려찍기 자국 (불 균열)
     if(uCrack.w>0.){ vec2 d=p.xz-uCrack.xz; float r=length(d); float a=atan(d.y,d.x);
       float cr=smoothstep(0.06,0.,abs(sin(a*7.+floor(r*3.)*0.7))*r*0.35)*smoothstep(2.6,0.3,r);
-      col+=vec3(2.4,0.9,0.2)*cr*uCrack.w; }
+      col+=uCrackC*cr*uCrack.w; }
     float fog=exp(-tg*0.035); col*=fog;
   } else {
     // 하늘: 멀리 떠 있는 거대 세포들
@@ -709,16 +765,20 @@ function buildSkeleton(ps, root) {
 }
 
 /* ---------- 천 물리 (코트 자락 4갈래·스카프·묶은 머리) ---------- */
+let CLS = 'sword'; try { if (localStorage.getItem('bioBladeCls') === 'mage') CLS = 'mage'; } catch (e) {}
+const isMage = () => CLS === 'mage';
 const CL = {pts: [], prev: [], ready: false};
 const COAT = [{a: 2.32}, {a: -2.32}, {a: 1.05}, {a: -1.05}];
 function clothRoots() {
   const w = SK.world, roots = [];
   COAT.forEach(c => roots.push(add(w.pel, mv(w.Mp, [Math.sin(c.a) * 0.098, -0.012, Math.cos(c.a) * 0.078]))));
   roots.push(add(w.chest, mv(w.Mc, [0, 0.085, -0.075])));      // 스카프
-  roots.push(add(w.head, mv(w.Mh, [0, 0.33, -0.23])));         // 묶은 머리
+  roots.push(add(w.head, mv(w.Mh, isMage() ? [0, 0.18, -0.255] : [0, 0.33, -0.23])));   // 묶은 머리 / 법사: 땋은 머리
   return roots;
 }
 const CHAINS = [[0, 5, 0.052], [5, 5, 0.052], [10, 5, 0.05], [15, 5, 0.05], [20, 6, 0.075], [26, 5, 0.075]];
+function chainSeg() { const m = isMage(); [0.052, 0.052, 0.05, 0.05].forEach((v, i) => CHAINS[i][2] = m ? v * 1.42 : v); CHAINS[4][2] = m ? 0.06 : 0.075; CHAINS[5][2] = m ? 0.058 : 0.075; }
+chainSeg();
 function clothReset() { const r = clothRoots(); CL.pts = []; CL.prev = [];
   CHAINS.forEach(([s, n, seg], ci) => { for (let k = 0; k < n; k++) { const p = add(r[ci], [0, -k * seg * (ci < 4 ? 1 : 0.4), ci >= 4 ? -k * seg * 0.9 : 0]); CL.pts[s + k] = p; CL.prev[s + k] = p.slice(); } });
   CL.ready = true; }
@@ -728,12 +788,12 @@ function clothStep(dt, wind) {
   const caps = [[w.hipL, w.kL, 0.062], [w.kL, w.aL, 0.055], [w.hipR, w.kR, 0.062], [w.kR, w.aR, 0.055]];
   for (let s = 0; s < sub_; s++) {
     CHAINS.forEach(([st, n, seg], ci) => {
-      const coat = ci < 4, g = coat ? -9.8 : (ci === 4 ? -3.2 : -6), damp = coat ? 0.985 : 0.975, stiff = coat ? 0.06 : (ci === 4 ? 0.006 : 0.04);
+      const coat = ci < 4, g = coat ? -9.8 : (ci === 4 ? -3.2 : (isMage() ? -9 : -6)), damp = coat ? 0.985 : 0.975, stiff = coat ? 0.06 : (ci === 4 ? 0.006 : 0.04);
       CL.pts[st] = r[ci].slice(); CL.prev[st] = r[ci].slice();
       // 쉬는 모양 (몸에서 바깥·아래로)
       let restDir;
       if (coat) { const a = COAT[ci].a; restDir = norm(mv(w.Mp, [Math.sin(a) * 0.32, -1, Math.cos(a) * 0.26])); }
-      else restDir = norm(mv(ci === 4 ? w.Mc : w.Mh, [0, -0.55, -1]));
+      else restDir = norm(mv(ci === 4 ? w.Mc : w.Mh, ci === 5 && isMage() ? [0, -1, -0.3] : [0, -0.55, -1]));
       for (let k = 1; k < n; k++) { const i = st + k, p = CL.pts[i], q = CL.prev[i];
         const v = mul(sub(p, q), damp); CL.prev[i] = p.slice();
         let np = add(add(p, v), [wind[0] * h * h * (coat ? 0.3 : 1), g * h * h, wind[2] * h * h * (coat ? 0.3 : 1)]);
@@ -806,6 +866,38 @@ A.dash = {T: 0.5, dash: 0.3, cancel: 0.3, keys: [
   {t: 0.33, e: 'out', p: pose({pel: [0, 0.68, -0.08], pelR: [0.1, -0.05, 0], spR: [0.1, 0.16, 0], hdR: [-0.1, -0.1, 0], hR: [-0.38, 0.76, 0.12], sD: [-0.4, -0.35, 0.85], hL: [0.46, 1.05, 0.12], eR: [-1, -0.4, 0], eL: [1, -0.2, 0], fL: [0.15, 0, 0.5, -0.35, 0.2], fR: [-0.15, 0, -0.38, 0.5, -0.4]})},
   {t: 0.5, e: 'io', p: 'END'}]};
 
+/* ---------- 법사 동작 (지팡이는 오른손, sD = 지팡이 끝(구슬) 방향) ---------- */
+// 1타: 지팡이를 앞으로 찔러 마법탄 1발
+A.m1 = {T: 0.42, cancel: 0.22, dash: 0.16, move: [[0.06, 0], [0.16, 0.16]], bolt: 0.13, nb: 1, dmg: 11, keys: [
+  {t: 0, p: null},
+  {t: 0.08, e: 'out', p: pose({pel: [0, 0.86, -0.03], pelR: [-0.3, 0.05, 0], spR: [-0.45, 0.02, 0.04], hdR: [0.4, -0.05, 0], hR: [-0.32, 1.12, -0.1], sD: [-0.1, 0.45, 0.89], hL: [0.24, 1.2, 0.4], eR: [-1, -0.5, -0.4], eL: [0.6, -0.8, -0.2], fL: [0.15, 0, 0.2, 0, 0.3], fR: [-0.16, 0, -0.2, 0, -0.5]})},
+  {t: 0.135, e: 'whip', p: pose({pel: [0, 0.84, 0.12], pelR: [0.25, 0.1, 0], spR: [0.35, 0.14, -0.02], hdR: [-0.3, -0.08, 0], hR: [-0.12, 1.26, 0.64], sD: [0.04, 0.28, 1], hL: [0.34, 1.04, -0.02], eR: [-0.6, -1, -0.2], eL: [1, -0.6, 0], fL: [0.15, 0, 0.42, 0, 0.3], fR: [-0.16, 0, -0.22, 0.3, -0.5]})},
+  {t: 0.26, e: 'out', p: pose({pel: [0, 0.85, 0.12], pelR: [0.22, 0.08, 0], spR: [0.3, 0.1, -0.02], hdR: [-0.25, -0.06, 0], hR: [-0.14, 1.22, 0.56], sD: [0.04, 0.4, 1], hL: [0.34, 1.02, 0.0], eR: [-0.6, -1, -0.2], fL: [0.15, 0, 0.42, 0, 0.3], fR: [-0.16, 0, -0.2, 0.2, -0.5]})},
+  {t: 0.42, e: 'io', p: 'END'}]};
+// 2타: 지팡이를 오른쪽에서 왼쪽으로 휘둘러 부채꼴 마법탄 3발
+A.m2 = {T: 0.46, cancel: 0.24, dash: 0.18, move: [[0.06, 0], [0.18, 0.2]], bolt: 0.16, nb: 3, spread: 0.26, dmg: 8, keys: [
+  {t: 0, p: null},
+  {t: 0.09, e: 'out', p: pose({pel: [0, 0.85, -0.02], pelR: [-0.45, 0.06, 0.03], spR: [-0.75, 0.08, 0.06], hdR: [0.65, -0.05, 0], hR: [-0.46, 1.22, -0.04], sD: [-0.8, 0.45, -0.38], hL: [0.3, 1.12, 0.32], eR: [-0.8, -0.3, -0.6], fL: [0.15, 0, 0.22, 0, 0.3], fR: [-0.16, 0, -0.22, 0, -0.6]})},
+  {t: 0.165, e: 'whip', p: pose({pel: [0, 0.83, 0.13], pelR: [0.3, 0.1, -0.02], spR: [0.55, 0.12, -0.06], hdR: [-0.45, -0.06, 0], hR: [0.08, 1.3, 0.56], sD: [0.45, 0.42, 0.79], hL: [0.42, 1.0, -0.06], eR: [-0.3, -1, 0], fL: [0.15, 0, 0.45, 0, 0.35], fR: [-0.16, 0, -0.2, 0.35, -0.5]})},
+  {t: 0.3, e: 'out', p: pose({pel: [0, 0.84, 0.14], pelR: [0.42, 0.08, -0.03], spR: [0.72, 0.1, -0.08], hdR: [-0.6, -0.05, 0], hR: [0.26, 1.24, 0.42], sD: [0.78, 0.36, 0.5], hL: [0.42, 0.98, -0.1], eR: [0.1, -1, 0.2], fL: [0.15, 0, 0.45, 0, 0.4], fR: [-0.16, 0, -0.16, 0.25, -0.45]})},
+  {t: 0.46, e: 'io', p: 'END'}]};
+// 3타: 지팡이를 머리 위로 들어 올려 마력을 모은 뒤 땅을 내려찍어 마력 폭발
+A.m3 = {T: 0.86, cancel: 0.64, dash: 0.56, move: [[0.3, 0], [0.41, 0.32]], mslam: 0.41, dmg: 24, knock: 5.5, lift: 5, keys: [
+  {t: 0, p: null},
+  {t: 0.13, e: 'out', p: pose({pel: [0, 0.95, -0.04], pelR: [0, -0.04, 0], spR: [0, -0.3, 0], hdR: [0, 0.18, 0], hR: [-0.06, 1.84, -0.04], sD: [0, 0.6, -0.8], hL: [0.06, 1.8, -0.02], eR: [-1, 0.2, 0], eL: [1, 0.2, 0], fL: [0.14, 0, 0.14, 0, 0.3], fR: [-0.15, 0, -0.16, 0.1, -0.5]})},
+  {t: 0.31, e: 'io', p: pose({pel: [0, 0.98, -0.05], pelR: [0, -0.06, 0], spR: [0, -0.36, 0], hdR: [0, 0.24, 0], hR: [-0.04, 1.9, -0.02], sD: [0, 0.72, -0.69], hL: [0.05, 1.86, 0.0], eR: [-1, 0.2, 0], eL: [1, 0.2, 0], fL: [0.14, 0.03, 0.16, -0.1, 0.3], fR: [-0.15, 0, -0.16, 0.2, -0.5]})},
+  {t: 0.41, e: 'snap', p: pose({pel: [0, 0.7, 0.12], pelR: [0, 0.3, 0], spR: [0, 0.56, 0], hdR: [0, -0.42, 0], hR: [-0.05, 0.78, 0.7], sD: [0, -0.42, 0.91], hL: [0.05, 0.82, 0.62], eR: [-1, 0, 0], eL: [1, 0, 0], fL: [0.15, 0, 0.5, -0.12, 0.25], fR: [-0.15, 0, -0.42, 0.6, -0.3]})},
+  {t: 0.58, e: 'out', p: pose({pel: [0, 0.73, 0.1], pelR: [0, 0.26, 0], spR: [0, 0.48, 0], hdR: [0, -0.35, 0], hR: [-0.06, 0.8, 0.66], sD: [0, -0.45, 0.89], hL: [0.2, 0.9, 0.45], eR: [-1, 0, 0], fL: [0.15, 0, 0.5, -0.08, 0.25], fR: [-0.15, 0, -0.42, 0.55, -0.3]})},
+  {t: 0.86, e: 'io', p: 'END'}]};
+// 플라즈마 메테오: 지팡이를 하늘로 치켜들어 마력을 모으고, 앞으로 내뻗으면 거대한 구슬이 떨어짐
+A.mskill = {T: 1.15, cancel: 0.85, dash: 0.66, move: [[0.55, 0], [0.64, 0.2]], meteor: 0.63, glow: [0.02, 0.4, 0.62, 0.9], dmg: 34, keys: [
+  {t: 0, p: null},
+  {t: 0.18, e: 'out', p: pose({pel: [0, 0.86, -0.04], pelR: [0.1, -0.04, 0], spR: [0.1, -0.16, 0], hdR: [0, 0.22, 0], hR: [-0.2, 1.52, 0.3], sD: [0, 1, 0.12], hL: [0.3, 1.55, 0.32], eR: [-1, -0.4, 0], eL: [1, -0.4, 0], fL: [0.18, 0, 0.2, 0, 0.35], fR: [-0.18, 0, -0.2, 0, -0.5]})},
+  {t: 0.55, e: 'io', p: pose({pel: [0, 0.92, -0.05], pelR: [0.1, -0.06, 0], spR: [0.1, -0.24, 0], hdR: [0, 0.3, 0], hR: [-0.18, 1.78, 0.24], sD: [0.04, 1, 0.22], hL: [0.24, 1.76, 0.24], eR: [-1, -0.2, 0], eL: [1, -0.2, 0], fL: [0.18, 0.02, 0.2, 0, 0.35], fR: [-0.18, 0, -0.2, 0, -0.5]})},
+  {t: 0.635, e: 'whip', p: pose({pel: [0, 0.82, 0.14], pelR: [0.2, 0.12, 0], spR: [0.25, 0.32, -0.02], hdR: [-0.2, -0.22, 0], hR: [-0.12, 1.3, 0.68], sD: [0.02, 0.12, 1], hL: [0.36, 1.1, 0.06], eR: [-0.6, -1, -0.2], eL: [1, -0.6, 0], fL: [0.18, 0, 0.45, -0.1, 0.35], fR: [-0.18, 0, -0.26, 0.4, -0.5]})},
+  {t: 0.82, e: 'out', p: pose({pel: [0, 0.83, 0.14], pelR: [0.18, 0.1, 0], spR: [0.22, 0.26, -0.02], hdR: [-0.18, -0.18, 0], hR: [-0.13, 1.26, 0.62], sD: [0.02, 0.22, 1], hL: [0.36, 1.06, 0.04], eR: [-0.6, -1, -0.2], fL: [0.18, 0, 0.45, -0.05, 0.35], fR: [-0.18, 0, -0.24, 0.3, -0.5]})},
+  {t: 1.15, e: 'io', p: 'END'}]};
+
 function resolveTrack(tr, from, endPose) { // 시작 자세(지금 자세)와 끝 자세를 끼워 넣음
   return {keys: tr.keys.map(k => ({t: k.t, e: k.e, p: k.p === null ? from : k.p === 'END' ? endPose : k.p}))};
 }
@@ -818,7 +910,8 @@ const P = {x: 0, z: 0, y: 0, yaw: 0, vx: 0, vz: 0, spd: 0, phase: 0, yawVel: 0, 
   hp: 100, hurtT: 0, inv: 0, dashCD: 0, dashN: 0, skillCD: 0, dashDir: [0, 1], spinBase: 0, startX: 0, startZ: 0, hitSet: null, hitSet2: null, lastPose: cp(STANCE), lean: 0, dashStartVel: 0};
 const CAM = {yaw: Math.PI, pitch: 0.26, dist: 3.7, tdist: 3.7, x: 0, y: 1.1, z: 0, shake: 0, kick: [0, 0, 0]};
 const EN = [];
-const FX = {list: [], trail: [], waves: [], crack: [0, 0, 0, 0]};
+const FX = {list: [], trail: [], waves: [], crack: [0, 0, 0, 0], crackC: [2.4, 0.9, 0.2], meteors: []};
+const PJ = [];
 let freeze = 0, perfT = 0, hits = 0, hitsT = 0, demo = false, started = false;
 const keys = {}; const input = {mx: 0, mz: 0};
 
@@ -841,7 +934,9 @@ function locoPose(dt, t) {
   const br = Math.sin(t * 1.7), sw = Math.sin(t * 0.55);
   const idle = cp(STANCE);
   idle.pel = [0.012 * sw, 0.9 + 0.006 * br, 0]; idle.spR = [-0.3 + 0.02 * sw, 0.07 + 0.018 * br, 0.02]; idle.hdR = [-0.05 - 0.03 * sw, -0.04 - 0.012 * br, 0];
-  idle.hR = [-0.2, 1.02 + 0.01 * br, 0.3]; idle.sD = norm([0.12 + 0.02 * sw, 0.5 + 0.02 * br, 0.86]); idle.hL = [0.2, 1.0 + 0.008 * br, 0.16];
+  const MG = isMage();
+  idle.hR = MG ? [-0.42, 1.02 + 0.01 * br, 0.18] : [-0.2, 1.02 + 0.01 * br, 0.3]; idle.sD = MG ? norm([-0.2 + 0.015 * sw, 1, 0.08]) : norm([0.12 + 0.02 * sw, 0.5 + 0.02 * br, 0.86]); idle.hL = [0.2, 1.0 + 0.008 * br, 0.16];
+  if (MG) idle.eR = [-1, -0.6, -0.1];
   if (mov < 0.001) return idle;
   // 달리기: 칼을 뒤로 늘어뜨리고 상체를 숙임
   const fL = gaitFoot(ph, s, D, lift, 1, run), fR = gaitFoot((ph + 0.5) % 1, s, D, lift, -1, run);
@@ -870,8 +965,8 @@ function locoPose(dt, t) {
   const ro = [lerp(-0.04, -0.06, run), lerp(-0.47, -0.46, run) + Math.abs(rsw) * 0.2, lerp(-0.02, -0.1, run) + rsw];
   m.hR = add(shR, mv(Mc, ro));
   m.eR = mv(Mc, norm([-0.35, -1, -0.45]));
-  const sdRun = mv(Mc, norm([-0.22, -0.4 - 0.1 * rsw, -0.88 + rsw * 0.6]));       // 칼은 뒤로 늘어뜨리고 팔 흔들림을 따라감
-  m.sD = norm(lerp3([0.05, -0.3, 0.95], sdRun, smooth(0, 0.5, run)));
+  const sdRun = MG ? mv(Mc, norm([-0.32, 0.72, -0.6 + rsw * 0.4])) : mv(Mc, norm([-0.22, -0.4 - 0.1 * rsw, -0.88 + rsw * 0.6]));       // 칼은 뒤로 늘어뜨리고 팔 흔들림을 따라감 (법사: 지팡이를 비스듬히 세워 듦)
+  m.sD = norm(lerp3(MG ? [-0.2, 1, 0.08] : [0.05, -0.3, 0.95], sdRun, smooth(0, 0.5, run)));
   m.fL = fL; m.fR = fR;
   return lerpPose(idle, m, mov);
 }
@@ -893,7 +988,7 @@ function startAct(name) {
   const endP = cp(STANCE);
   if (tr.move) { const mz = tr.move[tr.move.length - 1][1]; endP.fL[2] += mz / RIG.kZ; endP.fR[2] += mz / RIG.kZ; endP.pel[2] += mz / RIG.kZ; }
   P.act = name; P.at = 0; P.track = resolveTrack(tr, cp(P.lastPose), endP); P.startX = P.x; P.startZ = P.z; P.spinBase = P.yaw;
-  P.hitSet = new Set(); P.hitSet2 = new Set(); P.queue = null;
+  P.hitSet = new Set(); P.hitSet2 = new Set(); P.queue = null; P.blinkEnd = false;
   if (name !== 'dash') { P.vx *= 0.2; P.vz *= 0.2; }
   SFX.swing(name);
   void ry;
@@ -973,6 +1068,7 @@ function updFx(dt) {
     else if (q.type === 'dust') { q.v = mul(q.v, Math.pow(0.05, dt)); q.v[1] += 0.4 * dt; }
     else if (q.type === 'spark') { q.v[1] -= 6 * dt; q.v = mul(q.v, Math.pow(0.3, dt)); }
     else if (q.type === 'line') { q.v = mul(q.v, Math.pow(0.2, dt)); }
+    else if (q.type === 'arc') { q.v = mul(q.v, Math.pow(q.drag || 0.12, dt)); q.v[1] += (q.rise || 0) * dt; }
     q.p = add(q.p, mul(q.v, dt)); if (q.p[1] < 0.02 && q.type !== 'fire') { q.p[1] = 0.02; q.v[1] *= -0.3; q.v[0] *= 0.7; q.v[2] *= 0.7; } }
   if (FX.list.length > 2600) FX.list.splice(0, FX.list.length - 2600);
   // 날아가는 불길
@@ -984,8 +1080,8 @@ function updFx(dt) {
       if (Math.abs(along) < 0.8 + e.r && Math.abs(across) < 1.6 + e.r) { w.hit.add(e); hitEnemy(e, 24, 5, 3, w.dx, w.dz); burst([e.x, 0.8, e.z], 30, [3, 1.2, 0.3], 5, 0.5, 'fire'); } } }
   FX.crack[3] = Math.max(0, FX.crack[3] - dt * 0.7);
   // 칼 궤적 기록
-  const w = SK.world; const TW = {atk1: [0.06, 0.27], atk2: [0.05, 0.28], atk3: [0.04, 0.6], skill: [0.28, 0.5]}[P.act];
-  if (w.grip) { FX.trail.push({b: add(w.grip, mul(w.z, 0.18 * RIG.SW)), t: add(w.grip, mul(w.z, 1.08 * RIG.SW)), age: 0, on: !!(TW && P.at >= TW[0] && P.at <= TW[1])}); }
+  const w = SK.world; const TW = {atk1: [0.06, 0.27], atk2: [0.05, 0.28], atk3: [0.04, 0.6], skill: [0.28, 0.5], m2: [0.1, 0.27], m3: [0.32, 0.47]}[P.act];
+  if (w.grip) { FX.trail.push({b: add(w.grip, mul(w.z, (isMage() ? 0.5 : 0.18) * RIG.SW)), t: add(w.grip, mul(w.z, (isMage() ? 1.3 : 1.08) * RIG.SW)), age: 0, on: !!(TW && P.at >= TW[0] && P.at <= TW[1])}); }
   FX.trail.forEach(s => s.age += dt); while (FX.trail.length > 2 && FX.trail[0].age > 0.16) FX.trail.shift();
 }
 const FXBUF = new Float32Array(160000), fxVbo = gl.createBuffer(), fxVao = gl.createVertexArray();
@@ -1006,7 +1102,8 @@ function buildFx() {
     for (let i = 0; i < S.length - 1; i++) { const a = S[i], b = S[i + 1]; if (!a.on || !b.on) continue; const sp = len(sub(b.t, a.t)) / 0.004; if (sp < 1.2) continue;
       const fa = Math.pow(sat(1 - a.age / 0.16), 1.3) * sat(sp / 6), fb = Math.pow(sat(1 - b.age / 0.16), 1.3) * sat(sp / 6);
       // 초승달 모양: 날 끝 쪽은 하얗게 뜨겁고 안쪽으로 갈수록 색이 진해지며 사라짐
-      const C0 = fireOn ? [3.2, 2.2, 1.2] : [1.6, 1.9, 2.0], C1 = fireOn ? [2.6, 0.8, 0.15] : [0.35, 0.85, 1.1], C2 = fireOn ? [0.9, 0.12, 0.02] : [0.05, 0.25, 0.45];
+      const MG = isMage();
+      const C0 = MG ? [2.6, 1.9, 3.4] : fireOn ? [3.2, 2.2, 1.2] : [1.6, 1.9, 2.0], C1 = MG ? [1.3, 0.45, 2.4] : fireOn ? [2.6, 0.8, 0.15] : [0.35, 0.85, 1.1], C2 = MG ? [0.4, 0.06, 0.8] : fireOn ? [0.9, 0.12, 0.02] : [0.05, 0.25, 0.45];
       const R = [[1.0, C0, 1], [0.86, C1, 0.75], [0.55, C2, 0.35], [0.25, C2, 0]];
       for (let r = 0; r < R.length - 1; r++) { const [u0, c0, k0] = R[r], [u1, c1, k1] = R[r + 1];
         const a0 = lerp3(a.b, a.t, u0), b0 = lerp3(b.b, b.t, u0), a1 = lerp3(a.b, a.t, u1), b1 = lerp3(b.b, b.t, u1);
@@ -1020,12 +1117,18 @@ function buildFx() {
     else if (q.type === 'spark') { a = k; }
     else if (q.type === 'goo') { a = Math.min(1, k * 2); }
     else if (q.type === 'line') { a = k * 0.8; }
+    else if (q.type === 'arc') { a = Math.min(1, k * 1.6); s = q.size * (0.5 + 0.8 * k); }
     put(q.p, s, c, a); }
+  // 마법탄·메테오
+  for (const b of PJ) { put(b.p, 0.17, [2.6, 1.9, 3.4], 1); put(b.p, 0.3, [0.9, 0.3, 1.8], 0.55); }
+  for (const m of FX.meteors) { const p = meteorPos(m); put(p, 0.75, [2.8, 2.2, 3.6], 1); put(p, 1.2, [1.1, 0.35, 2.2], 0.6); put(p, 1.8, [0.45, 0.1, 0.9], 0.35);
+    const g = [m.tx, 0.05, m.tz], k = sat(m.t / m.T); put(g, 0.6 + 1.6 * k, [0.8, 0.2, 1.4], 0.25 + 0.5 * k); }
   return {triStart, triN, n};
 }
 
 /* ---------- 효과음 (짧은 합성음) ---------- */
-const SFX = (() => { let ac = null, mute = false; try { mute = localStorage.getItem('bioBladeMute') === '1'; } catch (e) {}
+let SFX = null;
+SFX = (() => { let ac = null, mute = false; try { mute = localStorage.getItem('bioBladeMute') === '1'; } catch (e) {}
   const ctx = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return ac; };
   const noise = (dur, f0, f1, q, vol, type = 'bandpass') => { const a = ctx(); if (!a || mute) return; const n = a.sampleRate * dur, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
     const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, a.currentTime); f.frequency.exponentialRampToValueAtTime(f1, a.currentTime + dur);
@@ -1033,11 +1136,15 @@ const SFX = (() => { let ac = null, mute = false; try { mute = localStorage.getI
   const tone = (f0, f1, dur, vol, type = 'square') => { const a = ctx(); if (!a || mute) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, a.currentTime); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), a.currentTime + dur);
     g.gain.setValueAtTime(vol, a.currentTime); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + dur); o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + dur); };
   return {resume: () => { const a = ctx(); if (a && a.state === 'suspended') a.resume(); },
-    swing: n => { if (n === 'dash') noise(0.25, 900, 300, 0.8, 0.25); else if (n === 'skill') { noise(0.5, 300, 2400, 1, 0.18); } else noise(0.16, 2600, 700, 1.2, 0.22); },
+    swing: n => { if (n === 'dash') noise(0.25, 900, 300, 0.8, 0.25); else if (n === 'skill') { noise(0.5, 300, 2400, 1, 0.18); } else if (n === 'mskill') SFX.charge(); else if (n[0] === 'm') noise(0.14, 1800, 900, 1, 0.12); else noise(0.16, 2600, 700, 1.2, 0.22); },
     hit: c => { noise(0.12, 1800, 400, 0.7, 0.4, 'lowpass'); tone(c ? 220 : 160, 50, 0.14, 0.18); },
     boom: () => { noise(0.6, 600, 60, 0.5, 0.55, 'lowpass'); tone(90, 30, 0.5, 0.3, 'sine'); },
     fire: () => noise(0.7, 400, 1800, 0.6, 0.3),
-    kill: () => { tone(500, 60, 0.3, 0.12, 'sawtooth'); noise(0.3, 1200, 200, 0.6, 0.25); }};
+    kill: () => { tone(500, 60, 0.3, 0.12, 'sawtooth'); noise(0.3, 1200, 200, 0.6, 0.25); },
+    cast: () => { tone(660, 1500, 0.16, 0.07, 'triangle'); tone(990, 2200, 0.12, 0.04, 'sine'); noise(0.18, 3200, 1400, 2, 0.1); },
+    charge: () => { tone(160, 720, 0.65, 0.07, 'sine'); tone(240, 1080, 0.65, 0.04, 'triangle'); noise(0.65, 300, 2600, 1.4, 0.1); },
+    blink: () => { tone(1400, 400, 0.18, 0.06, 'sine'); noise(0.2, 2400, 800, 1.5, 0.14); },
+    zap: () => { tone(520, 140, 0.16, 0.07, 'square'); }};
 })();
 
 /* ---------- 화면 글자 표시 (피해 숫자) ---------- */
@@ -1064,20 +1171,21 @@ function readInput() {
 function tryAttack() {
   if (P.act === 'dash' && P.at < A.dash.cancel) { P.queue = 'atk'; return; }
   if (P.act && P.act !== 'dash') { const tr = A[P.act]; if (P.at < tr.cancel) { P.queue = 'atk'; return; } }
-  const nm = P.comboT > 0 && P.combo < 3 && P.combo > 0 ? 'atk' + (P.combo + 1) : 'atk1';
-  P.combo = +nm.slice(3); P.comboT = 0.9; startAct(nm);
+  const pre = isMage() ? 'm' : 'atk', nm = pre + (P.comboT > 0 && P.combo < 3 && P.combo > 0 ? P.combo + 1 : 1);
+  P.combo = +nm.slice(-1); P.comboT = 0.9; startAct(nm);
 }
 function tryDash() {
   if (P.dashCD > 0 && P.dashN >= 2) return;
   if (P.act && P.act !== 'dash' && P.at < (A[P.act].dash || 0)) { P.queue = 'dash'; return; }
   if (P.act === 'dash' && P.at < 0.22) { P.queue = 'dash'; return; }
   P.dashN = P.dashCD > 0 ? P.dashN + 1 : 1; P.dashCD = 0.7; startAct('dash');
-  burst([P.x, 0.08, P.z], 16, [0.55, 0.6, 0.55], 2.2, 0.55, 'dust');
+  if (isMage()) { burst([P.x, 0.5, P.z], 26, [1.3, 0.55, 2.6], 3.2, 0.45, 'arc'); SFX.blink(); }
+  else burst([P.x, 0.08, P.z], 16, [0.55, 0.6, 0.55], 2.2, 0.55, 'dust');
 }
 function trySkill() {
   if (P.skillCD > 0) return;
   if (P.act && P.act !== 'dash' && P.at < (A[P.act].cancel || 0)) { P.queue = 'skill'; return; }
-  P.skillCD = 3.2; P.combo = 0; startAct('skill');
+  P.skillCD = isMage() ? 4 : 3.2; P.combo = 0; startAct(isMage() ? 'mskill' : 'skill');
 }
 function step(dt, t) {
   readInput();
@@ -1092,8 +1200,9 @@ function step(dt, t) {
       const d = dashDist(at), f = P.dashDir; P.x = P.startX + f[0] * d; P.z = P.startZ + f[1] * d;
       const v = (dashDist(at + 0.01) - d) / 0.01; P.vx = f[0] * v * 0.4; P.vz = f[1] * v * 0.4;
       if (at > 0.04 && at < 0.3) { if (Math.random() < 0.9) { const w = SK.world; for (let k = 0; k < 3; k++) { const src = [w.pel, w.chest, w.head, w.kL, w.kR][(Math.random() * 5) | 0];
-            part(add(src, [(Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3]), [-f[0] * 9, 0, -f[1] * 9], [0.6, 1.1, 1.3], 0.16, 0.04, 'line'); } } }
+            part(add(src, [(Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3]), [-f[0] * 9, 0, -f[1] * 9], isMage() ? [1.2, 0.5, 2.2] : [0.6, 1.1, 1.3], 0.16, 0.04, 'line'); } } }
       if (at > 0.27 && at < 0.38) { for (let k = 0; k < 3; k++) part([SK.world.tL[0] + (Math.random() - 0.5) * 0.2, 0.05, SK.world.tL[2] + (Math.random() - 0.5) * 0.2], [f[0] * 2 + (Math.random() - 0.5) * 2, Math.random() * 0.8, f[1] * 2 + (Math.random() - 0.5) * 2], [0.55, 0.6, 0.52], 0.7, 0.12, 'dust'); }
+      if (isMage() && at > 0.3 && !P.blinkEnd) { P.blinkEnd = true; burst([P.x, 0.5, P.z], 22, [1.3, 0.55, 2.6], 2.6, 0.4, 'arc'); }
       // 잔상
       if (at > 0.05 && at < 0.3) { P.ghostT = (P.ghostT || 0) - dt; if (P.ghostT <= 0) { P.ghostT = 0.06; pushGhost(); } }
     } else {
@@ -1103,7 +1212,10 @@ function step(dt, t) {
       if (tr.hit && at >= tr.hit[0] && at <= tr.hit[1]) strike(tr, P.hitSet, tr.dmg, tr.knock, tr.range, tr.arc, tr.lift);
       if (tr.hit2 && at >= tr.hit2[0] && !P.slammed) { P.slammed = true; slam(); }
       if (tr.fire && at >= tr.fire && !P.fired) { P.fired = true; fireWave(); }
-      if (tr.glow) { const g = tr.glow; P.glow = at < g[1] ? smooth(g[0], g[1], at) : at < g[2] ? 1 : 1 - smooth(g[2], g[3], at); if (at < g[2] && Math.random() < 0.9) bladeFire(P.glow); }
+      if (tr.bolt && at >= tr.bolt && !P.fired) { P.fired = true; castBolt(tr.nb, tr.spread || 0, tr.dmg); }
+      if (tr.mslam && at >= tr.mslam && !P.slammed) { P.slammed = true; magicSlam(tr); }
+      if (tr.meteor && at >= tr.meteor && !P.fired) { P.fired = true; castMeteor(tr); }
+      if (tr.glow) { const g = tr.glow; P.glow = at < g[1] ? smooth(g[0], g[1], at) : at < g[2] ? 1 : 1 - smooth(g[2], g[3], at); if (at < g[2] && Math.random() < 0.9) (isMage() ? arcGather : bladeFire)(P.glow); }
     }
     // 끝부분은 이동 자세로 부드럽게 넘김
     const raw = sampleTrack(P.track, at);
@@ -1130,7 +1242,7 @@ function step(dt, t) {
   P.lastPose = ps;
   buildSkeleton(ps, {x: P.x, y: P.y, z: P.z, yaw: P.yaw});
   clothStep(dt, [-P.vx * 0.8 + Math.sin(t * 0.7) * 0.6, 0, -P.vz * 0.8 + Math.cos(t * 0.5) * 0.6]);
-  updEnemies(dt); updFx(dt);
+  updEnemies(dt); updPJ(dt); updFx(dt);
   for (let i = 0; i < GH_N; i++) GHOST[i].a = Math.max(0, GHOST[i].a - dt * 3.2);
 }
 function bladeFire(g) { const w = SK.world; for (let k = 0; k < 3; k++) { const u = (0.2 + Math.random() * 0.85) * RIG.SW; const p = add(w.grip, mul(w.z, u)); fire(add(p, [(Math.random() - 0.5) * 0.05, 0, (Math.random() - 0.5) * 0.05]), [(Math.random() - 0.5) * 0.4, 0.8 + Math.random(), (Math.random() - 0.5) * 0.4], 0.05 + 0.05 * g, 0.25 + Math.random() * 0.25); } }
@@ -1138,10 +1250,66 @@ function fireWave() { const f = face(P.yaw); FX.waves.push({x: P.x + f[0] * 1.0,
   CAM.shake = 0.35; freeze = 0.05; SFX.fire(); burst(add(SK.world.grip, mul(SK.world.z, 0.6)), 40, [3, 1.2, 0.3], 5, 0.5, 'fire');
   strike(A.skill, P.hitSet, A.skill.dmg, A.skill.knock, A.skill.range, A.skill.arc, 2); }
 function slam() { const f = face(P.yaw); const c = [P.x + f[0] * 1.0, P.z + f[1] * 1.0];
-  FX.crack = [c[0], 0, c[1], 1]; CAM.shake = 0.6; freeze = 0.13; SFX.boom();
+  FX.crack = [c[0], 0, c[1], 1]; FX.crackC = [2.4, 0.9, 0.2]; CAM.shake = 0.6; freeze = 0.13; SFX.boom();
   for (let i = 0; i < 90; i++) { const a = Math.random() * TAU, r = Math.random() * 0.4; fire([c[0] + Math.cos(a) * r, 0.1, c[1] + Math.sin(a) * r], [Math.cos(a) * (4 + Math.random() * 5), 1 + Math.random() * 4, Math.sin(a) * (4 + Math.random() * 5)], 0.08 + Math.random() * 0.08, 0.4 + Math.random() * 0.5); }
   for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; part([c[0], 0.08, c[1]], [Math.cos(a) * 7, 0.2, Math.sin(a) * 7], [0.6, 0.65, 0.55], 0.6, 0.14, 'dust'); }
   strike(A.atk3, P.hitSet2, A.atk3.dmg2, A.atk3.knock2, 2.7, [-3.2, 3.2], 6, c); }
+
+/* ---------- 법사 마법 ---------- */
+const ARC = [1.3, 0.55, 2.6];
+function orbPos() { const w = SK.world; return add(w.grip, mul(w.z, 1.24 * RIG.SW)); }
+function arcPart(p, v, life, size, extra) { part(p, v, [ARC[0] * (0.8 + Math.random() * 0.5), ARC[1] * (0.7 + Math.random() * 0.8), ARC[2]], life, size, 'arc', extra); }
+function castBolt(n, spread, dmg) {
+  const o = orbPos(), tgt = nearestTarget(11, 0.35);
+  for (let i = 0; i < n; i++) { const a = P.yaw + (n > 1 ? (i / (n - 1) - 0.5) * 2 * spread : 0);
+    PJ.push({p: [o[0], clamp(o[1], 0.45, 0.9), o[2]], v: [Math.sin(a) * 14, 0, Math.cos(a) * 14], life: 0.85, dmg, tgt: n === 1 || i === (n >> 1) ? tgt : null}); }
+  for (let i = 0; i < 18; i++) arcPart(o, mul(norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 1 + Math.random() * 2.5), 0.3, 0.05);
+  CAM.shake = Math.max(CAM.shake, 0.08); SFX.cast(); }
+function updPJ(dt) {
+  for (let i = PJ.length - 1; i >= 0; i--) { const b = PJ[i]; b.life -= dt;
+    if (b.tgt && b.tgt.alive) { const d = norm([b.tgt.x - b.p[0], 0, b.tgt.z - b.p[2]]), sp = len(b.v); b.v = mul(norm(lerp3(norm(b.v), d, sat(dt * 7))), sp); }
+    b.p = add(b.p, mul(b.v, dt));
+    for (let k = 0; k < 2; k++) arcPart(add(b.p, [(Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.1]), mul(b.v, -0.08), 0.22, 0.05);
+    let hit = null; for (const e of EN) { if (!e.alive) continue; if (Math.hypot(e.x - b.p[0], e.z - b.p[2]) < e.r + 0.28 && Math.abs(b.p[1] - (e.y + e.r)) < e.r + 0.55) { hit = e; break; } }
+    if (hit) { const vl = len(b.v) || 1; hitEnemy(hit, b.dmg, 3.2, 1.2, b.v[0] / vl, b.v[2] / vl); SFX.zap();
+      for (let k = 0; k < 22; k++) arcPart(b.p, mul(norm([Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5]), 2 + Math.random() * 4), 0.35, 0.06); PJ.splice(i, 1); continue; }
+    if (b.life <= 0) { for (let k = 0; k < 10; k++) arcPart(b.p, mul(norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), 1.5), 0.3, 0.05); PJ.splice(i, 1); } }
+  for (let i = FX.meteors.length - 1; i >= 0; i--) { const m = FX.meteors[i]; m.t += dt; const p = meteorPos(m);
+    for (let k = 0; k < 6; k++) arcPart(add(p, [(Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5]), [(Math.random() - 0.5), 2 + Math.random() * 2, (Math.random() - 0.5)], 0.4, 0.08);
+    if (m.t >= m.T) { FX.meteors.splice(i, 1); meteorBoom(m); } }
+}
+function arcBurst(c, r, dmg, knock, lift, set, n) {
+  FX.crack = [c[0], 0, c[1], 1]; FX.crackC = [1.3, 0.45, 2.6];
+  for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random() * 0.1; arcPart([c[0], 0.08, c[1]], [Math.cos(a) * r * 3.2, 0.3 + Math.random() * 0.6, Math.sin(a) * r * 3.2], 0.45, 0.09, {drag: 0.03}); }
+  for (let i = 0; i < n; i++) { const a = Math.random() * TAU, rr = Math.random() * r * 0.6; arcPart([c[0] + Math.cos(a) * rr, 0.1, c[1] + Math.sin(a) * rr], [Math.cos(a) * 1.5, 3 + Math.random() * 6, Math.sin(a) * 1.5], 0.7, 0.08, {drag: 0.2, rise: -3}); }
+  for (let i = 0; i < n / 2; i++) { const a = Math.random() * TAU; part([c[0], 0.3, c[1]], [Math.cos(a) * (3 + Math.random() * 6), 2 + Math.random() * 5, Math.sin(a) * (3 + Math.random() * 6)], [2.4, 2.0, 3.0], 0.35, 0.05, 'spark'); }
+  strike(null, set, dmg, knock, r / 0.8, [-3.2, 3.2], lift, c); }
+function magicSlam(tr) { const f = face(P.yaw), c = [P.x + f[0] * 1.3, P.z + f[1] * 1.3];
+  CAM.shake = 0.55; freeze = 0.12; SFX.boom(); SFX.cast(); arcBurst(c, 2.0, tr.dmg, tr.knock, tr.lift, P.hitSet2, 70); }
+function arcGather(g) { const o = orbPos();
+  for (let k = 0; k < 2; k++) { const d = norm([Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5]), r = 0.5 + Math.random() * 0.5; const p = add(o, mul(d, r));
+    arcPart(p, mul(d, -r / 0.28), 0.28, 0.04 + 0.04 * g, {drag: 1}); } }
+function meteorPos(m) { const u = sat(m.t / m.T), e = u * u; return [lerp(m.sx, m.tx, e), lerp(m.sy, 0.3, e), lerp(m.sz, m.tz, e)]; }
+function castMeteor(tr) { const t = nearestTarget(9, -0.3), f = face(P.yaw);
+  const tx = t ? t.x : P.x + f[0] * 3.3, tz = t ? t.z : P.z + f[1] * 3.3;
+  FX.meteors.push({sx: tx - f[0] * 2.2, sy: 7.5, sz: tz - f[1] * 2.2, tx, tz, t: 0, T: 0.38, dmg: tr.dmg});
+  for (let i = 0; i < 40; i++) arcPart(orbPos(), mul(norm([Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5]), 2 + Math.random() * 4), 0.45, 0.07);
+  CAM.shake = 0.25; SFX.cast(); }
+function meteorBoom(m) { CAM.shake = 0.8; freeze = 0.14; SFX.boom(); SFX.zap();
+  arcBurst([m.tx, m.tz], 2.6, m.dmg, 7, 6, new Set(), 120);
+  for (let i = 0; i < 60; i++) arcPart([m.tx, 0.4, m.tz], mul(norm([Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5]), 4 + Math.random() * 7), 0.6, 0.12, {drag: 0.08}); }
+
+/* ---------- 캐릭터 바꾸기 ---------- */
+function setClass(c, quiet) {
+  CLS = c === 'mage' ? 'mage' : 'sword'; try { localStorage.setItem('bioBladeCls', CLS); } catch (e) {}
+  const M = isMage();
+  P.act = null; P.glow = 0; P.combo = 0; P.queue = null; P.slammed = P.fired = false; P.y = 0; P.skillCD = 0; PJ.length = 0;
+  chainSeg(); buildSkeleton(P.lastPose, {x: P.x, y: P.y, z: P.z, yaw: P.yaw}); clothReset(); SK.prevZ = null;
+  $('#bCls').textContent = M ? '법사' : '검사';
+  $('#skl').innerHTML = M ? '메테오' : '화염<br>참격'; $('#hsk').textContent = M ? '플라즈마 메테오' : '화염 참격';
+  $('#bSkill').style.color = M ? '#c9a2ff' : ''; $('#bSkill').style.borderColor = M ? '#5a3a8a' : '';
+  if (!quiet) { burst([P.x, 0.6, P.z], 30, M ? ARC : [1.6, 1.9, 2.0], 3, 0.5, M ? 'arc' : 'spark'); flashMsg(M ? '법사 · 마법탄과 플라즈마 메테오' : '검사 · 3타 콤보와 화염 참격'); }
+}
 
 /* ---------- 대시 잔상 ---------- */
 const GH_N = 2, GHOST = [{a: 0, J: new Float32Array(60)}, {a: 0, J: new Float32Array(60)}]; let ghI = 0;
@@ -1186,7 +1354,8 @@ function render(t) {
   gl.uniform3fv(u.uCamP, C.pos); gl.uniform3fv(u.uCamF, C.f); gl.uniform3fv(u.uCamR, C.r); gl.uniform3fv(u.uCamU, C.u); gl.uniform2f(u.uTanAsp, C.tanH, C.asp);
   gl.uniform4fv(u.uJ, SK.J); gl.uniformMatrix3fv(u.uM, false, SK.M); clothUpload(); gl.uniform4fv(u.uC, CLU);
   const w = SK.world; const bc = add(lerp3(w.pel, w.chest, 0.3), [0, 0, 0]);
-  let br = 1.25; for (const p of [w.tip, w.tL, w.tR, w.wL, w.wR, w.head]) br = Math.max(br, len(sub(p, bc)) + 0.22);
+  const extra = isMage() ? [sub(w.grip, mul(w.z, 0.72 * RIG.SW)), add(w.grip, mul(w.z, 1.4 * RIG.SW)), add(w.head, mv(w.Mh, [0.1, 0.87, -0.32])), add(w.head, mv(w.Mh, [0.36, 0.42, 0])), add(w.head, mv(w.Mh, [-0.36, 0.42, 0]))] : [];
+  let br = 1.25; for (const p of [w.tip, w.tL, w.tR, w.wL, w.wR, w.head, ...extra]) br = Math.max(br, len(sub(p, bc)) + 0.22);
   for (let i = 0; i < 31; i++) { const p = CL.pts[i]; if (p) br = Math.max(br, len(sub(p, bc)) + 0.2); }
   gl.uniform4f(u.uBnd, bc[0], bc[1], bc[2], br);
   EU.fill(0); ES.fill(0); let k = 0;
@@ -1194,7 +1363,7 @@ function render(t) {
   gl.uniform4fv(u.uEn, EU); gl.uniform4fv(u.uEnS, ES);
   GU.set(GHOST[0].J, 0); GU.set(GHOST[1].J, 60); gl.uniform4fv(u.uGh, GU); gl.uniform3f(u.uGhA, GHOST[0].a * 0.8, GHOST[1].a * 0.8, 0);
   gl.uniform1f(u.uTime, t); gl.uniform1f(u.uGlow, P.glow || 0); const fh = norm([C.f[0], 0, C.f[2]]); gl.uniform3fv(u.uLight, norm(add(add(mul(C.r, -0.62), [0, 0.95, 0]), mul(fh, -0.5))));  // 주광은 항상 카메라 왼쪽 위 앞에서
-  gl.uniform4fv(u.uCrack, FX.crack);
+  gl.uniform4fv(u.uCrack, FX.crack); gl.uniform3fv(u.uCrackC, FX.crackC); gl.uniform1f(u.uCls, isMage() ? 1 : 0);
   gl.bindVertexArray(VAO0); gl.drawArrays(gl.TRIANGLES, 0, 3);
   // 이펙트
   gl.bindFramebuffer(gl.FRAMEBUFFER, R.fFx); gl.viewport(0, 0, Math.round(R.W / (R.cw / 2)), Math.round(R.H / (R.ch / 3)));
@@ -1248,7 +1417,7 @@ function demoStep(dt) {
 const stick = {on: false, x: 0, y: 0, id: null};
 addEventListener('keydown', e => { if (e.repeat) { keys[e.code] = true; return; } keys[e.code] = true; SFX.resume();
   if (!started) return;
-  if (e.code === 'KeyJ') tryAttack(); else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyL') { e.preventDefault(); tryDash(); } else if (e.code === 'KeyK') trySkill();
+  if (e.code === 'KeyJ') tryAttack(); else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyL') { e.preventDefault(); tryDash(); } else if (e.code === 'KeyK') trySkill(); else if (e.code === 'KeyC') setClass(isMage() ? 'sword' : 'mage');
   else if (e.code === 'Escape') demo = false; });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -1279,7 +1448,9 @@ $('#bZin').onclick = () => { CAM.tdist = clamp(CAM.tdist * 0.8, 2, 20); };
 $('#bZout').onclick = () => { CAM.tdist = clamp(CAM.tdist * 1.25, 2, 20); };
 $('#bHelp').onclick = () => { $('#intro').style.display = 'flex'; };
 $('#bExit').onclick = () => { location.href = '../index.html'; };
-$('#bStart').onclick = () => { $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); };
+$('#bStart').onclick = () => { setClass('sword', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); };
+$('#bStartM').onclick = () => { setClass('mage', true); $('#intro').style.display = 'none'; started = true; demo = false; SFX.resume(); flashMsg('법사 · 마법탄과 플라즈마 메테오'); };
+$('#bCls').onclick = () => { if (started) setClass(isMage() ? 'sword' : 'mage'); else setClass(isMage() ? 'sword' : 'mage', true); };
 $('#bView').onclick = () => { $('#intro').style.display = 'none'; started = true; demo = true; demoI = 0; demoLeft = 0; SFX.resume(); flashMsg('감상 모드 · 아무 키나 누르면 직접 조작'); };
 addEventListener('keydown', e => { if (demo && started && !['Escape'].includes(e.code)) { demo = false; flashMsg('직접 조작'); } }, true);
 
@@ -1290,7 +1461,7 @@ let last = performance.now(), fpsA = 16, autoQ = 0, frameN = 0;
 function hud(dt) {
   const hp = Math.round(P.hp), n = Math.round(hp / 5);
   $('#hpbar').innerHTML = 'HP  [' + '#'.repeat(n) + '<b>' + '.'.repeat(20 - n) + '</b>] ' + hp;
-  const cd = P.skillCD; $('#skbar').textContent = cd > 0 ? `화염 참격 ${cd.toFixed(1)}s` : '화염 참격 준비 [K]';
+  const cd = P.skillCD, skn = isMage() ? '플라즈마 메테오' : '화염 참격'; $('#skbar').textContent = cd > 0 ? `${skn} ${cd.toFixed(1)}s` : `${skn} 준비 [K]`;
   const sk = $('#skcd'); sk.style.display = cd > 0 ? 'flex' : 'none'; sk.textContent = cd > 0 ? cd.toFixed(1) : '';
   const cb = $('#combo'); cb.style.opacity = hits > 1 ? 1 : 0; $('#cN').textContent = hits;
   msgT -= dt; if (msgT <= 0) $('#msg').style.opacity = 0;
@@ -1313,9 +1484,9 @@ function frame(now) {
 buildAtlas(); resize(); addEventListener('resize', resize);
 if (window.visualViewport) visualViewport.addEventListener('resize', resize);
 P.yaw = 2.35; CAM.yaw = Math.PI * 0.82;
-buildSkeleton(cp(STANCE), {x: 0, y: 0, z: 0, yaw: 0}); clothReset();
+buildSkeleton(cp(STANCE), {x: 0, y: 0, z: 0, yaw: 0}); setClass(CLS, true);
 requestAnimationFrame(frame);
-window.BB = {PAUSE, camUpdate, P, A, CAM, EN, SK, FX, step, render, startAct, tryAttack, tryDash, trySkill, R, setDen: i => { densI = i; resize(); }, get demo() { return demo; }, set demo(v) { demo = v; }, start: v => { $('#intro').style.display = 'none'; started = true; demo = !!v; }, freeze: v => { freeze = v; }};
+window.BB = {PAUSE, camUpdate, P, A, CAM, EN, SK, FX, PJ, setClass, get CLS() { return CLS; }, step, render, startAct, tryAttack, tryDash, trySkill, R, setDen: i => { densI = i; resize(); }, get demo() { return demo; }, set demo(v) { demo = v; }, start: v => { $('#intro').style.display = 'none'; started = true; demo = !!v; }, freeze: v => { freeze = v; }};
 </script>
 </body>
 </html>
