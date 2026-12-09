@@ -1742,6 +1742,12 @@ void main(){
    ========================================================= */
 const $ = s => document.querySelector(s);
 const cv = $('#cv');
+// 실행 오류를 화면에 보여 주기 (검은 화면만 남지 않게)
+function bootFail(t) { if (document.getElementById('bootErr')) return; const d = document.createElement('div'); d.id = 'bootErr';
+  d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99;padding:12px 14px;border-radius:12px;background:rgba(60,8,14,.94);border:1px solid #ff6a6a;color:#ffe0e0;font:13px/1.5 system-ui,sans-serif;white-space:pre-wrap;max-height:45%;overflow:auto';
+  d.textContent = '게임을 그리지 못했어요. 이 화면을 캡처해서 알려 주세요.\n' + String(t).slice(0, 600) + '\n' + navigator.userAgent; document.body.appendChild(d); }
+addEventListener('error', e => bootFail(e.message || e.error));
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); bootFail('그래픽 장치 연결이 끊겼어요 (WebGL context lost). 다른 탭을 닫고 새로 고쳐 보세요.'); });
 const gl = cv.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'high-performance'});
 if (!gl) { document.body.innerHTML = '<p style="color:#cfe9ff;padding:20px;font-family:monospace">이 기기에서는 WebGL2를 쓸 수 없어 게임을 실행할 수 없어요.</p>'; throw new Error('no webgl2'); }
 const FLOAT = !!gl.getExtension('EXT_color_buffer_float');
