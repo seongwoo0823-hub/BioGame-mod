@@ -512,6 +512,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     ['bio-synth','바이오 신테시스','생명 분자 모아 카드 합성 보드게임','생명 분자 토큰을 모아 분자·세포·생물 카드를 합성하는 3D 카드 보드게임 · 과학자 10명 · 컴퓨터 3단계 · 온라인 2~4명','online casual','2~4','보드게임 카드 합성 토큰 분자 세포 생물 과학자 전략 bio synthesis'],
     ['bio-stack','바이오 스택','생명 블록 쌓아 줄 지우기 · 1:1 대전','DNA·항체·적혈구 등 생명 블록 7종으로 줄을 지우는 도트 퍼즐 · 마라톤·40줄 스프린트·2분 도전 · 컴퓨터 4단계 · 온라인 1:1','online casual','2','블록 쌓기 퍼즐 줄 지우기 DNA 항체 적혈구 뉴런 미토콘드리아 대전 bio stack'],
     ['bundle-omok-bowl','바이오 오목 · 볼링','진영 오목과 3D 볼링, 둘 중 골라 하기','면역 vs 병원체 진영 오목 · 면역세포 볼링공 3D 볼링','online casual','2~4','오목 바둑 보드 볼링 스트라이크 면역 병원체 bio omok bowling',['bio-omok','bio-bowling']],
+    ['bio-orbit','바이오 오빗','세포를 쏘아 합치는 중력 퍼즐','배양 접시 중력장에 세포를 새총으로 쏘아 같은 것끼리 합치는 도트 퍼즐 · 아미노산부터 수정란까지 11단계 · 세포 도감','casual','','합치기 머지 중력 새총 발사 세포 진화 도트 픽셀 퍼즐 미생물 도감 bio orbit'],
     ['bio-well','생명 유전','땅속 배양액을 뽑아 파는 도트 시추 경영','미생물이 만든 배양액과 바이오가스를 관으로 뽑아 두 회사에 파는 도트 시추 경영 게임 · 탐지견·두더지·스캐너 · 밸브·가스·지열관 · 땅 경매와 지분 경매로 경쟁자 3명과 조합장 겨루기','casual','','생명 유전 배양액 미생물 바이오가스 시추 경영 시뮬레이션 경매 지분 화석 두더지 도트 bio well'],
     ['cell-raid','생물의 번제','인체 6구역 로그라이크 슈터','인체 6구역 방 탐험 로그라이크 슈터','action','','생물의 번제 세포 레이드 로그라이크 슈터 병원체 보스 인체 cell raid'],
     ['only-up','온리 업','4개 맵 위로 오르기 점프','소화관·혈관·식물·심연 21층 오르기 점프','casual','','플랫포머 점프 소화관 혈관 식물 뿌리 심연 시냅스 only up'],
@@ -600,6 +601,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     'bio-barrage'(){const s=get('bioBarrage1');return s&&s.games?`<b>${s.wins||0}</b>승 · 최고의 한 방 <b>${s.best||0}</b>`:'';},
     'bio-synth'(){const s=get('bioSynthBest');return s&&s.games?`컴퓨터 상대 <b>${s.wins||0}</b>승${s.lv?` · 최고 난이도 <b>${['','쉬움','보통','어려움'][s.lv]}</b>`:''} · 최고 <b>${s.best||0}</b>점`:'';},
     'bio-stack'(){const s=get('bioStackBest');if(!s)return '';const w=s.ai?Object.values(s.ai).reduce((a,b)=>a+b,0):0,p=[];if(s.marathon)p.push(`마라톤 <b>${s.marathon.toLocaleString()}</b>점`);if(s.sprint)p.push(`스프린트 <b>${Math.floor(s.sprint/60)}:${(s.sprint%60).toFixed(2).padStart(5,'0')}</b>`);if(w)p.push(`컴퓨터 상대 <b>${w}</b>승`);return p.join(' · ');},
+    'bio-orbit'(){const s=get('bioOrbitStat');return s&&s.games?`최고 <b>${(s.best||0).toLocaleString()}</b>점 · 도감 <b>${(get('bioOrbitBook')||[]).length}</b>/11${s.births?` · 생명 탄생 <b>${s.births}</b>번`:''}`:'';},
     'cube-galaxy'(){const s=get('cubeGalaxyBest');return s&&(s.planets||s.ship)?`정복 <b>${s.planets||0}</b>개 · 우주선 Lv.<b>${s.ship||0}</b>`:'';},
     'bio-egg'(){const s=get('bioEggBest');return s&&(s.inc||s.pets)?`초당 수입 <b>${(s.inc||0).toLocaleString()}</b> · 도감 <b>${s.codex||0}</b>/28종${s.reb?` · 환생 <b>${s.reb}</b>번`:''}`:'';},
     'immune-line'(){const s=get('immuneLine1');if(!s||!s.cleared)return '';const n=Object.keys(s.cleared).length;return n?`클리어 <b>${n}</b>/25`:'';},
@@ -824,6 +826,8 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     }catch(e){L.innerHTML='<div class="rempty">랭킹을 불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
   }
   btnRank.addEventListener('click',()=>{tone('tap');rTabs();rLoad();rModal.hidden=false;try{document.getElementById('rWho').value=localStorage.getItem('bioRankWho')||'';}catch(e){}});
+  // 게임에서 '랭킹' 버튼으로 왔을 때 (index.html?rank=게임): 그 게임 랭킹을 바로 열기
+  {const q=new URLSearchParams(location.search).get('rank');if(q&&!btnRank.hidden&&rIds().includes(q)){rCur=q;const sp=BioRank.SPEC[q];rCat=sp&&sp.cats?sp.cats[0]:'';btnRank.click();history.replaceState(null,'',location.pathname);}}
   document.getElementById('rFind').addEventListener('click',()=>{const w=document.getElementById('rWho').value.trim();if(!BioRank.parseName(w)){toast("'20800 홍길동' 형식으로 적어 주세요");return;}rLoad(w);});
   rModal.querySelectorAll('[data-rclose]').forEach(b=>b.addEventListener('click',()=>{rModal.hidden=true;}));
   rModal.addEventListener('click',e=>{if(e.target===rModal)rModal.hidden=true;});

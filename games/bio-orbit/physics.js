@@ -23,7 +23,7 @@ export class World {
   constructor() { this.reset(); }
   reset() {
     this.bodies = []; this.events = []; this.t = 0;
-    this.score = 0; this.combo = 0; this.lastMerge = -9; this.made = new Array(LEVELS + 1).fill(0);
+    this.score = 0; this.combo = 0; this.lastMerge = -9; this.made = new Array(LEVELS + 1).fill(0); this.births = 0;
     this.over = false; this.danger = 0;
   }
   add(lv, x, y, vx = 0, vy = 0, launched = false) {
@@ -90,7 +90,7 @@ export class World {
       this.combo = this.t - this.lastMerge < 0.7 ? this.combo + 1 : 0; this.lastMerge = this.t;
       const mul = Math.min(3, 1 + 0.5 * this.combo);
       if (a.lv >= LEVELS) {   // 최종 단계 두 개 → 생명 탄생 보너스, 둘 다 사라짐
-        const p = Math.round(pointsOf(LEVELS) * 4 * mul); this.score += p;
+        const p = Math.round(pointsOf(LEVELS) * 4 * mul); this.score += p; this.births++;
         this.events.push({ type: 'birth', x, y, lv: a.lv, pts: p });
         continue;
       }

@@ -28,6 +28,7 @@
     'cube-galaxy':   {tpl: '행성 {t}개 정복하기', t: 3, unit: '개'},
     'bio-egg':       {tpl: '초당 수입 {t} 만들기', t: 1000, unit: '/초'},
     'immune-line':   {tpl: '스테이지 {t}개 클리어하기', t: 5, unit: '개'},
+    'bio-orbit':     {tpl: '점수 {t}점 넘기기', t: 2000, unit: '점'},
     'lab-forge':     {tpl: '실험기구를 +{t}까지 강화하기', t: 10, unit: '단계', pre: true},
   };
   var DEF = {};
