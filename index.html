@@ -735,7 +735,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       L.innerHTML=rows.map((r,i)=>`<div class="ar"><b>${i+1}</b><span><b>${esc(r.sid)} ${esc(r.name)}</b> <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${day(r.t)}</small></span><small>${r.ok?'목표 달성':''}</small><button type="button" data-del="${esc(r._id)}">삭제</button></div>`).join('');
       admMsg(`기록 ${rows.length}개 · 같은 학생의 여러 기록도 모두 보여요`);
       L.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('이 기록을 지울까요?'))return;b.disabled=true;try{await BioRank.remove(b.dataset.del);b.closest('.ar').remove();admMsg('지웠어요');}catch(e){b.disabled=false;admMsg('지우지 못했어요: '+e.message+' (Firestore 보안 규칙에서 삭제를 허용해야 해요)');}}));
-    }catch(e){L.innerHTML='<div class="rempty">불러오지 못했어요 ('+esc(e.message)+')</div>';}
+    }catch(e){L.innerHTML='<div class="rempty">불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
   }
   document.getElementById('admGame').addEventListener('change',admLoad);
   document.getElementById('admReload').addEventListener('click',admLoad);
@@ -818,7 +818,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(top.length)h+=`<div class="podium">${top.map((r,i)=>`<div class="pod p${i+1}">${r.ok?'<em>목표 달성</em>':''}<span class="md">${i+1}</span><b>${nm(r)}</b><strong>${main(r)}</strong><small>${rest(r)||(cols[0]?esc(cols[0][1]):'')}</small></div>`).join('')}</div>`;
       h+=rows.slice(top.length).map((r,i)=>`<div class="rrow"><span class="n">${who?day(r.t):i+top.length+1}</span><span class="w"><b>${nm(r)}</b><small>${[rest(r),r.ok?'<span class="okd">목표 달성</span>':'',who?'':day(r.t)].filter(Boolean).join(' · ')}</small></span><span class="v"><strong>${main(r)}</strong><small>${cols[0]?esc(cols[0][1]):''}</small></span></div>`).join('');
       L.innerHTML=h;
-    }catch(e){L.innerHTML='<div class="rempty">랭킹을 불러오지 못했어요 ('+esc(e.message)+')</div>';}
+    }catch(e){L.innerHTML='<div class="rempty">랭킹을 불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
   }
   btnRank.addEventListener('click',()=>{tone('tap');rTabs();rLoad();rModal.hidden=false;try{document.getElementById('rWho').value=localStorage.getItem('bioRankWho')||'';}catch(e){}});
   document.getElementById('rFind').addEventListener('click',()=>{const w=document.getElementById('rWho').value.trim();if(!BioRank.parseName(w)){toast("'20800 홍길동' 형식으로 적어 주세요");return;}rLoad(w);});
@@ -846,7 +846,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       btn.title=hot?'토너먼트 진행 중!':any?'토너먼트 참가 모집 중':'토너먼트';
     }
     window.tourRefresh=refresh;
-    refresh(true);setInterval(refresh,60000);
+    refresh(true);setInterval(refresh,180000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
     window.onBioTour=(kind,m)=>{toast(kind==='start'?`🏁 ${NAME[m.game]||m.game} 토너먼트 시작! 20분 동안 최고 기록에 도전하세요`:`🏆 ${NAME[m.game]||m.game} 토너먼트가 끝났어요`);refresh(true);if(!M.hidden)load();};
     // 카드의 토너먼트 표시 누르기
@@ -862,7 +862,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       curSlot=null;M.hidden=false;
       try{document.getElementById('tWho').value=localStorage.getItem('bioRankWho')||'';}catch(e){}
       notiUi();load();
-      clearInterval(poll);poll=setInterval(()=>load(true),10000);
+      clearInterval(poll);poll=setInterval(()=>load(true),30000);
     }
     const rankPh=id=>{const s=(window.__tourC||{})[id];return s?{live:4,reg:3,open:2,done:1}[s.phase]||0:0;};
     function tabs(){
@@ -878,7 +878,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         const id=cur;const h=await T.history(id,6);if(id!==cur)return;
         hist=h;st=h[0];(window.__tourC=window.__tourC||{})[id]=st;tabs();renderTags();
         draw();
-      }catch(e){now.innerHTML='<div class="rempty">토너먼트를 불러오지 못했어요 ('+esc(e.message)+')</div>';}
+      }catch(e){now.innerHTML='<div class="rempty">토너먼트를 불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
     }
     function who(){return document.getElementById('tWho').value.trim().replace(/\s+/g,' ');}
     function isMine(s){const w=BioRank.parseName(who());return !!(w&&s&&s.joins.some(j=>j.sid===w.sid&&j.name===w.name));}
@@ -918,7 +918,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(!BioRank.parseName(w)){msg.className='tmsg err';msg.textContent="학번 5자리와 이름을 띄어 써 주세요 (예: 20800 홍길동)";return;}
       b.disabled=true;msg.className='tmsg';msg.textContent='참여하는 중…';
       try{const s=await T.join(cur,w);st=s;hist[0]=s;(window.__tourC=window.__tourC||{})[cur]=s;tabs();renderTags();msg.className='tmsg good';msg.textContent=s.joins.length===1?`참여했어요! ${T.clock(s.start)}에 시작해요. 그때까지 다른 친구가 1명 이상 참여해야 열려요`:`참여했어요! ${T.clock(s.start)}에 시작해요 (참가 ${s.joins.length}명)`;draw();refresh(true);}
-      catch(e){b.disabled=false;msg.className='tmsg err';msg.textContent=e.message||String(e);}
+      catch(e){b.disabled=false;msg.className='tmsg err';msg.textContent=/^\d{3} /.test(e.message||'')?BioRank.errMsg(e):(e.message||String(e));}
     });
     document.getElementById('tWho').addEventListener('input',()=>draw());
     // 알림 켜기/끄기

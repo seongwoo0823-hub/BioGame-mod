@@ -43,6 +43,38 @@
     return fetch(url, {method: method, headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined})
       .then(function (r) { if (!r.ok) return r.text().then(function (t) { throw new Error(r.status + ' ' + t.slice(0, 200)); }); return r.json(); });
   }
+  // ---------- 읽기 아끼기: 받은 결과를 이 기기에 잠깐 저장해 두고 다시 씀 (Firestore 무료 한도 보호)
+  //  ttl 안이면 서버에 묻지 않음 · 서버가 한도 초과(429) 등으로 실패하면 오래된 저장본이라도 보여 줌
+  var CP = 'bioRC:', mem = {}, flight = {};
+  function cget(k) { if (mem[k]) return mem[k]; try { var v = JSON.parse(localStorage.getItem(CP + k) || 'null'); if (v) mem[k] = v; return v; } catch (e) { return null; } }
+  function cput(k, v) {
+    var o = {t: Date.now(), v: v}; mem[k] = o;
+    try { localStorage.setItem(CP + k, JSON.stringify(o)); }
+    catch (e) { try { Object.keys(localStorage).filter(function (x) { return x.indexOf(CP) === 0; }).forEach(function (x) { localStorage.removeItem(x); }); localStorage.setItem(CP + k, JSON.stringify(o)); } catch (e2) {} }
+  }
+  function cdel(prefix) { Object.keys(mem).forEach(function (k) { if (k.indexOf(prefix) === 0) delete mem[k]; }); try { Object.keys(localStorage).forEach(function (x) { if (x.indexOf(CP + prefix) === 0) localStorage.removeItem(x); }); } catch (e) {} }
+  var quotaUntil = 0;   // 한도 초과를 만나면 잠시 서버에 묻지 않음
+  function cached(k, ttl, fn) {
+    var c = cget(k), t = Date.now();
+    if (c && t - c.t < ttl) return Promise.resolve(c.v);
+    if (t < quotaUntil) return c ? Promise.resolve(c.v) : Promise.reject(new Error('429 quota'));
+    if (flight[k]) return flight[k];
+    var p = flight[k] = fn().then(function (v) { cput(k, v); return v; }, function (e) {
+      if (/^429/.test(e.message)) quotaUntil = Date.now() + 10 * 60e3;
+      if (c) return c.v;
+      throw e;
+    });
+    p.then(function () { delete flight[k]; }, function () { delete flight[k]; });
+    return p;
+  }
+  // 사람이 읽을 오류 문장
+  function errMsg(e) {
+    var m = String(e && e.message || e || '');
+    if (/^429|RESOURCE_EXHAUSTED|quota/i.test(m)) return '오늘 랭킹 서버 무료 사용량을 다 썼어요. 오후 5시(한국 시간)쯤 다시 열려요';
+    if (/^403/.test(m)) return '랭킹 서버가 요청을 막았어요 (보안 규칙 확인 필요)';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return '인터넷 연결을 확인해 주세요';
+    return m.replace(/\s*\[.*$/s, '').slice(0, 80);
+  }
   function parseName(s) {
     var m = NAME_RE.exec(String(s || '').trim().replace(/\s+/g, ' '));
     return m ? {sid: m[1], name: m[2]} : null;
@@ -99,6 +131,7 @@
     var base0 = {sid: who.sid, name: who.name, value: Number(R.v != null ? R.v : entry.value) || 0, text: entry.text || '', ok: !!entry.ok, t: Date.now(), dev: (navigator.userAgent || '').slice(0, 80)};
     var doc = Object.assign({}, base0, {r: 2, cat: R.cat || '', f: R.f || {}});
     var url = base() + '/rankings/' + encodeURIComponent(game) + '/scores' + key();
+    cdel('top:' + game + ':'); cdel('mine:' + game + ':');
     return req('POST', url, {fields: toFields(doc)}).catch(function (e) {
       // 보안 규칙이 새 칸을 막으면, 기존 칸만 쓰고 분류·세부 기록은 text 안에 넣어 보냄
       if (!/^(400|403)/.test(e.message)) throw e;
@@ -138,8 +171,14 @@
   function top(game, cat, limit) {
     if (!ready()) return Promise.resolve({list: [], cats: []});
     var q = {structuredQuery: {from: [{collectionId: 'scores'}], orderBy: [{field: {fieldPath: 'value'}, direction: 'DESCENDING'}], limit: 600}};
-    return run(game, q).then(function (all) {
-      if (FIX[game]) all = FIX[game](all);
+    // 받은 기록 중 사람·분류마다 가장 좋은 것만 남겨 5분 동안 저장 (다시 열거나 분류를 바꿔도 서버에 묻지 않음)
+    return cached('top:' + game + ':', 5 * 60e3, function () {
+      return run(game, q).then(function (all) {
+        if (FIX[game]) all = FIX[game](all);
+        var seen = {}; return all.filter(function (x) { var k = x.sid + ' ' + x.name + '|' + x.cat; if (seen[k]) return false; seen[k] = 1; return true; })
+          .map(function (x) { return {sid: x.sid, name: x.name, value: x.value, text: x.text, ok: x.ok, t: x.t, cat: x.cat, f: x.f, r: x.r}; });
+      });
+    }).then(function (all) {
       var cats = []; all.forEach(function (x) { if (x.cat && cats.indexOf(x.cat) < 0) cats.push(x.cat); }); cats.sort();
       var list = cat ? all.filter(function (x) { return x.cat === cat; }) : all;
       var seen = {}, out = [];
@@ -151,7 +190,7 @@
   function mine(game, who) {
     var w = parseName(who); if (!ready() || !w) return Promise.resolve([]);
     var q = {structuredQuery: {from: [{collectionId: 'scores'}], where: {fieldFilter: {field: {fieldPath: 'sid'}, op: 'EQUAL', value: {stringValue: w.sid}}}, limit: 300}};
-    return run(game, q).then(function (l) { return l.filter(function (x) { return x.name === w.name; }).sort(function (a, b) { return b.t - a.t; }); });
+    return cached('mine:' + game + ':' + w.sid + w.name, 3 * 60e3, function () { return run(game, q).then(function (l) { return l.filter(function (x) { return x.name === w.name; }).sort(function (a, b) { return b.t - a.t; }); }); });
   }
   // ---- 관리자: 기록 전체 보기 · 지우기 (Firestore 보안 규칙이 삭제를 허용해야 함)
   function all(game) {
@@ -181,15 +220,16 @@
   // 성공 기준 (선생님이 바꾼 값) — 모든 기기 공용
   function loadGoalConfig() {
     if (!ready()) return Promise.resolve(null);
-    return req('GET', base() + '/config/goals' + key()).then(function (d) { return fromFields(d.fields).cfg || {}; }).catch(function () { return null; });
+    return cached('cfg', 10 * 60e3, function () { return req('GET', base() + '/config/goals' + key()).then(function (d) { return fromFields(d.fields).cfg || {}; }); }).catch(function () { return null; });
   }
   function saveGoalConfig(cfg) {
     if (!ready()) return Promise.resolve();
+    cput('cfg', cfg || {});
     return req('PATCH', base() + '/config/goals' + key(), {fields: toFields({cfg: cfg || {}, t: Date.now()})});
   }
   // 토너먼트(tour.js)가 같은 저장소를 쓰도록 기본 도구를 내보냄
-  var raw = {req: req, base: base, key: key, toFields: toFields, fromFields: fromFields, norm: norm};
-  window.BioRank = {raw: raw, SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame};
+  var raw = {req: req, base: base, key: key, toFields: toFields, fromFields: fromFields, norm: norm, cached: cached, cdel: cdel};
+  window.BioRank = {raw: raw, errMsg: errMsg, SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame};
   // 시작할 때 공용 성공 기준을 받아 적용
   if (ready()) loadGoalConfig().then(function (cfg) { if (cfg && window.BioGoal) BioGoal.setConfig(cfg); if (window.onBioGoalCfg) window.onBioGoalCfg(); });
 })();

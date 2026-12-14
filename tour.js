@@ -35,12 +35,14 @@
   function fetchSlot(game, s) {
     var R = BioRank.raw;
     var q = {structuredQuery: {from: [{collectionId: 'scores'}], limit: 400}};
-    var t0 = Date.now();
-    return R.req('POST', R.base() + '/rankings/' + encodeURIComponent(coll(game, s)) + ':runQuery' + R.key(), q).then(function (rows) {
+    var t0 = Date.now(), past = s + SLOT + 10 * 60e3 < now();
+    // 지난 회차는 바뀌지 않으니 오래 저장 · 지금 회차는 45초 동안만 다시 씀 (Firestore 읽기 아끼기)
+    var get = function () { return R.req('POST', R.base() + '/rankings/' + encodeURIComponent(coll(game, s)) + ':runQuery' + R.key(), q).then(function (rows) {
       rows = rows || [];
       if (!synced && rows[0] && rows[0].readTime) { var st = Date.parse(rows[0].readTime); if (isFinite(st)) { offset = st - (t0 + Date.now()) / 2; synced = true; } }
       return rows.filter(function (r) { return r.document; }).map(function (r) { var x = R.norm(R.fromFields(r.document.fields)); x._id = r.document.name; return x; });
-    });
+    }); };
+    return R.cached ? R.cached('tour:' + coll(game, s), past ? 7 * 24 * H : 45e3, get) : get();
   }
   function build(game, s, docs) {
     var joins = [], seen = {}, res = {};
@@ -85,6 +87,7 @@
     var R = BioRank.raw, url = R.base() + '/rankings/' + encodeURIComponent(coll(game, s)) + '/scores' + R.key();
     var base0 = {sid: doc.sid, name: doc.name, value: doc.value || 0, text: doc.text || '', ok: false, t: Math.round(now()), dev: (navigator.userAgent || '').slice(0, 60)};
     var full = Object.assign({}, base0, {r: 2, cat: doc.cat, f: doc.f || {}});
+    if (R.cdel) R.cdel('tour:' + coll(game, s));
     return R.req('POST', url, {fields: R.toFields(full)}).catch(function (e) {
       if (!/^(400|403)/.test(e.message)) throw e;   // 보안 규칙이 새 칸을 막으면 text 안에 넣어 보냄 (rank.js 와 같은 방식)
       var d2 = Object.assign({}, base0, {text: '§' + JSON.stringify({r: 2, cat: doc.cat, f: doc.f || {}, text: doc.text || ''})});

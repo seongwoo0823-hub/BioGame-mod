@@ -144,7 +144,7 @@
           try { localStorage.setItem('bioRankWho', who); } catch (e) {}
           msg.textContent = '랭킹에 올렸어요! 메인 화면 → 랭킹에서 볼 수 있어요.'; msg.className = 'bg-msg good';
           rk.querySelector('.bg-in').disabled = true; send.hidden = true; resEl.querySelector('.bg-ok').textContent = '확인';
-        }).catch(function (e) { send.disabled = false; msg.className = 'bg-msg err'; msg.textContent = '보내지 못했어요: ' + (e && e.message || e); });
+        }).catch(function (e) { send.disabled = false; msg.className = 'bg-msg err'; msg.textContent = '보내지 못했어요: ' + (BioRank.errMsg ? BioRank.errMsg(e) : (e && e.message || e)); });
       };
     }
     return ok;
