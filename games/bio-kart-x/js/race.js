@@ -1,0 +1,532 @@
+// 레이스 진행: 물리(도로 곡선 좌표) · 랩 · 순위 · AI · 아이템 · 충돌 · 부스터 게이지 · 드래프트
+// 좌표: 물리 엔진의 x = 도로 중심에서 옆 거리 d (오른쪽 +), z = 도로를 따라간 거리 s.
+// 도로가 휘면(곡률 k) 매 스텝 카트의 방향·속도를 -k·Δs 만큼 돌려서 실제 3D 커브를 그대로 느끼게 함.
+import { BioKartPhysics } from './physics.js';
+import { combinedStats, physicsConfig, gaugeRate, rollItem, KARTS } from './data.js';
+
+export const FIXED = 1 / 120;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const HALF_W = 0.95;            // 카트 반폭
+const KART_LEN = 2.3;
+
+let uid = 1;
+export class Racer {
+  constructor(race, o) {
+    this.race = race;
+    this.id = o.id || 'r' + (uid++);
+    this.name = o.name || 'AI';
+    this.kart = o.kart; this.char = o.char; this.paint = o.paint | 0;
+    this.isPlayer = !!o.player; this.isRemote = !!o.remote; this.isAI = !o.player && !o.remote;
+    this.team = o.team || 0;
+    this.stats = combinedStats(o.kart, o.char, race.mode);
+    const kd = KARTS.find(k => k.id === o.kart);
+    this.stats.bike = kd && kd.bike;
+    this.cfg = physicsConfig(this.stats);
+    this.phys = new BioKartPhysics(this.cfg);
+    this.baseMax = this.cfg.maxForwardSpeed;
+    this.weight = this.stats.w;
+    this.skill = o.skill ?? 1;
+    this.lap = -1; this.s = 0; this.prevS = 0; this.progress = 0; this.place = 1;
+    this.finished = false; this.finishTime = 0; this.dnf = false;
+    this.items = []; this.maxItems = 2;
+    this.gauge = 0; this.nitro = 0;
+    this.fx = { spin: 0, spinDir: 1, bubble: 0, shrink: 0, shield: 0, fog: 0, magnet: 0, fall: 0, invuln: 0, flip: 0, draft: 0, draftT: 0, boostVis: 0, hitT: 0 };
+    this.respawnS = 0; this.lapTimes = []; this.lapStart = 0; this.bestLap = 0;
+    this.input = { throttle: false, brake: false, left: false, right: false, drift: false };
+    this.events = [];
+    this.ai = { offset: (Math.random() - 0.5) * 0.5, driftT: 0, think: 0, useT: 1 + Math.random() * 2, target: 0 };
+    this.visual = null;   // rider.js 결과
+    this.wrongWay = 0;
+    this.remote = null;   // 온라인: 받은 상태
+    this.lastWall = 0;
+  }
+  get d() { return this.phys.position.x; }
+  get y() { return this.phys.position.y; }
+  get speed() { return this.phys.forwardSpeed; }
+  get heading() { return this.phys.heading; }
+  get airborne() { return this.phys.airborne; }
+  place0(s, d) {
+    this.phys.reset({ x: d, y: 0, z: 0 }, 0);
+    this.s = this.prevS = s;
+    this.progress = (this.lap) * this.race.L + s;
+  }
+}
+
+export class Race {
+  constructor(track, opts) {
+    this.track = track; this.L = track.L;
+    this.mode = opts.mode || 'item';     // 'item' | 'speed' | 'time'
+    this.laps = opts.laps || track.map.laps;
+    this.racers = [];
+    this.time = -3.5;                     // 출발 전 카운트다운 (음수)
+    this.state = 'count';                 // count → race → finish
+    this.finishCountdown = -1;
+    this.projectiles = []; this.drops = [];
+    this.items = track.items.map(b => ({ ...b, alive: true, t: 0 }));
+    this.hazards = track.hazards.map(h => ({ ...h, t: 0 }));
+    this.events = [];
+    this.online = !!opts.online;
+    this.difficulty = opts.difficulty ?? 1;   // 0 쉬움 1 보통 2 어려움
+    this.acc = 0;
+    this.player = null;
+  }
+  add(o) {
+    const r = new Racer(this, o); this.racers.push(r); if (r.isPlayer) this.player = r;
+    return r;
+  }
+  grid() {
+    // 출발선 뒤로 2열 정렬
+    this.racers.forEach((r, i) => {
+      const row = Math.floor(i / 2), col = i % 2;
+      const s = this.L - 6 - row * 6.5;
+      const w = this.track.frame(s).w;
+      r.lap = -1; r.place0(s, (col ? 1 : -1) * Math.min(3.2, w * 0.4) + (row % 2 ? 0.6 : -0.6) * 0);
+      r.respawnS = s;
+    });
+    this.rank();
+  }
+  wrapDelta(a, b) { let d = a - b; const L = this.L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; }
+
+  // ---------- 매 프레임
+  update(dt) {
+    dt = Math.min(dt, 0.05);
+    const prevTime = this.time;
+    this.time += dt;
+    if (this.state === 'count' && this.time >= 0) {
+      this.state = 'race'; this.ev('go');
+      for (const r of this.racers) { r.lapStart = 0; if (r.startPress != null && r.startPress > -0.6 && r.startPress <= 0.05) { r.phys.activateNitro(1.3); this.ev('startboost', r); } }
+    }
+    if (this.state === 'count') {
+      for (const r of this.racers) if (r.isPlayer && r.input.throttle && r.startPress == null) r.startPress = this.time;
+      if (Math.floor(prevTime) !== Math.floor(this.time) && this.time < 0) this.ev('count', null, Math.ceil(-this.time));
+      for (const r of this.racers) if (r.isAI && r.startPress == null && this.time > -0.4 - Math.random() * 0.2 && Math.random() < 0.02 + 0.03 * this.difficulty) r.startPress = this.time;
+      for (const r of this.racers) r.visualDt = dt;
+      return;
+    }
+    this.acc += dt;
+    let steps = 0;
+    while (this.acc >= FIXED && steps < 8) { this.step(FIXED); this.acc -= FIXED; steps++; }
+    if (steps === 8) this.acc = 0;
+    this.rank();
+    // 결승 카운트다운
+    if (this.finishCountdown > 0) {
+      this.finishCountdown -= dt;
+      if (this.finishCountdown <= 0) {
+        for (const r of this.racers) if (!r.finished && !r.isRemote) { r.finished = true; r.dnf = true; r.finishTime = 0; if (r.isPlayer) this.ev('retire', r); }
+        this.state = 'finish'; this.ev('end');
+      }
+    }
+    if (this.state === 'race' && this.racers.every(r => r.finished || (r.isRemote && r.remote && r.remote.fin))) { this.state = 'finish'; this.ev('end'); }
+  }
+
+  step(dt) {
+    const tr = this.track;
+    for (const r of this.racers) {
+      if (r.isRemote) { this.stepRemote(r, dt); continue; }
+      if (r.isAI && !r.finished) this.think(r, dt);
+      if (r.finished && !r.isAI) this.finishedDrive(r);
+      if (r.finished && r.isAI) this.think(r, dt);
+      this.stepRacer(r, dt, tr);
+    }
+    this.collide();
+    this.stepProjectiles(dt);
+  }
+
+  finishedDrive(r) { const t = this.track.frame(r.s); const err = -r.d * 0.08 - r.heading; r.input = { throttle: r.speed < 22, brake: false, left: err < -0.04, right: err > 0.04, drift: false }; void t; }
+
+  stepRacer(r, dt, tr) {
+    const p = r.phys, fx = r.fx;
+    for (const k of ['spin', 'bubble', 'shrink', 'shield', 'fog', 'magnet', 'invuln', 'flip', 'boostVis', 'hitT']) if (fx[k] > 0) fx[k] = Math.max(0, fx[k] - dt);
+    // 추락 중
+    if (fx.fall > 0) {
+      fx.fall -= dt;
+      p.position.y -= (10 + (1.2 - fx.fall) * 25) * dt;
+      if (fx.fall <= 0) this.respawn(r);
+      return;
+    }
+    const f = tr.frame(r.s, r._f || (r._f = {}));
+    // 입력 가공 (상태이상)
+    const inp = { ...r.input };
+    if (fx.spin > 0 || fx.bubble > 0 || fx.flip > 0) { inp.throttle = false; inp.left = inp.right = false; inp.drift = false; }
+    if (r.finished && !r.isAI) inp.drift = false;
+    // 최고 속도 (축소 · 버블 · 드래프트 · AI 보정)
+    let maxV = r.baseMax * (fx.shrink > 0 ? 0.72 : 1) * (fx.bubble > 0 ? 0.35 : 1);
+    if (r.isAI) maxV *= r.aiSpeedMul || 1;
+    if (fx.draft > 0) maxV += 4;
+    if (fx.magnet > 0) maxV += 6;
+    p.config.maxForwardSpeed = maxV;
+    const prevZ = p.position.z = 0;
+    p.step(inp, dt);
+    // ---- 곡선 좌표 보정
+    const dz = p.position.z - prevZ;
+    const k = f.k, denom = clamp(1 - k * p.position.x, 0.35, 1.8);
+    const dsC = dz / denom;
+    const rot = -k * dsC;
+    if (rot) {
+      p.heading += rot;
+      const c = Math.cos(rot), s = Math.sin(rot), vx = p.velocity.x, vz = p.velocity.z;
+      p.velocity.x = vx * c + vz * s; p.velocity.z = -vx * s + vz * c;
+    }
+    r.prevS = r.s;
+    r.s = tr.wrap(r.s + dsC);
+    p.position.z = 0;
+    // 경사 (오르막 감속 · 내리막 가속), 루프는 약하게
+    if (!p.airborne) {
+      const g = (f.f & 8) ? 6 : 9;
+      const fwd = p.forward, ax = -g * f.ty;
+      p.velocity.x += fwd.x * ax * dt; p.velocity.z += fwd.z * ax * dt;
+    }
+    // 스핀 · 버블: 감속
+    if (fx.spin > 0 || fx.flip > 0) { p.velocity.x *= Math.exp(-2.6 * dt); p.velocity.z *= Math.exp(-2.6 * dt); }
+    if (fx.bubble > 0) { p.velocity.x *= Math.exp(-1.2 * dt); }
+    // 자석: 앞 카트 쪽으로
+    if (fx.magnet > 0 && r.magTarget && !r.magTarget.finished) {
+      const dd = r.magTarget.d - p.position.x; p.velocity.x += clamp(dd, -3, 3) * 2.5 * dt;
+      if (p.boost.miniTime < 0.1) p.boost.miniTime = 0.2;
+    }
+    // 랩 계산
+    const ds = this.wrapDelta(r.s, r.prevS);
+    if (r.prevS > this.L * 0.75 && r.s < this.L * 0.25 && ds > 0) this.crossLine(r, 1);
+    else if (r.prevS < this.L * 0.25 && r.s > this.L * 0.75 && ds < 0) this.crossLine(r, -1);
+    r.progress = r.lap * this.L + r.s;
+    // 역주행 감지
+    r.wrongWay = (Math.cos(p.heading) < -0.3 && p.forwardSpeed > 3) ? r.wrongWay + dt : Math.max(0, r.wrongWay - dt * 2);
+    // ---- 벽 / 낭떠러지
+    const w = f.w, open = (f.f & 1) !== 0, gap = tr.isGap(r.s);
+    const ad = Math.abs(p.position.x);
+    if (!open && !(f.f & 2)) {
+      if (ad > w - HALF_W) {
+        const pen = ad - (w - HALF_W), sgn = Math.sign(p.position.x);
+        const vn = -p.velocity.x * sgn;      // 벽 쪽으로 들어가는 속도는 음수
+        if (vn < -2.5) p.resolveWallCollision(-sgn, 0, pen);    // 세게 박음: 튕김 + 마찰
+        else { p.position.x -= sgn * pen; if (vn < 0) p.velocity.x = 0; }   // 스치듯: 미끄러짐
+        if (vn < -4 && this.time - r.lastWall > 0.25) { r.lastWall = this.time; r.events.push(['wall', Math.min(1, -vn / 20)]); }
+        // 벽을 따라 방향이 정렬됨
+        if (Math.sin(p.heading) * sgn > 0) p.heading *= 0.9;
+      }
+    } else if (open && !p.airborne && ad > w - HALF_W) {
+      // 난간 없는 길: 천천히 밀리면 가장자리에서 버팀, 빠르게 튀어 나가면 떨어짐
+      const sgn = Math.sign(p.position.x), out = p.velocity.x * sgn;
+      if (out < 7 && ad < w + 0.6) { p.position.x = sgn * Math.min(ad, w - HALF_W + 0.25); if (out > 0) p.velocity.x *= 0.3; }
+      else if (ad > w + 0.4) { this.fall(r); return; }
+    }
+    // 점프대
+    for (const rp of tr.ramps) {
+      if (this.wrapDelta(r.s, rp.s) >= 0 && this.wrapDelta(r.prevS, rp.s) < 0 && !p.airborne) {
+        const v = Math.max(0, p.forwardSpeed);
+        if (v > 6) { p.airborne = true; p.grounded = false; p.verticalVelocity = Math.min(15, 3 + v * 0.24); r.events.push(['jump']); }
+      }
+    }
+    // 착지 / 구덩이
+    const evs = p.lastEvents;
+    if (evs.includes('land')) { r.events.push(['land']); if (gap) { this.fall(r); return; } }
+    if (!p.airborne && gap) { this.fall(r); return; }
+    if (evs.includes('mini-boost')) r.events.push(['miniboost']);
+    if (evs.includes('drift-start')) r.events.push(['driftstart']);
+    // ---- 스피드전 게이지
+    if (this.mode === 'speed' && p.drift.active && !r.finished) {
+      const lat = Math.abs(p.lateralSpeed);
+      r.gauge += (lat * 1.25 + 4) * gaugeRate(r.stats) * dt;
+    }
+    if (this.mode === 'speed' && evs.includes('mini-boost')) r.gauge += 5;
+    if (r.gauge >= 100) { r.gauge -= 100; if (r.nitro < 2) { r.nitro++; r.events.push(['gauge']); } else r.gauge = 99; }
+    // ---- 부스터 패드 / 링
+    for (const pd of tr.pads) if (Math.abs(this.wrapDelta(r.s, pd.s)) < 2.2 && Math.abs(p.position.x - pd.d) < 1.9 && !p.airborne) { if (p.boost.nitroTime < 0.5) { p.activateNitro(0.9); r.events.push(['pad']); } }
+    for (const rg of tr.rings) if (this.wrapDelta(r.s, rg.s) >= 0 && this.wrapDelta(r.prevS, rg.s) < 0) { p.activateNitro(1.4); r.events.push(['pad']); }
+    // ---- 아이템 캡슐
+    if (this.mode === 'item') for (const b of this.items) {
+      if (!b.alive) continue;
+      if (Math.abs(this.wrapDelta(r.s, b.s)) < 1.8 && Math.abs(p.position.x - b.d) < 1.8 && p.position.y < 2.5) {
+        b.alive = false; b.t = 3; r.events.push(['box']);
+        if (r.items.length < r.maxItems && !r.finished) { const it = rollItem(r.place, this.racers.length); r.items.push(it); r.events.push(['getitem', it]); }
+      }
+    }
+    // ---- 장애물
+    for (const h of this.hazards) {
+      if (h.t > 0) continue;
+      if (Math.abs(this.wrapDelta(r.s, h.s)) < h.r && Math.abs(p.position.x - h.d) < h.r && p.position.y < 1.5) {
+        if (h.type === 'bumper') {
+          const sgn = Math.sign(p.position.x - h.d) || 1;
+          p.velocity.x = sgn * 9; p.velocity.z *= 0.55; p.position.x = h.d + sgn * (h.r + 0.05);
+          r.events.push(['bump']);
+        } else if (h.type === 'mine') { if (this.hit(r, 'flip', null)) { h.t = 5; r.events.push(['boom']); } }
+      }
+    }
+    // 드래프트 (앞 카트 바로 뒤에서 1초 → 가속)
+    let behind = false;
+    if (p.forwardSpeed > 25 && !r.finished) for (const o of this.racers) {
+      if (o === r) continue; const dsx = this.wrapDelta(o.s, r.s);
+      if (dsx > 3 && dsx < 16 && Math.abs(o.d - p.position.x) < 1.8) { behind = true; break; }
+    }
+    if (behind) { fx.draftT += dt; if (fx.draftT > 1.0 && fx.draft <= 0) { fx.draft = 1.6; r.events.push(['draft']); } } else fx.draftT = Math.max(0, fx.draftT - dt * 2);
+    if (fx.draft > 0) fx.draft -= dt;
+    // 부스터 표시용
+    fx.boostVis = Math.max(fx.boostVis, p.boost.nitroActive ? 0.25 : p.boost.miniActive ? 0.15 : 0);
+  }
+
+  crossLine(r, dir) {
+    if (dir > 0) {
+      r.lap++;
+      if (r.lap >= 1 && !r.finished) {
+        const lt = this.time - r.lapStart; r.lapTimes.push(lt); r.lapStart = this.time;
+        if (!r.bestLap || lt < r.bestLap) r.bestLap = lt;
+      }
+      if (r.lap === 0) r.lapStart = Math.max(0, this.time);
+      if (r.lap >= this.laps && !r.finished) {
+        r.finished = true; r.finishTime = this.time;
+        this.ev('finish', r);
+        if (this.finishCountdown < 0 && this.mode !== 'time') { this.finishCountdown = this.online ? 15 : 12; this.ev('firstfinish', r); }
+      } else if (r.lap === this.laps - 1 && r.isPlayer) this.ev('finallap', r);
+      else if (r.lap > 0 && r.isPlayer) this.ev('lap', r);
+    } else r.lap--;
+  }
+
+  fall(r) {
+    if (r.fx.fall > 0) return;
+    r.fx.fall = 1.2; r.events.push(['fall']);
+    // 다시 나올 곳: 구덩이면 그 끝, 아니면 지금 자리
+    let s = r.s;
+    for (const [a, b] of this.track.gaps) if (this.wrapDelta(s, a) > -40 && this.wrapDelta(s, b) < 6) s = b + 5;
+    r.respawnS = s;
+  }
+  respawn(r) {
+    const p = r.phys, s = r.respawnS;
+    const crossed = this.wrapDelta(s, r.s) > 0 && r.s > this.L * 0.75 && s < this.L * 0.25;
+    if (crossed) this.crossLine(r, 1);
+    r.prevS = r.s = this.track.wrap(s);
+    p.reset({ x: 0, y: 0, z: 0 }, 0);
+    p.velocity.z = 14; r.fx.invuln = 1.8; r.events.push(['respawn']);
+    r.progress = r.lap * this.L + r.s;
+  }
+  rescue(r) { if (r.fx.fall > 0 || r.finished) return; r.respawnS = r.s; r.fx.fall = 0.35; }
+
+  // ---------- 아이템
+  useItem(r, idx = 0) {
+    if (this.state !== 'race' || r.finished) return false;
+    if (this.mode === 'speed' || this.mode === 'time') {
+      if (r.nitro > 0 && r.phys.boost.rearmTime <= 0) { r.nitro--; r.phys.activateNitro(); r.events.push(['nitro']); this.netItem(r, 'nitro'); return true; }
+      return false;
+    }
+    const it = r.items[idx]; if (!it) return false;
+    r.items.splice(idx, 1);
+    this.applyItem(r, it);
+    this.netItem(r, it);
+    return true;
+  }
+  netItem(r, it) { if (this.onItemUse) this.onItemUse(r, it); }
+  ahead(r, max = 9) { return this.racers.filter(o => o !== r && o.place < r.place && !o.finished && o.place >= r.place - max).sort((a, b) => b.place - a.place); }
+  applyItem(r, it, remoteSeed) {
+    const p = r.phys;
+    r.events.push(['use', it]);
+    switch (it) {
+      case 'atp': p.activateNitro(1.7); r.events.push(['nitro']); break;
+      case 'missile': { const t = this.ahead(r, 1)[0] || this.ahead(r)[0]; this.projectiles.push({ type: 'missile', owner: r, target: t, s: r.s + 2, d: r.d, y: 1, v: Math.max(60, r.speed + 30), life: 6 }); break; }
+      case 'bubble': this.projectiles.push({ type: 'bubble', owner: r, s: r.s + 3, d: r.d, y: 0.8, v: Math.max(50, r.speed + 22), life: 4 }); break;
+      case 'peel': this.drops.push({ type: 'peel', owner: r, s: this.track.wrap(r.s - 3), d: r.d, life: 40, t: 0 }); break;
+      case 'mine': this.drops.push({ type: 'mine', owner: r, s: this.track.wrap(r.s - 3.5), d: r.d, life: 40, t: 0 }); break;
+      case 'shield': r.fx.shield = 5; break;
+      case 'shock': for (const o of this.racers) if (o !== r && o.place < r.place) this.hit(o, 'shock', r); this.ev('shock', r); break;
+      case 'fog': for (const o of this.racers) if (o !== r && o.place < r.place) { if (o.fx.shield > 0) { o.fx.shield = 0; continue; } o.fx.fog = 3.5; } this.ev('fog', r); break;
+      case 'magnet': { const t = this.ahead(r, 1)[0]; r.magTarget = t; r.fx.magnet = t ? 2.6 : 0; if (!t) p.activateNitro(1.0); break; }
+    }
+    void remoteSeed;
+  }
+  // 맞음 처리 (실드가 막으면 false)
+  hit(r, kind, by) {
+    if (r.finished || r.fx.fall > 0) return false;
+    if (r.isRemote) return false;                // 원격 카트는 자기 기기에서 판정
+    if (r.fx.invuln > 0 && kind !== 'shock') return false;
+    if (r.fx.shield > 0) { r.fx.shield = 0; r.events.push(['shieldbreak']); return false; }
+    const p = r.phys;
+    if (kind === 'spin') { r.fx.spin = 1.3; r.fx.spinDir = Math.random() < 0.5 ? -1 : 1; }
+    else if (kind === 'flip') { r.fx.flip = 1.4; p.airborne = true; p.grounded = false; p.verticalVelocity = 8; }
+    else if (kind === 'bubble') { r.fx.bubble = 1.7; }
+    else if (kind === 'shock') { r.fx.shrink = 3.2; p.boost.nitroTime = 0; p.boost.miniTime = 0; }
+    r.fx.hitT = 1.2; r.fx.invuln = Math.max(r.fx.invuln, kind === 'shock' ? 0 : 1.5);
+    p.drift.active = false;
+    r.events.push(['hit', kind]);
+    if (this.onHit) this.onHit(r, kind, by);
+    return true;
+  }
+  stepProjectiles(dt) {
+    for (const pr of this.projectiles) {
+      pr.life -= dt;
+      if (pr.type === 'missile') {
+        const t = pr.target;
+        if (t && !t.finished) {
+          const ds = this.wrapDelta(t.s, pr.s);
+          pr.v = Math.max(pr.v, t.speed + 18);
+          pr.d += clamp(t.d - pr.d, -1, 1) * Math.min(1, dt * 6) * (ds < 25 ? 3 : 1);
+          if (Math.abs(ds) < 2.2 && Math.abs(t.d - pr.d) < 2.2) { this.hit(t, 'spin', pr.owner); pr.life = 0; this.ev('explode', t); }
+        }
+        pr.s = this.track.wrap(pr.s + pr.v * dt);
+      } else if (pr.type === 'bubble') {
+        pr.s = this.track.wrap(pr.s + pr.v * dt);
+        for (const o of this.racers) {
+          if (o === pr.owner || o.finished) continue;
+          if (Math.abs(this.wrapDelta(o.s, pr.s)) < 2.2 && Math.abs(o.d - pr.d) < 2.4) { this.hit(o, 'bubble', pr.owner); pr.life = 0; break; }
+        }
+      }
+    }
+    this.projectiles = this.projectiles.filter(p => p.life > 0);
+    for (const dr of this.drops) {
+      dr.life -= dt; dr.t += dt;
+      if (dr.t < 0.6) continue;
+      for (const o of this.racers) {
+        if (o.finished || o.y > 1.4) continue;
+        if (Math.abs(this.wrapDelta(o.s, dr.s)) < 1.6 && Math.abs(o.d - dr.d) < 1.6) {
+          if (o.isRemote) { dr.life = 0; break; }
+          this.hit(o, dr.type === 'mine' ? 'flip' : 'spin', dr.owner); dr.life = 0; this.ev(dr.type === 'mine' ? 'explode' : 'slip', o); break;
+        }
+      }
+    }
+    this.drops = this.drops.filter(d => d.life > 0);
+    for (const b of this.items) if (!b.alive) { b.t -= dt; if (b.t <= 0) b.alive = true; }
+    for (const h of this.hazards) if (h.t > 0) h.t -= dt;
+  }
+
+  // ---------- 카트끼리 부딪힘
+  collide() {
+    const rs = this.racers;
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+      const a = rs[i], b = rs[j];
+      if (a.fx.fall > 0 || b.fx.fall > 0) continue;
+      if (Math.abs(a.y - b.y) > 1.6) continue;
+      const ds = this.wrapDelta(b.s, a.s), dd = b.d - a.d;
+      if (Math.abs(ds) > KART_LEN || Math.abs(dd) > HALF_W * 2) continue;
+      const ps = KART_LEN - Math.abs(ds), pd = HALF_W * 2 - Math.abs(dd);
+      const wa = b.weight / (a.weight + b.weight), wb = 1 - wa;
+      const A = a.phys, B = b.phys;
+      if (pd < ps) {
+        const sg = Math.sign(dd) || 1;
+        if (!a.isRemote) A.position.x -= sg * pd * wa; if (!b.isRemote) B.position.x += sg * pd * wb;
+        const va = A.velocity.x, vb = B.velocity.x, imp = (va - vb) * sg;
+        if (imp > 0) { if (!a.isRemote) A.velocity.x -= sg * imp * wa * 1.3; if (!b.isRemote) B.velocity.x += sg * imp * wb * 1.3; }
+        if (!a.isRemote) A.velocity.x -= sg * 2.2 * wa; if (!b.isRemote) B.velocity.x += sg * 2.2 * wb;
+      } else {
+        const sg = Math.sign(ds) || 1;   // b 가 앞
+        if (!a.isRemote) a.s = this.track.wrap(a.s - sg * ps * wa); if (!b.isRemote) b.s = this.track.wrap(b.s + sg * ps * wb);
+        const va = A.velocity.z, vb = B.velocity.z, imp = (va - vb) * sg;
+        if (imp > 0) { if (!a.isRemote) A.velocity.z -= sg * imp * wa * 0.9; if (!b.isRemote) B.velocity.z += sg * imp * wb * 0.9; }
+      }
+      if (Math.abs(A.speed - B.speed) > 6 || pd > 0.5) { a.events.push(['bump']); b.events.push(['bump']); }
+    }
+  }
+
+  // ---------- 순위
+  rank() {
+    const live = this.racers.slice().sort((a, b) => {
+      if (a.finished && b.finished) { if (a.dnf !== b.dnf) return a.dnf ? 1 : -1; return a.finishTime - b.finishTime; }
+      if (a.finished !== b.finished) return a.finished ? -1 : 1;
+      return b.progress - a.progress;
+    });
+    live.forEach((r, i) => r.place = i + 1);
+    this.order = live;
+  }
+
+  // ---------- AI
+  think(r, dt) {
+    const ai = r.ai, tr = this.track, p = r.phys;
+    ai.think -= dt;
+    if (ai.think > 0) return;
+    ai.think = 1 / 30;
+    const v = Math.max(0, p.forwardSpeed);
+    let la = 7 + v * 0.42;
+    // 앞쪽 최대 곡률 → 목표 속도
+    let kmax = 0, kAvg = 0, n = 0;
+    for (let x = 4; x < 12 + v * 1.25; x += 3) { const f = tr.frame(r.s + x); kmax = Math.max(kmax, Math.abs(f.k)); }
+    for (let x = la * 0.6; x < la * 2.2; x += 3) { kAvg += tr.frame(r.s + x).k; n++; }
+    kAvg /= Math.max(1, n);
+    la = Math.min(la, 0.55 / (Math.abs(kAvg) + 1e-3) + 5);
+    const hnd = 1 + (r.stats.hnd - 3) * 0.06;
+    const drifting = p.drift.active;
+    const vTurn = (2.75 * hnd * (drifting ? 1.18 : 1.05)) / (kmax + 1.63 / 42 + 1e-4);
+    const skill = r.skill;
+    let vTarget = Math.min(vTurn * (0.92 + 0.1 * skill), 99);
+    if ((tr.frame(r.s + 12).f & 1) && kmax > 0.02) vTarget *= 0.85;
+    // 레이싱 라인 + 피하기
+    const fA = tr.frame(r.s + la);
+    let target = clamp(kAvg * 120, -0.55, 0.55) * fA.w + ai.offset * fA.w;
+    const dangers = [...this.drops, ...this.hazards.filter(h => h.t <= 0 && h.type === 'mine'), ...this.projectiles.filter(q => q.type === 'bubble' && q.owner !== r)];
+    for (const h of dangers) {
+      const dsx = this.wrapDelta(h.s, r.s);
+      if (dsx > 2 && dsx < 30 && Math.abs(h.d - target) < 2.6) target = h.d + (h.d > 0 ? -3 : 3);
+    }
+    for (const h of this.hazards) if (h.type === 'bumper') { const dsx = this.wrapDelta(h.s, r.s); if (dsx > 2 && dsx < 30 && Math.abs(h.d - target) < 3.2) target = h.d + (h.d > 0 ? -3.6 : 3.6); }
+    // 아이템 캡슐 쪽으로 (아이템이 없을 때)
+    if (this.mode === 'item' && r.items.length < 2 && skill > 0.9) for (const b of this.items) { if (!b.alive) continue; const dsx = this.wrapDelta(b.s, r.s); if (dsx > 6 && dsx < 35) { target = target * 0.5 + b.d * 0.5; break; } }
+    target = clamp(target, -fA.w + 1.6, fA.w - 1.6);
+    const openAhead = (tr.frame(r.s + 10).f & 1) || (tr.frame(r.s + 25).f & 1) || (tr.frame(r.s).f & 1);
+    if (openAhead) target *= 0.25;
+    ai.target = target;
+    // 목표점 방향 (도로가 la 동안 휘는 만큼 절반을 더함) + 벽 가까우면 벗어나기
+    const w0 = tr.frame(r.s).w;
+    let desired = Math.atan2(target - p.position.x, la) + kAvg * la * 0.5;
+    if (p.position.x > w0 - 2.2) desired = Math.min(desired, -0.08);
+    if (p.position.x < -w0 + 2.2) desired = Math.max(desired, 0.08);
+    const err = desired - p.heading;
+    const dead = 0.025;
+    r.input.left = err < -dead; r.input.right = err > dead;
+    // 속도
+    r.input.throttle = v < vTarget;
+    r.input.brake = v > vTarget * 1.12 && !drifting;
+    // 드리프트: 급커브 진입 시
+    if (!drifting && Math.abs(kAvg) > 0.022 && v > 24 && skill > 0.75 && Math.sign(kAvg) === Math.sign(err)) { ai.driftT = 0.45 + Math.random() * 0.35; }
+    if (ai.driftT > 0) { ai.driftT -= 1 / 30; r.input.drift = true; if (!r.input.left && !r.input.right) { r.input.right = kAvg > 0; r.input.left = kAvg < 0; } }
+    else r.input.drift = false;
+    if (r.finished) { r.input.throttle = v < 20; r.input.drift = false; }
+    // 고무줄 보정 (단일 플레이 재미용)
+    const pl = this.player;
+    if (pl && !this.online) {
+      const gap = r.progress - pl.progress;
+      const dif = [0.9, 0.97, 1.02][this.difficulty] ?? 0.97;
+      r.aiSpeedMul = dif * (0.97 + 0.03 * skill) * (gap > 60 ? 0.97 : gap < -60 ? 1.05 : 1);
+    } else r.aiSpeedMul = 0.97 + 0.03 * skill;
+    // 아이템 쓰기
+    ai.useT -= 1 / 30;
+    if (ai.useT <= 0 && this.state === 'race') {
+      ai.useT = 0.6 + Math.random() * 1.2;
+      if (this.mode === 'speed') { if (r.nitro > 0 && Math.abs(kmax) < 0.02 && v > 25) this.useItem(r); }
+      else if (r.items.length) {
+        const it = r.items[0];
+        const behindNear = this.racers.some(o => o !== r && this.wrapDelta(r.s, o.s) > 2 && this.wrapDelta(r.s, o.s) < 25);
+        const aheadNear = this.racers.some(o => o !== r && this.wrapDelta(o.s, r.s) > 4 && this.wrapDelta(o.s, r.s) < 70);
+        const incoming = this.projectiles.some(q => q.type === 'missile' && q.target === r);
+        let use = false;
+        if (it === 'atp' || it === 'magnet') use = Math.abs(kmax) < 0.025;
+        else if (it === 'missile') use = r.place > 1;
+        else if (it === 'bubble') use = aheadNear;
+        else if (it === 'peel' || it === 'mine') use = behindNear || Math.random() < 0.15;
+        else if (it === 'shield') use = incoming || Math.random() < 0.1;
+        else use = true;
+        if (use) this.useItem(r, 0);
+      }
+    }
+  }
+
+  // ---------- 온라인 카트 (받은 상태로 따라감)
+  stepRemote(r, dt) {
+    const m = r.remote; if (!m) return;
+    const age = Math.min(0.25, (performance.now() - m.at) / 1000);
+    const sTarget = this.track.wrap(m.s + m.v * age);
+    const ds = this.wrapDelta(sTarget, r.s);
+    if (Math.abs(ds) > 25) r.s = sTarget; else r.s = this.track.wrap(r.s + ds * Math.min(1, dt * 10));
+    r.phys.position.x += (m.d - r.phys.position.x) * Math.min(1, dt * 10);
+    r.phys.position.y += (m.y - r.phys.position.y) * Math.min(1, dt * 12);
+    let dh = m.h - r.phys.heading; r.phys.heading += dh * Math.min(1, dt * 10);
+    r.phys.velocity.z = m.v; r.phys.velocity.x = 0;
+    r.phys.drift.active = !!m.dr; r.phys.drift.direction = m.dr || 0;
+    r.phys.boost.nitroActive = !!m.b;
+    r.lap = m.lap; r.progress = r.lap * this.L + r.s;
+    if (m.fin && !r.finished) { r.finished = true; r.finishTime = m.ft; r.dnf = !!m.dnf; }
+    Object.assign(r.fx, { spin: m.fx & 1 ? 0.3 : 0, bubble: m.fx & 2 ? 0.3 : 0, shrink: m.fx & 4 ? 0.3 : 0, shield: m.fx & 8 ? 0.3 : 0, flip: m.fx & 16 ? 0.3 : 0 });
+  }
+  netState(r) {
+    const p = r.phys, fx = r.fx;
+    return { s: +r.s.toFixed(2), d: +p.position.x.toFixed(2), y: +p.position.y.toFixed(2), h: +p.heading.toFixed(3), v: +p.forwardSpeed.toFixed(1), lap: r.lap,
+      dr: p.drift.active ? p.drift.direction : 0, b: p.boost.nitroActive || p.boost.miniActive ? 1 : 0, fin: r.finished ? 1 : 0, ft: r.finishTime, dnf: r.dnf ? 1 : 0,
+      fx: (fx.spin > 0 ? 1 : 0) | (fx.bubble > 0 ? 2 : 0) | (fx.shrink > 0 ? 4 : 0) | (fx.shield > 0 ? 8 : 0) | (fx.flip > 0 ? 16 : 0) };
+  }
+
+  ev(type, r, v) { this.events.push([type, r, v]); }
+}

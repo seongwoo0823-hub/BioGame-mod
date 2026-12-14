@@ -1,0 +1,589 @@
+// 바이오 카트 X — 화면 흐름: 첫 화면 → 로비 → (차고 · 맵 선택 · 대기실 · 온라인) → 레이스 → 결과
+import * as THREE from 'three';
+import { setLow, instance } from './assets.js';
+import { KARTS, CHARS, PAINTS, STAT_NAMES, STAT_KEYS, combinedStats } from './data.js';
+import { MAPS } from './maps.js';
+import { buildPath } from './path.js';
+import { buildRacer } from './rider.js';
+import { RaceView, fmt, esc, drawTrackPath } from './racing.js';
+import { audio } from './audio.js';
+import { input } from './input.js';
+import { NET } from './online.js';
+
+const $ = id => document.getElementById(id);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const DEV = window.BioDevice || { type: 'pc', touch: false, maxDpr: 2 };
+
+// ---------------------------------------------------------------- 저장
+const KEY = 'biokartx_save';
+const DEF = { nick: '', kart: 'k01', char: 'c01', paint: 0, mode: 'speed', map: 'cytosol', diff: 1, ai: 7, quality: DEV.type === 'phone' ? 'low' : DEV.type === 'tablet' ? 'mid' : 'high', auto: 1, cam: 1, xp: 0, coin: 300, paints: [0], best: {} };
+let S;
+try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = { ...DEF }; }
+if (!S.nick) S.nick = '레이서' + Math.floor(100 + Math.random() * 900);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+save();
+const level = xp => Math.floor(Math.sqrt(xp / 60)) + 1;
+const lvXp = lv => (lv - 1) * (lv - 1) * 60;
+
+// ---------------------------------------------------------------- 렌더러
+const canvas = $('gl');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality !== 'low', powerPreference: 'high-performance' });
+} catch (e) {
+  $('loadTxt').textContent = '이 기기에서는 3D 그래픽(WebGL)을 쓸 수 없어요.'; throw e;
+}
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+let dprScale = 1;
+function applyQuality() {
+  const base = S.quality === 'low' ? 1 : S.quality === 'mid' ? 1.35 : 2;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, base, DEV.maxDpr || 2) * dprScale);
+  setLow(S.quality === 'low');
+}
+applyQuality();
+const camera = new THREE.PerspectiveCamera(66, 1, 0.1, 2400);
+const scene = new THREE.Scene();
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (show3d.cam) { show3d.cam.aspect = w / h; show3d.cam.updateProjectionMatrix(); }
+}
+addEventListener('resize', () => setTimeout(resize, 50));
+
+// ---------------------------------------------------------------- 쇼룸 (로비·차고 배경 3D)
+const show3d = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(36, 1, 0.1, 200), racer: null, token: 0, ang: 0.6 };
+(function buildShowroom() {
+  const sc = show3d.scene;
+  sc.background = new THREE.Color('#0b1230');
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+    fragmentShader: 'varying vec3 p; void main(){ float t = clamp(p.y*0.8+0.4,0.,1.); vec3 c = mix(vec3(0.03,0.05,0.14), vec3(0.12,0.2,0.48), t); float r = smoothstep(0.6,0.0,length(p.xz - vec2(0.,-0.9))); c += vec3(0.1,0.5,0.6)*r*0.35; gl_FragColor = vec4(c,1.); }' }));
+  sc.add(sky);
+  // 육각 무대 + 빛나는 테두리
+  const stage = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.35, 6), new THREE.MeshStandardMaterial({ color: '#1e2a55', metalness: 0.4, roughness: 0.35 }));
+  stage.position.y = -0.18; sc.add(stage);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.05, 8, 6), new THREE.MeshBasicMaterial({ color: '#38f2d0' }));
+  rim.rotation.x = Math.PI / 2; rim.rotation.z = Math.PI / 6; rim.position.y = 0.01; sc.add(rim);
+  const grid = new THREE.GridHelper(60, 40, '#2b3f80', '#172350'); grid.position.y = -0.36; sc.add(grid);
+  // 떠다니는 세포 방울
+  const cells = new THREE.Group(); const cg = new THREE.IcosahedronGeometry(1, 2);
+  for (let i = 0; i < 26; i++) {
+    const m = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0.45 + Math.random() * 0.45, 0.7, 0.55), emissive: new THREE.Color().setHSL(0.5 + Math.random() * 0.3, 0.8, 0.25), transparent: true, opacity: 0.55, roughness: 0.2 }));
+    const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 18;
+    m.position.set(Math.cos(a) * r, 1 + Math.random() * 9, Math.sin(a) * r - 6); m.scale.setScalar(0.4 + Math.random() * 1.3); m.userData.v = 0.2 + Math.random() * 0.5;
+    cells.add(m);
+  }
+  sc.add(cells); show3d.cells = cells;
+  sc.add(new THREE.HemisphereLight('#cfe8ff', '#202840', 1.3));
+  const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(4, 7, 5); sc.add(key);
+  const rimL = new THREE.DirectionalLight('#5eead4', 1.4); rimL.position.set(-5, 3, -5); sc.add(rimL);
+  show3d.holder = new THREE.Group(); sc.add(show3d.holder);
+})();
+async function refreshShowRacer() {
+  const tk = ++show3d.token;
+  const r = await buildRacer(S.kart, S.char, S.paint);
+  if (tk !== show3d.token) return;
+  show3d.holder.clear(); show3d.holder.add(r.root); show3d.racer = r;
+}
+function renderShowroom(dt) {
+  const c = show3d.cam, w = innerWidth, h = innerHeight;
+  show3d.ang += dt * 0.35;
+  show3d.holder.rotation.y = show3d.ang;
+  if (show3d.racer) show3d.racer.update({ speed: 0, steer: Math.sin(show3d.ang * 1.3) * 0.5, dt, win: cur === 'title' });
+  for (const m of show3d.cells.children) { m.position.y += Math.sin(performance.now() / 1000 * m.userData.v + m.position.x) * 0.004; m.rotation.y += dt * 0.2; }
+  // 화면마다 모델이 보일 자리 (빈 공간의 가운데)
+  const port = h > w;
+  let cx = w / 2, cy = h * 0.55, zoom = 1;
+  if (cur === 'garage') { if (port) { cy = h * 0.3; zoom = 0.85; } else { const pw = Math.min(440, Math.max(320, w * 0.36)); cx = (w - pw) / 2; zoom = 1.05; } }
+  else if (cur === 'lobby') { if (port) { cy = h * 0.42; zoom = 0.9; } else { cx = w * 0.5; cy = h * 0.58; } }
+  else if (cur === 'title') { cy = h * 0.66; zoom = 0.8; }
+  const dist = (port ? 12.5 : 8.6) / zoom;
+  c.position.set(0, 2.6 + dist * 0.12, dist); c.lookAt(0, 0.7, 0);
+  c.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
+  renderer.render(show3d.scene, c);
+}
+
+// ---------------------------------------------------------------- 작은 그림 (카트·캐릭터 썸네일)
+const thumbCache = new Map();
+const thumbScene = new THREE.Scene();
+thumbScene.add(new THREE.HemisphereLight('#ffffff', '#334', 1.6));
+const tl = new THREE.DirectionalLight('#fff', 2.4); tl.position.set(3, 5, 4); thumbScene.add(tl);
+const thumbCam = new THREE.PerspectiveCamera(30, 1.2, 0.1, 50);
+const thumbRT = new THREE.WebGLRenderTarget(240, 200, { colorSpace: THREE.SRGBColorSpace });
+let thumbQ = Promise.resolve();
+function thumb(kind, id, extra) {
+  const key = kind + id + (extra || '');
+  if (thumbCache.has(key)) return thumbCache.get(key);
+  const p = thumbQ = thumbQ.then(async () => {
+    let obj;
+    if (kind === 'combo') { const [c, pt] = extra.split('|'); obj = (await buildRacer(id, c, +pt)).root; }
+    else obj = await instance(kind === 'kart' ? 'karts/' + id + '.glb' : 'chars/' + id + '.glb');
+    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+    const g = new THREE.Group(); g.add(obj); obj.position.sub(ctr);
+    g.rotation.y = kind === 'char' ? 0.35 : kind === 'combo' ? 0.75 : Math.PI + 0.75;
+    thumbScene.add(g);
+    const r = Math.max(size.x, size.y, size.z) * 0.62;
+    thumbCam.position.set(0, r * 0.55, r / Math.tan(THREE.MathUtils.degToRad(15)) * 0.95); thumbCam.lookAt(0, 0, 0);
+    renderer.setRenderTarget(thumbRT); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(thumbScene, thumbCam);
+    const px = new Uint8Array(240 * 200 * 4); renderer.readRenderTargetPixels(thumbRT, 0, 0, 240, 200, px);
+    renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1);
+    thumbScene.remove(g);
+    const c = document.createElement('canvas'); c.width = 240; c.height = 200; const cx = c.getContext('2d'); const im = cx.createImageData(240, 200);
+    for (let y = 0; y < 200; y++) im.data.set(px.subarray((199 - y) * 960, (200 - y) * 960), y * 960);
+    cx.putImageData(im, 0, 0);
+    await new Promise(r2 => setTimeout(r2, 0));
+    return c.toDataURL('image/png');
+  }).catch(() => '');
+  thumbCache.set(key, p);
+  return p;
+}
+const imgInto = (el, p) => p.then(u => { if (u && el.isConnected !== false) { let im = el.querySelector('img'); if (!im) { im = new Image(); el.prepend(im); } im.src = u; im.alt = ''; } });
+
+// ---------------------------------------------------------------- 화면 전환
+let cur = 'load';
+const stack = [];
+function show(id, push = true) {
+  if (push && cur && cur !== id && !['load', 'title'].includes(cur)) stack.push(cur);
+  for (const s of $$('.scr')) s.classList.toggle('on', s.id === id);
+  cur = id;
+  if (id === 'lobby') { stack.length = 0; renderLobby(); }
+  if (id === 'garage') renderGarage();
+  if (id === 'maps') renderMaps();
+  if (id === 'room') renderRoom();
+  document.getElementById('app').classList.toggle('racing', id === 'hud');
+}
+function back() { const to = stack.pop() || 'lobby'; show(to, false); }
+function modal(id, on) { $(id).classList.toggle('on', on); }
+let toastT;
+function toast(t, ms = 2200) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); }
+function confirmBox(msg, yes = '나가기') {
+  return new Promise(ok => {
+    $('cfMsg').textContent = msg; $('cfYes').textContent = yes; modal('confirm', true);
+    $('cfYes').onclick = () => { modal('confirm', false); audio.ui(); ok(true); };
+    $('cfNo').onclick = () => { modal('confirm', false); audio.ui(); ok(false); };
+  });
+}
+function segBind(id, get, set) {
+  const el = $(id);
+  const upd = () => $$('button', el).forEach(b => b.classList.toggle('on', String(get()) === b.dataset.v));
+  $$('button', el).forEach(b => b.onclick = () => { if (b.disabled) return; audio.ui(); set(b.dataset.v); upd(); });
+  upd(); return upd;
+}
+document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#tc')) audio.init(); }, true);
+
+// 나가기 버튼들
+$$('[data-exit]').forEach(b => b.onclick = async () => {
+  audio.ui();
+  if (b.dataset.exit === 'hub') { if (await confirmBox('게임 목록으로 나갈까요?')) { NET.leave(); location.href = '../index.html'; } }
+  else if (b.dataset.exit === 'room') { if (NET.role && !(await confirmBox(NET.role === 'host' ? '방을 닫고 나갈까요?' : '방에서 나갈까요?'))) return; leaveRoom(); }
+});
+$$('[data-back]').forEach(b => b.onclick = () => { audio.ui(); if (cur === 'online') NET.leave(); if (cur === 'garage') onComboChange(); back(); });
+
+// ---------------------------------------------------------------- 능력치 막대
+function statsHtml(st, ref) {
+  return STAT_KEYS.map((k, i) => {
+    const v = st[k], d = ref ? v - ref[k] : 0;
+    return `<div class="stat"><span>${STAT_NAMES[i]}</span><div class="bar"><i style="width:${(v / 5.5 * 100).toFixed(0)}%" class="${d < 0 ? 'dn' : ''}"></i></div><em>${v.toFixed(1).replace('.0', '')}</em></div>`;
+  }).join('');
+}
+
+// ---------------------------------------------------------------- 로비
+const lbModeUpd = segBind('lbMode', () => S.mode, v => { S.mode = v; save(); renderLobby(); });
+function renderLobby() {
+  lbModeUpd();
+  const lv = level(S.xp);
+  $('pfLv').textContent = 'Lv.' + lv; $('pfNick').textContent = S.nick; $('pfCoin').textContent = S.coin;
+  $('pfXp').style.width = Math.min(100, (S.xp - lvXp(lv)) / (lvXp(lv + 1) - lvXp(lv)) * 100) + '%';
+  const k = KARTS.find(x => x.id === S.kart), c = CHARS.find(x => x.id === S.char);
+  $('lbKart').textContent = k.name; $('lbChar').textContent = c.name + ' · ' + PAINTS[S.paint].name;
+  $('lbStats').innerHTML = statsHtml(combinedStats(S.kart, S.char, 'item'));
+  $('lbNote').textContent = S.mode === 'speed' ? '스피드전: 모든 레이서가 같은 능력치 · 드리프트로 부스터를 모아요' : '아이템전: 카트·캐릭터마다 능력치가 달라요 · 캡슐을 먹고 아이템 사용';
+}
+$('pfNick').onclick = () => {
+  const v = prompt('닉네임 (최대 10자)', S.nick);
+  if (v != null && v.trim()) { S.nick = v.trim().slice(0, 10); save(); renderLobby(); }
+};
+$('lbSet').onclick = () => openSettings();
+$$('.lmenu button').forEach(b => b.onclick = () => {
+  audio.ui();
+  const g = b.dataset.go;
+  if (g === 'single') openRoom('single');
+  if (g === 'online') { $('onNick').value = S.nick; $('onLog').textContent = '친구에게 방 코드를 알려 주면 같이 달릴 수 있어요. (최대 8명)'; show('online'); initRoomList(); }
+  if (g === 'time') { mapPick = id => { S.map = id; save(); startTimeAttack(); }; show('maps'); }
+  if (g === 'garage') show('garage');
+});
+$('lbStart').onclick = () => { audio.ui(); openRoom('single'); };
+
+// ---------------------------------------------------------------- 차고
+let gTab = 'kart';
+segBind('gTabs', () => gTab, v => { gTab = v; renderGarage(); });
+const PAINT_COST = 300;
+const PAINT_SW = ['', '#22c55e', '#1e3a8a', '#f97316'];
+function renderGarage() {
+  $$('#garage .cval').forEach(e => e.textContent = S.coin);
+  const list = $('gList'); list.innerHTML = '';
+  const items = gTab === 'kart' ? KARTS : gTab === 'char' ? CHARS : PAINTS.map((p, i) => ({ id: i, name: p.name }));
+  for (const it of items) {
+    const b = document.createElement('button'); b.className = 'gi';
+    const sel = gTab === 'kart' ? S.kart === it.id : gTab === 'char' ? S.char === it.id : S.paint === it.id;
+    if (sel) b.classList.add('on');
+    b.innerHTML = `<span>${esc(it.name)}${it.bike ? ' 🏍' : ''}</span>`;
+    if (gTab === 'paint') {
+      const sw = document.createElement('i'); sw.className = 'sw';
+      sw.style.background = it.id === 0 ? 'conic-gradient(#ef4444,#facc15,#22c55e,#3b82f6,#ef4444)' : PAINT_SW[it.id]; b.prepend(sw);
+      if (!S.paints.includes(it.id)) { const l = document.createElement('em'); l.className = 'lock'; l.textContent = PAINT_COST + '코인'; b.appendChild(l); }
+    } else imgInto(b, thumb(gTab, it.id));
+    b.onclick = () => {
+      audio.ui();
+      if (gTab === 'kart') S.kart = it.id; else if (gTab === 'char') S.char = it.id;
+      else {
+        if (!S.paints.includes(it.id)) {
+          if (S.coin < PAINT_COST) { toast(`코인이 부족해요 (${PAINT_COST} 필요) — 레이스를 달리면 코인을 받아요`); return; }
+          S.coin -= PAINT_COST; S.paints.push(it.id); toast(`${it.name} 색을 샀어요!`);
+        }
+        S.paint = it.id;
+      }
+      save(); refreshShowRacer(); renderGarage();
+    };
+    list.appendChild(b);
+  }
+  // 자세히
+  const st = combinedStats(S.kart, S.char, 'item');
+  if (gTab === 'char') { const c = CHARS.find(x => x.id === S.char); $('gName').textContent = c.name; $('gDesc').textContent = c.desc + ' · ' + modText(c.mod); }
+  else if (gTab === 'kart') { const k = KARTS.find(x => x.id === S.kart); $('gName').textContent = k.name; $('gDesc').textContent = k.desc + (k.bike ? ' · 2륜' : '') + ` · 무게 ${k.w}`; }
+  else { $('gName').textContent = PAINTS[S.paint].name; $('gDesc').textContent = '카트 색을 바꿔요 (능력치 변화 없음)'; }
+  $('gStats').innerHTML = statsHtml(st, { spd: 3, acc: 3, hnd: 3, drf: 3, bst: 3 });
+}
+function modText(m) { const ks = Object.keys(m); if (!ks.length) return '능력치 보정 없음'; return ks.map(k => STAT_NAMES[STAT_KEYS.indexOf(k)] + (m[k] > 0 ? ' ▲' : ' ▼')).join(' · '); }
+function onComboChange() { if (NET.role === 'guest') NET.toHost({ t: 'combo', combo: myCombo() }); if (NET.role === 'host' && room) { const me = room.slots.find(s => s.pid === NET.myId); if (me) { me.combo = myCombo(); me.name = S.nick; } syncRoom(); } }
+const myCombo = () => ({ kart: S.kart, char: S.char, paint: S.paint });
+
+// ---------------------------------------------------------------- 맵 선택
+let mapPick = null;
+const miniCache = new Map();
+function mapMini(m) {
+  if (miniCache.has(m.id)) return miniCache.get(m.id);
+  const P = buildPath(m), pts = [];
+  for (let i = 0; i < P.N; i += 3) pts.push([P.px[i], P.pz[i], P.py[i]]);
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const [x, z, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const o = { pts, x0, x1, z0, z1, y0, y1, L: P.L };
+  miniCache.set(m.id, o); return o;
+}
+function drawMapMini(cv, m) {
+  const o = mapMini(m), W = cv.width, H = cv.height, g = cv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  const pad = 10, sc = Math.min((W - pad * 2) / (o.x1 - o.x0), (H - pad * 2) / (o.z1 - o.z0));
+  const ox = (W - (o.x1 - o.x0) * sc) / 2, oz = (H - (o.z1 - o.z0) * sc) / 2;
+  drawTrackPath(g, o.pts, (x, z) => [ox + (x - o.x0) * sc, oz + (z - o.z0) * sc], o.y0, o.y1, Math.max(2.5, W / 70));
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '700 ' + Math.round(W / 22) + 'px sans-serif'; g.fillText('높이 ' + Math.round(o.y1 - o.y0) + 'm', 8, H - 8);
+}
+function renderMaps() {
+  const g = $('mpGrid'); g.innerHTML = '';
+  const all = [...MAPS, { id: 'random', name: '랜덤 맵', desc: '8개 맵 중 하나를 무작위로 골라요.', feat: ['?'], diff: 0 }];
+  for (const m of all) {
+    const b = document.createElement('button'); b.className = 'mcard' + (S.map === m.id ? ' on' : '');
+    const best = S.best[m.id + '_' + (mapPick ? 'speed' : S.mode)];
+    b.innerHTML = `<canvas width="320" height="200"></canvas><b>${esc(m.name)}</b><span class="stars">${m.diff ? '★'.repeat(m.diff) + '☆'.repeat(5 - m.diff) : ''}${m.laps ? ` · ${m.laps}바퀴` : ''}</span><p>${esc(m.desc)}</p><div class="chips">${(m.feat || []).map(f => `<span>${esc(f)}</span>`).join('')}</div>${best ? `<span class="rec">내 기록 ${fmt(best)}</span>` : ''}`;
+    const cv = b.querySelector('canvas');
+    if (m.id === 'random') { const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.font = '900 90px sans-serif'; c.textAlign = 'center'; c.fillText('?', 160, 130); }
+    else requestAnimationFrame(() => drawMapMini(cv, m));
+    b.onclick = () => {
+      audio.ui();
+      const id = m.id === 'random' ? MAPS[Math.floor(Math.random() * MAPS.length)].id : m.id;
+      if (mapPick) { const f = mapPick; mapPick = null; f(id); return; }
+      S.map = id; save(); if (room) { room.map = id; syncRoom(); } back();
+    };
+    g.appendChild(b);
+  }
+}
+
+// ---------------------------------------------------------------- 대기실
+const AI_NAMES = ['리보', '엔자임', '사이토', '플라즈마', '클론', '바실루스', '오가넬', '펩타이드', '뉴클레오', '라이소', '센트리올', '알파헬릭스'];
+let room = null;     // {online, map, mode, diff, slots:[{pid,name,combo,ready,ai,skill}]}
+function randomCombo() { return { kart: KARTS[Math.floor(Math.random() * KARTS.length)].id, char: CHARS[Math.floor(Math.random() * CHARS.length)].id, paint: Math.floor(Math.random() * PAINTS.length) }; }
+function fillAI() {
+  const humans = room.slots.filter(s => !s.ai);
+  const want = Math.max(0, Math.min(8 - humans.length, S.ai));
+  let ais = room.slots.filter(s => s.ai);
+  while (ais.length > want) ais.pop();
+  const used = new Set(ais.map(a => a.name));
+  while (ais.length < want) {
+    const nm = AI_NAMES.find(n => !used.has(n)) || 'AI' + ais.length; used.add(nm);
+    ais.push({ pid: 'ai' + Math.random().toString(36).slice(2, 7), name: nm, combo: randomCombo(), ai: true, ready: true, skill: 0.75 + Math.random() * 0.3 });
+  }
+  room.slots = [...humans, ...ais];
+}
+function openRoom(kind) {
+  room = { online: kind !== 'single', map: S.map, mode: S.mode, diff: S.diff, slots: [{ pid: NET.myId, name: S.nick, combo: myCombo(), ready: true, host: true }] };
+  fillAI();
+  $('rmLog').innerHTML = '';
+  if (!room.online) { chatSys('싱글 레이스 — AI 레이서 수와 난이도를 고르고 시작하세요.'); chatSys('팁: 출발 신호 직전에 가속하면 스타트 부스터!'); }
+  show('room');
+}
+function syncRoom() { if (!room) return; if (NET.role === 'host') NET.broadcast({ t: 'room', room: pubRoom() }); if (cur === 'room') renderRoom(); }
+const pubRoom = () => ({ map: room.map, mode: room.mode, diff: room.diff, slots: room.slots, code: NET.code });
+const rmModeUpd = segBind('rmMode', () => room ? room.mode : S.mode, v => { if (!isHostish()) return; room.mode = S.mode = v; save(); syncRoom(); });
+const rmDiffUpd = segBind('rmDiff', () => room ? room.diff : S.diff, v => { if (!isHostish()) return; room.diff = S.diff = +v; save(); syncRoom(); });
+const isHostish = () => room && (!room.online || NET.role === 'host');
+$('rmAiM').onclick = () => { if (!isHostish()) return; audio.ui(); S.ai = Math.max(0, Math.min(S.ai, room.slots.filter(s => s.ai).length) - 1); save(); fillAI(); syncRoom(); };
+$('rmAiP').onclick = () => { if (!isHostish()) return; audio.ui(); S.ai = Math.min(7, room.slots.filter(s => s.ai).length + 1); save(); fillAI(); syncRoom(); };
+$('rmMapBtn').onclick = () => { if (!isHostish()) { toast('맵은 방장이 골라요'); return; } audio.ui(); mapPick = null; show('maps'); };
+$('rmGarage').onclick = () => { audio.ui(); show('garage'); };
+function renderRoom() {
+  if (!room) return;
+  const host = isHostish();
+  $('rmTitle').textContent = room.online ? (NET.role === 'host' ? '내 방' : '온라인 대기실') : '싱글 레이스';
+  $('rmCode').textContent = room.online && NET.code ? '코드 ' + NET.code : '';
+  const m = MAPS.find(x => x.id === room.map) || MAPS[0];
+  $('rmMapName').textContent = m.name; $('rmMapInfo').textContent = `${'★'.repeat(m.diff)} · ${m.laps}바퀴 · ${room.mode === 'speed' ? '스피드전' : '아이템전'}`;
+  drawMapMini($('rmMini'), m);
+  rmModeUpd(); rmDiffUpd();
+  $$('#rmMode button, #rmDiff button, #rmAiM, #rmAiP').forEach(b => b.disabled = !host);
+  $('rmMapBtn').disabled = !host;
+  $('rmAi').textContent = room.slots.filter(s => s.ai).length;
+  $('rmChat').style.display = '';
+  // 자리
+  const box = $('rmSlots'); box.innerHTML = '';
+  for (let i = 0; i < 8; i++) {
+    const s = room.slots[i], d = document.createElement('div');
+    if (!s) { d.className = 'slot empty'; d.textContent = room.online ? '빈 자리' : '—'; box.appendChild(d); continue; }
+    const k = KARTS.find(x => x.id === s.combo.kart) || KARTS[0], c = CHARS.find(x => x.id === s.combo.char) || CHARS[0];
+    d.className = 'slot' + (s.pid === NET.myId ? ' me' : '');
+    const tag = s.host ? '<p class="tag host">방장</p>' : s.ai ? '<p class="tag ai">AI</p>' : s.ready ? '<p class="tag ready">준비</p>' : '<p class="tag">대기</p>';
+    d.innerHTML = `${tag}<div class="sn">${esc(s.name)}</div><div class="sk">${esc(k.name)} · ${esc(c.name)}</div>`;
+    if (NET.role === 'host' && !s.host && !s.ai) { const kb = document.createElement('button'); kb.className = 'kick'; kb.textContent = '✕'; kb.title = '내보내기'; kb.onclick = () => { NET.sendTo(s.pid, { t: 'deny', why: '방장이 내보냈어요.' }); NET.drop(s.pid); }; d.appendChild(kb); }
+    imgInto(d, thumb('combo', s.combo.kart, s.combo.char + '|' + (s.combo.paint | 0)));
+    box.appendChild(d);
+  }
+  // 시작 / 준비
+  const st = $('rmStart');
+  if (!room.online || NET.role === 'host') { st.textContent = '시작'; st.classList.remove('ready'); }
+  else { const me = room.slots.find(s => s.pid === NET.myId); st.textContent = me && me.ready ? '준비 완료 ✓' : '준비'; st.classList.toggle('ready', !!(me && me.ready)); }
+}
+$('rmStart').onclick = () => {
+  audio.ui();
+  if (!room) return;
+  if (room.online && NET.role === 'guest') { const me = room.slots.find(s => s.pid === NET.myId); NET.toHost({ t: 'ready', on: !(me && me.ready) }); return; }
+  if (room.online && room.slots.some(s => !s.ai && !s.host && !s.ready)) { toast('아직 준비하지 않은 레이서가 있어요'); return; }
+  const m = MAPS.find(x => x.id === room.map) || MAPS[0];
+  const cfg = { map: m.id, mode: room.mode, laps: m.laps, diff: room.diff, online: room.online,
+    racers: room.slots.map(s => ({ id: s.pid, name: s.name, kart: s.combo.kart, char: s.combo.char, paint: s.combo.paint | 0, ai: !!s.ai, skill: s.skill || 1 })) };
+  if (room.online) { NET.broadcast({ t: 'start', cfg }); try { window.BioRelay && BioRelay.setInfo && BioRelay.setInfo(NET.peer, { name: S.nick + '의 방', playing: true }); } catch (e) {} }
+  startRace(cfg);
+};
+function chatSys(t) { const p = document.createElement('p'); p.className = 'sys'; p.textContent = t; addLog(p); }
+function chatLine(name, msg) { const p = document.createElement('p'); p.innerHTML = `<b>${esc(name)}</b> ${esc(msg)}`; addLog(p); }
+function addLog(p) { const l = $('rmLog'); l.appendChild(p); while (l.children.length > 60) l.firstChild.remove(); l.scrollTop = l.scrollHeight; }
+function sendChat() {
+  const v = $('rmMsg').value.trim(); if (!v) return; $('rmMsg').value = '';
+  chatLine(S.nick, v);
+  if (NET.role === 'host') NET.broadcast({ t: 'chat', name: S.nick, msg: v, src: NET.myId });
+  else if (NET.role === 'guest') NET.toHost({ t: 'chat', name: S.nick, msg: v, src: NET.myId });
+}
+$('rmSend').onclick = sendChat;
+$('rmMsg').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+function leaveRoom() { NET.leave(); room = null; show('lobby'); }
+
+// ---------------------------------------------------------------- 온라인
+NET.log = t => { $('onLog').innerHTML = t; };
+let roomListInit = false;
+function initRoomList() { if (roomListInit) return; roomListInit = true; try { window.BioRelay && BioRelay.roomPanel && BioRelay.roomPanel({ prefix: 'biokartx-v1-', input: '#onCode', join: '#onJoin', box: $('onLog') }); } catch (e) {} }
+const nickNow = () => { const v = ($('onNick').value || '').trim().slice(0, 10); if (v) { S.nick = v; save(); } return S.nick; };
+$('onHost').onclick = async () => { audio.ui(); nickNow(); await NET.host(S.nick); openRoom('online'); chatSys(`방 코드 ${NET.code} — 친구는 '온라인 대전 → 방 코드'에 이 코드를 넣으면 들어와요.`); };
+$('onJoin').onclick = async () => { audio.ui(); nickNow(); await NET.join($('onCode').value, S.nick, myCombo()); };
+// 방장
+NET.listen('join', (pid, m) => {
+  if (!room) return '방이 아직 준비되지 않았어요.';
+  if (view) return '레이스가 진행 중이에요. 잠시 뒤 다시 참가해 주세요.';
+  if (room.slots.filter(s => !s.ai).length >= 8) return '방이 꽉 찼어요.';
+  return null;
+});
+NET.listen('joined', (pid, m) => {
+  if (!room) return;
+  if (!room.slots.find(s => s.pid === pid)) room.slots.splice(room.slots.filter(s => !s.ai).length, 0, { pid, name: String(m.name || '레이서').slice(0, 10), combo: sanitizeCombo(m.combo), ready: false });
+  fillAI(); chatSys(`${m.name || '레이서'} 님이 들어왔어요.`); audio.play('horn', { vol: 0.4 }); syncRoom();
+});
+NET.listen('left', pid => {
+  if (room) { const s = room.slots.find(x => x.pid === pid); if (s) { room.slots = room.slots.filter(x => x !== s); chatSys(`${s.name} 님이 나갔어요.`); fillAI(); syncRoom(); } }
+  if (view) { const r = view.race.racers.find(x => x.id === pid); if (r && !r.finished) { r.finished = true; r.dnf = true; r.remote = r.remote || {}; r.remote.fin = 1; } }
+});
+NET.listen('combo', m => { if (!room) return; const s = room.slots.find(x => x.pid === m.from); if (s) { s.combo = sanitizeCombo(m.combo); syncRoom(); } });
+NET.listen('ready', m => { if (!room) return; const s = room.slots.find(x => x.pid === m.from); if (s) { s.ready = !!m.on; syncRoom(); } });
+function sanitizeCombo(c) { c = c || {}; return { kart: KARTS.some(k => k.id === c.kart) ? c.kart : 'k01', char: CHARS.some(k => k.id === c.char) ? c.char : 'c01', paint: Math.max(0, Math.min(PAINTS.length - 1, c.paint | 0)) }; }
+// 참가자
+NET.listen('welcome', () => { room = { online: true, map: 'cytosol', mode: 'speed', diff: 1, slots: [] }; $('rmLog').innerHTML = ''; chatSys('방에 들어왔어요! 준비 버튼을 눌러 주세요.'); show('room'); });
+NET.listen('room', m => { if (NET.role !== 'guest') return; if (!room) room = { online: true }; Object.assign(room, m.room, { online: true }); if (m.room.code) NET.code = m.room.code; if (cur === 'room') renderRoom(); });
+NET.listen('deny', m => { toast(m.why || '방에서 나왔어요'); if (view) endRaceView(); room = null; show('lobby'); });
+NET.listen('lost', () => { toast('방장과 연결이 끊겼어요'); if (!view) { room = null; NET.leave(); show('lobby'); } });
+NET.listen('chat', m => { if (m.src === NET.myId) return; chatLine(m.name || '?', String(m.msg || '').slice(0, 60)); });
+NET.listen('start', m => { if (NET.role === 'guest') startRace(m.cfg); });
+NET.listen('ks', m => { if (!view || !m.list) return; for (const [id, st] of m.list) { if (id === NET.myId) continue; const r = view.race.racers.find(x => x.id === id); if (r && r.isRemote) r.remote = Object.assign(st, { at: performance.now() }); } });
+NET.listen('item', m => { if (!view) return; const r = view.race.racers.find(x => x.id === m.id); if (r && r.isRemote) view.race.applyItem(r, m.it); });
+
+// ---------------------------------------------------------------- 레이스
+let view = null, lastCfg = null;
+async function startRace(cfg) {
+  lastCfg = cfg;
+  audio.init(); audio.bgm(false);
+  $('load').classList.add('on'); $('loadBar').style.width = '0%';
+  const map = MAPS.find(m => m.id === cfg.map) || MAPS[0];
+  $('loadTxt').textContent = map.name;
+  if (view) endRaceView();
+  input.autoAccel = !!S.auto; input.clear();
+  $('app').classList.toggle('auto', !!S.auto);
+  const rv = new RaceView(renderer, scene, camera);
+  rv.camDist = S.cam;
+  const online = !!cfg.online;
+  const racers = cfg.racers.map(o => ({
+    id: o.id, name: o.name, kart: o.kart, char: o.char, paint: o.paint,
+    player: o.id === NET.myId || (!online && !o.ai),
+    remote: online && o.id !== NET.myId && !(o.ai && NET.role === 'host'),
+    skill: o.skill || 1,
+  }));
+  try {
+    await rv.load({ map, mode: cfg.mode, laps: cfg.laps, difficulty: cfg.diff, online, racers, quality: S.quality }, (p, t) => { $('loadBar').style.width = (p * 100).toFixed(0) + '%'; if (t) $('loadTxt').textContent = map.name + ' — ' + t; });
+  } catch (e) { console.error(e); toast('레이스를 불러오지 못했어요'); $('load').classList.remove('on'); rv.dispose(); show(room ? 'room' : 'lobby'); return; }
+  view = rv;
+  rv.timeAttack = !!cfg.timeAttack;
+  rv.onPause = () => togglePause();
+  rv.onEnd = () => showResult();
+  if (online) {
+    const race = rv.race;
+    race.onItemUse = (r, it) => { if (!r.isRemote) sendNet({ t: 'item', id: r.id, it }); };
+    rv.onSend = () => {
+      const list = race.racers.filter(r => !r.isRemote).map(r => [r.id, race.netState(r)]);
+      sendNet({ t: 'ks', list });
+    };
+  }
+  $('load').classList.remove('on');
+  resize();
+  show('hud');
+}
+function sendNet(m) { if (NET.role === 'host') NET.broadcast(m); else if (NET.role === 'guest') NET.toHost(m); }
+function startTimeAttack() {
+  const m = MAPS.find(x => x.id === S.map) || MAPS[0];
+  room = null;
+  startRace({ map: m.id, mode: 'speed', laps: m.laps, diff: 1, online: false, timeAttack: true, racers: [{ id: NET.myId, name: S.nick, kart: S.kart, char: S.char, paint: S.paint }] });
+}
+function endRaceView() { if (!view) return; view.dispose(); view = null; modal('pause', false); audio.bgm(false); }
+function togglePause(force) {
+  if (!view) return;
+  const on = force ?? !view.paused;
+  view.paused = on; modal('pause', on);
+  $('psRetry').style.display = view.race.online ? 'none' : '';
+  if (on) audio.stopLoops();
+}
+$('hPause').onclick = () => { audio.init(); togglePause(true); };
+$('psResume').onclick = () => togglePause(false);
+$('psRescue').onclick = () => { if (view && view.race.player) view.race.rescue(view.race.player); togglePause(false); };
+$('psSet').onclick = () => openSettings();
+$('psRetry').onclick = async () => { if (!(await confirmBox('처음부터 다시 달릴까요?', '다시 시작'))) return; const c = lastCfg; endRaceView(); startRace(c); };
+$('psExit').onclick = async () => {
+  if (!(await confirmBox(view && view.race.online ? '레이스를 포기하고 나갈까요? (방에서도 나가요)' : '레이스를 그만두고 나갈까요?'))) return;
+  const online = view && view.race.online;
+  endRaceView();
+  if (online) leaveRoom(); else show(room ? 'room' : 'lobby');
+};
+addEventListener('visibilitychange', () => { if (document.hidden && view && !view.paused && !view.race.online && view.race.state === 'race') togglePause(true); });
+
+// 결과
+function showResult() {
+  if (!view) return;
+  const race = view.race, pl = race.player, m = race.track.map;
+  const ordered = race.order;
+  const place = pl.finished && !pl.dnf ? pl.place : 0;
+  // 보상
+  const n = race.racers.length;
+  let xp = 0, coin = 0;
+  if (!view.timeAttack) { xp = place ? 20 + (n - place) * 12 : 8; coin = place ? 30 + (n - place) * 15 + (place === 1 ? 40 : 0) : 5; }
+  else if (place) { xp = 25; coin = 20; }
+  const lvBefore = level(S.xp);
+  S.xp += xp; S.coin += coin;
+  let newRec = false;
+  if (place) { const k = m.id + '_' + race.mode; if (!S.best[k] || pl.finishTime < S.best[k]) { S.best[k] = pl.finishTime; newRec = true; } }
+  save();
+  $('rsTitle').textContent = view.timeAttack ? '타임어택 결과' : place === 1 ? '우승!' : place ? `${place}위로 완주!` : '리타이어';
+  $('rsMe').innerHTML = `<div><span class="big">${place ? place + '위' : '—'}</span><small>${esc(m.name)}</small></div>
+    <div><span class="big" style="color:#e5ecff">${place ? fmt(pl.finishTime) : '--:--.--'}</span><small>${newRec ? '🏆 새 기록!' : '내 최고 ' + (S.best[m.id + '_' + race.mode] ? fmt(S.best[m.id + '_' + race.mode]) : '-')}</small></div>
+    <div><span class="big" style="color:#38f2d0">+${xp}</span><small>경험치${level(S.xp) > lvBefore ? ' · 레벨 업!' : ''}</small></div>
+    <div><span class="big">+${coin}</span><small>코인</small></div>`;
+  $('rsTable').innerHTML = ordered.map(r => {
+    const k = KARTS.find(x => x.id === r.kart);
+    return `<div class="rr ${r === pl ? 'me' : ''}"><i>${r.finished && !r.dnf ? r.place : '-'}</i><span>${esc(r.name)}</span><span class="k">${esc(k ? k.name : '')}</span><em>${r.finished && !r.dnf ? fmt(r.finishTime) : '리타이어'}</em></div>`;
+  }).join('');
+  $('rsRetry').style.display = race.online && NET.role !== 'host' ? 'none' : '';
+  $('rsRoom').style.display = view.timeAttack ? 'none' : '';
+  $('rsRetry').textContent = race.online ? '대기실에서 다시' : '다시하기';
+  show('result');
+  try {
+    if (window.BioGoal) {
+      const mn = view.timeAttack ? '타임어택' : race.mode === 'speed' ? '스피드전' : '아이템전';
+      BioGoal.result('bio-kart', place, { ok: !!place && place <= (BioGoal.GOALS['bio-kart'] ? BioGoal.GOALS['bio-kart'].t : 5), rankOnly: race.online || view.timeAttack ? false : undefined,
+        text: `[${m.name} · ${mn}${race.online ? ' · 온라인' : ''}] ${place ? place + '위 · ' + fmt(pl.finishTime) : '미완주'}`,
+        rank: place ? { cat: m.name + ' · ' + mn, v: BioGoal.key([[pl.finishTime * 1000, 1e9, -1]]), f: { time: Math.round(pl.finishTime * 1000) / 1000, place: place + '위' } } : false });
+    }
+  } catch (e) {}
+  if (NET.role === 'host') try { window.BioRelay && BioRelay.setInfo && BioRelay.setInfo(NET.peer, { name: S.nick + '의 방', playing: false }); } catch (e) {}
+}
+$('rsRetry').onclick = () => {
+  audio.ui();
+  const c = lastCfg, ta = view && view.timeAttack, online = view && view.race.online;
+  endRaceView();
+  if (online) { show('room'); return; }
+  if (ta) { startTimeAttack(); return; }
+  // AI 조합을 새로 섞어서 다시
+  if (room) { room.slots.forEach(s => { if (s.ai) s.combo = randomCombo(); }); c.racers = room.slots.map(s => ({ id: s.pid, name: s.name, kart: s.combo.kart, char: s.combo.char, paint: s.combo.paint | 0, ai: !!s.ai, skill: s.skill || 1 })); }
+  startRace(c);
+};
+$('rsRoom').onclick = () => { audio.ui(); endRaceView(); if (room) { room.slots.forEach(s => { if (!s.ai && !s.host) s.ready = false; }); syncRoom(); show('room'); } else show('lobby'); };
+$('rsLobby').onclick = async () => { audio.ui(); const online = view && view.race.online; if (online && !(await confirmBox('방에서 나가 로비로 갈까요?'))) return; endRaceView(); if (online) leaveRoom(); else { room = null; show('lobby'); } };
+
+// ---------------------------------------------------------------- 설정
+let qUpd, aUpd, cUpd;
+function openSettings() {
+  audio.ui();
+  qUpd = qUpd || segBind('stQ', () => S.quality, v => { const ch = S.quality !== v; S.quality = v; save(); if (ch) { dprScale = 1; applyQuality(); resize(); toast(view ? '그래픽 설정은 다음 레이스부터 모두 적용돼요' : '그래픽 설정을 바꿨어요'); } });
+  aUpd = aUpd || segBind('stAuto', () => S.auto, v => { S.auto = +v; save(); input.autoAccel = !!S.auto; $('app').classList.toggle('auto', !!S.auto); });
+  cUpd = cUpd || segBind('stCam', () => S.cam, v => { S.cam = +v; save(); if (view) view.camDist = S.cam; });
+  qUpd(); aUpd(); cUpd();
+  $('stSfx').value = audio.vol.sfx; $('stBgm').value = audio.vol.bgm;
+  modal('settings', true);
+}
+$('stSfx').oninput = e => audio.setVol('sfx', +e.target.value);
+$('stBgm').oninput = e => audio.setVol('bgm', +e.target.value);
+$('stClose').onclick = () => { audio.ui(); modal('settings', false); };
+
+// ---------------------------------------------------------------- 반복
+let last = performance.now(), fpsAcc = 0, fpsN = 0, slowT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (view && cur !== 'load' && (cur === 'hud' || cur === 'result')) {
+    view.update(dt);
+    renderer.render(scene, camera);
+    // 느리면 해상도를 조금씩 낮춤
+    fpsAcc += dt; fpsN++;
+    if (fpsAcc > 2) { const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; if (fps < 40 && dprScale > 0.6) { slowT++; if (slowT >= 2) { dprScale = Math.max(0.6, dprScale - 0.12); applyQuality(); resize(); slowT = 0; } } else slowT = 0; }
+  } else if (cur !== 'load') renderShowroom(dt);
+  window.FRAMES = (window.FRAMES || 0) + 1;
+}
+
+// ---------------------------------------------------------------- 시작
+async function boot() {
+  resize();
+  input.init($('tc'));
+  $('loadBar').style.width = '30%';
+  try { await refreshShowRacer(); } catch (e) { console.warn(e); }
+  $('loadBar').style.width = '100%';
+  $('load').classList.remove('on');
+  show('title');
+  requestAnimationFrame(t => { last = t; frame(t); });
+  window.DONE = true;
+}
+$('tStart').onclick = () => { audio.init(); audio.ui(); show('lobby'); };
+boot();
+
+// 시험용 (개발자 도구)
+window.BKX = { S, startRace, show, get view() { return view; }, MAPS, openRoom, NET };
