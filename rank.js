@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   var SHEET = {
-    url: ''
+    url: 'https://script.google.com/macros/s/AKfycbxSCyZMNVEnmcLWBV5MKoPmgpsc9UFYB3yyKqpUT6sCuaRwxowogBzykOprOKUTbpWRSA/exec'
   };
   // 시험용: 관리자가 이 기기에서만 주소를 바꿔 볼 수 있음 (localStorage 'bioSheetUrl')
   try { var o = localStorage.getItem('bioSheetUrl'); if (o) SHEET.url = o; } catch (e) {}
