@@ -3,14 +3,14 @@ export const input = {
   k: {}, t: {}, pad: {},
   autoAccel: true,              // 터치 자동 가속
   touchUsed: false,
-  press: [],                    // 한 번 누름 이벤트: 'item','item2','pause','rescue'
+  press: [],                    // 한 번 누름 이벤트: 'item','item2','pause','rescue','exceed'
   init(tcRoot) {
     const map = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'accel', KeyW: 'accel', ArrowDown: 'brake', KeyS: 'brake',
-      ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'drift', ControlLeft: 'item', ControlRight: 'item', KeyZ: 'item', KeyX: 'item2', KeyR: 'rescue', Escape: 'pause', KeyP: 'pause' };
+      ShiftLeft: 'drift', ShiftRight: 'drift', Space: 'drift', ControlLeft: 'item', ControlRight: 'item', KeyZ: 'item', KeyX: 'item2', KeyR: 'rescue', KeyE: 'exceed', KeyC: 'exceed', Escape: 'pause', KeyP: 'pause' };
     addEventListener('keydown', e => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       const a = map[e.code]; if (!a) return;
-      if (['item', 'item2', 'rescue', 'pause'].includes(a)) { if (!e.repeat) this.press.push(a); }
+      if (['item', 'item2', 'rescue', 'pause', 'exceed'].includes(a)) { if (!e.repeat) this.press.push(a); }
       else this.k[a] = true;
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
@@ -21,10 +21,10 @@ export const input = {
     const owner = new Map();       // pointerId → button
     const set = (b, on) => {
       const a = b.dataset.k; b.classList.toggle('on', on);
-      if (a === 'item') { if (on) this.press.push('item'); return; }
+      if (a === 'item' || a === 'exceed') { if (on) this.press.push(a); return; }
       this.t[a] = on;
     };
-    const hit = (x, y) => { for (const b of btns) { const r = b.getBoundingClientRect(); const pad = 8; if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) return b; } return null; };
+    const hit = (x, y) => { for (const b of btns) { if (b.dataset.k === 'exceed' && !tcRoot.classList.contains('exrdy')) continue; const r = b.getBoundingClientRect(); const pad = 8; if (x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad) return b; } return null; };
     const down = e => { this.touchUsed = true; const b = hit(e.clientX, e.clientY); if (!b) return; e.preventDefault(); owner.set(e.pointerId, b); set(b, true); };
     const move = e => {
       if (!owner.has(e.pointerId)) return;
@@ -42,10 +42,11 @@ export const input = {
     if (!gp) { this.pad = {}; return; }
     const b = i => gp.buttons[i] && gp.buttons[i].pressed, ax = gp.axes[0] || 0;
     const prev = this.pad;
-    const now = { left: ax < -0.3 || b(14), right: ax > 0.3 || b(15), accel: b(0) || b(7), brake: b(1) || b(6), drift: b(5) || b(2), item: b(3) || b(4), start: b(9), rescue: b(8) };
+    const now = { left: ax < -0.3 || b(14), right: ax > 0.3 || b(15), accel: b(0) || b(7), brake: b(1) || b(6), drift: b(5) || b(2), item: b(3) || b(4), start: b(9), rescue: b(8), exceed: b(10) || b(11) };
     if (now.item && !prev.item) this.press.push('item');
     if (now.start && !prev.start) this.press.push('pause');
     if (now.rescue && !prev.rescue) this.press.push('rescue');
+    if (now.exceed && !prev.exceed) this.press.push('exceed');
     this.pad = now;
   },
   state() {

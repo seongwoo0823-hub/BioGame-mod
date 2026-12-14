@@ -42,6 +42,20 @@ function skyMaterial(th) {
   });
 }
 
+// 이 맵에 쓰이는 소품 모델 이름 모으기 (맵 설정 안의 모든 'tXX_..', 'c01_..' 같은 이름 + 부스터 패드·장애물)
+const PROP_RE = /^(t\d\d_\d\d|tr_\d\d|[a-z]\d\d)_[a-z0-9_]+$/;
+export function mapPropPaths(map) {
+  const want = new Set([PADS[map.id] || PADS.cytosol, 't02_03_rbc_bumper_cluster', 't05_03_virus_hazard_mine']);
+  const walk = o => { if (typeof o === 'string') { if (PROP_RE.test(o)) want.add(o); } else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') Object.values(o).forEach(walk); };
+  walk(map);
+  for (const seg of map.segs || []) if (seg.zone && ZONE_THEME[seg.zone]) want.add(PADS[ZONE_THEME[seg.zone]] || PADS.cytosol);
+  return [...want];
+}
+// 미리 받아 두기: 맵을 고르면 뒤에서 조용히 내려받아 출발 대기 시간을 줄임 (같은 약속을 다시 쓰므로 두 번 받지 않음)
+export function preloadMapProps(map) {
+  return Promise.all(mapPropPaths(map).map(p => A.merged('props/' + p + '.glb').catch(() => null)));
+}
+
 export async function buildTrack(map, opts = {}) {
   const th = THEMES[map.theme];
   const S = buildPath(map);
@@ -241,7 +255,8 @@ export async function buildTrack(map, opts = {}) {
   const fill = new THREE.DirectionalLight(th.glow, th.night ? 0.9 : 0.35); fill.position.set(-60, 40, -80); lights.add(fill);
   group.add(lights);
 
-  // ---------- 소품 배치
+  // ---------- 소품 배치 (먼저 모든 모델을 한꺼번에 받음 → 하나씩 기다리지 않음)
+  await preloadMapProps(map);
   const segAt = (seg, frac) => { const m = S.marks.find(mm => mm.seg === seg); return m ? m.s0 + (m.s1 - m.s0) * frac : 0; };
   const propMats = new Map();   // path → matrices
   const addProp = (path, m) => { if (!propMats.has(path)) propMats.set(path, []); propMats.get(path).push(m); };

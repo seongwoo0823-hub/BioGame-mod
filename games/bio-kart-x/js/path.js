@@ -9,6 +9,9 @@
 //   tag  : 표시 이름 (꾸미기/장치 배치용)
 const DEG = Math.PI / 180;
 const sstep = t => t * t * (3 - 2 * t);
+// 점프대 높이 곡선: 처음 30%는 기울기가 0에서 서서히 커지고 그 뒤는 일정 (입구에서 도로가 꺾여 보이지 않게)
+const RQ = 0.3, RM = 1 / (1 - RQ / 2);
+const rampF = t => t < RQ ? RM * t * t / (2 * RQ) : RM * (t - RQ / 2);
 
 function qmul(a, b) {
   return [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
@@ -84,7 +87,7 @@ function buildCore(def, probeOnly) {
     for (let i = 0; i < n; i++) {
       const t = i / n, t1 = (i + 1) / n;
       let dy;
-      if (seg.ramp) dy = rise * (t1 - t);                 // 직선 오르막
+      if (seg.ramp) dy = rise * (rampF(t1) - rampF(t));   // 오르막: 입구는 부드럽게 꺾이고 끝은 곧게
       else dy = rise * (sstep(t1) - sstep(t));
       const pitch = Math.atan2(dy, STEP);
       const hb = h0 + turn * (seg.ease === false ? t : sstep(t));
@@ -104,6 +107,27 @@ function buildCore(def, probeOnly) {
   }
   const end = { x, y, z, h, roll };
   if (probeOnly) return { end, heads };
+  // ---- 이음매 다듬기: 끝이 출발점과 거의 맞으면(닫는 곡선 없음) 남은 위치 오차·기울기·폭을 마지막 30m에 고루 나눔
+  {
+    const P1 = [0, def.y0 || 0, 0], gap0 = [P1[0] - x, P1[1] - y, P1[2] - z];
+    const dist0 = Math.hypot(gap0[0], gap0[1], gap0[2]);
+    if (dist0 <= 0.6 && raw.length > 10) {
+      let n = Math.min(raw.length - 1, Math.round(30 / STEP));
+      for (let k = 1; k <= n; k++) if (raw[raw.length - k].f & 10) { n = k - 1; break; }   // 루프·점프 구간은 건드리지 않음
+      const last = raw[raw.length - 1], U0 = raw[0].U, w0 = raw[0].w;
+      // 마지막 점 위(U)를 첫 점 위로 돌리는 각 (앞 방향 축 기준)
+      const phi = Math.atan2(dot(cross(last.U, U0), last.T), dot(last.U, U0));
+      const wEnd = last.w;
+      for (let k = 0; k < n; k++) {
+        const r = raw[raw.length - n + k], u = sstep((k + 1) / n);
+        r.p = [r.p[0] + gap0[0] * u, r.p[1] + gap0[1] * u, r.p[2] + gap0[2] * u];
+        const a = phi * u, c = Math.cos(a), sn = Math.sin(a), T = r.T, U = r.U, tu = dot(T, U), tc = cross(T, U);
+        r.U = norm([U[0] * c + tc[0] * sn + T[0] * tu * (1 - c), U[1] * c + tc[1] * sn + T[1] * tu * (1 - c), U[2] * c + tc[2] * sn + T[2] * tu * (1 - c)]);
+        r.w = r.w + (w0 - wEnd) * u;
+      }
+      x = P1[0]; y = P1[1]; z = P1[2]; roll = 0; w = w0;
+    }
+  }
   // ---- 닫기: 끝점 → 시작점 3차 에르미트 곡선
   const P0 = [x, y, z], P1 = [0, def.y0 || 0, 0];
   const T0 = [-Math.sin(h), 0, Math.cos(h)], T1 = [0, 0, 1];

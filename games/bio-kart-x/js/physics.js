@@ -68,6 +68,10 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   nitroDuration: 1.65,
   nitroAcceleration: 29,
   nitroSpeedBonus: 12,
+  // 익시드: 게이지를 꽉 채워 켜는 큰 부스터 (최고 속도·가속이 몇 초 동안 올라감)
+  exceedDuration: 5,
+  exceedAcceleration: 14,
+  exceedSpeedBonus: 6,
   boostRearmDelay: 0.12,
 
   // 공중
@@ -108,7 +112,7 @@ export class BioKartPhysics {
     // phase: 'hold'(드리프트 키 누름) | 'recover'(뗀 뒤 펴지는 중)
     this.drift = { active: false, direction: 0, charge: 0, angle: 0, time: 0, phase: '', entryTime: 0, releaseReady: false };
     // inst: 순간 부스터 기회 (ready = 지금 누르면 됨, endT = 드리프트 끝난 뒤 지난 시간)
-    this.boost = { nitroTime: 0, miniTime: 0, rearmTime: 0, nitroActive: false, miniActive: false, miniBonus: 0,
+    this.boost = { nitroTime: 0, miniTime: 0, exceedTime: 0, exceedActive: false, rearmTime: 0, nitroActive: false, miniActive: false, miniBonus: 0,
       instReady: false, instT: 0, instEnded: false, lastInstant: '' };
     this.airborne = false;
     this.grounded = true;
@@ -177,6 +181,8 @@ export class BioKartPhysics {
     b.miniTime = Math.max(0, b.miniTime - dt);
     b.rearmTime = Math.max(0, b.rearmTime - dt);
     b.nitroActive = b.nitroTime > 0;
+    b.exceedTime = Math.max(0, (b.exceedTime || 0) - dt);
+    b.exceedActive = b.exceedTime > 0;
     b.miniActive = b.miniTime > 0;
   }
 
@@ -286,6 +292,7 @@ export class BioKartPhysics {
       else if (d.active) a *= 0.6;
       if (b.nitroActive) a += c.nitroAcceleration;
       if (b.miniActive) a += c.miniBoostAcceleration;
+      if (b.exceedActive) a += c.exceedAcceleration;
       // 저속에서 더 힘있게 (카트 출발 느낌)
       if (v < 15) a *= 1.25;
       v += a * Math.max(0.3, cs) * dt;
@@ -308,7 +315,8 @@ export class BioKartPhysics {
     let limit = c.maxForwardSpeed;
     if (b.nitroActive) limit += c.nitroSpeedBonus;
     if (b.miniActive) limit += b.miniBonus || c.miniBoostSpeedBonus;
-    limit = Math.min(limit, this.surface.speedLimit, c.maxBoostSpeed + 8);
+    if (b.exceedActive) limit += c.exceedSpeedBonus;
+    limit = Math.min(limit, this.surface.speedLimit, c.maxBoostSpeed + 8 + (b.exceedActive ? c.exceedSpeedBonus : 0));
     if (v > limit) {
       const vb = fwd >= 0 ? sp : -sp;     // 이번 스텝 전 속력
       v = vb > limit ? Math.min(v, limit + (vb - limit) * Math.exp(-c.overSpeedDecay * dt)) : limit;
@@ -362,6 +370,10 @@ export class BioKartPhysics {
     else this.state = 'driving';
   }
 
+  activateExceed(duration = this.config.exceedDuration) {
+    this.boost.exceedTime = duration; this.boost.exceedActive = true;
+    this.lastEvents.push('exceed');
+  }
   activateNitro(duration = this.config.nitroDuration) {
     this.boost.nitroTime = Math.max(this.boost.nitroTime, duration);
     this.boost.rearmTime = this.config.boostRearmDelay;

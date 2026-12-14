@@ -4,29 +4,18 @@ import { buildTrack } from './track.js';
 import { Race } from './race.js';
 import { buildRacer } from './rider.js';
 import { ITEMS } from './data.js';
-import { Particles, Skids, makeFlames, makeShadow, makeItemBox, makeMissile, makeBubble, makePeel, makeMine, makeShield } from './fx.js';
+import { Particles, Skids, makeFlames, makeShadow, makeMine, makeShield, makeExceedAura, themedBoxParts, themeFx, makeThemedMissile, makeThemedBubble, makeThemedPeel } from './fx.js';
 import { audio } from './audio.js';
 import { input } from './input.js';
+import { pictoSvg } from './icons.js';
 
 const $ = id => document.getElementById(id);
 const V3 = () => new THREE.Vector3();
 const fmt = t => { if (!(t > 0)) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return String(m).padStart(2, '0') + ':' + s.toFixed(2).padStart(5, '0'); };
 export { fmt };
 
-// 아이템 그림 (간단한 SVG)
-const SVG = {
-  atp: '<path d="M38 6 14 54h20l-6 40 34-54H40l8-34z" fill="#fde047" stroke="#fff" stroke-width="3"/>',
-  nitro: '<path d="M38 6 14 54h20l-6 40 34-54H40l8-34z" fill="#e0f2fe" stroke="#fff" stroke-width="3"/>',
-  missile: '<g transform="rotate(-35 50 50)"><rect x="40" y="18" width="20" height="58" rx="10" fill="#f87171" stroke="#fff" stroke-width="3"/><path d="M50 76v16M40 70l-12 14M60 70l12 14" stroke="#fde047" stroke-width="6" stroke-linecap="round"/></g>',
-  bubble: '<circle cx="50" cy="50" r="34" fill="#60a5fa" fill-opacity=".55" stroke="#dbeafe" stroke-width="4"/><circle cx="38" cy="38" r="8" fill="#fff" fill-opacity=".8"/>',
-  peel: '<path d="M50 20c-14 18-30 30-36 52 16-6 26-14 36-14s20 8 36 14c-6-22-22-34-36-52z" fill="#facc15" stroke="#fff" stroke-width="3"/><circle cx="50" cy="56" r="8" fill="#a16207"/>',
-  shield: '<path d="M50 10 84 22v26c0 22-16 36-34 42C32 84 16 70 16 48V22z" fill="#a3e635" stroke="#fff" stroke-width="4"/><path d="M36 50l10 10 18-20" stroke="#14532d" stroke-width="7" fill="none" stroke-linecap="round"/>',
-  shock: '<path d="M56 6 20 56h22l-8 38 46-56H56l10-32z" fill="#fde047" stroke="#f59e0b" stroke-width="4"/><circle cx="50" cy="50" r="44" fill="none" stroke="#fde047" stroke-width="3" stroke-dasharray="6 6"/>',
-  fog: '<circle cx="36" cy="54" r="20" fill="#a78bfa"/><circle cx="60" cy="44" r="24" fill="#c4b5fd"/><circle cx="66" cy="64" r="16" fill="#8b5cf6"/>',
-  magnet: '<path d="M22 20v32a28 28 0 0 0 56 0V20H60v32a10 10 0 0 1-20 0V20z" fill="#f472b6" stroke="#fff" stroke-width="3"/><rect x="22" y="14" width="18" height="12" fill="#e5e7eb"/><rect x="60" y="14" width="18" height="12" fill="#e5e7eb"/>',
-  mine: '<circle cx="50" cy="54" r="26" fill="#fb7185" stroke="#fff" stroke-width="3"/><path d="M50 14v14M50 80v12M14 54h12M74 54h12M24 28l10 10M76 28 66 38M24 80l10-10M76 80 66 70" stroke="#fecdd3" stroke-width="6" stroke-linecap="round"/>',
-};
-export const itemSvg = k => `<svg viewBox="0 0 100 100">${SVG[k] || ''}</svg>`;
+// 아이템 그림: 픽토그램 (icons.js)
+export const itemSvg = k => pictoSvg(k);
 
 const RACER_COL = ['#ffd34d', '#38f2d0', '#f472b6', '#60a5fa', '#a3e635', '#fb923c', '#c084fc', '#f87171'];
 
@@ -68,16 +57,21 @@ export class RaceView {
     this.parts = new Particles(cfg.quality === 'low' ? 700 : 1500); this.root.add(this.parts.points);
     this.skids = new Skids(cfg.quality === 'low' ? 500 : 1200); this.root.add(this.skids.mesh);
     // 아이템 캡슐 (한 번에 그리기)
-    const proto = makeItemBox();
+    // 맵 주제에 맞는 캡슐 (혈관=적혈구, 심장=하트, 공장=상자, 우주=캡시드 …)
+    const themeKey = this.themeKey = track.map.theme;
+    this.tfx = themeFx(themeKey);
+    const bp = themedBoxParts(themeKey);
     const nB = Math.max(1, race.items.length);
-    const shell = new THREE.InstancedMesh(proto.children[0].geometry, proto.children[0].material, nB);
-    const core = new THREE.InstancedMesh(proto.userData.core.geometry, new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.3, flatShading: true }), nB);
-    const ring = new THREE.InstancedMesh(proto.userData.ring.geometry, proto.userData.ring.material, nB);
-    const cols = ['#f472b6', '#38bdf8', '#facc15', '#a3e635', '#fb923c'];
+    const shell = new THREE.InstancedMesh(bp.shellGeo, bp.shellMat, nB);
+    const core = new THREE.InstancedMesh(bp.coreGeo, bp.coreMat, nB);
+    const ring = new THREE.InstancedMesh(bp.ringGeo, bp.ringMat, nB);
+    const cols = bp.T.cols;
     race.items.forEach((b, i) => core.setColorAt(i, new THREE.Color(cols[i % cols.length])));
-    for (const m of [shell, core, ring]) { m.frustumCulled = false; this.root.add(m); }
-    shell.visible = core.visible = ring.visible = cfg.mode === 'item' && race.items.length > 0;
-    this.boxes = { shell, core, ring };
+    const parts = [shell, core, ring];
+    let edge = null;
+    if (bp.edge) { edge = new THREE.InstancedMesh(bp.edge, new THREE.MeshBasicMaterial({ color: bp.T.ring, transparent: true, opacity: 0.8 }), nB); parts.push(edge); }
+    for (const m of parts) { m.frustumCulled = false; this.root.add(m); m.visible = cfg.mode === 'item' && race.items.length > 0; }
+    this.boxes = { shell, core, ring, edge };
     this.projMeshes = new Map();
     this.mineProto = await makeMine();
     this.makeLabels();
@@ -117,6 +111,7 @@ export class RaceView {
       pl.phys.instantByDrift = auto;
       for (const a of input.take()) {
         if (a === 'item') race.useItem(pl, 0);
+        else if (a === 'exceed') race.useExceed(pl);
         else if (a === 'item2') race.useItem(pl, 1);
         else if (a === 'rescue') race.rescue(pl);
         else if (a === 'pause' && this.onPause) this.onPause();
@@ -165,7 +160,7 @@ export class RaceView {
       const steer = (r.input.right ? 1 : 0) - (r.input.left ? 1 : 0);
       vis.update({ speed: p.forwardSpeed, steer: r.isRemote ? 0 : steer, drift: p.drift.active ? p.drift.direction : 0, boost: p.boost.nitroActive || p.boost.miniActive,
         hit: fx.spin > 0 || fx.flip > 0 || fx.bubble > 0, win: r.finished && !r.dnf && r.place <= 3, accel: r.input.throttle ? 1 : r.input.brake ? -1 : 0, dt });
-      const bk = p.boost.nitroActive ? 1 : p.boost.miniActive ? 0.65 : fx.draft > 0 ? 0.35 : fx.magnet > 0 ? 0.5 : 0;
+      const bk = p.boost.nitroActive || p.boost.exceedActive ? 1 : p.boost.miniActive ? 0.65 : fx.draft > 0 ? 0.35 : fx.magnet > 0 ? 0.5 : 0;
       vis.fl.set(bk, t);
       // 그림자 (도로 위)
       const sh = vis.shadow;
@@ -178,8 +173,11 @@ export class RaceView {
       // 실드 · 버블
       if (fx.shield > 0) { if (!vis.sh) { vis.sh = makeShield(); vis.sh.position.y = 0.9; vis.root.add(vis.sh); } vis.sh.visible = true; vis.sh.material.opacity = 0.16 + 0.08 * Math.sin(t * 10); }
       else if (vis.sh) vis.sh.visible = false;
-      if (fx.bubble > 0) { if (!vis.bb) { vis.bb = makeBubble(); vis.bb.position.y = 0.9; vis.root.add(vis.bb); } vis.bb.visible = true; vis.bb.scale.setScalar(1 + 0.06 * Math.sin(t * 8)); }
+      if (fx.bubble > 0) { if (!vis.bb) { vis.bb = makeThemedBubble(this.themeKey); vis.bb.position.y = 0.9; vis.root.add(vis.bb); } vis.bb.visible = true; vis.bb.scale.setScalar(1 + 0.06 * Math.sin(t * 8)); }
       else if (vis.bb) vis.bb.visible = false;
+      // 익시드 오라
+      if (p.boost.exceedActive) { if (!vis.ex) { vis.ex = makeExceedAura(); vis.root.add(vis.ex); } vis.ex.visible = true; vis.ex.userData.tick(t); }
+      else if (vis.ex) vis.ex.visible = false;
       // 가까운 카트만 불꽃·자국
       const near = pos.distanceToSquared(camPos) < 90 * 90;
       if (near && p.drift.active && !p.airborne && fx.fall <= 0) {
@@ -195,24 +193,25 @@ export class RaceView {
       } else vis.skid = null;
       if (near && bk > 0.5 && Math.random() < 0.5) {
         const bp = new THREE.Vector3(0, 0.6, -1.5).applyQuaternion(q).add(pos);
-        this.parts.emit(bp.x, bp.y, bp.z, -F.x * 6 + (Math.random() - 0.5) * 2, -F.y * 6 + Math.random(), -F.z * 6 + (Math.random() - 0.5) * 2, p.boost.nitroActive ? '#7dd3fc' : '#fde68a', 0.5, 0.25, 0);
+        this.parts.emit(bp.x, bp.y, bp.z, -F.x * 6 + (Math.random() - 0.5) * 2, -F.y * 6 + Math.random(), -F.z * 6 + (Math.random() - 0.5) * 2, p.boost.exceedActive ? (Math.random() < 0.5 ? '#e879f9' : '#fde047') : p.boost.nitroActive ? '#7dd3fc' : '#fde68a', 0.5, 0.25, 0);
       }
       r._pos = r._pos || V3(); r._pos.copy(pos);
     }
     // 아이템 캡슐
     if (this.boxes.shell.visible) {
-      const { shell, core, ring } = this.boxes, m = new THREE.Matrix4(), s1 = new THREE.Vector3();
+      const { shell, core, ring, edge } = this.boxes, m = new THREE.Matrix4(), s1 = new THREE.Vector3();
       race.items.forEach((b, i) => {
         const f = this.track.frame(b.s, this.tmpF2);
         const sc = b.alive ? 1 : Math.max(0, 1 - b.t) * 0;
         const y = 1.25 + Math.sin(t * 2.5 + i) * 0.15;
         pos.set(f.px + f.rx * b.d + f.ux * y, f.py + f.ry * b.d + f.uy * y, f.pz + f.rz * b.d + f.uz * y);
         s1.setScalar(sc);
-        m.compose(pos, q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0), s1); shell.setMatrixAt(i, m);
+        m.compose(pos, q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * 0.8 + i), s1); shell.setMatrixAt(i, m); if (edge) edge.setMatrixAt(i, m);
         m.compose(pos, q.setFromEuler(new THREE.Euler(t * 1.3 + i, t * 2 + i, 0)), s1); core.setMatrixAt(i, m);
         m.compose(pos, q.setFromEuler(new THREE.Euler(Math.PI / 2 + Math.sin(t + i) * 0.4, t * 1.6, 0)), s1); ring.setMatrixAt(i, m);
       });
       shell.instanceMatrix.needsUpdate = core.instanceMatrix.needsUpdate = ring.instanceMatrix.needsUpdate = true;
+      if (edge) edge.instanceMatrix.needsUpdate = true;
     }
     // 투사체 · 설치물
     const live = new Set();
@@ -226,9 +225,14 @@ export class RaceView {
       M.makeBasis(X, U, T); m.quaternion.setFromRotationMatrix(M);
       if (spinY) m.rotateY(t * spinY);
     };
-    for (const pr of race.projectiles) put(pr, pr.type === 'missile' ? makeMissile : makeBubble, pr.y || 1, 0);
-    for (const dr of race.drops) put(dr, dr.type === 'mine' ? () => this.mineProto.clone() : makePeel, dr.type === 'mine' ? 0.35 : 0.05, dr.type === 'mine' ? 1.5 : 0);
-    for (const [o, m] of this.projMeshes) if (!live.has(o)) { this.root.remove(m); this.projMeshes.delete(o); }
+    const tk = this.themeKey;
+    for (const pr of race.projectiles) put(pr, pr.type === 'missile' ? () => makeThemedMissile(tk) : () => makeThemedBubble(tk), pr.y || 1, 0);
+    for (const dr of race.drops) put(dr, dr.type === 'mine' ? () => this.mineProto.clone() : () => makeThemedPeel(tk), dr.type === 'mine' ? 0.35 : 0.05, dr.type === 'mine' ? 1.5 : 0);
+    for (const [o, m] of this.projMeshes) if (!live.has(o)) {
+      this.root.remove(m); this.projMeshes.delete(o);
+      // 다 쓴 투사체 모양은 바로 정리 (지뢰는 공용 모델이라 그대로)
+      if (o.type !== 'mine') m.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); });
+    }
   }
   wheelEdges(q, pos, R, sx) {
     const c = new THREE.Vector3(sx, 0.03, -0.95).applyQuaternion(q).add(pos);
@@ -248,7 +252,7 @@ export class RaceView {
     C.h += (h - C.h) * Math.min(1, dt * (dr ? 4 : 5));
     const Fc = T.clone().multiplyScalar(Math.cos(C.h)).addScaledVector(R, Math.sin(C.h)).normalize();
     const dist = [5.2, 6.4, 8][this.camDist] ?? 6.4, ht = [1.9, 2.4, 3.1][this.camDist] ?? 2.4;
-    const v = Math.max(0, pl.speed), boost = pl.phys.boost.nitroActive;
+    const v = Math.max(0, pl.speed), boost = pl.phys.boost.nitroActive || pl.phys.boost.exceedActive;
     const back = dist + v * 0.02 + (boost ? 0.8 : 0);
     const want = pos.clone().addScaledVector(Fc, -back).addScaledVector(U, ht);
     const falling = pl.fx.fall > 0;
@@ -283,7 +287,7 @@ export class RaceView {
         case 'retire': this.msg('리타이어', '', 'warn pop'); break;
         case 'shock': this.flash('#fde047'); audio.beep(220, 0.5, 'sawtooth', 0.2, 0.5); if (r !== pl) this.note(`${r.name}의 신경 쇼크!`); break;
         case 'fog': if (r !== pl) this.note('앞이 안 보여요!'); break;
-        case 'explode': if (r && r._pos) { this.parts.burst(r._pos, '#fb923c', 30, 9, 0.8); this.parts.burst(r._pos, '#fde047', 16, 6, 0.5); } if (r === pl) { this.shake = 1; } audio.play('crash', { vol: r === pl ? 1 : 0.35 }); break;
+        case 'explode': if (r && r._pos) { const bc = this.tfx.boom; this.parts.burst(r._pos, bc[0], 30, 9, 0.8); this.parts.burst(r._pos, bc[1], 16, 6, 0.5); } if (r === pl) { this.shake = 1; } audio.play('crash', { vol: r === pl ? 1 : 0.35 }); break;
         case 'slip': if (r === pl) audio.play('wall', { rate: 0.7 }); break;
         case 'end': if (!this.endFired) { this.endFired = true; audio.bgm(false); setTimeout(() => this.onEnd && this.onEnd(), 1800); } break;
       }
@@ -299,6 +303,8 @@ export class RaceView {
           case 'nitro': audio.play('nitro'); this.flash(); break;
           case 'pad': audio.play('atp'); this.flash(); break;
           case 'gauge': audio.play('chime', { rate: 1.3 }); this.note('부스터 +1'); break;
+          case 'exready': audio.play('chime', { rate: 1.6 }); this.note(input.touchUsed ? '익시드 준비! 보라 버튼을 누르세요' : '익시드 준비! E 키를 누르세요'); break;
+          case 'exceed': audio.play('nitro', { rate: 0.8 }); audio.play('atp', { rate: 1.3 }); this.flash('#c084fc'); this.exceedCue(); this.shake = Math.max(this.shake, 0.4); break;
           case 'getitem': audio.play('chime'); break;
           case 'draft': this.note('드래프트!'); audio.beep(660, 0.25, 'sine', 0.15, 1.6); break;
           case 'fall': this.note('추락! 복귀 중…'); audio.beep(440, 0.5, 'sine', 0.15, 0.4); break;
@@ -311,7 +317,10 @@ export class RaceView {
         }
         else if (type === 'hit' && r._pos && r._pos.distanceTo(this.camera.position) < 60) audio.play('crash', { vol: 0.3 });
         if (type === 'miniboost' && r._pos && r.visual) this.parts.burst(r._pos, '#38bdf8', 10, 3, 0.4, 0.4);
-        if (type === 'hit' && v === 'flip' && r._pos) this.parts.burst(r._pos, '#fb923c', 24, 8, 0.7);
+        if (type === 'exceed' && r._pos) { this.parts.burst(r._pos, '#e879f9', 30, 9, 0.7, 0.6); this.parts.burst(r._pos, '#fde047', 14, 6, 0.5, 0.5); }
+        if (type === 'hit' && v === 'flip' && r._pos) this.parts.burst(r._pos, this.tfx.boom[0], 24, 8, 0.7);
+        if (type === 'hit' && v !== 'flip' && r._pos) this.parts.burst(r._pos, this.tfx.boom[1], 12, 5, 0.5, 0.5);
+        if (type === 'box' && r._pos) { const cs = this.tfx.cols; this.parts.burst(r._pos, cs[0], 10, 5, 0.45, 0.45); this.parts.burst(r._pos, cs[1 % cs.length], 8, 4, 0.4, 0.4); }
       }
       r.events.length = 0;
     }
@@ -334,6 +343,7 @@ export class RaceView {
     $('hPlaceOf').textContent = '/' + this.race.racers.length;
     if (this.race.racers.length === 1) document.querySelector('.hplace').style.visibility = 'hidden'; else document.querySelector('.hplace').style.visibility = '';
     this.hudCache = {};
+    if (!this.hudCache.exIcon) { $('hExIc').innerHTML = pictoSvg('exceed'); this.hudCache.exIcon = 1; }
     this.msg(''); $('hNote').classList.remove('on');
   }
   set(id, val, prop = 'textContent') { if (this.hudCache[id + prop] === val) return; this.hudCache[id + prop] = val; $(id)[prop] = val; }
@@ -356,6 +366,11 @@ export class RaceView {
       if (this.hudCache.n1 !== k1) { this.hudCache.n1 = k1; $('hI1').classList.toggle('nitro', k1); }
       const gw = Math.round(pl.gauge) + '%'; if (this.hudCache.gw !== gw) { this.hudCache.gw = gw; $('hGaugeBar').style.width = gw; }
     }
+    // 익시드 게이지 (둥근 칸이 차오름)
+    const exOn = pl.phys.boost.exceedActive, exP = exOn ? Math.round(pl.phys.boost.exceedTime / pl.cfg.exceedDuration * 100) : Math.round(pl.ex);
+    const exCls = exOn ? 'act' : pl.exReady ? 'rdy' : '';
+    if (this.hudCache.exP !== exP) { this.hudCache.exP = exP; $('hEx').style.setProperty('--p', exP); }
+    if (this.hudCache.exC !== exCls) { this.hudCache.exC = exCls; $('hEx').className = 'exslot ' + exCls; $('tc').classList.toggle('exrdy', exCls === 'rdy'); }
     // 순위표
     const key = race.order.map(r => r.id + (r.finished ? 'f' : '')).join();
     if (this.hudCache.rank !== key) {
@@ -374,9 +389,14 @@ export class RaceView {
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) $('hNote').classList.remove('on'); }
   }
   msg(text, sub = '', cls = '') { const b = $('hMsg'); b.textContent = text; b.className = ''; void b.offsetWidth; b.className = cls; if (sub !== undefined) { $('hSub').textContent = sub; this.hudCache.hSubtextContent = sub; } }
+  exceedCue() {
+    const e = $('hCue'); if (!e) return;
+    e.textContent = 'EXCEED!'; e.classList.remove('pf'); e.classList.add('ex');
+    e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+  }
   boostCue(perfect) {
     const e = $('hCue'); if (!e) return;
-    e.textContent = perfect ? 'PERFECT 순간 부스터!' : '순간 부스터!'; e.classList.toggle('pf', perfect);
+    e.textContent = perfect ? 'PERFECT 순간 부스터!' : '순간 부스터!'; e.classList.toggle('pf', perfect); e.classList.remove('ex');
     e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
   }
   note(t) { const n = $('hNote'); n.textContent = t; n.classList.add('on'); this.noteT = 1.6; }

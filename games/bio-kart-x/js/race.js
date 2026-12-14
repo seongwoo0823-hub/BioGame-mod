@@ -30,6 +30,7 @@ export class Racer {
     this.finished = false; this.finishTime = 0; this.dnf = false;
     this.items = []; this.maxItems = 2;
     this.gauge = 0; this.nitro = 0;
+    this.ex = 0; this.exReady = false;   // 익시드 게이지 (0~100) · 다 차면 켤 수 있음
     this.fx = { spin: 0, spinDir: 1, bubble: 0, shrink: 0, shield: 0, fog: 0, magnet: 0, fall: 0, invuln: 0, flip: 0, draft: 0, draftT: 0, boostVis: 0, hitT: 0 };
     this.respawnS = 0; this.lapTimes = []; this.lapStart = 0; this.bestLap = 0;
     this.input = { throttle: false, brake: false, left: false, right: false, drift: false };
@@ -89,6 +90,7 @@ export class Race {
     r.startDone = true;
     r.phys.activateNitro(perfect ? 1.7 : 0.9);
     if (perfect) r.phys.velocity.z += 6;
+    this.addExceed(r, perfect ? 10 : 4);
     this.ev('startboost', r, perfect ? 'perfect' : 'good');
   }
   wrapDelta(a, b) { let d = a - b; const L = this.L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; }
@@ -259,6 +261,12 @@ export class Race {
     }
     if (this.mode === 'speed' && evs.includes('mini-boost')) r.gauge += p.boost.lastInstant === 'perfect' ? 9 : 5;
     if (r.gauge >= 100) { r.gauge -= 100; if (r.nitro < 2) { r.nitro++; r.events.push(['gauge']); } else r.gauge = 99; }
+    // ---- 익시드 게이지: 드리프트 · 순간 부스터 · 부스터 쓰기로 참 (켜져 있는 동안은 안 참)
+    if (!r.finished && !p.boost.exceedActive) {
+      if (p.drift.active && !p.airborne) this.addExceed(r, 4.5 * dt);
+      if (evs.includes('mini-boost')) this.addExceed(r, p.boost.lastInstant === 'perfect' ? 7 : 4);
+      if (evs.includes('nitro')) this.addExceed(r, 3);
+    }
     // ---- 부스터 패드 / 링
     for (const pd of tr.pads) if (Math.abs(this.wrapDelta(r.s, pd.s)) < 2.2 && Math.abs(p.position.x - pd.d) < 1.9 && !p.airborne) { if (p.boost.nitroTime < 0.5) { p.activateNitro(0.9); r.events.push(['pad']); } }
     for (const rg of tr.rings) if (this.wrapDelta(r.s, rg.s) >= 0 && this.wrapDelta(r.prevS, rg.s) < 0) { p.activateNitro(1.4); r.events.push(['pad']); }
@@ -342,13 +350,27 @@ export class Race {
     this.netItem(r, it);
     return true;
   }
+  addExceed(r, v) {
+    if (r.exReady || r.phys.boost.exceedActive) return;
+    r.ex = Math.min(100, r.ex + v);
+    if (r.ex >= 100) { r.exReady = true; r.events.push(['exready']); }
+  }
+  // 익시드 켜기: 5초 동안 최고 속도·가속 ↑, 작아짐·버블 풀림
+  useExceed(r) {
+    if (this.state !== 'race' || r.finished || !r.exReady || r.fx.fall > 0) return false;
+    r.exReady = false; r.ex = 0;
+    this.applyItem(r, 'exceed');
+    this.netItem(r, 'exceed');
+    return true;
+  }
   netItem(r, it) { if (this.onItemUse) this.onItemUse(r, it); }
   ahead(r, max = 9) { return this.racers.filter(o => o !== r && o.place < r.place && !o.finished && o.place >= r.place - max).sort((a, b) => b.place - a.place); }
   applyItem(r, it, remoteSeed) {
     const p = r.phys;
-    r.events.push(['use', it]);
+    if (it !== 'exceed') r.events.push(['use', it]);
     switch (it) {
       case 'atp': p.activateNitro(1.7); r.events.push(['nitro']); break;
+      case 'exceed': p.activateExceed(); r.fx.shrink = 0; r.fx.bubble = 0; r.events.push(['exceed']); break;
       case 'missile': { const t = this.ahead(r, 1)[0] || this.ahead(r)[0]; this.projectiles.push({ type: 'missile', owner: r, target: t, s: r.s + 2, d: r.d, y: 1, v: Math.max(60, r.speed + 30), life: 6 }); break; }
       case 'bubble': this.projectiles.push({ type: 'bubble', owner: r, s: r.s + 3, d: r.d, y: 0.8, v: Math.max(50, r.speed + 22), life: 4 }); break;
       case 'peel': this.drops.push({ type: 'peel', owner: r, s: this.track.wrap(r.s - 3), d: r.d, life: 40, t: 0 }); break;
@@ -541,6 +563,7 @@ export class Race {
     } else r.aiSpeedMul = 0.97 + 0.03 * skill;
     // 아이템 쓰기
     ai.useT -= 1 / 30;
+    if (r.exReady && this.state === 'race' && Math.abs(kmax) < 0.03 && v > 20 && !openNear && Math.random() < 0.08) this.useExceed(r);
     if (ai.useT <= 0 && this.state === 'race') {
       ai.useT = 0.6 + Math.random() * 1.2;
       if (this.mode === 'speed') { if (r.nitro > 0 && Math.abs(kmax) < 0.02 && v > 25 && !openNear) this.useItem(r); }
@@ -574,6 +597,7 @@ export class Race {
     r.phys.velocity.z = m.v; r.phys.velocity.x = 0;
     r.phys.drift.active = !!m.dr; r.phys.drift.direction = m.dr || 0;
     r.phys.boost.nitroActive = !!m.b;
+    r.phys.boost.exceedActive = !!(m.fx & 32); if (!(m.fx & 32)) r.phys.boost.exceedTime = 0;
     r.lap = m.lap; r.progress = r.lap * this.L + r.s;
     if (m.fin && !r.finished) { r.finished = true; r.finishTime = m.ft; r.dnf = !!m.dnf; }
     Object.assign(r.fx, { spin: m.fx & 1 ? 0.3 : 0, bubble: m.fx & 2 ? 0.3 : 0, shrink: m.fx & 4 ? 0.3 : 0, shield: m.fx & 8 ? 0.3 : 0, flip: m.fx & 16 ? 0.3 : 0 });
@@ -582,7 +606,7 @@ export class Race {
     const p = r.phys, fx = r.fx;
     return { s: +r.s.toFixed(2), d: +p.position.x.toFixed(2), y: +p.position.y.toFixed(2), h: +p.heading.toFixed(3), v: +p.forwardSpeed.toFixed(1), lap: r.lap,
       dr: p.drift.active ? p.drift.direction : 0, b: p.boost.nitroActive || p.boost.miniActive ? 1 : 0, fin: r.finished ? 1 : 0, ft: r.finishTime, dnf: r.dnf ? 1 : 0,
-      fx: (fx.spin > 0 ? 1 : 0) | (fx.bubble > 0 ? 2 : 0) | (fx.shrink > 0 ? 4 : 0) | (fx.shield > 0 ? 8 : 0) | (fx.flip > 0 ? 16 : 0) };
+      fx: (fx.spin > 0 ? 1 : 0) | (fx.bubble > 0 ? 2 : 0) | (fx.shrink > 0 ? 4 : 0) | (fx.shield > 0 ? 8 : 0) | (fx.flip > 0 ? 16 : 0) | (p.boost.exceedActive ? 32 : 0) };
   }
 
   ev(type, r, v) { this.events.push([type, r, v]); }

@@ -4,6 +4,7 @@ import { setLow, instance } from './assets.js';
 import { KARTS, CHARS, PAINTS, STAT_NAMES, STAT_KEYS, combinedStats } from './data.js';
 import { MAPS } from './maps.js';
 import { buildPath } from './path.js';
+import { preloadMapProps } from './track.js';
 import { buildRacer } from './rider.js';
 import { RaceView, fmt, esc, drawTrackPath } from './racing.js';
 import { audio } from './audio.js';
@@ -293,7 +294,7 @@ function renderMaps() {
       audio.ui();
       const id = m.id === 'random' ? MAPS[Math.floor(Math.random() * MAPS.length)].id : m.id;
       if (mapPick) { const f = mapPick; mapPick = null; f(id); return; }
-      S.map = id; save(); if (room) { room.map = id; syncRoom(); } back();
+      S.map = id; save(); if (room) { room.map = id; syncRoom(); } back(); prefetchMap(id);
     };
     g.appendChild(b);
   }
@@ -422,6 +423,16 @@ NET.listen('start', m => { if (NET.role === 'guest') startRace(m.cfg); });
 NET.listen('ks', m => { if (!view || !m.list) return; for (const [id, st] of m.list) { if (id === NET.myId) continue; const r = view.race.racers.find(x => x.id === id); if (r && r.isRemote) r.remote = Object.assign(st, { at: performance.now() }); } });
 NET.listen('item', m => { if (!view) return; const r = view.race.racers.find(x => x.id === m.id); if (r && r.isRemote) view.race.applyItem(r, m.it); });
 
+// ---------------------------------------------------------------- 미리 받기
+// 고른 맵의 소품과 내 카트·캐릭터를 쉬는 시간에 미리 받아 둠 (출발 대기 단축)
+const prefetched = new Set();
+function prefetchMap(id) {
+  const m = MAPS.find(x => x.id === id); if (!m || prefetched.has(id)) return;
+  prefetched.add(id);
+  const go = () => { preloadMapProps(m); instance('karts/' + S.kart + '.glb'); instance('chars/' + S.char + '.glb'); };
+  (window.requestIdleCallback || (f => setTimeout(f, 400)))(go, { timeout: 2500 });
+}
+
 // ---------------------------------------------------------------- 레이스
 let view = null, lastCfg = null;
 async function startRace(cfg) {
@@ -457,6 +468,14 @@ async function startRace(cfg) {
       sendNet({ t: 'ks', list });
     };
   }
+  // 셰이더를 미리 만들어 두기 (첫 프레임·첫 부스터에서 멈칫하지 않게)
+  try {
+    $('loadTxt').textContent = map.name + ' — 그래픽 준비 중…';
+    resize();
+    rv.update(0);
+    const cp = renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera));
+    await Promise.race([cp, new Promise(r => setTimeout(r, 4000))]);
+  } catch (e) { console.warn(e); }
   $('load').classList.remove('on');
   resize();
   show('hud');
@@ -581,6 +600,7 @@ async function boot() {
   show('title');
   requestAnimationFrame(t => { last = t; frame(t); });
   window.DONE = true;
+  prefetchMap(S.map);
 }
 $('tStart').onclick = () => { audio.init(); audio.ui(); show('lobby'); };
 boot();

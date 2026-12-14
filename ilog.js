@@ -24,7 +24,7 @@
   const r1 = v => typeof v === 'number' ? Math.round(v * 10) / 10 : v;
   const WATCH = {
     'only-up': () => ({화면: state, x: r1(pl.x), y: r1(pl.y), z: r1(pl.z), 낙하: falls, 점프: jumps}),
-    'bio-kart': () => { const P = G.R && G.R.player; return {화면: G.screen, 바퀴: P && P.lap, 순위: P && P.rank, x: P && r1(P.x), y: P && r1(P.y)}; },
+    'bio-kart': () => { const v = window.BKX && BKX.view, P = v && v.race && v.race.player; return {화면: (document.querySelector('.scr.on') || {}).id, 바퀴: P && P.lap, 순위: P && P.place, s: P && r1(P.s), d: P && r1(P.d)}; },
     'bio-strike': () => ({모드: G.mode, 체력: G.player && r1(G.player.hp), x: G.player && r1(G.player.pos.x), y: G.player && r1(G.player.pos.y), z: G.player && r1(G.player.pos.z), 점수: G.score}),
     'biotro': () => ({점수: G && G.score, 남은손: G && G.hands, 손패: G && G.hand && G.hand.length}),
     'cell-brawl': () => ({화면: state, 체력: G && G.player && r1(G.player.hp), x: G && G.player && G.player.pos && r1(G.player.pos.x), z: G && G.player && G.player.pos && r1(G.player.pos.z)}),
