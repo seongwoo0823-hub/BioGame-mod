@@ -187,7 +187,9 @@
     if (!ready()) return Promise.resolve();
     return req('PATCH', base() + '/config/goals' + key(), {fields: toFields({cfg: cfg || {}, t: Date.now()})});
   }
-  window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame};
+  // 토너먼트(tour.js)가 같은 저장소를 쓰도록 기본 도구를 내보냄
+  var raw = {req: req, base: base, key: key, toFields: toFields, fromFields: fromFields, norm: norm};
+  window.BioRank = {raw: raw, SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame};
   // 시작할 때 공용 성공 기준을 받아 적용
   if (ready()) loadGoalConfig().then(function (cfg) { if (cfg && window.BioGoal) BioGoal.setConfig(cfg); if (window.onBioGoalCfg) window.onBioGoalCfg(); });
 })();

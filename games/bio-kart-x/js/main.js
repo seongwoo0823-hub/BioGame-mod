@@ -600,6 +600,11 @@ async function boot() {
   show('title');
   requestAnimationFrame(t => { last = t; frame(t); });
   window.DONE = true;
+  // 참가한 토너먼트가 있으면 그 맵을 미리 골라 둠
+  try {
+    const t = Date.now(), m = (JSON.parse(localStorage.getItem('bioTourMine') || '[]') || []).find(x => x.game === 'bio-kart' && x.fix && t < x.end);
+    if (m && MAPS.some(x => x.id === m.fix)) { S.map = m.fix; save(); }
+  } catch (e) {}
   prefetchMap(S.map);
 }
 $('tStart').onclick = () => { audio.init(); audio.ui(); show('lobby'); };

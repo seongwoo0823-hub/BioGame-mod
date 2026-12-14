@@ -31,6 +31,17 @@
     'lab-forge':     {tpl: '실험기구를 +{t}까지 강화하기', t: 10, unit: '단계', pre: true},
   };
   var DEF = {};
+  var GOAL_SRC = (document.currentScript && document.currentScript.src) || location.href;
+  // ---- 토너먼트 (tour.js): 참가한 토너먼트가 있을 때만 불러옴
+  function tourMine(id) {
+    try { var all = JSON.parse(localStorage.getItem('bioTourMine') || '[]') || [], t = Date.now();
+      for (var i = 0; i < all.length; i++) if (all[i].game === id && t < all[i].end + 120000) return all[i]; } catch (e) {}
+    return null;
+  }
+  function loadTour(cb) {
+    if (window.BioTour) return cb();
+    var s = document.createElement('script'); s.src = new URL('tour.js', GOAL_SRC).href; s.onload = cb; document.head.appendChild(s);
+  }
   function applyCfg(cfg) {
     for (var id in GOALS) {
       var g = GOALS[id];
@@ -110,6 +121,13 @@
       '<div class="bg-btns">' + (canRank ? '<button type="button" class="bg-send">랭킹에 보내기</button>' : '') + '<button type="button" class="bg-ok">' + (canRank ? '안 보내기' : '확인') + '</button></div></div>';
     document.body.appendChild(resEl);
     var close = function () { if (resEl) { resEl.remove(); resEl = null; } };
+    var tm = tourMine(id);
+    if (tm && window.BioRank) {
+      var tl = document.createElement('div'); tl.className = 'bg-msg bg-tour'; tl.textContent = '🏆 토너먼트 기록 확인 중…';
+      var card0 = resEl.querySelector('.bg-card'); card0.insertBefore(tl, card0.querySelector('.bg-btns'));
+      var myEl = resEl;
+      loadTour(function () { BioTour.onResult(id, value, o).then(function (r) { if (!r) { tl.remove(); return; } tl.textContent = r.msg; tl.className = 'bg-msg bg-tour ' + (r.ok ? 'good' : 'err'); if (myEl === resEl && !resEl.querySelector('.bg-send') && !resEl.querySelector('.bg-gift')) { clearTimeout(resT); resT = setTimeout(close, 9000); } }); });
+    }
     resEl.querySelector('.bg-ok').onclick = close;
     clearTimeout(resT);
     if (!canRank && !gift) resT = setTimeout(close, 7000);
@@ -151,7 +169,16 @@
   // 게임 페이지(games/…/이름.html)라면 목표를 한 번 보여 줌
   var m = /\/games\/([a-z0-9-]+)\.html/.exec(location.pathname);
   if (m && GOALS[m[1]]) {
-    var go = function () { setTimeout(function () { show(m[1]); }, 900); };
+    var go = function () {
+      setTimeout(function () { show(m[1]); }, 900);
+      var tm = tourMine(m[1]);
+      if (tm) setTimeout(function () {
+        var t = Date.now(), min = function (ms) { return Math.max(1, Math.ceil(ms / 60000)); }, hm = function (x) { var d = new Date(x); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+        var txt = t < tm.start ? '🏆 토너먼트 ' + hm(tm.start) + ' 시작 · 지금은 연습' : t < tm.end ? '🏆 토너먼트 진행 중 · 남은 ' + min(tm.end - t) + '분 · 이번 판 기록이 들어가요' : '';
+        if (txt && tm.fixName) txt += ' · ' + tm.fixName;
+        if (txt) { css(); if (!pillEl) { pillEl = document.createElement('div'); pillEl.className = 'bg-pill'; document.body.appendChild(pillEl); } pillEl.textContent = txt; requestAnimationFrame(function () { pillEl.classList.add('on'); }); clearTimeout(pillT); pillT = setTimeout(function () { pillEl.classList.remove('on'); }, 7000); }
+      }, 6600);
+    };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
 })();

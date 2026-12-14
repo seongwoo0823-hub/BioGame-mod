@@ -1,12 +1,12 @@
 /* BIO ARCADE 서비스 워커: 처음 접속할 때 전체 게임을 저장해 두고, 이후에는 오프라인에서도 실행. */
-const VERSION = 'biogame-hub-v146-kartx';
+const VERSION = 'biogame-hub-v147-tour';
 const FONT_CACHE = 'bio-arcade-fonts';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './games/bio-beat.html', './games/bio-kart.html',
   './games/bio-kart-x/style.css', './games/bio-kart-x/js/assets.js', './games/bio-kart-x/js/audio.js', './games/bio-kart-x/js/data.js', './games/bio-kart-x/js/fx.js', './games/bio-kart-x/js/icons.js', './games/bio-kart-x/js/input.js', './games/bio-kart-x/js/kartmeta.js', './games/bio-kart-x/js/main.js', './games/bio-kart-x/js/maps.js', './games/bio-kart-x/js/online.js', './games/bio-kart-x/js/path.js', './games/bio-kart-x/js/physics.js', './games/bio-kart-x/js/race.js', './games/bio-kart-x/js/racing.js', './games/bio-kart-x/js/rider.js', './games/bio-kart-x/js/track.js', './vendor/three-r187/addons/loaders/GLTFLoader.js', './vendor/three-r187/addons/libs/meshopt_decoder.module.js', './vendor/three-r187/addons/utils/BufferGeometryUtils.js',
   './games/biotro.html',
-  './games/cell-brawl.html', './games/only-up.html', './games/immune-line.html', './games/bio-synth.html', './games/bio-stack.html', './games/bio-well.html', './games/bio-well/core.js', './games/bio-well/art.js', './games/bio-well/dig.js', './games/bio-well/digui.js', './games/bio-well/meta.js', './games/bio-well/icons.js', './games/cube-galaxy.html', './games/cube-galaxy/main.js', './games/cube-galaxy/data.js', './games/cube-galaxy/voxel.js', './games/cube-galaxy/planet.js', './games/cube-galaxy/ui.js', './games/cube-galaxy/audio.js', './games/cube-galaxy/fx.js', './games/bio-egg.html', './games/bio-egg/main.js', './games/bio-egg/world.js', './games/bio-egg/models.js', './games/bio-egg/data.js', './games/immune-line/art.js', './games/paperkit/paperkit-2d.js', './games/paperkit/paperkit-3d.js', './games/paperkit/paper-motion.js', './games/paperkit/bake.js', './games/bio-bowling.html', './games/bio-omok.html', './games/bio-barrage.html', './vendor/three-r187/three.module.js', './vendor/three-r187/three.core.js',  './games/bio-strike.html', './ilog.js', './goal.js', './icons.js', './device.js', './rank.js', './net.js', './lyric-audio.js', './games/cell-frontier.html', './games/bio-tower.html', './games/bio-pyramid.html', './games/bio-pyramid/tw.css', './games/cell-raid.html', './games/lab-forge.html', './vendor/peerjs.min.js', './games/cell-raid/engine.js', './games/cell-raid/data.js', './games/cell-raid/world.js', './games/cell-raid/art.js', './games/cell-raid/props.js', './games/cell-raid/chars.js', './games/cell-raid/game.js', './games/cell-raid/ui.js', './vendor/matter.min.js',
+  './games/cell-brawl.html', './games/only-up.html', './games/immune-line.html', './games/bio-synth.html', './games/bio-stack.html', './games/bio-well.html', './games/bio-well/core.js', './games/bio-well/art.js', './games/bio-well/dig.js', './games/bio-well/digui.js', './games/bio-well/meta.js', './games/bio-well/icons.js', './games/cube-galaxy.html', './games/cube-galaxy/main.js', './games/cube-galaxy/data.js', './games/cube-galaxy/voxel.js', './games/cube-galaxy/planet.js', './games/cube-galaxy/ui.js', './games/cube-galaxy/audio.js', './games/cube-galaxy/fx.js', './games/bio-egg.html', './games/bio-egg/main.js', './games/bio-egg/world.js', './games/bio-egg/models.js', './games/bio-egg/data.js', './games/immune-line/art.js', './games/paperkit/paperkit-2d.js', './games/paperkit/paperkit-3d.js', './games/paperkit/paper-motion.js', './games/paperkit/bake.js', './games/bio-bowling.html', './games/bio-omok.html', './games/bio-barrage.html', './vendor/three-r187/three.module.js', './vendor/three-r187/three.core.js',  './games/bio-strike.html', './ilog.js', './goal.js', './tour.js', './icons.js', './device.js', './rank.js', './net.js', './lyric-audio.js', './games/cell-frontier.html', './games/bio-tower.html', './games/bio-pyramid.html', './games/bio-pyramid/tw.css', './games/cell-raid.html', './games/lab-forge.html', './vendor/peerjs.min.js', './games/cell-raid/engine.js', './games/cell-raid/data.js', './games/cell-raid/world.js', './games/cell-raid/art.js', './games/cell-raid/props.js', './games/cell-raid/chars.js', './games/cell-raid/game.js', './games/cell-raid/ui.js', './vendor/matter.min.js',
   './assets/bio-beat.jpg', './assets/bio-kart.jpg',
   './assets/biotro.jpg',
   './assets/cell-brawl.jpg', './assets/only-up.jpg', './assets/lab-forge.jpg', './assets/immune-line.jpg', './assets/bio-synth.jpg', './assets/bio-stack.jpg', './assets/bio-well.jpg', './assets/cube-galaxy.jpg', './assets/bio-egg.jpg', './assets/bio-bowling.jpg', './assets/bio-omok.jpg', './assets/bio-barrage.jpg', './assets/bio-strike.jpg', './assets/cell-frontier.jpg', './assets/bio-tower.jpg', './assets/bio-pyramid.jpg', './assets/cell-raid.jpg', './icons/icon-online-192.png', './icons/icon-online-512.png', './icons/icon-lan-192.png', './icons/icon-wifi-192.png',
@@ -22,7 +22,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== FONT_CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== FONT_CACHE && k !== 'bio-tour-cfg').map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -75,5 +75,33 @@ self.addEventListener('fetch', e => {
     if (res) return res;
     if (req.mode === 'navigate') return (await c.match('./index.html')) || Response.error();
     return Response.error();
+  }));
+});
+
+// ---------- 토너먼트 알림 (설치된 앱 · 브라우저가 주기적 백그라운드 동기화를 허락할 때)
+function tourSlot(t) { const d = new Date(t); d.setHours(Math.floor(d.getHours() / 4) * 4, 0, 0, 0); return d.getTime(); }
+self.addEventListener('periodicsync', e => {
+  if (e.tag !== 'bio-tour') return;
+  e.waitUntil(caches.open('bio-tour-cfg').then(async c => {
+    const r = await c.match('cfg'); if (!r) return;
+    const cfg = await r.json().catch(() => null);
+    if (!cfg || !cfg.on) return;
+    const cur = tourSlot(Date.now());
+    if (cfg.last && cfg.last >= cur) return;            // 이번 회차는 이미 알림
+    cfg.last = cur;
+    await c.put('cfg', new Response(JSON.stringify(cfg), {headers: {'Content-Type': 'application/json'}}));
+    const d = new Date(cur), hh = String(d.getHours()).padStart(2, '0');
+    if (Date.now() - cur > 3 * 3600e3) return;          // 너무 늦게 깨어났으면 조용히 넘어감
+    await self.registration.showNotification('🏆 토너먼트가 열렸어요', {
+      body: hh + ':00 회차 · 먼저 참여하면 15분 뒤 시작해요', tag: 'bio-tour-' + cur,
+      icon: './icons/icon-v2-192.png', badge: './icons/icon-v2-192.png', data: {url: './?tour=1'}});
+  }).catch(() => {}));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './?tour=1', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+    for (const w of list) if (w.url.startsWith(self.registration.scope) && 'focus' in w) { if ('navigate' in w && w.url !== url) w.navigate(url).catch(() => {}); return w.focus(); }
+    return self.clients.openWindow(url);
   }));
 });
