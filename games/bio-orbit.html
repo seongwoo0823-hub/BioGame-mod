@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#12131c">
+<title>바이오 오빗</title>
+<style>
+:root{--pan:#1d2030;--ln:#05060a;--tx:#eef6ff;--mut:#8f9bb5;--hi:#7deedc}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#12131c;color:var(--tx);overflow:hidden;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;display:block;image-rendering:pixelated}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* 픽셀 판넬 */
+.pn{position:fixed;background:var(--pan);border:3px solid var(--ln);box-shadow:inset 0 0 0 3px #343a55,0 4px 0 #05060a;border-radius:2px}
+.lbl{position:absolute;left:6px;bottom:-14px;background:#343a55;color:#cfd8ef;font-size:10px;font-weight:800;letter-spacing:.08em;padding:1px 6px;border:2px solid var(--ln)}
+#nextBox{left:calc(14px + env(safe-area-inset-left));top:calc(14px + env(safe-area-inset-top));width:84px;height:84px;display:grid;place-items:center}
+#nextBox canvas{width:62px;height:62px;image-rendering:pixelated}
+#nextName{position:absolute;top:calc(100% + 16px);left:0;font-size:11px;color:var(--mut);white-space:nowrap}
+#scoreBox{left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));min-width:150px;padding:8px 14px 10px;text-align:center}
+#score{font-size:34px;font-weight:900;line-height:1}
+#scoreBox small{display:block;margin-top:4px;color:var(--mut);font-size:11px;font-weight:700}
+#scoreBox .lbl{top:-14px;bottom:auto}
+.ib{position:fixed;width:46px;height:46px;display:grid;place-items:center;background:#2a2f45;border:3px solid var(--ln);box-shadow:inset 0 -4px 0 #1a1e2e,inset 0 3px 0 #444b6b;border-radius:2px;padding:0}
+.ib:active{transform:translateY(2px)}
+.ib svg{width:22px;height:22px}
+#btnRe{right:calc(14px + env(safe-area-inset-right));top:calc(14px + env(safe-area-inset-top))}
+#btnExit{right:calc(14px + env(safe-area-inset-right));top:calc(68px + env(safe-area-inset-top))}
+/* 세로 화면: 위 한 줄로 모음 */
+body.portrait #nextBox{width:66px;height:66px}
+body.portrait #nextBox canvas{width:48px;height:48px}
+body.portrait #scoreBox{left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));bottom:auto;min-width:130px;padding:6px 10px 8px}
+body.portrait #score{font-size:28px}
+body.portrait #scoreBox .lbl{top:auto;bottom:-14px}
+body.portrait #btnExit{top:calc(14px + env(safe-area-inset-top));right:calc(66px + env(safe-area-inset-right))}
+/* 게임 오버 (3단계에서 다듬음) */
+#over{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,6,10,.6);z-index:5}
+#over[hidden]{display:none}
+.go{background:var(--pan);border:3px solid var(--ln);box-shadow:inset 0 0 0 3px #343a55;padding:18px;width:min(560px,92vw);text-align:center}
+.go h2{margin:0 0 6px;font-size:22px}
+.go .big{font-size:46px;font-weight:900}
+.go .bst{color:var(--mut);font-weight:700;margin-bottom:10px}
+#goMade{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:10px 0 14px;font-size:12px;font-weight:800}
+#goMade span{display:flex;flex-direction:column;align-items:center}
+#goMade canvas{width:40px;height:40px;image-rendering:pixelated}
+.go .bt{height:46px;padding:0 22px;background:#e0483c;border:3px solid var(--ln);box-shadow:inset 0 -4px 0 #9b241c;font-weight:900}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="pn" id="nextBox"><canvas id="nextCv" width="64" height="64"></canvas><span class="lbl">NEXT</span><span id="nextName"></span></div>
+<div class="pn" id="scoreBox"><span class="lbl">SCORE</span><div id="score">0</div><small>BEST: <b id="best">0</b></small></div>
+<button class="ib" id="btnRe" type="button" aria-label="다시하기"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg></button>
+<button class="ib" id="btnExit" type="button" aria-label="나가기"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M14 4H5v16h9"/><path d="M10 12h10M16 8l4 4-4 4"/></svg></button>
+<div id="over" hidden><div class="go"><h2>게임 오버</h2><div class="big" id="goScore">0</div><div class="bst">BEST <span id="goBest">0</span></div><div id="goMade"></div><button class="bt" id="goRe" type="button">다시하기</button></div></div>
+<script type="module" src="bio-orbit/main.js"></script>
+</body>
+</html>
