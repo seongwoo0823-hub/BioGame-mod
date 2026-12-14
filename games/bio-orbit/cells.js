@@ -82,116 +82,98 @@ function face(P, cx, cy, R, style, pal) {
   if (R >= 9) { P.rect(L - s - 1, my - 1, s, Math.max(1, s - 1), '#ff8fa8'); P.rect(Rr + s + 1, my - 1, s, Math.max(1, s - 1), '#ff8fa8'); }
 }
 
-// ---------- 단계별 그림
+// ---------- 단계별 그림: 모든 세포는 충돌 반지름과 똑같은 완벽한 원. 무늬는 원 안에만 그림
 function draw(lv) {
   const C = CELLS[lv], pal = C.pal, Rw = radiusOf(lv), R = Rw / PX;      // 픽셀 반지름
-  const pad = Math.ceil(R * 0.35) + 2, n = Math.ceil(R * 2 + pad * 2), cx = n / 2, cy = n / 2;
+  const n = Math.ceil(R * 2) + 2, cx = n / 2, cy = n / 2;
   const P = new Pix(n), r = rnd(lv * 7919 + 13);
   const fx = { cx, cy, R };
+  const body = disc(cx, cy, R), inR = (x, y, m = 1.5) => Math.hypot(x - cx, y - cy) <= R - m;
+  const ring = (rr, c, step = 1, every = 1) => { const N = Math.ceil(rr * 6.283 * 1.6); for (let k = 0; k < N; k += step) if ((k % every) === 0) P.set(cx + Math.cos(k / N * 6.283) * rr, cy + Math.sin(k / N * 6.283) * rr, c); };
+  P.shape(body, pal, cx, cy, R);
   switch (lv) {
-    case 1: { // 아미노산: 울퉁불퉁 작은 알갱이 + 곁사슬 혹
-      P.shape(disc(cx, cy, R), pal, cx, cy, R); P.outline(pal[0]);
-      P.rect(Math.round(cx + R * 0.55), Math.round(cy - R - 1), 2, 2, pal[2]); P.set(Math.round(cx + R * 0.55), Math.round(cy - R - 1), pal[0]);
+    case 1: { // 아미노산: 작은 알갱이 + 반짝 점
+      for (let k = 0; k < 3; k++) { const a = r() * 6.28, d = r() * R * 0.5; P.set(cx + Math.cos(a) * d, cy + R * 0.3 + Math.sin(a) * d * 0.4, pal[1]); }
       break;
     }
-    case 2: { // 바이러스: 정이십면체 머리 + 꼬리 다리
-      const hr = R * 0.86, hy = cy - R * 0.12;
-      const hex = (x, y) => { const dx = Math.abs(x - cx), dy = Math.abs(y - hy); return dy <= hr * 0.866 && dx <= hr - dy * 0.577; };
-      P.shape(hex, pal, cx, hy, hr); P.outline(pal[0]);
-      P.line(cx - hr * 0.5, hy - hr * 0.86, cx, hy, pal[1]); P.line(cx + hr * 0.5, hy - hr * 0.86, cx, hy, pal[1]);
-      const ty = Math.round(hy + hr * 0.866);
-      P.rect(Math.round(cx) - 1, ty, 2, Math.round(R * 0.4), pal[0]);
-      const fy = Math.round(ty + R * 0.4); P.line(cx - 1, fy, cx - R * 0.55, fy + R * 0.3, pal[0]); P.line(cx, fy, cx + R * 0.55, fy + R * 0.3, pal[0]);
-      fx.cy = hy;
+    case 2: { // 바이러스: 둘레의 돌기 단추 + 껍데기 면 무늬
+      const N = 8;
+      for (let k = 0; k < N; k++) { const a = k / N * 6.283 + 0.2, x = cx + Math.cos(a) * (R - 2.2), y = cy + Math.sin(a) * (R - 2.2); P.rect(x - 1, y - 1, 2, 2, pal[4]); P.set(x, y, pal[1]); }
+      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; P.line(cx + Math.cos(a) * R * 0.55, cy + Math.sin(a) * R * 0.55, cx + Math.cos(a + 1.047) * R * 0.55, cy + Math.sin(a + 1.047) * R * 0.55, pal[1]); }
       break;
     }
-    case 3: { // 대장균: 막대(캡슐) + 편모
-      const a = -0.35, rx = R * 0.98, ry = R * 0.62;
-      const cap = (x, y) => { const dx = x - cx, dy = y - cy, c = Math.cos(a), s = Math.sin(a), u = dx * c + dy * s, v = -dx * s + dy * c, h = rx - ry; const uu = Math.max(0, Math.abs(u) - h); return uu * uu + v * v <= ry * ry; };
-      // 편모(꼬불한 선)
-      for (let k = 0; k < 3; k++) { let px = cx - Math.cos(a) * rx, py = cy - Math.sin(a) * rx + (k - 1) * 2; for (let i = 0; i < R * 1.1; i++) { P.set(px - i * 0.9, py + Math.sin(i * 0.9 + k) * 1.6 + i * 0.25, pal[0]); } }
-      P.shape(cap, pal, cx, cy, R); P.outline(pal[0]);
-      for (let i = 0; i < 6; i++) { const t = (i / 5 - 0.5) * rx * 1.4; P.set(cx + Math.cos(a) * t + 1, cy + Math.sin(a) * t - ry * 0.45, pal[4]); }
+    case 3: { // 대장균: 안쪽 막대 몸 무늬 + 아래 편모 물결
+      for (let k = 0; k < 2; k++) for (let x = 0; x < n; x++) { const y = cy + R * (0.45 + k * 0.2) + Math.sin(x * 0.9 + k) * 1.2; if (inR(x, y, 2)) P.set(x, y, pal[1]); }
+      for (let x = 0; x < n; x++) { const y = cy - R * 0.62; if (inR(x, y, 3) && (x & 1)) P.set(x, y, pal[4]); }
       break;
     }
-    case 4: { // 미토콘드리아: 타원 + 안쪽 주름(크리스타)
-      const a = 0.25, rx = R, ry = R * 0.7, ins = ellipse(cx, cy, rx, ry, a);
-      P.shape(ins, pal, cx, cy, R); P.outline(pal[0]);
-      const inner = ellipse(cx, cy, rx - 3, ry - 3, a);
-      for (let x = 0; x < n; x++) { const u = (x - cx) / (rx - 3); const amp = (ry - 4) * 0.75; for (let k = -1; k <= 1; k += 2) { const yy = cy + Math.sin(a) * (x - cx) + k * (Math.sin(u * 9) * 0.5 + 0.5) * amp * 0.9; if (inner(x, yy)) P.set(x, yy, pal[1]); } }
-      for (let x = 0; x < n; x++) { const yy = cy + Math.sin(a) * (x - cx) + Math.sin((x - cx) * 0.9) * 1.2; if (inner(x, yy)) P.set(x, yy, pal[0]); }
-      fx.cy = cy - 1;
+    case 4: { // 미토콘드리아: 안쪽 막 + 주름(크리스타)
+      ring(R - 2.5, pal[1]);
+      for (let x = 0; x < n; x++) for (let k = -1; k <= 1; k += 2) { const yy = cy + R * 0.35 + k * (Math.sin((x - cx) * 0.75) * 0.5 + 0.5) * R * 0.22; if (inR(x, yy, 3.5)) P.set(x, yy, pal[1]); }
+      fx.cy = cy - R * 0.12;
       break;
     }
-    case 5: { // 엽록체: 타원 + 그라나(동전 더미)
-      const a = -0.2, rx = R, ry = R * 0.72, ins = ellipse(cx, cy, rx, ry, a);
-      P.shape(ins, pal, cx, cy, R); P.outline(pal[0]);
-      const gr = [[-0.6, 0.42], [-0.05, 0.62], [0.5, 0.45], [0.72, 0.05], [-0.74, 0.0]];
-      for (const [u, v] of gr) { const gx = Math.round(cx + u * rx), gy = Math.round(cy + v * ry); const w = Math.max(3, Math.round(R * 0.28)); for (let k = 0; k < 3; k++) { P.rect(gx - (w >> 1), gy - k * 2, w, 1, pal[0]); P.rect(gx - (w >> 1), gy - k * 2 + 1, w, 1, pal[2]); } }
-      
+    case 5: { // 엽록체: 아래쪽에 그라나(동전 더미)
+      ring(R - 2.5, pal[1], 1, 2);
+      const gr = [[-0.42, 0.6], [0, 0.72], [0.42, 0.6]];
+      for (const [u, v] of gr) { const gx = Math.round(cx + u * R), gy = Math.round(cy + v * R); const w = Math.max(3, Math.round(R * 0.22)); for (let k = 0; k < 2; k++) { P.rect(gx - (w >> 1), gy - k * 2, w, 1, pal[0]); P.rect(gx - (w >> 1), gy - k * 2 + 1, w, 1, pal[2]); } }
       fx.cy = cy - R * 0.2;
       break;
     }
-    case 6: { // 효모: 둥근 몸 + 오른쪽 위 싹 + 흉터
-      const br = R * 0.42, bx = cx + R * 0.78, by = cy - R * 0.62;
-      P.shape(disc(bx, by, br), pal, bx, by, br, { bias: 0.3 });
-      P.shape(disc(cx, cy, R), pal, cx, cy, R); P.outline(pal[0]);
-      for (let k = 0; k < 4; k++) { const ax = cx + (r() - 0.5) * R * 1.1, ay = cy + R * 0.35 + (r() - 0.3) * R * 0.5; P.rect(ax, ay, 2, 1, pal[1]); P.set(ax, ay + 1, pal[3]); }
+    case 6: { // 효모: 오른쪽 위 싹 자국 + 흉터
+      const bx = cx + R * 0.5, by = cy - R * 0.5, br = R * 0.24;
+      P.shape(disc(bx, by, br), pal, bx, by, br, { bias: 0.6 });
+      for (let k = 0; k < 40; k++) { const t = k / 40 * 6.283; P.set(bx + Math.cos(t) * br, by + Math.sin(t) * br, pal[1]); }
+      for (let k = 0; k < 4; k++) { const ax = cx + (r() - 0.5) * R * 1.1, ay = cy + R * 0.5 + (r() - 0.5) * R * 0.2; if (inR(ax, ay, 3)) { P.rect(ax, ay, 2, 1, pal[1]); P.set(ax, ay + 1, pal[3]); } }
+      fx.cy = cy + R * 0.05;
       break;
     }
-    case 7: { // 적혈구: 원반 + 가운데 오목
-      P.shape(disc(cx, cy, R), pal, cx, cy, R); P.outline(pal[0]);
+    case 7: { // 적혈구: 가운데 오목
       const ir = R * 0.48;
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d < ir) { const t = (x - cx + y - cy) / ir; P.set(x, y, pal[t < -0.2 ? 1 : t < 0.5 ? 2 : 3]); } else if (d < ir + 1.2) P.set(x, y, pal[1]); }
       fx.cy = cy - R * 0.05;
       break;
     }
-    case 8: { // 백혈구: 울퉁불퉁한 몸 + 보라 여러 갈래 핵
-      const bump = a => R * (0.9 + 0.08 * Math.sin(a * 5 + 1) + 0.05 * Math.sin(a * 11));
-      P.shape((x, y) => Math.hypot(x - cx, y - cy) <= bump(Math.atan2(y - cy, x - cx)), pal, cx, cy, R); P.outline(pal[0]);
+    case 8: { // 백혈구: 보라 여러 갈래 핵 + 알갱이
       const np = ['#3a1460', '#7b3fb5', '#a86ee0', '#d4b0ff'];
-      for (const [u, v, k] of [[-0.45, 0.38, 0.3], [0.02, 0.5, 0.28], [0.45, 0.36, 0.3]]) { const nx = cx + u * R, ny = cy + v * R, nr = R * k; P.shape(disc(nx, ny, nr), np, nx, ny, nr, { bias: -0.2 }); }
+      for (const [u, v, k] of [[-0.42, 0.4, 0.26], [0.02, 0.52, 0.25], [0.42, 0.4, 0.26]]) { const nx = cx + u * R, ny = cy + v * R, nr = R * k; P.shape(disc(nx, ny, nr), np, nx, ny, nr, { bias: -0.2 }); }
       for (let k = 0; k < 14; k++) { const a = r() * 6.28, d = r() * R * 0.7; P.set(cx + Math.cos(a) * d, cy - R * 0.1 + Math.sin(a) * d * 0.6, pal[3]); }
       fx.cy = cy - R * 0.25;
       break;
     }
-    case 9: { // 신경세포: 몸체 + 둘레의 가지 돌기 + 축삭
+    case 9: { // 신경세포: 원 안쪽 가장자리로 뻗는 가지 돌기 + 핵
       const arms = 7;
       for (let k = 0; k < arms; k++) {
-        const a = k / arms * 6.283 + 0.3, len = R * (1.12 + 0.12 * r());
-        let x = cx + Math.cos(a) * R * 0.6, y = cy + Math.sin(a) * R * 0.6;
-        for (let i = 0; i < len * 0.55; i++) { const t = i / (len * 0.55); x = cx + Math.cos(a + Math.sin(t * 3) * 0.15) * (R * 0.6 + i); y = cy + Math.sin(a + Math.sin(t * 3) * 0.15) * (R * 0.6 + i); P.rect(x, y, 2, 2, pal[1]); }
-        P.line(x, y, x + Math.cos(a + 0.6) * 3, y + Math.sin(a + 0.6) * 3, pal[1]); P.line(x, y, x + Math.cos(a - 0.6) * 3, y + Math.sin(a - 0.6) * 3, pal[1]);
+        const a = k / arms * 6.283 + 0.3, r0 = R * 0.62, r1 = R - 2.5;
+        P.line(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, pal[1]);
+        const ex = cx + Math.cos(a) * r1, ey = cy + Math.sin(a) * r1;
+        P.line(ex, ey, ex + Math.cos(a + 1.9) * 2.5, ey + Math.sin(a + 1.9) * 2.5, pal[1]); P.line(ex, ey, ex + Math.cos(a - 1.9) * 2.5, ey + Math.sin(a - 1.9) * 2.5, pal[1]);
       }
-      P.shape(disc(cx, cy, R * 0.82), pal, cx, cy, R * 0.82);
-      P.outline(pal[0]);
-      const nr = R * 0.17; P.shape(disc(cx, cy + R * 0.58, nr), ['#1a0d3d', '#4b2aa8', '#7653d8', '#a98cff'], cx, cy + R * 0.58, nr);
-      fx.R = R * 0.82; fx.cy = cy - R * 0.1;
+      const nr = R * 0.15; P.shape(disc(cx, cy + R * 0.5, nr), ['#1a0d3d', '#4b2aa8', '#7653d8', '#a98cff'], cx, cy + R * 0.5, nr);
+      fx.R = R * 0.8; fx.cy = cy - R * 0.12;
       break;
     }
-    case 10: { // 짚신벌레: 긴 타원 + 섬모 + 입 홈 + 수축포
-      const a = 0.5, rx = R, ry = R * 0.72, ins = ellipse(cx, cy, rx, ry, a);
-      for (let k = 0; k < 90; k++) { const t = k / 90 * 6.283, c = Math.cos(a), s = Math.sin(a), u = Math.cos(t) * (rx + 1.5), v = Math.sin(t) * (ry + 1.5); P.set(cx + u * c - v * s, cy + u * s + v * c, pal[(k & 1) ? 0 : 2]); }
-      P.shape(ins, pal, cx, cy, R); P.outline(pal[0]);
-      const c = Math.cos(a), s = Math.sin(a);
-      for (let i = 0; i < R * 0.55; i++) { const u = R * 0.15 + i * 0.9, v = R * 0.35 - i * 0.18; P.set(cx + u * c - v * s, cy + u * s + v * c, pal[0]); }
-      for (const [u, v] of [[-0.6, 0], [0.62, -0.1]]) { const px = cx + u * rx * c - v * ry * s, py = cy + u * rx * s + v * ry * c, pr = R * 0.13; for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; P.set(px + Math.cos(t) * pr, py + Math.sin(t) * pr, pal[4]); } P.set(px, py, pal[3]); }
-      fx.cy = cy - R * 0.12;
+    case 10: { // 짚신벌레: 테두리 섬모 + 입 홈 + 수축포
+      ring(R - 1.8, pal[4], 1, 2);
+      for (let i = 0; i < R * 0.5; i++) { const x = cx + R * 0.1 + i * 0.9, y = cy + R * 0.42 - i * 0.2; P.set(x, y, pal[0]); }
+      for (const [u, v] of [[-0.6, 0.1], [0.62, 0]]) { const px = cx + u * R, py = cy + v * R, pr = R * 0.12; for (let k = 0; k < 10; k++) { const t = k / 10 * 6.283; P.set(px + Math.cos(t) * pr, py + Math.sin(t) * pr, pal[4]); } P.set(px, py, pal[3]); }
+      fx.cy = cy - R * 0.15;
       break;
     }
-    case 11: { // 수정란: 투명막(투명대) 고리 + 금빛 세포 + 두 개의 전핵
-      const zr = R, cr = R * 0.82;
-      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d <= zr && d > cr) P.set(x, y, (x + y) & 1 ? pal[3] : pal[4], 200); }
-      for (let k = 0; k < 120; k++) { const t = k / 120 * 6.283; P.set(cx + Math.cos(t) * (zr - 0.5), cy + Math.sin(t) * (zr - 0.5), pal[1]); }
-      const P2 = new Pix(n); P2.shape(disc(cx, cy, cr), pal, cx, cy, cr); P2.outline(pal[0]);
+    case 11: { // 수정란: 바깥 투명대 고리 + 금빛 세포 + 두 전핵
+      const cr = R * 0.82;
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d <= R && d > cr) P.set(x, y, (x + y) & 1 ? pal[3] : pal[4]); }
+      const P2 = new Pix(n); P2.shape(disc(cx, cy, cr), pal, cx, cy, cr); P2.outline(pal[1]);
       for (let i = 0; i < P2.d.length; i += 4) if (P2.d[i + 3]) { P.d[i] = P2.d[i]; P.d[i + 1] = P2.d[i + 1]; P.d[i + 2] = P2.d[i + 2]; P.d[i + 3] = 255; }
       for (const [u, v] of [[-0.3, 0.42], [0.3, 0.42]]) { const px = cx + u * cr, py = cy + v * cr, pr = cr * 0.16; P.shape(disc(px, py, pr), ['#5a3200', '#e08a2c', '#ffbe55', '#fff1b8'], px, py, pr, { bias: 0.4 }); }
-      for (let k = 0; k < 8; k++) { const t = k / 8 * 6.283; P.rect(cx + Math.cos(t) * (zr + 2), cy + Math.sin(t) * (zr + 2), 1, 1, pal[4]); }
       fx.R = cr; fx.cy = cy - cr * 0.12;
       break;
     }
   }
   face(P, fx.cx, fx.cy, fx.R, C.face, pal);
+  // 원 밖으로 나간 픽셀은 지우고, 둥근 테두리를 다시 그림
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!body(x + 0.5, y + 0.5)) P.d[(y * n + x) * 4 + 3] = 0;
+  P.outline(pal[0]);
   return { canvas: P.canvas(), size: n * PX, n };
 }
 
