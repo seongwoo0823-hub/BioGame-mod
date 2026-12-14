@@ -13,7 +13,7 @@ export function setLow(v) { LOW = !!v; }
 
 export function loadGLB(path) {
   if (!cache.has(path)) {
-    cache.set(path, new Promise((ok, no) => loader.load(BASE + path, g => { g.scene.traverse(c => { if (c.isMesh) { c.geometry.userData.cached = true; const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => m && (m.userData.cached = true)); } }); ok(g.scene); }, undefined, e => no(e))).catch(e => { console.warn('모델 불러오기 실패', path, e); cache.delete(path); return null; }));
+    cache.set(path, new Promise((ok, no) => loader.load(BASE + path + (window.BKX_GLB_EXT || ''), g => { g.scene.traverse(c => { if (c.isMesh) { c.geometry.userData.cached = true; const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => m && (m.userData.cached = true)); } }); ok(g.scene); }, undefined, e => no(e))).catch(e => { console.warn('모델 불러오기 실패', path, e); cache.delete(path); return null; }));
   }
   return cache.get(path);
 }

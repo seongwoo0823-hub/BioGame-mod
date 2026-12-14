@@ -97,7 +97,7 @@ function renderShowroom(dt) {
   let cx = w / 2, cy = h * 0.55, zoom = 1;
   if (cur === 'garage') { if (port) { cy = h * 0.3; zoom = 0.85; } else { const pw = Math.min(440, Math.max(320, w * 0.36)); cx = (w - pw) / 2; zoom = 1.05; } }
   else if (cur === 'lobby') { if (port) { cy = h * 0.42; zoom = 0.9; } else { cx = w * 0.5; cy = h * 0.58; } }
-  else if (cur === 'title') { cy = h * 0.66; zoom = 0.8; }
+  else if (cur === 'title') { cy = h * (port ? 0.7 : 0.84); zoom = port ? 0.8 : 0.72; }
   const dist = (port ? 12.5 : 8.6) / zoom;
   c.position.set(0, 2.6 + dist * 0.12, dist); c.lookAt(0, 0.7, 0);
   c.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h);
