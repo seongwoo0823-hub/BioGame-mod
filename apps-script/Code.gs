@@ -1,0 +1,154 @@
+/* BIO ARCADE 랭킹 서버 (구글 시트 + 앱스크립트 웹 앱)
+ *   시트 3장을 자동으로 만들어 씀
+ *     scores : 게임 랭킹 기록 (한 판 = 한 줄)
+ *     tour   : 토너먼트 참가·기록 (회차 key 별)
+ *     config : 관리자 설정 (성공 기준·랭킹/사은품/토너먼트 게임) — A2 칸에 JSON
+ *   관리자 비밀번호: [프로젝트 설정 → 스크립트 속성]에 ADMIN_PW 를 넣으면 그 값, 없으면 1211
+ *   배포: [배포 → 새 배포 → 웹 앱] 실행 사용자 '나', 액세스 '모든 사용자' → 나온 주소(…/exec)를 rank.js 의 SHEET.url 에
+ */
+var COLS = {
+  scores: ['id', 'game', 'sid', 'name', 'value', 'text', 'ok', 't', 'cat', 'f', 'dev'],
+  tour:   ['id', 'key', 'sid', 'name', 'cat', 'value', 'text', 't', 'f', 'dev'],
+  config: ['cfg', 't']
+};
+// 순위 기준이 value 하나로 정해지지 않는 게임은 사람별로 줄이지 않고 그대로 보냄
+var RAW = {'bio-pyramid': 1};
+
+function doGet(e) { return run_(e && e.parameter || {}); }
+function doPost(e) {
+  var b = {};
+  try { b = JSON.parse(e.postData.contents); } catch (err) {}
+  return run_(b);
+}
+function run_(p) {
+  var res;
+  try { res = {ok: true, data: handle_(p)}; }
+  catch (err) { res = {ok: false, error: String(err && err.message || err)}; }
+  res.now = Date.now();
+  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function handle_(p) {
+  switch (p.a) {
+    case 'top':     return top_(game_(p.game));
+    case 'mine':    return mine_(game_(p.game), sid_(p.sid), name_(p.name));
+    case 'add':     return add_(p);
+    case 'cfg':     return cfg_();
+    case 'tour':    return tour_(String(p.keys || '').split(',').filter(Boolean).slice(0, 12).map(key_));
+    case 'tadd':    return tadd_(p);
+    case 'auth':    return {ok: pwOk_(p.pw)};
+    // 관리자
+    case 'all':     auth_(p.pw); return list_('scores').filter(function (r) { return r.game === game_(p.game); }).sort(byValue_).slice(0, 3000);
+    case 'del':     auth_(p.pw); return del_(function (r) { return (p.ids || []).indexOf(r.id) >= 0; });
+    case 'delgame': auth_(p.pw); var g = game_(p.game); return del_(function (r) { return r.game === g; });
+    case 'setcfg':  auth_(p.pw); return setCfg_(p.cfg);
+  }
+  throw new Error('알 수 없는 요청');
+}
+
+// ---------- 시트 읽고 쓰기
+function sheet_(name) {
+  var ss = SpreadsheetApp.getActive(), s = ss.getSheetByName(name);
+  if (!s) { s = ss.insertSheet(name); s.appendRow(COLS[name]); s.setFrozenRows(1); }
+  return s;
+}
+function list_(name) {
+  var s = sheet_(name), n = s.getLastRow(), H = COLS[name];
+  if (n < 2) return [];
+  return s.getRange(2, 1, n - 1, H.length).getValues().map(function (r, i) {
+    var o = {_row: i + 2};
+    H.forEach(function (h, j) { o[h] = r[j]; });
+    o.sid = String(o.sid == null ? '' : o.sid); o.name = String(o.name || ''); o.cat = String(o.cat || ''); o.text = String(o.text || '');
+    o.value = Number(o.value) || 0; o.t = Number(o.t) || 0; o.ok = o.ok === true || o.ok === 'TRUE';
+    try { o.f = o.f ? JSON.parse(o.f) : {}; } catch (e) { o.f = {}; }
+    return o;
+  });
+}
+function txt_(v) { return "'" + String(v == null ? '' : v); }   // 글자 그대로 저장 (수식·숫자로 바뀌지 않게)
+function append_(name, o) {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try { sheet_(name).appendRow(COLS[name].map(function (h) { return o[h]; })); }
+  finally { lock.releaseLock(); }
+}
+function clean_(r) { delete r._row; delete r.dev; return r; }
+function byValue_(a, b) { return b.value - a.value; }
+
+// ---------- 확인
+function game_(g) { g = String(g || ''); if (!/^[a-z0-9-]{2,30}$/.test(g)) throw new Error('게임 이름이 이상해요'); return g; }
+function key_(k) { k = String(k || ''); if (!/^tour-[a-z0-9-]{2,30}-\d{8}-\d{2}$/.test(k)) throw new Error('토너먼트 회차가 이상해요'); return k; }
+function sid_(s) { s = String(s || ''); if (!/^\d{5}$/.test(s)) throw new Error('학번은 숫자 5자리예요'); return s; }
+function name_(s) { s = String(s || ''); if (!/^[가-힣]{2,5}$/.test(s)) throw new Error('이름은 한글 2~5자예요'); return s; }
+function num_(v) { v = Number(v); if (!isFinite(v)) throw new Error('기록 숫자가 이상해요'); return v; }
+function f_(f) { var s = JSON.stringify(f && typeof f === 'object' ? f : {}); if (s.length > 1500) throw new Error('세부 기록이 너무 길어요'); return s; }
+function pwOk_(pw) { var want = PropertiesService.getScriptProperties().getProperty('ADMIN_PW') || '1211'; return String(pw || '') === want; }
+function auth_(pw) { if (!pwOk_(pw)) throw new Error('관리자 비밀번호가 맞지 않아요'); }
+
+// ---------- 랭킹
+function top_(game) {
+  var C = CacheService.getScriptCache(), ck = 'top:' + game, hit = C.get(ck);
+  if (hit) return JSON.parse(hit);
+  var all = list_('scores').filter(function (r) { return r.game === game; }).sort(byValue_), out;
+  if (RAW[game]) out = all.slice(0, 600);
+  else { var seen = {}; out = all.filter(function (r) { var k = r.sid + ' ' + r.name + '|' + r.cat; if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 1500); }
+  out = out.map(clean_);
+  var js = JSON.stringify(out);
+  if (js.length < 95000) C.put(ck, js, 60);
+  return out;
+}
+function mine_(game, sid, name) {
+  return list_('scores').filter(function (r) { return r.game === game && r.sid === sid && r.name === name; })
+    .sort(function (a, b) { return b.t - a.t; }).slice(0, 300).map(clean_);
+}
+function add_(p) {
+  var d = p.doc || {}, game = game_(p.game);
+  var o = {id: Utilities.getUuid(), game: game, sid: txt_(sid_(d.sid)), name: txt_(name_(d.name)), value: num_(d.value),
+    text: txt_(String(d.text || '').slice(0, 200)), ok: !!d.ok, t: Date.now(), cat: txt_(String(d.cat || '').slice(0, 40)), f: txt_(f_(d.f)), dev: txt_(String(d.dev || '').slice(0, 80))};
+  append_('scores', o);
+  CacheService.getScriptCache().remove('top:' + game);
+  return {id: o.id, t: o.t};
+}
+function del_(match) {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    var s = sheet_('scores'), rows = list_('scores').filter(match), games = {};
+    rows.sort(function (a, b) { return b._row - a._row; }).forEach(function (r) { s.deleteRow(r._row); games[r.game] = 1; });
+    Object.keys(games).forEach(function (g) { CacheService.getScriptCache().remove('top:' + g); });
+    return {done: rows.length, fail: 0};
+  } finally { lock.releaseLock(); }
+}
+
+// ---------- 관리자 설정
+function cfg_() {
+  var C = CacheService.getScriptCache(), hit = C.get('cfg');
+  if (hit) return JSON.parse(hit);
+  var s = sheet_('config'), v = s.getLastRow() >= 2 ? s.getRange(2, 1).getValue() : '';
+  var cfg = {}; try { cfg = v ? JSON.parse(v) : {}; } catch (e) {}
+  C.put('cfg', JSON.stringify(cfg), 120);
+  return cfg;
+}
+function setCfg_(cfg) {
+  var js = JSON.stringify(cfg && typeof cfg === 'object' ? cfg : {});
+  if (js.length > 40000) throw new Error('설정이 너무 커요');
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try { sheet_('config').getRange(2, 1, 1, 2).setValues([[txt_(js), Date.now()]]); }
+  finally { lock.releaseLock(); }
+  CacheService.getScriptCache().put('cfg', js, 120);
+  return {ok: true};
+}
+
+// ---------- 토너먼트
+function tour_(keys) {
+  var want = {}, out = {};
+  keys.forEach(function (k) { want[k] = 1; out[k] = []; });
+  if (!keys.length) return out;
+  list_('tour').forEach(function (r) { if (want[r.key]) out[r.key].push(clean_(r)); });
+  return out;
+}
+function tadd_(p) {
+  var d = p.doc || {}, key = key_(p.key), cat = String(d.cat || '');
+  if (cat !== 'join' && cat !== 'res') throw new Error('토너먼트 기록 종류가 이상해요');
+  var o = {id: Utilities.getUuid(), key: key, sid: txt_(sid_(d.sid)), name: txt_(name_(d.name)), cat: cat, value: num_(d.value || 0),
+    text: txt_(String(d.text || '').slice(0, 120)), t: Date.now(), f: txt_(f_(d.f)), dev: txt_(String(d.dev || '').slice(0, 80))};
+  append_('tour', o);
+  return {id: o.id, t: o.t};
+}

@@ -28,7 +28,8 @@
 
 ```
 index.html        메인 화면 (휴대폰은 목록형, 태블릿·PC는 바둑판형으로 자동 구성 · 분류/검색 · 이어하기 · 목표 달성)
-rank.js           공용 랭킹·성공 기준 (Firebase Firestore). 맨 위 FIREBASE에 apiKey·projectId를 넣으면 켜짐
+rank.js           공용 랭킹·토너먼트·성공 기준 (구글 시트 + 앱스크립트). 맨 위 SHEET.url에 웹 앱 주소를 넣으면 켜짐 → apps-script/README.md
+tour.js           게임별 4시간 토너먼트 · 알림
 icons.js          픽토그램: 사이트와 모든 게임의 이모지를 단순한 선 그림(SVG)으로 바꿈 (HTML 글자와 캔버스 글자 모두, 각 게임 <head>에서 불러옴)
 games/            게임 14종 (각각 하나의 HTML 파일)
 assets/           메인 화면 썸네일

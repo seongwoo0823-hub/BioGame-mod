@@ -704,8 +704,11 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     gRows.innerHTML=Object.keys(G).map(id=>{const g=G[id];const v=(cfg&&cfg[id])||D[id];
       return `<label class="grow"><span><b>${NAME[id]||id}</b><small>${g.tpl.replace('{t}','□')}${g.low?' (작을수록 어려움)':''}</small></span><input class="fld" type="number" min="1" step="1" data-gid="${id}" value="${v}"></label>`;}).join('');
   }
-  function unlock(){
-    if(document.getElementById('gPw').value!=='1211'){document.getElementById('gPwMsg').textContent='비밀번호가 맞지 않아요.';return;}
+  async function unlock(){
+    const pw=document.getElementById('gPw').value,m=document.getElementById('gPwMsg');
+    // 랭킹 서버(구글 시트)가 있으면 서버가 비밀번호를 확인 (시트의 스크립트 속성 ADMIN_PW, 없으면 1211)
+    if(window.BioRank&&BioRank.ready()){m.textContent='확인하는 중…';let ok=false;try{ok=await BioRank.auth(pw);}catch(e){m.textContent='확인하지 못했어요: '+BioRank.errMsg(e);return;}if(!ok){m.textContent='비밀번호가 맞지 않아요.';return;}m.textContent='';}
+    else if(pw!=='1211'){m.textContent='비밀번호가 맞지 않아요.';return;}
     gLock.hidden=true;gEd.hidden=false;fillRows(BioGoal.config());admTab('goal');
   }
   document.getElementById('goalEdit').addEventListener('click',openGoalEdit);
@@ -716,7 +719,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     const old=BioGoal.config(),cfg={};if(old._rankOff)cfg._rankOff=old._rankOff;if(old._gift)cfg._gift=old._gift;if(old._tour)cfg._tour=old._tour;
     gRows.querySelectorAll('[data-gid]').forEach(i=>{const v=Math.round(+i.value);if(v>0&&v!==BioGoal.DEFAULTS[i.dataset.gid])cfg[i.dataset.gid]=v;});
     BioGoal.setConfig(cfg);
-    if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){}
+    if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){toast('시트에 저장하지 못했어요: '+BioRank.errMsg(e));return;}
     renderGoals();gModal.hidden=true;toast('성공 기준을 저장했어요');
   });
   // ---------- 관리자: 랭킹 기록 관리 · 랭킹 적용 게임 · 사은품 적용 게임 ----------
@@ -734,19 +737,19 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(!rows.length){L.innerHTML='<div class="rempty">이 게임에는 기록이 없어요</div>';admMsg('기록 0개');return;}
       L.innerHTML=rows.map((r,i)=>`<div class="ar"><b>${i+1}</b><span><b>${esc(r.sid)} ${esc(r.name)}</b> <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${day(r.t)}</small></span><small>${r.ok?'목표 달성':''}</small><button type="button" data-del="${esc(r._id)}">삭제</button></div>`).join('');
       admMsg(`기록 ${rows.length}개 · 같은 학생의 여러 기록도 모두 보여요`);
-      L.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('이 기록을 지울까요?'))return;b.disabled=true;try{await BioRank.remove(b.dataset.del);b.closest('.ar').remove();admMsg('지웠어요');}catch(e){b.disabled=false;admMsg('지우지 못했어요: '+e.message+' (Firestore 보안 규칙에서 삭제를 허용해야 해요)');}}));
+      L.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('이 기록을 지울까요?'))return;b.disabled=true;try{await BioRank.remove(b.dataset.del);b.closest('.ar').remove();admMsg('지웠어요');}catch(e){b.disabled=false;admMsg('지우지 못했어요: '+BioRank.errMsg(e));}}));
     }catch(e){L.innerHTML='<div class="rempty">불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
   }
   document.getElementById('admGame').addEventListener('change',admLoad);
   document.getElementById('admReload').addEventListener('click',admLoad);
   document.getElementById('admDelGame').addEventListener('click',async()=>{
     const id=document.getElementById('admGame').value;if(!confirm(`'${NAME[id]||id}'의 랭킹 기록을 모두 지울까요? 되돌릴 수 없어요.`))return;
-    admMsg('지우는 중…');try{const r=await BioRank.removeGame(id,(n,t)=>admMsg(`지우는 중… ${n}/${t}`));admMsg(`${r.done}개 지움`+(r.fail?` · ${r.fail}개 실패 (보안 규칙 확인)`:''));}catch(e){admMsg('실패: '+e.message);}admLoad();});
+    admMsg('지우는 중…');try{const r=await BioRank.removeGame(id,(n,t)=>admMsg(`지우는 중… ${n}/${t}`));admMsg(`${r.done}개 지움`+(r.fail?` · ${r.fail}개 실패`:''));}catch(e){admMsg('실패: '+BioRank.errMsg(e));}admLoad();});
   document.getElementById('admDelAll').addEventListener('click',async()=>{
     if(prompt("모든 게임의 랭킹 기록을 지워요. 정말이면 '전체 삭제'라고 입력하세요")!=='전체 삭제')return;
     let done=0,fail=0;const ids=Object.keys(BioGoal.GOALS);
     for(let k=0;k<ids.length;k++){admMsg(`지우는 중… ${NAME[ids[k]]||ids[k]} (${k+1}/${ids.length})`);try{const r=await BioRank.removeGame(ids[k]);done+=r.done;fail+=r.fail;}catch(e){fail++;}}
-    admMsg(`모든 게임: ${done}개 지움`+(fail?` · ${fail}개 실패 (보안 규칙 확인)`:''));admLoad();});
+    admMsg(`모든 게임: ${done}개 지움`+(fail?` · ${fail}개 실패`:''));admLoad();});
   function admChecks(t){
     const c=BioGoal.config(),key=t==='ron'?'_rankOff':'_gift',m=c[key]||{},el=document.getElementById(t==='ron'?'admRon':'admGift');
     el.innerHTML=Object.keys(BioGoal.GOALS).map(id=>{const on=t==='ron'?!m[id]:!!m[id];return `<label><input type="checkbox" data-g="${id}" ${on?'checked':''}>${t==='gift'?'🎁 ':''}${esc(NAME[id]||id)}</label>`;}).join('');}
@@ -754,7 +757,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     const el=document.getElementById(t==='ron'?'admRon':'admGift'),m={};
     el.querySelectorAll('[data-g]').forEach(i=>{if(t==='ron'?!i.checked:i.checked)m[i.dataset.g]=1;});
     const cfg=Object.assign({},BioGoal.config());cfg[t==='ron'?'_rankOff':'_gift']=m;
-    BioGoal.setConfig(cfg);if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){}
+    BioGoal.setConfig(cfg);if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){toast('시트에 저장하지 못했어요: '+BioRank.errMsg(e));return;}
     renderGoals();toast(t==='ron'?'랭킹 적용 게임을 저장했어요':'사은품 적용 게임을 저장했어요');}
   document.getElementById('admRonSave').addEventListener('click',()=>admSave('ron'));
   document.getElementById('admGiftSave').addEventListener('click',()=>admSave('gift'));
@@ -765,7 +768,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   document.getElementById('admTourSave').addEventListener('click',async()=>{
     const m={};document.querySelectorAll('#admTour [data-g]').forEach(i=>{m[i.dataset.g]=i.checked?1:0;});
     const cfg=Object.assign({},BioGoal.config());cfg._tour=m;
-    BioGoal.setConfig(cfg);if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){}
+    BioGoal.setConfig(cfg);if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){toast('시트에 저장하지 못했어요: '+BioRank.errMsg(e));return;}
     if(window.tourRefresh)tourRefresh(true);toast('토너먼트 게임을 저장했어요');});
   document.querySelector('[data-allron]').addEventListener('click',()=>document.querySelectorAll('#admRon input').forEach(i=>i.checked=true));
   document.querySelector('[data-allgift]').addEventListener('click',()=>document.querySelectorAll('#admGift input').forEach(i=>i.checked=false));
@@ -773,7 +776,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   gModal.addEventListener('click',e=>{if(e.target===gModal)gModal.hidden=true;});
 
 
-  // ---------- 랭킹 보기 (Firebase) ----------
+  // ---------- 랭킹 보기 (구글 시트) ----------
   const btnRank=document.getElementById('btnRank'),rModal=document.getElementById('rankModal');
   let rCur=null;
   if(window.BioRank&&BioRank.ready())btnRank.hidden=false;

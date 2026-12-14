@@ -2,7 +2,7 @@
  *   ▸ 하루를 4시간 회차로 나눔 (0·4·8·12·16·20시). 관리자 모드에서 켠 게임마다 회차가 열리면 토너먼트 표시가 뜸
  *   ▸ 누군가 처음 [참여하기]를 누른 때 + 15분 = 시작. 그때까지 다른 사람도 참여할 수 있음
  *   ▸ 시작 때 참가자가 1명뿐이면 취소. 2명 이상이면 20분 동안 게임에서 낸 최고 기록으로 순위
- *   ▸ 저장: 랭킹과 같은 Firestore (rankings/tour-{게임}-{회차}/scores) — 참가(cat 'join') · 기록(cat 'res')
+ *   ▸ 저장: 랭킹과 같은 구글 시트의 'tour' 장 (회차 key = tour-{게임}-{날짜-시}) — 참가(cat 'join') · 기록(cat 'res') · 시각은 서버가 찍음
  *   ▸ 알림: 사용자가 켜면 4시간마다 '토너먼트가 열렸어요' 알림 (앱이 열려 있을 때 확실 · 설치 앱은 브라우저가 허락하면 닫혀 있어도)
  */
 (function () {
@@ -17,32 +17,23 @@
       ['nephron', '네프론 대협곡'], ['marrow', '골수 나선 동굴'], ['alveoli', '폐포 오벌 스피드웨이'], ['cardiac', '심장 박동 코스터'], ['gastric', '위산 협곡 점프'],
       ['cortex', '대뇌 피질 미로'], ['capsid', '캡시드 우주 정거장']]}
   };
-  var offset = 0, synced = false;           // 서버 시각 - 이 기기 시각
-  function now() { return Date.now() + offset; }
+  function now() { return window.BioRank && BioRank.now ? BioRank.now() : Date.now(); }   // 서버 시각에 맞춘 지금
   function slotStart(t) { var d = new Date(t); d.setMinutes(0, 0, 0); d.setHours(d.getHours() - d.getHours() % 4); return d.getTime(); }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
   function slotKey(s) { var d = new Date(s); return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()); }
   function slotLabel(s) { var d = new Date(s), e = new Date(s + SLOT); return p2(d.getHours()) + ':00~' + p2(e.getHours() === 0 ? 24 : e.getHours()) + ':00'; }
   function fixOf(game, s) { var f = FIX[game]; if (!f) return null; var i = Math.floor(s / SLOT) % f.list.length; return {label: f.label, id: f.list[i][0], name: f.list[i][1]}; }
-  function ready() { return !!(window.BioRank && BioRank.ready() && BioRank.raw); }
+  function ready() { return !!(window.BioRank && BioRank.ready() && BioRank.tourGet); }
   function cfg() { try { return (window.BioGoal && BioGoal.config()) || {}; } catch (e) { return {}; } }
   function games() { var c = cfg(), m = c._tour || DEFAULT_ON, out = []; for (var k in m) if (m[k]) out.push(k); return out; }
   function coll(game, s) { return 'tour-' + game + '-' + slotKey(s); }
   function getJ(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function setJ(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-  // ---------- 읽기
-  function fetchSlot(game, s) {
-    var R = BioRank.raw;
-    var q = {structuredQuery: {from: [{collectionId: 'scores'}], limit: 400}};
-    var t0 = Date.now(), past = s + SLOT + 10 * 60e3 < now();
-    // 지난 회차는 바뀌지 않으니 오래 저장 · 지금 회차는 45초 동안만 다시 씀 (Firestore 읽기 아끼기)
-    var get = function () { return R.req('POST', R.base() + '/rankings/' + encodeURIComponent(coll(game, s)) + ':runQuery' + R.key(), q).then(function (rows) {
-      rows = rows || [];
-      if (!synced && rows[0] && rows[0].readTime) { var st = Date.parse(rows[0].readTime); if (isFinite(st)) { offset = st - (t0 + Date.now()) / 2; synced = true; } }
-      return rows.filter(function (r) { return r.document; }).map(function (r) { var x = R.norm(R.fromFields(r.document.fields)); x._id = r.document.name; return x; });
-    }); };
-    return R.cached ? R.cached('tour:' + coll(game, s), past ? 7 * 24 * H : 45e3, get) : get();
+  // ---------- 읽기 (지난 회차는 바뀌지 않으니 오래 저장 · 지금 회차는 45초 동안만 다시 씀)
+  function ttlOf(s) { return s + SLOT + 10 * 60e3 < now() ? 7 * 24 * H : 45e3; }
+  function fetchSlots(game, slots) {
+    return BioRank.tourGet(slots.map(function (s) { return {k: coll(game, s), ttl: ttlOf(s)}; }));
   }
   function build(game, s, docs) {
     var joins = [], seen = {}, res = {};
@@ -73,26 +64,19 @@
   function state(game, s) {
     s = s == null ? slotStart(now()) : s;
     if (!ready()) return Promise.reject(new Error('랭킹 서버가 설정되지 않았어요'));
-    return fetchSlot(game, s).then(function (docs) { return build(game, s, docs); });
+    return fetchSlots(game, [s]).then(function (m) { return build(game, s, m[coll(game, s)] || []); });
   }
-  // 지난 회차들 (최근 n개, 지금 회차 포함)
+  // 지난 회차들 (최근 n개, 지금 회차 포함) — 한 번의 요청으로
   function history(game, n) {
     var s0 = slotStart(now()), list = [];
     for (var i = 0; i < (n || 6); i++) list.push(s0 - i * SLOT);
-    return Promise.all(list.map(function (s) { return state(game, s).catch(function () { return null; }); }));
+    if (!ready()) return Promise.resolve(list.map(function () { return null; }));
+    return fetchSlots(game, list).then(function (m) { return list.map(function (s) { return build(game, s, m[coll(game, s)] || []); }); });
   }
 
   // ---------- 쓰기
   function post(game, s, doc) {
-    var R = BioRank.raw, url = R.base() + '/rankings/' + encodeURIComponent(coll(game, s)) + '/scores' + R.key();
-    var base0 = {sid: doc.sid, name: doc.name, value: doc.value || 0, text: doc.text || '', ok: false, t: Math.round(now()), dev: (navigator.userAgent || '').slice(0, 60)};
-    var full = Object.assign({}, base0, {r: 2, cat: doc.cat, f: doc.f || {}});
-    if (R.cdel) R.cdel('tour:' + coll(game, s));
-    return R.req('POST', url, {fields: R.toFields(full)}).catch(function (e) {
-      if (!/^(400|403)/.test(e.message)) throw e;   // 보안 규칙이 새 칸을 막으면 text 안에 넣어 보냄 (rank.js 와 같은 방식)
-      var d2 = Object.assign({}, base0, {text: '§' + JSON.stringify({r: 2, cat: doc.cat, f: doc.f || {}, text: doc.text || ''})});
-      return R.req('POST', url, {fields: R.toFields(d2)});
-    });
+    return BioRank.tourAdd(coll(game, s), {sid: doc.sid, name: doc.name, cat: doc.cat, value: doc.value || 0, text: doc.text || '', f: doc.f || {}, dev: (navigator.userAgent || '').slice(0, 60)});
   }
   function join(game, who) {
     var w = BioRank.parseName(who);
