@@ -153,6 +153,19 @@ function buildCore(def, probeOnly) {
   }
   // 구간 위치(실제 거리)
   S.marks = segMarks.map(m => ({ seg: m.seg, s0: cum[m.a], s1: cum[Math.min(m.b, raw.length)] }));
+  // ---- 출발선 옮기기: 첫 직선 구간 안쪽으로 → 출발 그리드가 평평한 직선 위에 놓임
+  const m0 = S.marks[0], firstLen = m0 ? m0.s1 - m0.s0 : 0;
+  const off = def.startAt != null ? def.startAt : Math.min(48, Math.max(0, firstLen - 22));
+  const k0 = Math.round(off / ds);
+  if (k0 > 0) {
+    for (const key of ['px', 'py', 'pz', 'tx', 'ty', 'tz', 'ux', 'uy', 'uz', 'rx', 'ry', 'rz', 'w', 'k', 'f', 'tag']) {
+      const a = S[key], c = a.slice ? a.slice() : [...a];
+      for (let i = 0; i < N; i++) a[i] = c[(i + k0) % N];
+    }
+    const sh = k0 * ds;
+    for (const m of S.marks) { m.s0 -= sh; m.s1 -= sh; }
+  }
+  S.startShift = k0 * ds;
   return S;
 }
 

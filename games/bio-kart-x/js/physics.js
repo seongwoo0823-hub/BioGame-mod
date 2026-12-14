@@ -1,19 +1,23 @@
-/**
- * BIO KART — High-level arcade kart physics core
- * Stage 1: acceleration, steering, drift, mini-boost, nitro, grip, jump.
- *
- * Coordinate convention:
- *   world +X = right, world +Z = forward
- *   heading = 0 faces +Z; positive heading rotates toward +X
- *
- * This is an original, tunable arcade model inspired by kart-racing feel.
- * It is not source code or a parameter dump from KartRider.
- */
+// 바이오 카트 X 물리 엔진 (아케이드 카트 레이싱 방식)
+//
+// 핵심 생각: 카트 "몸통 방향(heading)" 과 "실제로 미끄러져 가는 방향(속도)" 을 따로 둠.
+//   - 보통 주행: 속도가 몸통 방향을 거의 바로 따라감 (접지력 큼) → 깔끔한 그립 주행
+//   - 드리프트: 몸통이 안쪽으로 먼저 돌고, 속도는 천천히 따라옴 → 차가 비스듬히 미끄러짐
+//       · 드리프트 키 + 방향키 로 시작 (진입 순간 몸통이 휙 꺾임)
+//       · 드리프트 중 같은 방향키 = 더 깊고 빠르게 돎 / 손 떼면 완만 / 반대키(카운터) = 얕게
+//       · 드리프트 키를 떼면 접지력이 점점 돌아오며 미끄러짐이 풀림 (반대키를 누르면 더 빨리 풀림)
+//       · 미끄러지는 동안 속도가 조금씩 줄어듦 (각이 클수록 더)
+//   - 순간 부스터: 드리프트가 끝나 차가 똑바로 서는 순간 가속키(↑)를 다시 누르면 짧게 가속
+//       · 정확한 순간(±0.12초)이면 "완벽" → 더 길고 강함
+//       · 터치 자동가속일 때는 드리프트 버튼을 다시 톡 누르면 같은 효과 (instantByDrift)
+//   - 니트로(부스터 아이템/게이지), 패드, 스타트 부스터는 activateNitro 로 들어옴
+//
+// 좌표: x = 옆(오른쪽 +), z = 앞, heading 0 = +z, heading 이 늘면 오른쪽으로 돎.
+// race.js 가 매 스텝 도로 곡률만큼 heading/velocity 를 돌려서 곡선 도로를 표현함.
 
 export const DEFAULT_KART_CONFIG = Object.freeze({
-  // Speed is measured in world units per second.
   maxForwardSpeed: 42,
-  maxBoostSpeed: 54,
+  maxBoostSpeed: 56,
   maxReverseSpeed: 10,
 
   acceleration: 23,
@@ -21,47 +25,58 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   serviceBrake: 34,
   coastDrag: 1.25,
   aeroDrag: 0.0009,
+  overSpeedDecay: 1.6,        // 최고속도 넘으면 부드럽게 줄어드는 정도
 
-  // Steering is speed-sensitive. Values are radians / second at full input.
+  // 그립 주행 조향 (rad/s)
   steeringRateLow: 2.75,
   steeringRateHigh: 1.12,
   steeringSpeedReference: 42,
-  counterSteerMultiplier: 0.78,
+  lateralGrip: 10.5,          // 속도가 몸통을 따라가는 빠르기 (보통)
+  gripScrub: 0.05,            // 그립 주행 중 미끄러짐 손실
 
-  // Velocity response.
-  lateralGrip: 10.5,
-  driftLateralGrip: 2.0,
-  airLateralGrip: 0.18,
-  forwardGrip: 5.5,
-  driftForwardGrip: 1.0,
-  driftEntryImpulse: 2.8,
-
-  // Drift state / charge.
-  driftMinEntrySpeed: 8,
+  // 드리프트
+  driftMinEntrySpeed: 12,
+  driftKick: 0.16,            // 진입 순간 몸통 꺾임 (rad)
+  driftYawIn: 1.75,           // 드리프트 + 같은 방향키: 몸통 회전 (rad/s)
+  driftYawNeutral: 1.05,      // 방향키 뗌
+  driftYawCounter: -0.7,      // 반대 방향키 (몸통을 되돌려 얕게)
+  driftLateralGrip: 2.6,      // 드리프트 중 속도가 몸통을 따라오는 빠르기 → 미끄럼 각 ≈ 몸통회전/이 값
+  driftMaxAngle: 0.85,        // 최대 미끄럼 각 (rad ≈ 49°)
+  driftSlipDrag: 0.32,        // 미끄럼으로 인한 감속 (× sin각 × 속도)
+  driftThrottle: 0.25,         // 드리프트 중 가속 비율
+  driftRecover: 4.0,          // 키 뗀 뒤 몸통이 펴지는 빠르기
+  driftRecoverCounter: 6.0,   // 카운터 조향 시
+  driftRecoverHold: 1.2,      // 계속 같은 방향키를 누를 때 (꼬리 길게)
+  recoverGrip: 7.5,           // 펴지는 동안 접지력
+  driftEndAngle: 0.07,        // 이 각보다 작아지면 드리프트 끝
   driftChargePerSecond: 34,
   driftChargeMax: 100,
-  driftMinChargeForMiniBoost: 28,
-  driftMinAngle: 0.10,
-  driftMaxAngle: 0.82,
-  driftExitRecovery: 7.5,
-  driftYawAssist: 0.42,
+  driftMinChargeForMiniBoost: 14,
 
-  // Boosts.
+  // 순간 부스터
+  instantMinDrift: 0.32,      // 이 시간 이상 드리프트 해야 기회가 생김
+  instantEarly: 0.22,         // 끝나기 전 미리 눌러도 되는 각 (rad)
+  instantWindow: 0.34,        // 끝난 뒤 기회 시간 (s)
+  instantPerfect: 0.14,       // 완벽 판정 (끝 순간 ± s)
+  miniBoostDuration: 0.55,
+  miniBoostPerfectDuration: 0.85,
+  miniBoostAcceleration: 30,
+  miniBoostSpeedBonus: 7,
+  miniBoostPerfectBonus: 9,
+
+  // 니트로
   nitroDuration: 1.65,
   nitroAcceleration: 29,
   nitroSpeedBonus: 12,
-  miniBoostDuration: 0.72,
-  miniBoostAcceleration: 18,
-  miniBoostSpeedBonus: 6,
   boostRearmDelay: 0.12,
 
-  // Jump / air.
+  // 공중
   gravity: 25,
-  jumpImpulse: 9.2,
-  airSteeringMultiplier: 0.48,
-  landingRecovery: 0.16,
+  jumpImpulse: 0,
+  airSteeringMultiplier: 0.45,
+  airLateralGrip: 0.25,
 
-  // Numerical / collision defaults.
+  // 수치 · 충돌
   fixedStep: 1 / 120,
   maxFrameDelta: 0.05,
   wallRestitution: 0.18,
@@ -69,24 +84,19 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
 });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const expApproach = (current, target, rate, dt) =>
-  target + (current - target) * Math.exp(-rate * dt);
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 
 function normalizeInput(input = {}) {
   return {
-    throttle: !!input.throttle,
-    brake: !!input.brake,
-    left: !!input.left,
-    right: !!input.right,
-    drift: !!input.drift,
-    boost: !!input.boost,
-    jump: !!input.jump,
+    throttle: !!input.throttle, brake: !!input.brake, left: !!input.left, right: !!input.right,
+    drift: !!input.drift, boost: !!input.boost, jump: !!input.jump,
   };
 }
 
 export class BioKartPhysics {
   constructor(config = {}) {
     this.config = { ...DEFAULT_KART_CONFIG, ...config };
+    this.instantByDrift = false;   // 터치 자동가속: 드리프트 버튼 톡 = 순간 부스터
     this.reset();
   }
 
@@ -95,30 +105,17 @@ export class BioKartPhysics {
     this.velocity = { x: 0, y: 0, z: 0 };
     this.heading = heading;
     this.verticalVelocity = 0;
-
-    this.drift = {
-      active: false,
-      direction: 0,
-      charge: 0,
-      angle: 0,
-      entryTime: 0,
-      releaseReady: false,
-    };
-
-    this.boost = {
-      nitroTime: 0,
-      miniTime: 0,
-      rearmTime: 0,
-      nitroActive: false,
-      miniActive: false,
-    };
-
+    // phase: 'hold'(드리프트 키 누름) | 'recover'(뗀 뒤 펴지는 중)
+    this.drift = { active: false, direction: 0, charge: 0, angle: 0, time: 0, phase: '', entryTime: 0, releaseReady: false };
+    // inst: 순간 부스터 기회 (ready = 지금 누르면 됨, endT = 드리프트 끝난 뒤 지난 시간)
+    this.boost = { nitroTime: 0, miniTime: 0, rearmTime: 0, nitroActive: false, miniActive: false, miniBonus: 0,
+      instReady: false, instT: 0, instEnded: false, lastInstant: '' };
     this.airborne = false;
     this.grounded = true;
     this.surface = { grip: 1, acceleration: 1, speedLimit: Infinity };
     this.controls = normalizeInput();
     this.previousInput = normalizeInput();
-    this.state = "idle";
+    this.state = 'idle';
     this.elapsed = 0;
     this.accumulator = 0;
     this.lastEvents = [];
@@ -130,74 +127,51 @@ export class BioKartPhysics {
     this.surface.speedLimit = speedLimit > 0 ? speedLimit : Infinity;
   }
 
-  get forward() {
-    return { x: Math.sin(this.heading), z: Math.cos(this.heading) };
-  }
-
-  get right() {
-    return { x: Math.cos(this.heading), z: -Math.sin(this.heading) };
-  }
-
-  get forwardSpeed() {
-    const f = this.forward;
-    return this.velocity.x * f.x + this.velocity.z * f.z;
-  }
-
-  get lateralSpeed() {
-    const r = this.right;
-    return this.velocity.x * r.x + this.velocity.z * r.z;
-  }
-
-  get speed() {
-    return Math.hypot(this.velocity.x, this.velocity.z);
-  }
-
-  get speedKphLike() {
-    // Convenient display scale; tune the conversion for your track units.
-    return this.speed * 3.6;
-  }
+  get forward() { return { x: Math.sin(this.heading), z: Math.cos(this.heading) }; }
+  get right() { return { x: Math.cos(this.heading), z: -Math.sin(this.heading) }; }
+  get forwardSpeed() { const f = this.forward; return this.velocity.x * f.x + this.velocity.z * f.z; }
+  get lateralSpeed() { const r = this.right; return this.velocity.x * r.x + this.velocity.z * r.z; }
+  get speed() { return Math.hypot(this.velocity.x, this.velocity.z); }
+  get moveHeading() { return this.speed > 0.5 ? Math.atan2(this.velocity.x, this.velocity.z) : this.heading; }
+  get speedKphLike() { return this.speed * 4.6; }
 
   step(input, dt) {
     const c = this.config;
     const i = normalizeInput(input);
     dt = clamp(dt, 0, c.maxFrameDelta);
-    if (dt <= 0) return this.getState();
-
+    if (dt <= 0) return this;
     this.lastEvents = [];
     this.elapsed += dt;
-
-    this._updateBoostTimers(dt);
-    this._handleJump(i);
-    this._updateDriftState(i, dt);
-    this._applyLongitudinalForces(i, dt);
-    this._applySteering(i, dt);
-    this._applyLateralGrip(dt);
+    this._timers(dt);
+    this._drift(i, dt);
+    this._instant(i, dt);
+    this._steer(i, dt);
+    this._longitudinal(i, dt);
+    this._grip(dt);
     this._integrate(dt);
     this._updateState();
-
     this.previousInput = i;
     this.controls = i;
-    return this.getState();
+    return this;
   }
 
-  /**
-   * Accumulator wrapper for render loops. Call once per rendered frame.
-   * The physics itself advances at a fixed timestep for stable handling.
-   */
   update(input, frameDt) {
     const fixed = this.config.fixedStep;
     this.accumulator += clamp(frameDt, 0, this.config.maxFrameDelta);
     let steps = 0;
-    while (this.accumulator >= fixed && steps < 8) {
-      this.step(input, fixed);
-      this.accumulator -= fixed;
-      steps++;
-    }
+    while (this.accumulator >= fixed && steps < 8) { this.step(input, fixed); this.accumulator -= fixed; steps++; }
     if (steps === 8) this.accumulator = 0;
-    return this.getState();
+    return this;
   }
 
-  _updateBoostTimers(dt) {
+  // 몸통과 속도 사이 각 (+ = 몸통이 오른쪽)
+  get slip() {
+    const sp = this.speed;
+    if (sp < 0.8) return 0;
+    return wrapA(this.heading - Math.atan2(this.velocity.x, this.velocity.z));
+  }
+
+  _timers(dt) {
     const b = this.boost;
     b.nitroTime = Math.max(0, b.nitroTime - dt);
     b.miniTime = Math.max(0, b.miniTime - dt);
@@ -206,231 +180,227 @@ export class BioKartPhysics {
     b.miniActive = b.miniTime > 0;
   }
 
-  _handleJump(i) {
-    const pressed = i.jump && !this.previousInput.jump;
-    if (pressed && this.grounded) {
-      this.verticalVelocity = this.config.jumpImpulse;
-      this.airborne = true;
-      this.grounded = false;
-      this.lastEvents.push("jump");
+  _drift(i, dt) {
+    const c = this.config, d = this.drift;
+    const steer = (i.right ? 1 : 0) - (i.left ? 1 : 0);
+    const v = this.forwardSpeed;
+    // 시작
+    if (i.drift && steer !== 0 && v > c.driftMinEntrySpeed && this.grounded && (!d.active || d.phase === 'recover')) {
+      // 반대 방향으로 이어 드리프트(연속 드리프트)도 허용
+      if (!d.active || steer !== d.direction || d.phase === 'recover') {
+        const chained = d.active;
+        d.active = true; d.direction = steer; d.phase = 'hold';
+        if (!chained) { d.charge = 0; d.time = 0; }
+        d.entryTime = this.elapsed;
+        this.heading += steer * c.driftKick;
+        this.boost.instReady = false; this.boost.instEnded = false;
+        this.lastEvents.push('drift-start');
+      }
+    }
+    if (!d.active) { d.angle = this.slip; return; }
+    d.time += dt;
+    const slip = this.slip;
+    d.angle = slip;
+    if (d.phase === 'hold' && (!i.drift || !this.grounded && d.time > 0.6)) d.phase = 'recover';
+    // 공중에서는 유지만
+    const align = steer * d.direction;
+    if (d.phase === 'hold') {
+      d.charge = clamp(d.charge + c.driftChargePerSecond * clamp(v / 28, 0.4, 1.4) * (align > 0 ? 1 : align < 0 ? 0.6 : 0.8) * dt, 0, c.driftChargeMax);
+      if (d.charge >= c.driftMinChargeForMiniBoost) d.releaseReady = true;
+    }
+    // 끝: 펴짐 / 너무 느려짐
+    if (d.phase === 'recover' && Math.abs(slip) < c.driftEndAngle) this._endDrift(true);
+    else if (v < 5) this._endDrift(false);
+    else if (d.phase === 'recover' && d.time > 6) this._endDrift(false);
+  }
+
+  _endDrift(clean) {
+    const d = this.drift, b = this.boost;
+    const ok = clean && d.time >= this.config.instantMinDrift;
+    d.active = false; d.phase = ''; d.releaseReady = false;
+    if (ok) { b.instReady = true; b.instEnded = true; b.instT = 0; }
+    this.lastEvents.push('drift-end');
+  }
+
+  _instant(i, dt) {
+    const c = this.config, b = this.boost, d = this.drift;
+    // 펴지는 중 각이 충분히 작아지면 미리 기회 열림
+    const early = d.active && d.phase === 'recover' && d.time >= c.instantMinDrift && Math.abs(this.slip) < c.instantEarly;
+    if (b.instEnded) { b.instT += dt; if (b.instT > c.instantWindow) { b.instReady = false; b.instEnded = false; } }
+    const open = early || (b.instReady && b.instEnded);
+    const pressed = (i.throttle && !this.previousInput.throttle) || (this.instantByDrift && i.drift && !this.previousInput.drift);
+    if (open && pressed && this.grounded) {
+      // 완벽: 끝나기 직전 짧은 순간 또는 끝난 직후 instantPerfect 안
+      let perfect;
+      if (early) perfect = Math.log(Math.max(1, Math.abs(this.slip) / c.driftEndAngle)) / c.driftRecover < c.instantPerfect;
+      else perfect = b.instT < c.instantPerfect;
+      if (early) this._endDrift(false);
+      b.instReady = false; b.instEnded = false;
+      this.activateMiniBoost(perfect);
     }
   }
 
-  _updateDriftState(i, dt) {
-    const c = this.config;
+  _steer(i, dt) {
+    const c = this.config, d = this.drift;
     const steer = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    const forwardSpeed = this.forwardSpeed;
-    const driftPressed = i.drift;
-
-    if (!this.drift.active &&
-        driftPressed &&
-        steer !== 0 &&
-        forwardSpeed > c.driftMinEntrySpeed &&
-        this.grounded) {
-      this.drift.active = true;
-      this.drift.direction = steer;
-      this.drift.charge = 0;
-      this.drift.entryTime = this.elapsed;
-      this.drift.releaseReady = false;
-
-      // A small lateral kick makes the rear step outward on entry.
-      const r = this.right;
-      this.velocity.x += r.x * steer * c.driftEntryImpulse;
-      this.velocity.z += r.z * steer * c.driftEntryImpulse;
-      this.lastEvents.push("drift-start");
-    }
-
-    if (!this.drift.active) return;
-
-    // Let go of the drift key to exit and cash out the charge.
-    if (!driftPressed) {
-      const charge = this.drift.charge;
-      this.drift.active = false;
-      this.drift.releaseReady = false;
-      if (charge >= c.driftMinChargeForMiniBoost &&
-          this.boost.rearmTime <= 0) {
-        this.activateMiniBoost();
+    const air = this.airborne ? c.airSteeringMultiplier : 1;
+    if (d.active) {
+      const slip = this.slip, dir = d.direction, align = steer * dir;
+      if (d.phase === 'hold') {
+        let yaw = align > 0 ? c.driftYawIn : align < 0 ? c.driftYawCounter : c.driftYawNeutral;
+        if (yaw < 0 && slip * dir < 0.12) yaw = 0;          // 카운터로 다 폈으면 그 이상 돌지 않음
+        this.heading += dir * yaw * air * dt;
+        // 너무 깊어지면 더 돌지 않음
+        const over = slip * dir - c.driftMaxAngle;
+        if (over > 0) this.heading -= dir * over;
       } else {
-        this.lastEvents.push("drift-end");
+        // 펴지는 중: 몸통이 진행 방향으로 돌아옴
+        // + 보통 조향도 됨 (펴지는 중에도 커브를 계속 탈 수 있게)
+        const rate = align < 0 ? c.driftRecoverCounter : align > 0 ? c.driftRecoverHold : c.driftRecover;
+        this.heading -= slip * (1 - Math.exp(-rate * dt));
+        this.heading += steer * this._gripRate() * air * dt;
       }
       return;
     }
-
-    // Steering the opposite way is counter-steer, not a new drift direction.
-    const alignment = steer === 0 ? 0 : steer * this.drift.direction;
-    const chargeFactor = clamp(forwardSpeed / 28, 0.45, 1.35);
-    const steeringFactor = steer === 0 ? 0.55 : (alignment < 0 ? 0.7 : 1);
-    this.drift.charge = clamp(
-      this.drift.charge +
-      c.driftChargePerSecond * chargeFactor * steeringFactor * dt,
-      0,
-      c.driftChargeMax
-    );
-
-    if (this.drift.charge >= c.driftMinChargeForMiniBoost) {
-      this.drift.releaseReady = true;
-    }
+    if (!steer) return;
+    const rate = this._gripRate();
+    const back = this.forwardSpeed < -0.5 ? -1 : 1;     // 후진은 반대로
+    this.heading += steer * rate * air * back * dt;
   }
 
-  _applyLongitudinalForces(i, dt) {
-    const c = this.config;
-    let v = this.forwardSpeed;
-    const boostActive = this.boost.nitroActive || this.boost.miniActive;
+  _gripRate() {
+    const c = this.config, s01 = clamp(Math.abs(this.forwardSpeed) / c.steeringSpeedReference, 0, 1);
+    return c.steeringRateLow + (c.steeringRateHigh - c.steeringRateLow) * s01;
+  }
 
-    if (i.throttle) {
-      let accel = c.acceleration * this.surface.acceleration;
-      if (this.boost.nitroActive) accel += c.nitroAcceleration;
-      if (this.boost.miniActive) accel += c.miniBoostAcceleration;
-      v += accel * dt;
+  _longitudinal(i, dt) {
+    const c = this.config, b = this.boost, d = this.drift;
+    const sp = this.speed;
+    const fwd = this.forwardSpeed;
+    // 진행 방향 기준 속력 (후진이면 음수)
+    let v = fwd >= 0 ? sp : -sp;
+    const slip = this.slip, cs = Math.cos(slip);
+    if (i.throttle && !i.brake) {
+      let a = c.acceleration * this.surface.acceleration;
+      if (d.active && d.phase === 'hold') a *= c.driftThrottle;
+      else if (d.active) a *= 0.6;
+      if (b.nitroActive) a += c.nitroAcceleration;
+      if (b.miniActive) a += c.miniBoostAcceleration;
+      // 저속에서 더 힘있게 (카트 출발 느낌)
+      if (v < 15) a *= 1.25;
+      v += a * Math.max(0.3, cs) * dt;
     } else if (i.brake) {
       if (v > 0.25) v = Math.max(0, v - c.serviceBrake * dt);
       else v = Math.max(-c.maxReverseSpeed, v - c.reverseAcceleration * dt);
     } else {
       const drag = c.coastDrag + c.aeroDrag * v * v;
-      v = expApproach(v, 0, drag, dt);
+      v = v > 0 ? Math.max(0, v - drag * dt) : Math.min(0, v + drag * dt);
     }
-
+    // 부스터는 가속키 없이도 밀어줌 (조금)
+    if (!i.throttle && (b.nitroActive || b.miniActive) && v > 0) v += (b.nitroActive ? c.nitroAcceleration : c.miniBoostAcceleration) * 0.6 * dt;
+    // 미끄럼 감속
+    if (!this.airborne) {
+      const sl = Math.abs(Math.sin(slip));
+      const k = d.active ? c.driftSlipDrag : c.gripScrub * 4;
+      v -= Math.sign(v) * Math.min(Math.abs(v), k * sl * Math.abs(v) * dt);
+    }
+    // 최고 속도 (넘으면 부드럽게)
     let limit = c.maxForwardSpeed;
-    if (this.boost.nitroActive) limit += c.nitroSpeedBonus;
-    if (this.boost.miniActive) limit += c.miniBoostSpeedBonus;
-    limit = Math.min(limit, this.surface.speedLimit);
-
-    v = clamp(v, -c.maxReverseSpeed, limit);
-
-    const f = this.forward;
-    const lateral = this.lateralSpeed;
-    this.velocity.x = f.x * v + this.right.x * lateral;
-    this.velocity.z = f.z * v + this.right.z * lateral;
-  }
-
-  _applySteering(i, dt) {
-    const c = this.config;
-    const steer = (i.right ? 1 : 0) - (i.left ? 1 : 0);
-    if (!steer) return;
-
-    const speed01 = clamp(Math.abs(this.forwardSpeed) / c.steeringSpeedReference, 0, 1);
-    const steeringRate = c.steeringRateLow +
-      (c.steeringRateHigh - c.steeringRateLow) * speed01;
-
-    let multiplier = this.airborne ? c.airSteeringMultiplier : 1;
-
-    if (this.drift.active) {
-      const opposite = steer * this.drift.direction < 0;
-      multiplier *= opposite ? c.counterSteerMultiplier : 1;
-      const driftAssist = c.driftYawAssist * this.drift.direction;
-      this.heading += (steer * steeringRate + driftAssist) * multiplier * dt;
-    } else {
-      this.heading += steer * steeringRate * multiplier * dt;
+    if (b.nitroActive) limit += c.nitroSpeedBonus;
+    if (b.miniActive) limit += b.miniBonus || c.miniBoostSpeedBonus;
+    limit = Math.min(limit, this.surface.speedLimit, c.maxBoostSpeed + 8);
+    if (v > limit) {
+      const vb = fwd >= 0 ? sp : -sp;     // 이번 스텝 전 속력
+      v = vb > limit ? Math.min(v, limit + (vb - limit) * Math.exp(-c.overSpeedDecay * dt)) : limit;
     }
+    if (v < -c.maxReverseSpeed) v = -c.maxReverseSpeed;
+    // 방향 유지하며 크기만 바꿈 (0 을 지나면 몸통 방향 기준으로 다시)
+    const v0 = fwd >= 0 ? 1 : -1;
+    if (sp < 0.8 || Math.sign(v) !== v0) { this.velocity.x = Math.sin(this.heading) * v; this.velocity.z = Math.cos(this.heading) * v; }
+    else { const k = Math.abs(v) / sp; this.velocity.x *= k; this.velocity.z *= k; }
   }
 
-  _applyLateralGrip(dt) {
-    const c = this.config;
-    const r = this.right;
-    const lateral = this.lateralSpeed;
-    const gripBase = this.airborne
-      ? c.airLateralGrip
-      : (this.drift.active ? c.driftLateralGrip : c.lateralGrip);
-    const grip = gripBase * this.surface.grip;
-
-    const dampedLateral = lateral * Math.exp(-grip * dt);
-    const delta = dampedLateral - lateral;
-    this.velocity.x += r.x * delta;
-    this.velocity.z += r.z * delta;
-
-    // Drift angle is diagnostic and useful for visual chassis animation.
-    const f = this.forward;
-    const forward = this.velocity.x * f.x + this.velocity.z * f.z;
-    const side = this.velocity.x * r.x + this.velocity.z * r.z;
-    this.drift.angle = Math.atan2(side, Math.max(0.5, Math.abs(forward)));
+  // 속도 방향이 몸통 방향을 따라감 (크기는 거의 유지)
+  _grip(dt) {
+    const c = this.config, d = this.drift;
+    const sp = this.speed;
+    if (sp < 0.8) return;
+    let k;
+    if (this.airborne) k = c.airLateralGrip;
+    else if (d.active) k = d.phase === 'hold' ? c.driftLateralGrip : c.recoverGrip;
+    else k = c.lateralGrip;
+    k *= this.surface.grip;
+    // 후진: 반대 방향 기준
+    let target = this.heading;
+    if (this.forwardSpeed < -0.5) target = wrapA(this.heading + Math.PI);
+    const mv = Math.atan2(this.velocity.x, this.velocity.z);
+    const err = wrapA(target - mv);
+    const turn = err * (1 - Math.exp(-k * dt));
+    const nm = mv + turn;
+    this.velocity.x = Math.sin(nm) * sp; this.velocity.z = Math.cos(nm) * sp;
   }
 
   _integrate(dt) {
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
-
     if (this.airborne) {
       this.verticalVelocity -= this.config.gravity * dt;
       this.position.y += this.verticalVelocity * dt;
       if (this.position.y <= 0) {
-        this.position.y = 0;
-        this.verticalVelocity = 0;
-        this.airborne = false;
-        this.grounded = true;
-        this.lastEvents.push("land");
+        this.position.y = 0; this.verticalVelocity = 0;
+        this.airborne = false; this.grounded = true;
+        this.lastEvents.push('land');
       }
     }
   }
 
   _updateState() {
-    if (this.airborne) this.state = "airborne";
-    else if (this.drift.active) this.state = "drift";
-    else if (this.boost.nitroActive || this.boost.miniActive) this.state = "boost";
-    else if (this.speed < 0.25) this.state = "idle";
-    else this.state = "driving";
+    if (this.airborne) this.state = 'airborne';
+    else if (this.drift.active) this.state = 'drift';
+    else if (this.boost.nitroActive || this.boost.miniActive) this.state = 'boost';
+    else if (this.speed < 0.25) this.state = 'idle';
+    else this.state = 'driving';
   }
 
   activateNitro(duration = this.config.nitroDuration) {
     this.boost.nitroTime = Math.max(this.boost.nitroTime, duration);
     this.boost.rearmTime = this.config.boostRearmDelay;
-    this.lastEvents.push("nitro");
+    this.lastEvents.push('nitro');
   }
 
-  activateMiniBoost() {
-    this.boost.miniTime = Math.max(
-      this.boost.miniTime,
-      this.config.miniBoostDuration
-    );
-    this.boost.rearmTime = this.config.boostRearmDelay;
+  // 순간 부스터 (perfect = 완벽 타이밍)
+  activateMiniBoost(perfect = false) {
+    const c = this.config;
+    this.boost.miniTime = Math.max(this.boost.miniTime, perfect ? c.miniBoostPerfectDuration : c.miniBoostDuration);
+    this.boost.miniBonus = perfect ? c.miniBoostPerfectBonus : c.miniBoostSpeedBonus;
+    this.boost.rearmTime = c.boostRearmDelay;
+    this.boost.lastInstant = perfect ? 'perfect' : 'good';
     this.drift.charge = 0;
-    this.lastEvents.push("mini-boost");
+    this.lastEvents.push('mini-boost');
   }
 
-  /**
-   * Basic arcade wall response. Supply a normalized wall normal pointing
-   * from the wall into the drivable area. Full track collision belongs
-   * in the track/collision layer, not in the kart's core physics.
-   */
+  // 벽 반응: 노멀은 벽 → 도로 쪽
   resolveWallCollision(normalX, normalZ, penetration = 0) {
-    const nLen = Math.hypot(normalX, normalZ) || 1;
-    const nx = normalX / nLen;
-    const nz = normalZ / nLen;
+    const nLen = Math.hypot(normalX, normalZ) || 1, nx = normalX / nLen, nz = normalZ / nLen;
     const vn = this.velocity.x * nx + this.velocity.z * nz;
-
     if (vn < 0) {
       const e = this.config.wallRestitution;
-      this.velocity.x -= (1 + e) * vn * nx;
-      this.velocity.z -= (1 + e) * vn * nz;
-
-      const tangentX = -nz;
-      const tangentZ = nx;
-      const vt = this.velocity.x * tangentX + this.velocity.z * tangentZ;
-      this.velocity.x -= vt * (1 - this.config.wallFriction) * tangentX;
-      this.velocity.z -= vt * (1 - this.config.wallFriction) * tangentZ;
+      this.velocity.x -= (1 + e) * vn * nx; this.velocity.z -= (1 + e) * vn * nz;
+      const tx = -nz, tz = nx, vt = this.velocity.x * tx + this.velocity.z * tz;
+      this.velocity.x -= vt * (1 - this.config.wallFriction) * tx; this.velocity.z -= vt * (1 - this.config.wallFriction) * tz;
     }
-
-    this.position.x += nx * penetration;
-    this.position.z += nz * penetration;
-    this.lastEvents.push("wall-hit");
+    this.position.x += nx * penetration; this.position.z += nz * penetration;
+    // 벽에 박으면 드리프트 풀림
+    if (this.drift.active && vn < -3) { this.drift.active = false; this.drift.phase = ''; this.boost.instReady = false; this.lastEvents.push('drift-end'); }
+    this.lastEvents.push('wall-hit');
   }
 
   getState() {
     return {
-      position: { ...this.position },
-      velocity: { ...this.velocity },
-      heading: this.heading,
-      speed: this.speed,
-      forwardSpeed: this.forwardSpeed,
-      lateralSpeed: this.lateralSpeed,
-      drift: {
-        ...this.drift,
-        angleDegrees: this.drift.angle * 180 / Math.PI,
-      },
-      boost: { ...this.boost },
-      airborne: this.airborne,
-      grounded: this.grounded,
-      state: this.state,
-      events: [...this.lastEvents],
+      position: { ...this.position }, velocity: { ...this.velocity }, heading: this.heading,
+      speed: this.speed, forwardSpeed: this.forwardSpeed, lateralSpeed: this.lateralSpeed,
+      drift: { ...this.drift, angleDegrees: this.drift.angle * 180 / Math.PI },
+      boost: { ...this.boost }, airborne: this.airborne, grounded: this.grounded, state: this.state, events: [...this.lastEvents],
     };
   }
 }

@@ -78,12 +78,18 @@ export class Race {
     // 출발선 뒤로 2열 정렬
     this.racers.forEach((r, i) => {
       const row = Math.floor(i / 2), col = i % 2;
-      const s = this.L - 6 - row * 6.5;
+      const s = this.L - 11 - row * 6.5;
       const w = this.track.frame(s).w;
       r.lap = -1; r.place0(s, (col ? 1 : -1) * Math.min(3.2, w * 0.4) + (row % 2 ? 0.6 : -0.6) * 0);
       r.respawnS = s;
     });
     this.rank();
+  }
+  startBoost(r, perfect) {
+    r.startDone = true;
+    r.phys.activateNitro(perfect ? 1.7 : 0.9);
+    if (perfect) r.phys.velocity.z += 6;
+    this.ev('startboost', r, perfect ? 'perfect' : 'good');
   }
   wrapDelta(a, b) { let d = a - b; const L = this.L; if (d > L / 2) d -= L; if (d < -L / 2) d += L; return d; }
 
@@ -92,14 +98,37 @@ export class Race {
     dt = Math.min(dt, 0.05);
     const prevTime = this.time;
     this.time += dt;
+    // ---- 스타트 부스터: 가속키를 GO 순간에 맞춰 "새로" 누르기
+    //   완벽 [-0.12, +0.06]초 · 좋음 [-0.3, +0.15]초 · 너무 일찍 누르고 계속 누르고 있으면 실패
+    for (const r of this.racers) {
+      if (r.isRemote || r.startDone) continue;
+      const thr = !!r.input.throttle;
+      if (r.isPlayer && thr && !r._thrPrev) r.startPress = this.time;
+      r._thrPrev = thr;
+      if (r.isAI && r.aiStart == null) {
+        const sk = 0.35 + 0.25 * this.difficulty + 0.2 * (r.skill || 1);
+        r.aiStart = Math.random() < sk ? -0.1 + Math.random() * 0.14 : -0.32 + Math.random() * 0.45;
+      }
+      if (r.isAI && r.startPress == null && this.time >= r.aiStart) r.startPress = this.time;
+    }
     if (this.state === 'count' && this.time >= 0) {
       this.state = 'race'; this.ev('go');
-      for (const r of this.racers) { r.lapStart = 0; if (r.startPress != null && r.startPress > -0.6 && r.startPress <= 0.05) { r.phys.activateNitro(1.3); this.ev('startboost', r); } }
+      for (const r of this.racers) {
+        r.lapStart = 0;
+        if (r.isRemote) continue;
+        const t = r.startPress;
+        if (t != null && t >= -0.3 && t <= 0) this.startBoost(r, t >= -0.12);
+        else if (t != null && t < -0.3 && r.input.throttle && r.isPlayer) { r.startDone = true; this.ev('startfail', r); }
+      }
+    }
+    if (this.state === 'race' && this.time < 0.2) for (const r of this.racers) {
+      if (r.startDone || r.isRemote) continue;
+      const t = r.startPress;
+      if (t != null && t > 0 && t <= 0.15) this.startBoost(r, t <= 0.06);
+      else if (this.time >= 0.15) r.startDone = true;
     }
     if (this.state === 'count') {
-      for (const r of this.racers) if (r.isPlayer && r.input.throttle && r.startPress == null) r.startPress = this.time;
       if (Math.floor(prevTime) !== Math.floor(this.time) && this.time < 0) this.ev('count', null, Math.ceil(-this.time));
-      for (const r of this.racers) if (r.isAI && r.startPress == null && this.time > -0.4 - Math.random() * 0.2 && Math.random() < 0.02 + 0.03 * this.difficulty) r.startPress = this.time;
       for (const r of this.racers) r.visualDt = dt;
       return;
     }
@@ -221,14 +250,14 @@ export class Race {
     const evs = p.lastEvents;
     if (evs.includes('land')) { r.events.push(['land']); if (gap) { this.fall(r); return; } }
     if (!p.airborne && gap) { this.fall(r); return; }
-    if (evs.includes('mini-boost')) r.events.push(['miniboost']);
+    if (evs.includes('mini-boost')) r.events.push(['miniboost', p.boost.lastInstant]);
     if (evs.includes('drift-start')) r.events.push(['driftstart']);
     // ---- 스피드전 게이지
     if (this.mode === 'speed' && p.drift.active && !r.finished) {
       const lat = Math.abs(p.lateralSpeed);
       r.gauge += (lat * 1.25 + 4) * gaugeRate(r.stats) * dt;
     }
-    if (this.mode === 'speed' && evs.includes('mini-boost')) r.gauge += 5;
+    if (this.mode === 'speed' && evs.includes('mini-boost')) r.gauge += p.boost.lastInstant === 'perfect' ? 9 : 5;
     if (r.gauge >= 100) { r.gauge -= 100; if (r.nitro < 2) { r.nitro++; r.events.push(['gauge']); } else r.gauge = 99; }
     // ---- 부스터 패드 / 링
     for (const pd of tr.pads) if (Math.abs(this.wrapDelta(r.s, pd.s)) < 2.2 && Math.abs(p.position.x - pd.d) < 1.9 && !p.airborne) { if (p.boost.nitroTime < 0.5) { p.activateNitro(0.9); r.events.push(['pad']); } }
@@ -440,13 +469,18 @@ export class Race {
     la = Math.min(la, 0.55 / (Math.abs(kAvg) + 1e-3) + 5);
     const hnd = 1 + (r.stats.hnd - 3) * 0.06;
     const drifting = p.drift.active;
-    const vTurn = (2.75 * hnd * (drifting ? 1.18 : 1.05)) / (kmax + 1.63 / 42 + 1e-4);
+    const vGrip = (2.75 * hnd * 1.05) / (kmax + 1.63 / 42 + 1e-4);
+    const vDrift = (r.cfg.driftYawIn || 1.75) * 0.95 / (kmax + 1e-4);
+    const vTurn = drifting ? Math.max(vGrip, vDrift) : vGrip;
     const skill = r.skill;
     let vTarget = Math.min(vTurn * (0.92 + 0.1 * skill), 99);
-    if ((tr.frame(r.s + 12).f & 1) && kmax > 0.02) vTarget *= 0.85;
+    // 난간 없는 길: 드리프트 금지 + 그립으로 돌 수 있는 속도의 90%
+    let openNear = false; for (let x = 0; x < 20 + v * 1.2; x += 6) if (tr.frame(r.s + x).f & 1) { openNear = true; break; }
+    if (openNear) { vTarget = Math.min(vTarget, vGrip * 0.9); if (kmax > 0.02) vTarget *= 0.85; }
     // 레이싱 라인 + 피하기
     const fA = tr.frame(r.s + la);
-    let target = clamp(kAvg * 120, -0.55, 0.55) * fA.w + ai.offset * fA.w;
+    const inner = p.drift.active || ai.driftT > 0 ? 0.3 : 0.5;
+    let target = clamp(kAvg * 120, -inner, inner) * fA.w + ai.offset * fA.w;
     const dangers = [...this.drops, ...this.hazards.filter(h => h.t <= 0 && h.type === 'mine'), ...this.projectiles.filter(q => q.type === 'bubble' && q.owner !== r)];
     for (const h of dangers) {
       const dsx = this.wrapDelta(h.s, r.s);
@@ -461,19 +495,42 @@ export class Race {
     ai.target = target;
     // 목표점 방향 (도로가 la 동안 휘는 만큼 절반을 더함) + 벽 가까우면 벗어나기
     const w0 = tr.frame(r.s).w;
-    let desired = Math.atan2(target - p.position.x, la) + kAvg * la * 0.5;
+    let kNear = 0, nn = 0; for (let x = 2; x <= la; x += 3) { kNear += tr.frame(r.s + x).k; nn++; } kNear /= Math.max(1, nn);
+    let desired = Math.atan2(target - p.position.x, la) + kNear * la * 0.5;
     if (p.position.x > w0 - 2.2) desired = Math.min(desired, -0.08);
     if (p.position.x < -w0 + 2.2) desired = Math.max(desired, 0.08);
-    const err = desired - p.heading;
-    const dead = 0.025;
+    // 드리프트 중에는 "진행 방향" 으로 판단 (몸통은 미끄럼 각만큼 앞서 있음)
+    const err = desired - (drifting ? p.moveHeading : p.heading);
+    const dead = drifting ? 0.06 : 0.025;
     r.input.left = err < -dead; r.input.right = err > dead;
     // 속도
     r.input.throttle = v < vTarget;
     r.input.brake = v > vTarget * 1.12 && !drifting;
-    // 드리프트: 급커브 진입 시
-    if (!drifting && Math.abs(kAvg) > 0.022 && v > 24 && skill > 0.75 && Math.sign(kAvg) === Math.sign(err)) { ai.driftT = 0.45 + Math.random() * 0.35; }
-    if (ai.driftT > 0) { ai.driftT -= 1 / 30; r.input.drift = true; if (!r.input.left && !r.input.right) { r.input.right = kAvg > 0; r.input.left = kAvg < 0; } }
-    else r.input.drift = false;
+    // 드리프트: 그립으로 못 도는 커브 → 커브 길이만큼 드리프트 키 누름
+    if (openNear) ai.driftT = Math.min(ai.driftT, 0);
+    if (!drifting && ai.driftT <= 0 && skill > 0.7 && v > 24 && !openNear) {
+      // 0.25~0.6초 뒤 지나갈 곳의 휘어짐
+      let kA = 0; for (let x = v * 0.25; x <= v * 0.6; x += 2) { const kk = tr.frame(r.s + x).k; if (Math.abs(kk) > Math.abs(kA)) kA = kk; }
+      const need = Math.abs(kA) * v;          // 필요한 회전 속도 (rad/s)
+      const gripCap = 2.75 * hnd - 1.63 * v / 42;
+      if (need > gripCap * 0.85 && Math.abs(kA) > 0.014) {
+        let len = 0; for (let x = v * 0.25; x < 160; x += 4) { const kk = tr.frame(r.s + x).k; if (Math.abs(kk) > 0.012 && Math.sign(kk) === Math.sign(kA)) len = x; else if (len) break; }
+        ai.driftT = clamp((len - v * 0.25) / Math.max(20, v) * 0.6, 0.3, 1.5);
+        ai.driftDir = Math.sign(kA);
+      }
+    }
+    // 방향이 틀린 드리프트(부딪힘·S자)는 바로 놓음
+    if (drifting && p.drift.phase === 'hold' && err * p.drift.direction < -0.25) ai.driftT = 0;
+    if (ai.driftT > 0) {
+      ai.driftT -= 1 / 30; r.input.drift = true;
+      if (!drifting) { r.input.right = ai.driftDir > 0; r.input.left = ai.driftDir < 0; }
+    } else r.input.drift = false;
+    // 순간 부스터: 드리프트가 끝나는 순간 가속키를 떼었다 다시 누름 (실력에 따라 성공률)
+    if (p.boost.instReady && !ai.instTried) {
+      ai.instTried = true;
+      if (Math.random() < 0.35 + 0.2 * this.difficulty + 0.25 * skill) { r.input.throttle = false; ai.instPress = true; }
+    } else if (ai.instPress) { ai.instPress = false; r.input.throttle = true; }
+    if (!p.boost.instReady) ai.instTried = false;
     if (r.finished) { r.input.throttle = v < 20; r.input.drift = false; }
     // 고무줄 보정 (단일 플레이 재미용)
     const pl = this.player;
@@ -486,7 +543,7 @@ export class Race {
     ai.useT -= 1 / 30;
     if (ai.useT <= 0 && this.state === 'race') {
       ai.useT = 0.6 + Math.random() * 1.2;
-      if (this.mode === 'speed') { if (r.nitro > 0 && Math.abs(kmax) < 0.02 && v > 25) this.useItem(r); }
+      if (this.mode === 'speed') { if (r.nitro > 0 && Math.abs(kmax) < 0.02 && v > 25 && !openNear) this.useItem(r); }
       else if (r.items.length) {
         const it = r.items[0];
         const behindNear = this.racers.some(o => o !== r && this.wrapDelta(r.s, o.s) > 2 && this.wrapDelta(r.s, o.s) < 25);

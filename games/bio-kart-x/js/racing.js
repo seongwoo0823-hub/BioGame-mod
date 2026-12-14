@@ -111,6 +111,10 @@ export class RaceView {
     if (pl && !this.paused && !this.autopilot) {
       const st = input.state();
       pl.input.throttle = st.throttle; pl.input.brake = st.brake; pl.input.left = st.left; pl.input.right = st.right; pl.input.drift = st.drift;
+      // 터치 자동가속: 출발 전에는 드리프트(또는 가속) 버튼이 스타트 키, 달리는 중엔 드리프트 버튼 톡 = 순간 부스터
+      const auto = input.touchUsed && input.autoAccel;
+      if (auto && race.state === 'count') pl.input.throttle = st.drift || !!input.t.accel;
+      pl.phys.instantByDrift = auto;
       for (const a of input.take()) {
         if (a === 'item') race.useItem(pl, 0);
         else if (a === 'item2') race.useItem(pl, 1);
@@ -237,9 +241,11 @@ export class RaceView {
     const pos = V3(), F = V3(), U = V3(), T = V3(), R = V3();
     this.placeOf(pl, pos, F, U, T, R);
     // 카메라 방향은 카트 방향을 천천히 따라감 (드리프트 각도가 보이게)
-    const h = pl.heading;
+    // 드리프트 중엔 진행 방향 쪽을 보며 카트가 비스듬히 미끄러지는 모습이 보이게
+    const ph = pl.phys, dr = ph.drift.active && !pl.isRemote;
+    const h = dr ? ph.moveHeading + ph.slip * 0.3 : pl.heading;
     if (!C.init) { C.h = h; }
-    C.h += (h - C.h) * Math.min(1, dt * (pl.phys.drift.active ? 2.6 : 5));
+    C.h += (h - C.h) * Math.min(1, dt * (dr ? 4 : 5));
     const Fc = T.clone().multiplyScalar(Math.cos(C.h)).addScaledVector(R, Math.sin(C.h)).normalize();
     const dist = [5.2, 6.4, 8][this.camDist] ?? 6.4, ht = [1.9, 2.4, 3.1][this.camDist] ?? 2.4;
     const v = Math.max(0, pl.speed), boost = pl.phys.boost.nitroActive;
@@ -266,9 +272,10 @@ export class RaceView {
     const race = this.race, pl = race.player;
     for (const [type, r, v] of race.events) {
       switch (type) {
-        case 'count': this.msg(String(v), '', 'pop'); audio.beep(520, 0.18, 'square', 0.2); break;
+        case 'count': this.msg(String(v), v <= 2 ? (input.touchUsed && input.autoAccel ? 'GO 순간 드리프트 버튼을 톡! = 스타트 부스터' : 'GO 순간 ↑ 키를 눌러 스타트 부스터') : '', 'pop'); audio.beep(520, 0.18, 'square', 0.2); break;
         case 'go': this.msg('GO!', '', 'go pop'); audio.beep(1040, 0.4, 'square', 0.22); audio.bgm(true); setTimeout(() => this.msg(''), 900); break;
-        case 'startboost': if (r === pl) { this.note('스타트 부스터!'); audio.play('nitro'); } break;
+        case 'startboost': if (r === pl) { if (v === 'perfect') { this.msg('PERFECT', '스타트 부스터!', 'go pop'); setTimeout(() => this.msg(''), 900); } else this.note('스타트 부스터!'); audio.play('nitro'); this.flash(); } break;
+        case 'startfail': if (r === pl) this.note('너무 빨리 눌렀어요! (GO 순간에 누르세요)'); break;
         case 'lap': this.msg('LAP ' + (r.lap + 1), '', 'pop'); audio.beep(880, 0.15, 'triangle'); setTimeout(() => this.msg(''), 1300); break;
         case 'finallap': this.msg('최종 랩!', '', 'warn pop'); audio.beep(988, 0.12, 'triangle'); audio.beep(1318, 0.2, 'triangle'); setTimeout(() => this.msg(''), 1600); break;
         case 'finish': if (r === pl) { this.msg('FINISH!', r.place + '위 · ' + fmt(r.finishTime), 'go pop'); audio.fanfare(); } break;
@@ -288,7 +295,7 @@ export class RaceView {
         if (me) switch (type) {
           case 'wall': audio.play('wall', { vol: 0.4 + v * 0.6 }); this.shake = Math.max(this.shake, v * 0.8); break;
           case 'bump': audio.play('wall', { vol: 0.35, rate: 1.2 }); break;
-          case 'miniboost': audio.play('atp', { vol: 0.6 }); this.flash(); break;
+          case 'miniboost': audio.play('atp', { vol: v === 'perfect' ? 0.9 : 0.6, rate: v === 'perfect' ? 1.15 : 1 }); this.flash(); this.boostCue(v === "perfect"); break;
           case 'nitro': audio.play('nitro'); this.flash(); break;
           case 'pad': audio.play('atp'); this.flash(); break;
           case 'gauge': audio.play('chime', { rate: 1.3 }); this.note('부스터 +1'); break;
@@ -336,7 +343,7 @@ export class RaceView {
     this.set('hLap', Math.min(race.laps, Math.max(1, pl.lap + 1)) + '/' + race.laps);
     const tNow = pl.finished ? pl.finishTime : Math.max(0, race.time);
     this.set('hTime', fmt(tNow));
-    this.set('hSpd', String(Math.round(Math.max(0, pl.speed) * 3.6)));
+    this.set('hSpd', String(Math.round(Math.max(0, pl.speed) * 4.6)));
     // 아이템 / 부스터 칸
     if (race.mode === 'item') {
       this.set('hI0', pl.items[0] ? itemSvg(pl.items[0]) : '', 'innerHTML');
@@ -367,6 +374,11 @@ export class RaceView {
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) $('hNote').classList.remove('on'); }
   }
   msg(text, sub = '', cls = '') { const b = $('hMsg'); b.textContent = text; b.className = ''; void b.offsetWidth; b.className = cls; if (sub !== undefined) { $('hSub').textContent = sub; this.hudCache.hSubtextContent = sub; } }
+  boostCue(perfect) {
+    const e = $('hCue'); if (!e) return;
+    e.textContent = perfect ? 'PERFECT 순간 부스터!' : '순간 부스터!'; e.classList.toggle('pf', perfect);
+    e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+  }
   note(t) { const n = $('hNote'); n.textContent = t; n.classList.add('on'); this.noteT = 1.6; }
   flash(col) { const f = $('flash'); f.style.background = col ? `radial-gradient(circle,transparent 30%,${col}66)` : ''; f.style.opacity = 1; clearTimeout(this._fl); this._fl = setTimeout(() => f.style.opacity = 0, 220); }
 

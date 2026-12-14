@@ -91,7 +91,9 @@ export function physicsConfig(st) {
     steeringRateHigh: 1.12 * (1 + d('hnd') * 0.06),
     lateralGrip: 10.5 * (1 + d('hnd') * 0.05),
     driftChargePerSecond: 34 * (1 + d('drf') * 0.12),
-    driftLateralGrip: 2.0 * (1 - d('drf') * 0.05),
+    driftLateralGrip: 2.6 * (1 - d('drf') * 0.04),
+    driftYawIn: 1.75 * (1 + d('hnd') * 0.04),
+    driftSlipDrag: 0.32 * (1 - d('drf') * 0.06),
     nitroDuration: 1.65 * (1 + d('bst') * 0.1),
     nitroSpeedBonus: 12 * (1 + d('bst') * 0.06),
     jumpImpulse: 0,                 // 점프 버튼 없음 (경사대에서만 뜸)

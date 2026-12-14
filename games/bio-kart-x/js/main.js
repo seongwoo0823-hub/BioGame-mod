@@ -281,7 +281,7 @@ function drawMapMini(cv, m) {
 }
 function renderMaps() {
   const g = $('mpGrid'); g.innerHTML = '';
-  const all = [...MAPS, { id: 'random', name: '랜덤 맵', desc: '8개 맵 중 하나를 무작위로 골라요.', feat: ['?'], diff: 0 }];
+  const all = [...MAPS, { id: 'random', name: '랜덤 맵', desc: MAPS.length + '개 맵 중 하나를 무작위로 골라요.', feat: ['?'], diff: 0 }];
   for (const m of all) {
     const b = document.createElement('button'); b.className = 'mcard' + (S.map === m.id ? ' on' : '');
     const best = S.best[m.id + '_' + (mapPick ? 'speed' : S.mode)];
