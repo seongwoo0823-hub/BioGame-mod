@@ -126,7 +126,7 @@ export function makeUI(G) {
       const g = grid(row, U.cw * U.cw, U.cw); for (let i = 0; i < U.cw * U.cw; i++) mkSlot(g, craftAcc(i));
       const ar = document.createElement('div'); ar.className = 'arrow'; ar.textContent = '➜'; row.appendChild(ar);
       mkSlot(row, resultAcc, 'big');
-      const tip = document.createElement('div'); tip.className = 'tip'; tip.innerHTML = kind === 'bag' ? '재료를 칸에 놓으면 오른쪽에 만들 수 있는 것이 보여요. 도구·배양기는 <b>조립대</b>에서 만들어요.' : '모양대로 놓아요. 아래 <b>📖 제작법</b>에서 모양을 볼 수 있어요.'; top.appendChild(tip);
+      const tip = document.createElement('div'); tip.className = 'tip'; tip.innerHTML = kind === 'bag' ? '재료를 칸에 놓으면 오른쪽에 만들 수 있는 것이 보여요. 도구·배양기는 <b>조립대</b>에서 만들어요.' : '모양대로 놓아요. 아래 <b>📖 도감</b>에서 제작법을 누르면 재료가 채워져요.'; top.appendChild(tip);
     } else if (kind === 'box') {
       const g = grid(top, 27, 9); for (let i = 0; i < 27; i++) mkSlot(g, boxAcc(i));
     } else if (kind === 'inc') {
@@ -180,6 +180,22 @@ export function makeUI(G) {
     U.craft = []; U.offerEl = null; U.open = false; U.kind = null; U.tile = null; root.classList.add('hidden'); $('#book').classList.add('hidden'); cur.classList.add('hidden'); G.changed();
   }
   $('#oneBtn').onclick = () => { U.one = !U.one; $('#oneBtn').classList.toggle('on', U.one); };
+  // ── 도감에서 고른 제작법으로 조립 칸 채우기 → 'ok' | 'closed' | 'small' | {lack: [[id, 모자란 수]]}
+  function fillRecipe(r) {
+    if (!(U.kind === 'bag' || U.kind === 'table')) return 'closed';
+    let cells = [];
+    if (r.items) { if (r.items.length > U.cw * U.cw) return 'small'; cells = r.items.map((id, i) => [i, id]); }
+    else {
+      const w = Math.max(...r.shape.map(x => x.length)); if (w > U.cw || r.shape.length > U.cw) return 'small';
+      r.shape.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== ' ') cells.push([y * U.cw + x, r.key[ch]]); }));
+    }
+    for (let i = 0; i < U.craft.length; i++) if (U.craft[i]) { const left = G.addItem(U.craft[i]); if (left) G.throwStack({...U.craft[i], n: left}); U.craft[i] = null; }
+    const need = {}; for (const [, id] of cells) need[id] = (need[id] || 0) + 1;
+    if (!G.creative()) { const lack = Object.entries(need).map(([id, n]) => [+id, n - countInv(+id)]).filter(([, k]) => k > 0); if (lack.length) { refresh(); return {lack}; } for (const id in need) takeInv(+id, need[id]); }
+    for (const [i, id] of cells) U.craft[i] = {id, n: 1};
+    G.sfx('slot'); refresh(); return 'ok';
+  }
+  U.fill = fillRecipe; U.countInv = countInv;
   U.openUI = openUI; U.closeUI = closeUI; U.refresh = () => U.open && refresh();
   return U;
 }

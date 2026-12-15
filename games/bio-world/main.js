@@ -1,8 +1,8 @@
 // 바이오 월드 · 렌더·청크 관리·플레이어·조작·캐기/놓기·낮밤·저장 + 2단계(제작·도구·배양기·보관함·생존) + 3단계(생물) + 4단계(구조물·회로·교환·미니 보스)
 import * as THREE from 'three';
-import {BLOCKS, blockColor, isSolid, isLiquid, CRACK, tileUV, atlasTexture} from './blocks.js';
+import {BLOCKS, PALETTE, blockColor, isSolid, isLiquid, CRACK, tileUV, atlasTexture} from './blocks.js';
 import {World, BloodWorld, AbyssWorld, AY, FACTORIES, ARRIVE, BSEA, BIOMES, CS, CH, SEA, buildMesh, material, waterMat} from './world.js';
-import {IT, itemIcon, itemName, itemFact, maxStack, toolOf, foodOf, digInfo, RECIPES, isBlockItem, armorOf, bowOf, drugOf, toolId, armorId, TOOL_TYPES, ARMOR_PARTS} from './items.js';
+import {IT, itemIcon, itemName, itemFact, maxStack, toolOf, foodOf, digInfo, RECIPES, SMELT, CREATIVE_ITEMS, isBlockItem, armorOf, bowOf, drugOf, toolId, armorId, TOOL_TYPES, ARMOR_PARTS} from './items.js';
 import {makeMobs, MOBS, DIFF} from './mobs.js';
 import {makeUI, tickIncubator} from './inv.js';
 import {makeCircuit, opposite} from './circuit.js';
@@ -15,7 +15,7 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 /* ── 설정·저장 ── */
 const OPT_KEY = 'bioWorldOpt';
-const OPT = Object.assign({dist: DEV.type === 'phone' ? 4 : DEV.type === 'tablet' ? 5 : 7, sens: 1, sound: 1, debug: 0}, (() => { try { return JSON.parse(localStorage.getItem(OPT_KEY) || '{}'); } catch (e) { return {}; } })());
+const OPT = Object.assign({dist: DEV.type === 'phone' ? 4 : DEV.type === 'tablet' ? 5 : 7, sens: 1, sound: 1, music: 1, debug: 0}, (() => { try { return JSON.parse(localStorage.getItem(OPT_KEY) || '{}'); } catch (e) { return {}; } })());
 const saveOpt = () => { try { localStorage.setItem(OPT_KEY, JSON.stringify(OPT)); } catch (e) {} };
 const SLOT_KEY = n => 'bioWorldSlot' + n;
 const loadSlot = n => { try { return JSON.parse(localStorage.getItem(SLOT_KEY(n)) || 'null'); } catch (e) { return null; } };
@@ -153,7 +153,7 @@ const MC = { // 생물에게 넘겨주는 정보·기능
   get world() { return world; }, get dim() { return dim; }, P, get day() { return dayLevel; }, get diff() { return diff; }, get survival() { return survival(); }, get holding() { return inv[sel] && inv[sel].id; },
   blockGrief: true, sfx: (n, a) => AU[n] && AU[n](a), drop: (st, x, y, z) => spawnDrop(st, x, y, z), xp: n => giveXp(n), give: st => addItem(st),
   hurtPlayer, breakBlock: breakBlockBy, shake: v => { shake = Math.max(shake, v); }, blind: t => { if (survival()) P.blind = Math.max(P.blind, t); },
-  bossDown: m => bossDown(m), toast: t => toast(t), coreHit: (x, y, z) => { if (world.get(x, y, z) === 87) { world.set(x, y, z, 0); coreDestroyed(x, y, z); } },
+  bossDown: m => bossDown(m), killed: t => { stats.kills = stats.kills || {}; stats.kills[t] = (stats.kills[t] || 0) + 1; }, toast: t => toast(t), coreHit: (x, y, z) => { if (world.get(x, y, z) === 87) { world.set(x, y, z, 0); coreDestroyed(x, y, z); } },
   get abyss() { return dim === 2 ? {y: AY, cores: FACTORIES.filter(F => world.get(F.x, F.top + 1, F.z) === 87).map(F => ({x: F.x, y: F.top + 1, z: F.z}))} : null; }
 };
 let dayLevel = 1;
@@ -814,22 +814,119 @@ function openScreen(kind, tile) {
 }
 function closeScreen() { const note = $('#note'); if (!note.classList.contains('hidden')) { note.classList.add('hidden'); if (!ui.open) { state = 'play'; lockPointer(); return; } } if (!ui.open) return; ui.closeUI(); state = 'play'; lockPointer(); }
 $('#scClose').onclick = closeScreen;
-// 제작법 책
-function bookHTML() {
-  const cell = id => `<span class="bk">${id ? `<img src="${itemIcon(id, 32)}" title="${itemName(id)}">` : ''}</span>`;
-  const seen = new Set(); let h = '';
-  for (const r of RECIPES) {
-    const key = r.out + ':' + (r.items ? 's' : r.shape.join('/')); if (seen.has(key)) continue; seen.add(key);
-    let g;
-    if (r.items) g = `<div class="bg" style="grid-template-columns:repeat(${Math.min(3, r.items.length)},22px)">${r.items.map(cell).join('')}</div><small>모양 상관없음</small>`;
-    else { const w = Math.max(...r.shape.map(s => s.length)); g = `<div class="bg" style="grid-template-columns:repeat(${w},22px)">${r.shape.map(row => [...row.padEnd(w)].map(ch => cell(ch === ' ' ? 0 : r.key[ch])).join('')).join('')}</div>`; }
-    h += `<div class="br"><div>${g}</div><span class="ar">➜</span><img src="${itemIcon(r.out, 32)}"><div class="bn"><b>${itemName(r.out)}</b>${r.n > 1 ? ` ×${r.n}` : ''}${r.shape && Math.max(r.shape.length, ...r.shape.map(s => s.length)) > 2 ? '<small>조립대 필요</small>' : ''}</div></div>`;
-  }
-  h += `<div class="br"><div class="bn"><b>배양기에서 바꾸기</b><small>철분 광맥 → 헤모 철괴 · 구리 효소 광맥 → 구리 괴 · 석회 모래 → 세포막 유리 · 세포벽 줄기 → 탄소 덩어리 · 버섯 조각 → 구운 버섯 꼬치 · 기질암 → 석회암</small></div></div>`;
-  return h;
+// ── 7단계: 생명 도감 (제작·배양·편집대·생물·블록/아이템) + 발견 기록
+let seenSet = new Set();
+function markSeen() { let add = false; for (let i = 0; i < 40; i++) { const s = inv[i]; if (s && !seenSet.has(s.id)) { seenSet.add(s.id); add = true; } } if (add) stats.seen = [...seenSet]; }
+function markMet() { for (const m of mobs.list) if (!m.dead && m.pos.distanceTo(P.pos) < 10) { stats.met = stats.met || {}; if (!stats.met[m.type]) stats.met[m.type] = 1; } }
+const BK = {tab: 'craft', q: '', can: false};
+const known = id => !survival() || seenSet.has(id);
+const recIngr = r => r.items ? r.items : r.shape.join('').split('').filter(c => c !== ' ').map(c => r.key[c]);
+function canMake(r, cw) {
+  if (r.shape && (Math.max(...r.shape.map(x => x.length)) > cw || r.shape.length > cw)) return false; if (r.items && r.items.length > cw * cw) return false;
+  if (!survival()) return true; const need = {}; for (const id of recIngr(r)) need[id] = (need[id] || 0) + 1;
+  return Object.entries(need).every(([id, n]) => ui.countInv(+id) >= n);
 }
-$('#bookBtn').onclick = () => { const b = $('#book'); if (b.classList.toggle('hidden')) return; $('#bookList').innerHTML = bookHTML(); };
-$('#bookClose').onclick = () => $('#book').classList.add('hidden');
+const bkCell = id => `<span class="bk">${id ? `<img src="${itemIcon(id, 32)}" title="${itemName(id)}">` : ''}</span>`;
+function recipeGrid(r) {
+  if (r.items) return `<div class="bg" style="grid-template-columns:repeat(${Math.min(3, r.items.length)},22px)">${r.items.map(bkCell).join('')}</div>`;
+  const w = Math.max(...r.shape.map(x => x.length));
+  return `<div class="bg" style="grid-template-columns:repeat(${w},22px)">${r.shape.map(row => [...row.padEnd(w)].map(ch => bkCell(ch === ' ' ? 0 : r.key[ch])).join('')).join('')}</div>`;
+}
+const BOOK_RECIPES = (() => { const seen = new Set(), out = []; RECIPES.forEach(r => { const k = r.out + ':' + (r.items ? r.items.join(',') : r.shape.join('/')); if (!seen.has(k)) { seen.add(k); out.push(r); } }); return out; })();
+function bookHTML() {
+  const q = BK.q.trim(), match = (...names) => !q || names.some(n => n && n.includes(q));
+  const cw = ui.open && ui.kind === 'bag' ? 2 : 3;
+  let h = '', total = 0, open = 0;
+  if (BK.tab === 'craft') {
+    BOOK_RECIPES.forEach((r, i) => {
+      const ing = recIngr(r), unlocked = known(r.out) || ing.some(known); total++; if (unlocked) open++;
+      if (!match(itemName(r.out), ...ing.map(itemName))) return;
+      const big = r.shape ? Math.max(r.shape.length, ...r.shape.map(x => x.length)) > 2 : r.items.length > 4, ok = unlocked && canMake(r, cw);
+      if (BK.can && !ok) return;
+      if (!unlocked) { h += `<div class="br lock"><div class="bg q">?</div><span class="ar">➜</span><span class="bq">?</span><div class="bn"><b>??? </b><small>재료 중 하나를 얻으면 열려요</small></div></div>`; return; }
+      h += `<button class="br${ok ? ' ok' : ''}" data-ri="${RECIPES.indexOf(r)}"><div>${recipeGrid(r)}</div><span class="ar">➜</span><img src="${itemIcon(r.out, 32)}"><div class="bn"><b>${itemName(r.out)}</b>${r.n > 1 ? ` ×${r.n}` : ''}<small>${ok ? '✔ 지금 만들 수 있어요 · 누르면 채워져요' : big ? '조립대 필요' : r.items ? '모양 상관없음' : ''}</small></div></button>`;
+    });
+  } else if (BK.tab === 'inc') {
+    for (const [inp, [out]] of Object.entries(SMELT)) { total++; const u = known(+inp) || known(out); if (u) open++; if (!match(itemName(+inp), itemName(out))) continue;
+      h += u ? `<div class="br">${bkCell(+inp)}<span class="ar">🔥➜</span><img src="${itemIcon(out, 32)}"><div class="bn"><b>${itemName(out)}</b><small>${itemName(+inp)}을(를) 배양기 위 칸에, 연료를 아래 칸에</small></div></div>` : `<div class="br lock"><span class="bq">?</span><span class="ar">🔥➜</span><span class="bq">?</span><div class="bn"><b>???</b></div></div>`; }
+    h += `<div class="br"><div class="bn"><b>연료</b><small>탄소 덩어리 · 섬유판 · 세포벽 줄기 · 막대 등 — 탈 수 있는 것은 무엇이든</small></div></div>`;
+  } else if (BK.tab === 'edit') {
+    for (const [give, [out, n]] of EDITOR) { total++; const u = known(out) || give.some(([id]) => known(id)); if (u) open++; if (!match(itemName(out), ...give.map(([id]) => itemName(id)))) continue;
+      h += u ? `<div class="br"><div class="bg" style="grid-template-columns:repeat(${give.length},22px)">${give.map(([id]) => bkCell(id)).join('')}</div><span class="ar">🧬➜</span><img src="${itemIcon(out, 32)}"><div class="bn"><b>${itemName(out)}</b>${n > 1 ? ` ×${n}` : ''}<small>${give.map(([id, k]) => itemName(id) + (k > 1 ? ' ' + k : '')).join(' + ')}</small></div></div>` : `<div class="br lock"><span class="bq">?</span><span class="ar">🧬➜</span><span class="bq">?</span><div class="bn"><b>???</b><small>유전자 편집대에서 바꿀 수 있어요</small></div></div>`; }
+  } else if (BK.tab === 'mob') {
+    const K = {passive: '우호', hostile: '적대', npc: '주민', boss: '보스'}, kills = stats.kills || {}, met = stats.met || {};
+    for (const [type, d] of Object.entries(MOBS)) { total++; const u = !survival() || kills[type] || met[type]; if (u) open++; if (!match(d.name, d.fact)) continue;
+      h += u ? `<div class="br mob"><span class="mk ${d.kind}">${K[d.kind]}</span><div class="bn"><b>${d.name}</b> <small class="dm">${d.dim === 1 ? '혈류 차원' : d.dim === 2 ? '원형질 심연' : '원래 세계'} · 체력 ${d.hp}${d.dmg ? ' · 공격 ' + d.dmg : ''}${kills[type] ? ' · 물리침 ' + kills[type] + '번' : ''}</small><small>${d.fact || ''}</small></div></div>` : `<div class="br lock mob"><span class="mk">?</span><div class="bn"><b>???</b><small>가까이에서 만나면 기록돼요</small></div></div>`; }
+  } else {
+    const ids = [...new Set([...PALETTE, ...CREATIVE_ITEMS])];
+    for (const id of ids) { total++; const u = known(id); if (u) open++; if (u && !match(itemName(id), itemFact(id))) continue; if (!u && q) continue;
+      h += u ? `<div class="br">${bkCell(id)}<div class="bn"><b>${itemName(id)}</b><small>${itemFact(id) || ''}</small></div></div>` : `<div class="br lock"><span class="bq">?</span><div class="bn"><b>???</b></div></div>`; }
+  }
+  $('#bookSum').textContent = (survival() ? `발견 ${open} / ${total}` : `창작 모드: 모두 보기 (${total})`) + (BK.tab === 'craft' ? (ui.open && (ui.kind === 'bag' || ui.kind === 'table') ? ` · ${ui.kind === 'bag' ? '가방(2×2)' : '조립대(3×3)'}에 채우기` : ' · 가방(E)이나 조립대를 열고 누르면 재료가 채워져요') : '');
+  return h || '<div class="br"><div class="bn"><small>찾는 것이 없어요</small></div></div>';
+}
+function openBook(tab) {
+  if (tab) BK.tab = tab; markSeen();
+  if (state === 'play') { state = 'ui'; document.exitPointerLock && document.exitPointerLock(); for (const k in keys) keys[k] = false; }
+  $('#book').classList.remove('hidden'); drawBook();
+}
+function drawBook() {
+  document.querySelectorAll('#bookTabs button').forEach(b => b.classList.toggle('on', b.dataset.bt === BK.tab));
+  $('#bookCanL').classList.toggle('hidden', BK.tab !== 'craft'); $('#bookList').innerHTML = bookHTML();
+}
+function closeBook() { $('#book').classList.add('hidden'); if (state === 'ui' && !ui.open && $('#note').classList.contains('hidden')) { state = 'play'; lockPointer(); } }
+$('#bookBtn').onclick = () => { if (!$('#book').classList.contains('hidden')) return closeBook(); openBook(); };
+$('#bookClose').onclick = closeBook;
+$('#bookTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; BK.tab = b.dataset.bt; AU.slot(); drawBook(); });
+$('#bookQ').addEventListener('input', e => { BK.q = e.target.value; drawBook(); });
+$('#bookQ').addEventListener('keydown', e => e.stopPropagation());
+$('#bookCan').addEventListener('change', e => { BK.can = e.target.checked; drawBook(); });
+$('#bookList').addEventListener('click', e => {
+  const b = e.target.closest('[data-ri]'); if (!b) return; const r = RECIPES[+b.dataset.ri];
+  const res = ui.fill(r);
+  if (res === 'ok') { $('#bookSum').textContent = `${itemName(r.out)} 재료를 채웠어요! 오른쪽 결과 칸을 누르세요`; $('#book').classList.add('hidden'); }
+  else if (res === 'closed') $('#bookSum').textContent = '가방(E)이나 조립대를 연 상태에서 누르면 재료가 채워져요';
+  else if (res === 'small') $('#bookSum').textContent = '3×3 모양이라 조립대에서 만들어야 해요';
+  else $('#bookSum').textContent = '재료가 모자라요: ' + res.lack.map(([id, k]) => `${itemName(id)} ${k}개`).join(', ');
+  AU.slot();
+});
+$('#pauseBook').onclick = () => { $('#pause').classList.add('hidden'); openBook(); };
+
+// ── 7단계: 배경 음악 (직접 만든 잔잔한 생성 음악 · 장소마다 다른 음계)
+const MU = {g: null, t: 0, next: 2, piece: 0, rest: 8, last: '', pad: 0,
+  scales: {day: [0, 2, 4, 7, 9], night: [0, 3, 5, 7, 10], blood: [0, 1, 4, 5, 7, 8], abyss: [0, 2, 4, 6, 8, 10], boss: [0, 3, 5, 6, 7, 10]},
+  roots: {day: 261.6, night: 220, blood: 164.8, abyss: 196, boss: 146.8},
+  init() { if (this.g || !AU.ctx) return; this.g = AU.ctx.createGain(); this.g.gain.value = .32; this.g.connect(AU.ctx.destination); },
+  note(f, d, v, type = 'triangle', attack = .015, cut = 2200) {
+    const c = AU.ctx, t = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    o.type = type; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.003; lp.type = 'lowpass'; lp.frequency.value = cut;
+    const g2 = c.createGain(); g2.gain.value = .25; o2.connect(g2); g2.connect(g); o.connect(g); g.connect(lp); lp.connect(this.g);
+    g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.start(t); o2.start(t); o.stop(t + d + .05); o2.stop(t + d + .05);
+  },
+  mood() { if (survival() && mobs.boss(P.pos)) return 'boss'; if (dim === 1) return 'blood'; if (dim === 2) return 'abyss'; return dayLevel < .45 ? 'night' : 'day'; },
+  tick(dt) {
+    if (!OPT.music || !AU.ctx || AU.ctx.state !== 'running') return; this.init();
+    const mood = this.mood(); if (mood !== this.last) { if (mood === 'boss' || this.last === 'boss') { this.piece = 0; this.rest = .5; } this.last = mood; }
+    if (this.piece <= 0) { this.rest -= dt; if (this.rest > 0) return; this.piece = mood === 'boss' ? 1e9 : 50 + Math.random() * 50; this.rest = 25 + Math.random() * 45; this.next = .3; this.pad = 0; }
+    this.piece -= dt; this.next -= dt; this.pad -= dt;
+    const sc = this.scales[mood], root = this.roots[mood], fr = (deg, oct) => root * Math.pow(2, (sc[((deg % sc.length) + sc.length) % sc.length] + 12 * (oct + Math.floor(deg / sc.length))) / 12);
+    if (this.pad <= 0) { // 느린 바탕 화음
+      const base = Math.floor(Math.random() * sc.length); const dur = mood === 'boss' ? 3 : 7;
+      [0, 2, 4].forEach(k => this.note(fr(base + k, -1), dur, mood === 'boss' ? .035 : .028, 'sawtooth', dur * .35, mood === 'abyss' ? 700 : 900));
+      this.pad = dur * .85;
+    }
+    if (this.next <= 0) {
+      if (mood === 'boss') { this.note(fr(0, -2), .35, .09, 'square', .005, 500); if (Math.random() < .6) this.note(fr(Math.floor(Math.random() * 6), 1), .5, .045, 'triangle'); this.next = .42; return; }
+      const deg = Math.floor(Math.random() * 8), oct = mood === 'blood' ? -1 : 0;
+      this.note(fr(deg, oct), mood === 'abyss' ? 3.5 : 2.4, mood === 'night' ? .05 : .065);
+      if (Math.random() < .25) setTimeout(() => this.note(fr(deg + 2, oct), 2, .04), 180);
+      this.next = (mood === 'abyss' ? 1.4 : mood === 'night' ? 1.2 : .8) + Math.random() * (mood === 'day' ? 1.2 : 1.8);
+    }
+  }
+};
+$('#musBtn').onclick = () => { OPT.music = OPT.music ? 0 : 1; saveOpt(); $('#musBtn').textContent = OPT.music ? '음악 켜짐' : '음악 꺼짐'; if (!OPT.music && MU.g) { MU.g.disconnect(); MU.g = null; } };
+$('#musBtn').textContent = OPT.music ? '음악 켜짐' : '음악 꺼짐';
 
 /* ── 조작 ── */
 let sneakToggle = false, lastSpace = 0;
@@ -838,6 +935,8 @@ function lockPointer() { if (!TOUCH && state === 'play' && cvs.requestPointerLoc
 document.addEventListener('pointerlockchange', () => { if (!TOUCH && !document.pointerLockElement && state === 'play') pause(); });
 addEventListener('keydown', e => {
   if (state === 'title' || state === 'dead') return;
+  if (!$('#book').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyB')) { e.preventDefault(); closeBook(); return; }
+  if (e.code === 'KeyB' && state === 'play') { e.preventDefault(); openBook(); return; }
   if (e.code === 'KeyE' && (state === 'play' || state === 'ui')) { e.preventDefault(); state === 'ui' ? closeScreen() : openScreen('bag'); return; }
   if (state === 'ui' && e.code === 'Escape') { closeScreen(); return; }
   if (state === 'ui' && e.code.startsWith('Digit')) return;
@@ -930,7 +1029,7 @@ function startWorld(n, fresh, opts) {
   const seed = d ? d.seed : (opts.seed || Math.floor(Math.random() * 1e9));
   for (const k of [...meshes.keys()]) dropMesh(k);
   worlds = {0: new World(seed, d ? d.diffs : {}), 1: new BloodWorld(seed, d && d.diffs1 ? d.diffs1 : {}), 2: new AbyssWorld(seed, d && d.diffs2 ? d.diffs2 : {})};
-  stats = d && d.stats ? d.stats : {t: 0, deaths: 0, won: false, winT: 0}; P.fx = d && d.fx ? d.fx : {}; $('#ending').classList.add('hidden');
+  stats = d && d.stats ? d.stats : {t: 0, deaths: 0, won: false, winT: 0}; seenSet = new Set(stats.seen || []); P.fx = d && d.fx ? d.fx : {}; $('#ending').classList.add('hidden');
   if (d && d.facing) Object.assign(worlds[0].facing, d.facing); if (d && d.facing1) Object.assign(worlds[1].facing, d.facing1); if (d && d.facing2) Object.assign(worlds[2].facing, d.facing2);
   dim = d && d.dim ? d.dim : 0; world = worlds[dim]; portals = d && d.portals ? d.portals : {0: [], 1: []}; mobsBy = {0: d && d.mobs || [], 1: d && d.mobs1 || [], 2: d && d.mobs2 || []}; portalT = 0; portalCD = 2; cleared = d && d.cleared ? d.cleared : {}; compassT = 0; nestT = {}; mode = d ? d.mode : opts.mode; worldName = d ? d.name : opts.name; time = d ? d.time : .3;
   for (let i = 0; i < 40; i++) inv[i] = d && d.inv ? d.inv[i] ?? null : null; sel = d ? d.sel || 0 : 0;
@@ -973,16 +1072,24 @@ renderSlots();
 
 /* ── 루프 ── */
 const skyDay = new THREE.Color('#ffc9d8'), skyNight = new THREE.Color('#140a24'), skyDusk = new THREE.Color('#ff8a6a'), skyCol = new THREE.Color(), waterFog = new THREE.Color('#1f5f8a'), lysisFog = new THREE.Color('#8acc2a'), bloodSky = new THREE.Color('#5a0c1c'), abyssSky = new THREE.Color('#120824'), plasmaFog = new THREE.Color('#ff6a2a');
-let last = performance.now(), fpsT = 0, fpsN = 0, fps = 0;
+let last = performance.now(), fpsT = 0, fpsN = 0, fps = 0; let bookT = 1;
+// 7단계: 느린 기기에서 보이는 거리를 자동으로 줄임 (한 번에 1청크, 최소 3, 최대 3번)
+const AQ = {t: 0, n: 0, cuts: 0, warm: 6};
+function autoQuality(rd) {
+  if (state !== 'play' || rd > .5) return; if (AQ.warm > 0) { AQ.warm -= rd; return; }
+  AQ.t += rd; AQ.n++; if (AQ.t < 4) return;
+  const f = AQ.n / AQ.t; AQ.t = 0; AQ.n = 0;
+  if (f < 20 && OPT.dist > 3 && AQ.cuts < 3 && OPT.auto !== 0) { AQ.cuts++; OPT.dist--; $('#distR').value = OPT.dist; $('#distV').textContent = OPT.dist; updateFog(); toast(`화면이 느려서 보이는 거리를 ${OPT.dist}청크로 줄였어요 (멈춤 메뉴에서 바꿀 수 있어요)`); AQ.warm = 5; }
+}
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+  requestAnimationFrame(frame); const rawDt = (now - last) / 1000, dt = Math.max(0, Math.min(.05, rawDt)); last = now; autoQuality(rawDt); if (state === 'play' || state === 'ui') MU.tick(dt);
   fpsN++; fpsT += dt; if (fpsT > .5) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
   if (!world) { renderer.setClearColor('#2a1430'); renderer.render(scene, camera); return; }
   const live = state === 'play' || state === 'ui' || state === 'sleep';
   if (live) {
     { const nt = time + dt / DAY; if (nt >= 1) worldDays++; time = nt % 1; }
     if (state !== 'sleep') physics(dt);
-    flow(dt); survivalTick(dt); tickTiles(dt); portalTick(dt); tickAbyss(dt); if (survival() && !P.dead) stats.t += dt; updateDrops(dt); mobs.update(dt, MC); P.atkCD = Math.max(0, P.atkCD - dt);
+    flow(dt); survivalTick(dt); tickTiles(dt); portalTick(dt); tickAbyss(dt); if (survival() && !P.dead) stats.t += dt; bookT -= dt; if (bookT <= 0) { bookT = 1; markSeen(); markMet(); } updateDrops(dt); mobs.update(dt, MC); P.atkCD = Math.max(0, P.atkCD - dt);
     target = state === 'play' ? raycast(survival() ? 5 : 7) : null;
     { const o = camera.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); const reach = survival() ? 3.5 : 6;
       mobTarget = state === 'play' ? mobs.pick(o, dir, reach) : null;
@@ -1045,4 +1152,4 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
-window.__bw = {useAltar, useDrug, get stats() { return stats; }, enterAbyss, exitAbyss, win, showEnding, checkAltar, nearestAltar, useKey, openEditor, AY, FACTORIES, get dim() { return dim; }, switchDim, travel, plantSeed, buildPortal, get portals() { return portals; }, get worlds() { return worlds; }, get portalT() { return portalT; }, circuit, structsNear: (c = 2, t) => structsNear(world, P.pos.x, P.pos.z, c, t), get cleared() { return cleared; }, openTrade, useCompass, lootTile, mobs, MC, get mobTarget() { return mobTarget; }, attackMob, get diff() { return diff; }, set diff(v) { diff = v; }, get charging() { return charging; }, fireBow, get eating() { return eating; }, get world() { return world; }, P, inv, get state() { return state; }, startWorld, raycast: () => raycast(6), doBreak, doPlace, useAction, get target() { return target; }, keys, meshes, get tiles() { return tiles; }, drops, ui, openScreen, closeScreen, addItem, damage, get time() { return time; }, set time(v) { time = v; }, selectSlot, saveWorld};
+window.__bw = {hand, openBook, closeBook, MU, BK, get seen() { return seenSet; }, useAltar, useDrug, get stats() { return stats; }, enterAbyss, exitAbyss, win, showEnding, checkAltar, nearestAltar, useKey, openEditor, AY, FACTORIES, get dim() { return dim; }, switchDim, travel, plantSeed, buildPortal, get portals() { return portals; }, get worlds() { return worlds; }, get portalT() { return portalT; }, circuit, structsNear: (c = 2, t) => structsNear(world, P.pos.x, P.pos.z, c, t), get cleared() { return cleared; }, openTrade, useCompass, lootTile, mobs, MC, get mobTarget() { return mobTarget; }, attackMob, get diff() { return diff; }, set diff(v) { diff = v; }, get charging() { return charging; }, fireBow, get eating() { return eating; }, get world() { return world; }, P, inv, get state() { return state; }, startWorld, raycast: () => raycast(6), doBreak, doPlace, useAction, get target() { return target; }, keys, meshes, get tiles() { return tiles; }, drops, ui, openScreen, closeScreen, addItem, damage, get time() { return time; }, set time(v) { time = v; }, selectSlot, saveWorld};

@@ -334,6 +334,7 @@ export function makeMobs(scene) {
     if (m.age >= 0) {
       for (const [id, a, b, ch] of m.def.drops) { if (ch && Math.random() > ch) continue; const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) C.drop({id, n}, m.pos.x, m.pos.y + .4, m.pos.z); }
       if (m.def.kind === 'boss' && C.bossDown) C.bossDown(m);
+      if ((m.killedByPlayer || m.def.kind === 'boss') && C.killed) C.killed(m.type);
       if (m.killedByPlayer || m.def.kind === 'boss') C.xp(m.def.xp[0] + Math.floor(Math.random() * (m.def.xp[1] - m.def.xp[0] + 1)));
     }
     remove(m);

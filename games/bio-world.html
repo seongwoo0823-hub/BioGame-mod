@@ -166,7 +166,23 @@ input[type=range]{width:100%}
 #note{z-index:31}
 #note .card{max-width:min(520px,92vw)}
 #noteText{background:#fffbe8;border-radius:10px;padding:10px 12px;font-weight:700;line-height:1.65;font-size:14px;white-space:pre-line;max-height:56vh;overflow:auto}
-#bookList{display:flex;flex-direction:column;gap:6px}
+#bookList{display:flex;flex-direction:column;gap:6px;max-height:min(52vh,420px);overflow:auto;padding:2px}
+#book .card{max-width:min(560px,94vw);width:100%}
+.btabs{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;margin-bottom:6px}
+.btabs button{font:inherit;font-weight:900;font-size:13px;padding:5px 10px;border:3px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);cursor:pointer}
+.btabs button.on{background:var(--pink);color:#fff}
+.bfind{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;margin-bottom:4px}
+.bfind input[type=text],#bookQ{font:inherit;font-weight:700;font-size:14px;padding:5px 9px;border:3px solid var(--ink);border-radius:10px;width:min(220px,60vw)}
+.bfind label{font-size:12.5px;font-weight:900;display:flex;gap:4px;align-items:center}
+#bookSum{font-size:12px;font-weight:900;color:#7a5a84;text-align:center;margin-bottom:5px}
+button.br{font:inherit;border:0;text-align:left;cursor:pointer;width:100%;color:inherit}
+.br.ok{box-shadow:inset 0 0 0 3px #4fd38a}
+.br.lock{opacity:.55}
+.br .bq,.bg.q{width:32px;height:32px;display:grid;place-items:center;background:#d8cce0;border-radius:6px;font-weight:900;color:#7a5a84}
+.br .bn small{display:block;font-size:11.5px;color:#6a5470;font-weight:700}
+.br .bn small.dm{display:inline;color:#a0508a}
+.mk{flex:0 0 auto;font-size:11px;font-weight:900;padding:3px 7px;border-radius:8px;background:#d8cce0;color:#3a1a44}
+.mk.passive{background:#c8f4d4}.mk.hostile{background:#ffd0d8}.mk.npc{background:#d8e8ff}.mk.boss{background:#ffe08a}
 .br{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:6px 8px}
 .bg{display:grid;gap:2px}
 .bk{width:22px;height:22px;background:#d8cce0;display:block;border:1px solid #9a8aa4}
@@ -244,7 +260,8 @@ input[type=range]{width:100%}
     <h2>잠깐 멈춤</h2>
     <label class="f">보이는 거리: <span id="distV"></span> 청크</label><input type="range" id="distR" min="2" max="12" step="1">
     <label class="f">시점 감도</label><input type="range" id="sensR" min=".3" max="2.5" step=".1">
-    <div class="row"><button class="btn" id="sndBtn"></button><button class="btn" id="modeBtn"></button></div>
+    <div class="row"><button class="btn" id="sndBtn"></button><button class="btn" id="musBtn"></button><button class="btn" id="modeBtn"></button></div>
+    <div class="row"><button class="btn" id="pauseBook">📖 생명 도감 (B)</button></div>
     <div class="row"><button class="btn" id="diffBtn">난이도: 보통</button></div>
     <div class="row"><button class="btn" id="saveQuit">저장하고 나가기</button><button class="btn big" id="resumeBtn">계속하기</button></div>
     <div class="help">목표: 미니 보스 3종의 게놈 조각 A·B·C와 혈류 요새의 역전사 결정을 모아 <b>유전자 편집대</b>에서 완전 게놈 열쇠를 만들어요. 열쇠를 들고 쓰면 땅속 <b>고대 핵막 제단</b> 쪽으로 빛이 날아가요. 핵공 기둥 4개에 형광 결정을 넣고 제단에 열쇠를 꽂으면 <b>원형질 심연</b>이 열려요. 복제 공장을 부수고 <b>캡시드 여왕</b>을 물리치면 엔딩! (혈류 차원: 헤모 철괴 9개 → 혈관 씨앗 → 용해액 옆 칼슘 블록 3×3 가운데에 심기)</div>
@@ -258,13 +275,16 @@ input[type=range]{width:100%}
     <div id="scMain"></div>
     <div id="scHot"></div>
     <div id="scFact"></div>
-    <div class="scBtns"><button class="btn sm" id="bookBtn">📖 제작법</button><button class="btn sm" id="oneBtn">반/1개씩</button><button class="btn big" id="scClose">닫기 (E)</button></div>
+    <div class="scBtns"><button class="btn sm" id="bookBtn">📖 도감</button><button class="btn sm" id="oneBtn">반/1개씩</button><button class="btn big" id="scClose">닫기 (E)</button></div>
   </div>
 </div>
 <div id="cursor" class="hidden"></div>
 <div id="book" class="panel hidden">
   <div class="card">
-    <h2>제작법</h2>
+    <h2>📖 생명 도감</h2>
+    <div class="btabs" id="bookTabs"><button type="button" data-bt="craft" class="on">제작</button><button type="button" data-bt="inc">배양</button><button type="button" data-bt="edit">편집대</button><button type="button" data-bt="mob">생물</button><button type="button" data-bt="item">블록·아이템</button></div>
+    <div class="bfind"><input id="bookQ" placeholder="이름으로 찾기" autocomplete="off"><label id="bookCanL"><input type="checkbox" id="bookCan"> 만들 수 있는 것만</label></div>
+    <div id="bookSum"></div>
     <div id="bookList"></div>
     <div class="row"><button class="btn big" id="bookClose">닫기</button></div>
   </div>
