@@ -173,8 +173,8 @@ seoyeon[sad]: …응. 고마워. 결국 내가 정해야 하는 거니까.
 seoyeon[shy]: 와 줬네. …오늘은 실험 얘기 말고, 다른 얘기 하고 싶어서 불렀어.
 seoyeon[think]: 처음 만난 날 기억나? 꽃잎 떼어 줬을 때. 그때부터 이상했어. 너만 보면 피펫 눈금이 안 보여.
 seoyeon[shy,heart]: 좋아해, {n아}. 동기로서가 아니라… 그냥, 너를.
-> 나도 좋아해. 처음 꽃잎 떼어 줬을 때부터. -> .yes | seoyeon+5
-> 나도 좋아해. …그런데 우리 사이, 연구실엔 당분간 비밀로 할까? -> .secret | seoyeon+4 flag:secretLove
+> 나도 좋아해. 처음 꽃잎 떼어 줬을 때부터. -> .yes | seoyeon+5 flag:loveSeoyeon
+> 나도 좋아해. …그런데 우리 사이, 연구실엔 당분간 비밀로 할까? -> .secret | seoyeon+4 flag:secretLove flag:loveSeoyeon
 > 미안. 소중한 동기로 남고 싶어. -> .no | seoyeon-8
 # seoyeon_t4.yes
 seoyeon[cry,tear]: …정말? 꿈 아니지? 꼬집어 봐도 돼?
@@ -390,8 +390,8 @@ doyun[ser]: {n}. …할 말이 있어.
 doyun: 독일 막스 연구소에서 박사후 자리 제안이 왔어. 내성균 연구로 세계 최고인 곳이야. 내년 가을부터.
 doyun[sad]: 가면 몇 년은 못 돌아와. 근데… 가기 전에 하나 확인하고 싶어.
 doyun[shy]: 내가 돌아올 곳이, 너였으면 좋겠어. …그래도 돼?
-> 응. 어디에 있든 기다릴게. 그리고 자주 보러 갈게. -> .yes | doyun+5
-> 가지 마. 여기서 같이 연구하자. -> .stay | doyun+3
+> 응. 어디에 있든 기다릴게. 그리고 자주 보러 갈게. -> .yes | doyun+5 flag:loveDoyun
+> 가지 마. 여기서 같이 연구하자. -> .stay | doyun+3 flag:loveDoyun
 > …미안. 나는 기다린다고 약속 못 하겠어. -> .no | doyun-8
 # doyun_t4.yes
 doyun[cry,tear]: ……바보. 그런 대답 들으면, 못 가잖아.

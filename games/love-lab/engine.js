@@ -405,14 +405,14 @@ function resolveEnding() {
   if (f.cage) return 'end_b03';
   if (v.stress >= 90) return 'end_n09';
   // 2) 마지막 밤에 고른 사람
-  if (who === 'seoyeon') return v.seoyeon >= 24 ? (f.secretLove ? 'end_n05' : 'end_n01') : 'end_n07';
-  if (who === 'doyun') return v.doyun >= 24 ? 'end_n02' : 'end_n08';
+  if (who === 'seoyeon') return f.loveSeoyeon && v.seoyeon >= 24 ? (f.secretLove ? 'end_n05' : 'end_n01') : 'end_n07';
+  if (who === 'doyun') return f.loveDoyun && v.doyun >= 24 ? 'end_n02' : 'end_n08';
   if (who === 'chaerin') return 'end_n11';
   if (who === 'sua') return 'end_n12';
   if (who === 'siwoo') return 'end_n13';
   if (who === 'jaehyun') return 'end_n14';
   if (who === 'all') {
-    if (CHARS.every(c => v[c.id] >= 12)) return 'end_n15';
+    if (CHARS.every(c => v[c.id] >= 6) && CHARS.reduce((a, c) => a + v[c.id], 0) >= 60) return 'end_n15';
     if (v.seoyeon >= 14 && v.doyun >= 14) return 'end_n06';
     return 'end_n00';
   }
@@ -421,8 +421,8 @@ function resolveEnding() {
   if (v.research >= 70 && v.ethics >= 2) return 'end_n04';
   if (v.research >= 70) return 'end_n03';
   if (f.startup && v.research >= 40) return 'end_n16';
-  if (v.seoyeon >= 14 && v.seoyeon >= v.doyun) return 'end_n07';
-  if (v.doyun >= 14) return 'end_n08';
+  if (v.seoyeon >= 20 && v.seoyeon >= v.doyun) return 'end_n07';
+  if (v.doyun >= 20) return 'end_n08';
   return 'end_n00';
 }
 function ending(id) {
