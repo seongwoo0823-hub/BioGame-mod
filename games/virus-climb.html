@@ -41,6 +41,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .cb{pointer-events:auto;width:clamp(120px,30vmin,190px);height:clamp(84px,19vmin,120px);border-radius:24px;border:4px solid var(--ink);box-shadow:0 7px 0 var(--ink);font-family:Jua,sans-serif;font-size:clamp(20px,4.4vmin,30px);display:grid;place-items:center;align-content:center;line-height:1.05;touch-action:none;padding:0}
 .cb small{font-family:'Noto Sans KR';font-size:11px;font-weight:900;opacity:.7}
 .cb.on{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+#ctrl .ar{display:inline-block;font-family:'Noto Sans KR';font-weight:900;font-size:1.05em}
 #turnB{background:linear-gradient(#a8f0ff,#4cc7ea)}
 #climbB{background:linear-gradient(#ffe88a,#ffbb2e)}
 .ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:calc(12px + var(--sat)) calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal))}
@@ -91,10 +92,10 @@ html.is-touch #kbd{display:none}
   <div id="zone"></div>
 </div>
 <div id="ctrl" class="hidden">
-  <button class="cb" id="turnB">방향 전환<small>← / A</small></button>
-  <button class="cb" id="climbB">오르기<small>→ / D</small></button>
+  <button class="cb" id="turnB"><div><span id="turnA" class="ar">↖</span> 방향 전환</div><small>↓ / S</small></button>
+  <button class="cb" id="climbB"><div>오르기 <span id="climbA" class="ar">↗</span></div><small>↑ / W</small></button>
 </div>
-<div id="kbd" class="hidden">← A : 방향 바꿔 오르기 · → D : 그대로 오르기</div>
+<div id="kbd" class="hidden">← A : 왼쪽 위로 · → D : 오른쪽 위로 · (↑ W 그대로 · ↓ S 방향 전환)</div>
 
 <section id="title" class="ov">
   <div id="logo"><h1>바이러스 <b>클라임</b></h1><p>차오르는 알약을 피해 끝없이 올라가라!</p></div>
@@ -119,8 +120,8 @@ html.is-touch #kbd{display:none}
 <section id="help" class="ov hidden"><div class="panel">
   <h2 style="margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:34px">게임 방법</h2>
   <ul class="help">
-    <li><b>오르기</b>(→ · D · 화면 오른쪽): 바라보는 방향으로 한 칸 올라가요.</li>
-    <li><b>방향 전환</b>(← · A · 화면 왼쪽): 몸을 반대로 돌리면서 한 칸 올라가요.</li>
+    <li><b>오르기</b> 버튼: 지금 바라보는 방향으로 한 칸 올라가요. <b>방향 전환</b> 버튼: 몸을 반대로 돌리면서 한 칸 올라가요. 버튼의 화살표가 실제로 갈 방향이에요.</li>
+    <li>키보드: <b>← / A</b> 왼쪽 위로, <b>→ / D</b> 오른쪽 위로 (↑ W 그대로, ↓ S 방향 전환)</li>
     <li>계단이 없는 쪽으로 가면 <b>떨어져요!</b></li>
     <li>아래에서 <b>알약(항생제·항바이러스제)</b>이 계속 차올라요. 위쪽 게이지가 다 닳으면 알약에 잡혀요. 계단을 오를수록 게이지가 차요.</li>
     <li>높이 오를수록 알약이 빨리 차올라요. 100칸마다 몸속 다른 곳으로 이동해요.</li>
@@ -168,7 +169,7 @@ function pix(w, h, fn) { const c = document.createElement('canvas'); c.width = w
   for (let i = 0; i < w * h; i++) { const v = ol[i]; if (!v || v === 'E') continue; const n = parseInt(v.slice(1), 16); id.data[i * 4] = n >> 16; id.data[i * 4 + 1] = (n >> 8) & 255; id.data[i * 4 + 2] = n & 255; id.data[i * 4 + 3] = 255; }
   x.putImageData(id, 0, 0); return c; }
 const disc = (put, cx, cy, rx, ry, col, shade, hi) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const dx = (x - cx) / rx, dy = (y - cy) / ry, d = dx * dx + dy * dy; if (d <= 1) put(x, y, shade && dx + dy > .55 ? shade : hi && dx + dy < -.75 ? hi : col); } };
-const eyes = (put, x, y) => { for (const ex of [x, x + 4]) { put(ex, y, '#ffffff'); put(ex + 1, y, '#ffffff'); put(ex, y + 1, '#ffffff'); put(ex + 1, y + 1, '#1a1020'); } };
+const eyes = (put, x, y) => { x += 2; for (const ex of [x, x + 4]) { put(ex, y, '#ffffff'); put(ex, y + 1, '#ffffff'); put(ex + 1, y, '#1a1020'); put(ex + 1, y + 1, '#1a1020'); } };
 const SKINS = [
   {id: 'flu', name: '독감 바이러스', cost: 0, desc: '돌기로 세포에 착 달라붙는 바이러스'},
   {id: 'ecoli', name: '대장균', cost: 40, desc: '편모를 휘저으며 움직이는 막대 세균'},
@@ -287,7 +288,11 @@ function draw() {
   const fr = (Math.floor(G.t * 4) % 2), spr = SPR[skin.id][fr];
   if (G.fall) { const f = G.fall; L.save(); L.translate(Math.round(f.x - camX), Math.round(f.y - camY - 9)); L.rotate(f.r); L.scale(G.dir, 1); L.drawImage(spr, -9, -9); L.restore(); }
   else if (G.gulp > 0) { const s = Math.max(0, 1 - G.gulp * 1.4); if (s > 0) { L.save(); L.translate(Math.round(G.px - camX), Math.round(G.py - camY - 9)); L.scale(G.dir * s, s); L.globalAlpha = s; L.drawImage(spr, -9, -9); L.restore(); } }
-  else { const bob = G.state === 'play' ? Math.round(Math.abs(Math.sin(G.t * 6)) * 1) : 0; L.save(); L.translate(Math.round(G.px - camX), Math.round(G.py - camY - 9 - bob)); L.scale(G.dir, 1); L.drawImage(spr, -9, -9); L.restore(); }
+  else { const bob = G.state === 'play' ? Math.round(Math.abs(Math.sin(G.t * 6)) * 1) : 0; L.save(); L.translate(Math.round(G.px - camX), Math.round(G.py - camY - 9 - bob)); L.scale(G.dir, 1); L.drawImage(spr, -9, -9); L.restore();
+    if (G.state === 'play') { // 바라보는 방향 화살표 (깜빡임)
+      const ax = Math.round(G.px - camX + G.dir * 13), ay = Math.round(G.py - camY - 24 - bob), k = Math.floor(G.t * 5) % 2;
+      const tri = (col, n, o) => { L.fillStyle = col; for (let i = 0; i < n; i++) L.fillRect(ax + G.dir * (i + k + o), ay - (n - 1 - i), 1, (n - i) * 2 - 1); };
+      tri('#20123a', 6, -1); tri('#ffe066', 5, -1 + 1 * 0); } }
   // 알약 바다
   const seaY = Math.round(seaTop() - camY);
   if (seaY < LH + 10) {
@@ -337,6 +342,7 @@ function startGame() {
   ['#title', '#over', '#pause', '#help'].forEach(s => $(s).classList.add('hidden')); ['#hud', '#ctrl', '#kbd'].forEach(s => $(s).classList.remove('hidden'));
   $('#score').textContent = '0'; $('#bestN').textContent = SV.best; $('#atpN').textContent = SV.atp; $('#gFill').style.transform = 'scaleX(1)'; $('#gauge').classList.remove('low');
   const e = $('#zone'); e.innerHTML = '소장 융털<small>오르기를 눌러 출발!</small>'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+  arrows();
   if (window.BioGoal && BioGoal.show) BioGoal.show('virus-climb');
 }
 function toTitle() { G.state = 'title'; paused = false; reset(); ['#over', '#pause', '#hud', '#ctrl', '#kbd'].forEach(s => $(s).classList.add('hidden')); $('#title').classList.remove('hidden'); renderTitle(); }
@@ -360,10 +366,10 @@ $('#quitBtn').onclick = toTitle;
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && G.started && !paused) { paused = true; $('#pause').classList.remove('hidden'); } });
 
 /* ── 조작 ── */
-function press(turn, el) { if (paused) return; act(turn); if (el) { el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 80); } }
+function arrows() { $('#turnA').textContent = G.dir > 0 ? '↖' : '↗'; $('#climbA').textContent = G.dir > 0 ? '↗' : '↖'; }
+function press(turn, el) { if (paused) return; act(turn); arrows(); if (el) { el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 80); } }
 $('#turnB').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press(true, e.currentTarget); });
 $('#climbB').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press(false, e.currentTarget); });
-cv.addEventListener('pointerdown', e => { if (G.state !== 'play') return; press(e.clientX < innerWidth / 2, e.clientX < innerWidth / 2 ? $('#turnB') : $('#climbB')); });
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (G.state === 'title' && (e.code === 'Enter' || e.code === 'Space') && $('#help').classList.contains('hidden')) { e.preventDefault(); $('#startBtn').click(); return; }
@@ -371,8 +377,11 @@ addEventListener('keydown', e => {
   if (G.state !== 'play') return;
   if (e.code === 'Escape' || e.code === 'KeyP') { paused ? $('#resumeBtn').click() : $('#pauseBtn').click(); return; }
   if (e.repeat) return;
-  if (['ArrowLeft', 'KeyA', 'KeyJ', 'KeyF'].includes(e.code)) { e.preventDefault(); press(true, $('#turnB')); }
-  else if (['ArrowRight', 'KeyD', 'KeyK', 'ArrowUp', 'KeyW', 'Space', 'KeyL'].includes(e.code)) { e.preventDefault(); press(false, $('#climbB')); }
+  const go = d => { const t = d !== G.dir; press(t, t ? $('#turnB') : $('#climbB')); };
+  if (['ArrowLeft', 'KeyA'].includes(e.code)) { e.preventDefault(); go(-1); }
+  else if (['ArrowRight', 'KeyD'].includes(e.code)) { e.preventDefault(); go(1); }
+  else if (['ArrowUp', 'KeyW', 'Space', 'KeyK'].includes(e.code)) { e.preventDefault(); press(false, $('#climbB')); }
+  else if (['ArrowDown', 'KeyS', 'ShiftLeft', 'ShiftRight', 'KeyJ'].includes(e.code)) { e.preventDefault(); press(true, $('#turnB')); }
 });
 
 reset(); renderTitle(); requestAnimationFrame(frame);
