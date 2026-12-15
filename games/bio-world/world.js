@@ -43,6 +43,7 @@ export const BIOMES = [
   {name: '결정 설원', top: 9, fill: 2, base: 56, amp: 9, trees: .006},
   {name: '적혈 협곡', top: 30, fill: 30, base: 60, amp: 22, deep: 30},
   {name: '신경 고원', top: 33, fill: 3, base: 68, amp: 14},
+  {name: '혈류 차원', top: 68, fill: 69, base: 38, amp: 18},
 ];
 
 export class World {
@@ -146,6 +147,48 @@ export class World {
   }
 }
 
+/* ── 5단계: 혈류 차원 (끓는 혈장 바다 + 혈소판 섬 + 열 지대 + 요새) ── */
+export const BSEA = 40;
+export class BloodWorld extends World {
+  constructor(seed, diffs) { super((seed * 31 + 17) >>> 0, diffs); this.dim = 1; this.sea = BSEA; this.baseSeed = seed; }
+  biomeAt() { return 8; }
+  heightAt(x, z) {
+    const n = fbm(this.N.n2, x / 85, z / 85, 4), m = this.N2.n2(x / 34, z / 34), r = Math.abs(this.N3.n2(x / 150, z / 150));
+    return Math.round(42 + n * 22 + Math.max(0, m) * 5 + (r < .08 ? (.08 - r) * 120 : 0));
+  }
+  heatAt(x, z) { return this.N3.n2(x / 46 + 9, z / 46 - 4); }
+  generate(cx, cz) {
+    const d = new Uint8Array(CS * CS * CH), x0 = cx * CS, z0 = cz * CS;
+    for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+      const wx = x0 + x, wz = z0 + z, h = this.heightAt(wx, wz), hot = this.heatAt(wx, wz) > .5;
+      for (let y = 0; y < CH; y++) {
+        let id = 0;
+        if (y === 0 || (y < 3 && hash(wx, y, wz) < .5)) id = 5;
+        else if (y <= h) {
+          const depth = h - y; id = depth === 0 && h >= BSEA ? (hot ? 60 : 68) : depth < 3 && h >= BSEA ? (hot ? 60 : 69) : 69;
+          if (y > 4 && y < h - 2 && this.N.n3(wx / 30, y / 18, wz / 30) > .42) id = y < 14 ? 67 : 0; // 동굴
+        } else if (y <= BSEA) id = 67;
+        d[IDX(x, y, z)] = id;
+      }
+      // 장식: 열 지대 분출구, 열 결정 기둥
+      const r = hash(wx, wz, 21);
+      if (h >= BSEA + 1 && x > 0 && x < CS - 1 && z > 0 && z < CS - 1) {
+        if (hot && r < .06) d[IDX(x, h, z)] = 64;
+        else if (!hot && r < .006) { const th = 2 + Math.floor(hash(wx, wz, 4) * 4); for (let k = 1; k <= th; k++) d[IDX(x, h + k, z)] = 69; d[IDX(x, h + th + 1, z)] = 72; }
+      }
+    }
+    // 광맥: 핵산 결정(드묾), 헤모 결정, 철분(많음)
+    for (const [id, tries, minY, maxY, size] of [[70, 4, 6, 60, 3], [71, 10, 6, 70, 5], [17, 12, 6, 70, 6]]) for (let i = 0; i < tries; i++) {
+      let x = Math.floor(hash(cx, cz, id * 97 + i) * CS), y = minY + Math.floor(hash(cz, cx, id * 31 + i) * (maxY - minY)), z = Math.floor(hash(cx + i, cz - i, id) * CS);
+      for (let k = 0; k < size; k++) { if (x >= 0 && x < CS && z >= 0 && z < CS && y > 0 && y < CH && d[IDX(x, y, z)] === 69) d[IDX(x, y, z)] = id; const q = hash(i, k, id); x += q < .33 ? 1 : q < .5 ? -1 : 0; y += q > .8 ? 1 : q > .7 ? -1 : 0; z += q > .5 && q < .6 ? 1 : q > .9 ? -1 : 0; }
+    }
+    stampStructures(this, cx, cz, d, IDX, CS, CH);
+    const df = this.diffs[this.key(cx, cz)]; if (df) for (const k in df) d[+k] = df[k];
+    for (let i = 0; i < d.length; i++) if (DEVICES.has(d[i]) || d[i] === 63) this.devs.add((i % CS + x0) + ',' + Math.floor(i / (CS * CS)) + ',' + (Math.floor(i / CS) % CS + z0));
+    const c = {cx, cz, d, hm: null, mesh: null, dirty: true}; this.chunks.set(this.key(cx, cz), c); this.calcHeight(c); return c;
+  }
+}
+
 /* ── 메시 ── */
 const FACES = [ // 방향, 꼭짓점 4개, 밝기
   {d: [1, 0, 0], v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], s: .8},
@@ -192,17 +235,17 @@ export function buildMesh(world, c) {
       else { const f = world.faceOf(wx, y, wz), alongX = f === 4 || f === 5 || f < 0, q = .1; if (alongX) P.push(x, y, z + q, x, y + 1, z + q, x + 1, y + 1, z + q, x + 1, y, z + q); else P.push(x + q, y, z, x + q, y + 1, z, x + q, y + 1, z + 1, x + q, y, z + 1); U.push(u0, v0, u0, v1, u1, v1, u1, v0); for (let k = 0; k < 4; k++) L.push(s, bl, .9); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); }
       continue;
     }
-    const liquid = b.kind === 'liquid', fdir = b.front !== undefined || b.topDir ? world.faceOf(wx, y, wz) : -1;
+    const liquid = b.kind === 'liquid' || b.kind === 'portal', portal = b.kind === 'portal', fdir = b.front !== undefined || b.topDir ? world.faceOf(wx, y, wz) : -1;
     let fi = -1;
     for (const f of FACES) {
       fi++; const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2], n = g(nx, ny, nz);
-      if (liquid) { if (n === id || isOpaque(n) || (f.d[1] === -1 && n)) continue; }
+      if (portal) { if (n === id || isOpaque(n)) continue; } else if (liquid) { if (n === id || isOpaque(n) || (f.d[1] === -1 && n)) continue; }
       else if (isOpaque(n) || (n === id && b.kind === 'cut' && id === 23)) continue;
       let tex = f.d[1] === 1 ? b.top : f.d[1] === -1 ? b.bot : b.side; if (b.front !== undefined && fi === (fdir < 0 ? 4 : fdir)) tex = b.front; if (b.topDir && fi === 2) tex = b.topDir[fdir < 0 ? 0 : fdir] ?? tex; const [u0, v0, u1, v1] = tileUV(tex);
       const s0 = skyAt(wx + f.d[0], ny, wz + f.d[2]), bl = Math.max(blockAt(wx + f.d[0], ny, wz + f.d[2]), b.light / 15);
       const PP = liquid ? wP : P, UU = liquid ? wU : U, LL = liquid ? wL : L, II = liquid ? wI : I, o = PP.length / 3, ao = [];
       for (let k = 0; k < 4; k++) {
-        const v = f.v[k]; let vy = v[1]; if (liquid && vy === 1 && g(x, y + 1, z) !== id) vy = .88;
+        const v = f.v[k]; let vy = v[1]; if (liquid && !portal && vy === 1 && g(x, y + 1, z) !== id) vy = .88;
         PP.push(x + v[0], y + vy, z + v[2]); UU.push(UVS[k][0] ? u1 : u0, UVS[k][1] ? v1 : v0);
         // 모서리 그늘(AO)
         let a = 1; if (!liquid) { const sx = v[0] ? 1 : -1, sy = v[1] ? 1 : -1, sz = v[2] ? 1 : -1; const ax = f.d[0] ? [0, sy, 0] : [sx, 0, 0], az = f.d[2] ? [0, sy, 0] : f.d[1] ? [0, 0, sz] : [0, 0, sz];

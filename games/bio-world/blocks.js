@@ -104,6 +104,19 @@ tile('bench_side', (s, r) => { noisy('#c8d0d8', .05)(s, r); for (let x = 0; x < 
 tile('nest', (s, r) => { clear(s); for (let i = 0; i < 16; i++) { s(i, 0, hex('#4a2a3a')); s(i, 15, hex('#4a2a3a')); s(0, i, hex('#4a2a3a')); s(15, i, hex('#4a2a3a')); } for (let k = 3; k < 16; k += 4) for (let i = 0; i < 16; i++) { s(k, i, hex('#6a3a4a')); s(i, k, hex('#6a3a4a')); } for (let y = 5; y < 11; y++) for (let x = 5; x < 11; x++) if (Math.hypot(x - 7.5, y - 7.5) < 3) s(x, y, hex(r() < .5 ? '#8a9a5a' : '#c84a6a')); });
 tile('vent', (s, r) => { noisy('#2e2a3a', .12)(s, r); for (let y = 3; y < 13; y++) for (let x = 3; x < 13; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 4.5) s(x, y, hex(d < 2 ? '#fff6c0' : d < 3.3 ? '#ffb03a' : '#ff6a2a')); } });
 tile('fossil_ore', (s, r) => { noisy('#dcd2b8', .06)(s, r); const c = hex('#f8f4ea'), d = hex('#a89878'); for (let i = 3; i < 13; i++) { s(i, 8, c); s(i, 9, d); } for (const x of [5, 8, 11]) { s(x, 6, c); s(x, 7, c); s(x - 1, 5, c); s(x, 10, c); s(x, 11, c); s(x + 1, 12, c); } s(2, 7, c); s(2, 8, c); s(13, 9, c); s(14, 10, c); });
+// ── 5단계: 혈류 차원
+tile('calcium_block', (s, r) => { noisy('#f4f0e6', .05)(s, r); frame(s, '#cfc6b0'); for (let i = 3; i < 13; i += 3) for (let k = 3; k < 13; k++) if (r() < .5) s(k, i, hex('#e2dccc')); });
+tile('plasma', (s, r) => { noisy('#c8203a', .1)(s, r); blobs(s, r, '#ff5a6a', 6, 2); blobs(s, r, '#8a0a20', 5, 2); for (let i = 0; i < 4; i++) { const x = Math.floor(r() * 12) + 2, y = Math.floor(r() * 12) + 2; s(x, y, hex('#ffd0d4')); } });
+tile('platelet_top', (s, r) => { noisy('#f2d88a', .08)(s, r); for (let i = 0; i < 6; i++) { const x = Math.floor(r() * 12) + 2, y = Math.floor(r() * 12) + 2; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (Math.abs(a) + Math.abs(b) < 2) s(x + a, y + b, hex('#d8b860')); s(x, y, hex('#fff2c0')); } });
+tile('platelet_side', (s, r) => { noisy('#7a1a2a', .12)(s, r); blobs(s, r, '#5a0e1e', 6, 2); const t = hex('#f2d88a'); for (let x = 0; x < 16; x++) { const d = 2 + Math.floor(r() * 3); for (let y = 0; y < d; y++) s(x, y, shade(t, .9 + r() * .2)); } });
+tile('vessel_rock', (s, r) => { noisy('#7a1a2a', .12)(s, r); blobs(s, r, '#5a0e1e', 8, 2); blobs(s, r, '#a83a4a', 5, 1); });
+tile('ore_nucleic', (s, r) => { noisy('#7a1a2a', .12)(s, r); blobs(s, r, '#5a0e1e', 5, 2); for (let k = 0; k < 3; k++) { const x0 = 3 + Math.floor(r() * 9), y0 = 2 + Math.floor(r() * 4); for (let y = 0; y < 9; y++) { const o = Math.round(Math.sin(y * .9) * 1.5); s(x0 + o, y0 + y, hex('#7af2c8')); s(x0 - o, y0 + y, hex('#c87aff')); } } });
+tile('ore_hemo', (s, r) => { noisy('#7a1a2a', .12)(s, r); blobs(s, r, '#5a0e1e', 5, 2); blobs(s, r, '#ff3a3a', 6, 2); blobs(s, r, '#ffb0a0', 3, 1); });
+tile('heat_crystal', (s, r) => { noisy('#ffb04a', .12)(s, r); blobs(s, r, '#fff0a0', 7, 2); blobs(s, r, '#e86a1a', 5, 2); });
+tile('fort_brick', (s, r) => { noisy('#4a1420', .1)(s, r); for (let y = 0; y < 16; y += 4) for (let x = 0; x < 16; x++) s(x, y, hex('#24080e')); for (let y = 0; y < 16; y += 4) { const o = (y / 4) % 2 ? 4 : 0; for (let k = 0; k < 4; k++) { s((o + 0) % 16, y + k, hex('#24080e')); s((o + 8) % 16, y + k, hex('#24080e')); } } blobs(s, r, '#6a2030', 4, 1); });
+tile('portal', (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = Math.sin(x * .7 + y * .4) + Math.sin(y * .9 - x * .3) + r() * .6; s(x, y, v > .9 ? hex('#ffb0c0') : v > -.2 ? hex('#e8304a') : hex('#8a0a2a'), 230); } });
+tile('portal_frame', (s, r) => { noisy('#c83a50', .08)(s, r); for (let y = 0; y < 16; y += 3) for (let x = 0; x < 16; x++) s(x, y, shade(hex('#8a1a30'), .9 + r() * .2)); frame(s, '#5a0a1a'); for (let k = 0; k < 4; k++) s(4 + k * 2, 8, hex('#ffd0d8')); });
+tile('vseed', (s) => { clear(s); for (let y = 6; y < 16; y++) { s(7, y, hex('#a8203a')); s(8, y, hex('#c83a50')); } for (const [x, y] of [[5, 8], [10, 10], [4, 12], [11, 6]]) { s(x, y, hex('#e85a6a')); s(x + (x < 8 ? 1 : -1), y, hex('#c83a50')); } s(7, 4, hex('#ff8a9a')); s(8, 5, hex('#ff8a9a')); s(7, 5, hex('#ffd0d8')); });
 for (let k = 0; k < 6; k++) tile('crack' + k, (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, [0, 0, 0], 0); const rr = rng(77); for (let i = 0; i < 3 + k * 2; i++) { let x = 8, y = 8; const dx = rr() - .5, dy = rr() - .5; for (let j = 0; j < 2 + k; j++) { x += dx * 3 + (rr() - .5); y += dy * 3 + (rr() - .5); s(Math.round(x), Math.round(y), [20, 10, 20], 200); } } });
 
 export const atlasTexture = new THREE.CanvasTexture(atlas);
@@ -153,6 +166,18 @@ def(33, '신경 섬유', 'neuron', {h: 1.5, tool: 'pick', tier: 1, light: 6, fac
 def(34, '휴면 캡슐', ['capsule_top', 'capsule_side', 'planks'], {h: .2, tool: 'axe', fact: '세포가 대사를 줄이고 쉬는 휴면 상태처럼 잠드는 캡슐. 밤을 건너뛰고 부활 지점이 돼요.'});
 def(35, '엽록 새싹', 'sapling', {kind: 'plant', h: 0, fact: '심으면 시간이 지나 세포벽 나무로 자라요. 식물 세포는 분열해 키가 커져요.'});
 def(36, '배양기(작동 중)', ['incub_side', 'incub_lit', 'incub_side'], {h: 3.5, tool: 'pick', tier: 1, light: 9, drop: 25, fact: '열을 가해 재료를 바꾸는 장치'});
+// ── 5단계: 혈류 차원
+def(66, '칼슘 블록', 'calcium_block', {h: 2, tool: 'pick', tier: 1, fact: '칼슘 결정 9개를 단단히 뭉친 블록. 뼈와 이의 주성분이에요. 혈관 씨앗을 심는 받침이 돼요.'});
+def(67, '뜨거운 혈장', 'plasma', {kind: 'liquid', h: Infinity, drop: 0, light: 9, fact: '혈액에서 세포를 뺀 노란빛 액체지만, 이 차원의 혈장은 펄펄 끓어요. 닿으면 데요!'});
+def(68, '혈소판 덩어리', ['platelet_top', 'platelet_side', 'vessel_rock'], {h: .8, tool: 'shovel', fact: '피를 굳게 해 상처를 막는 혈소판이 뭉쳐 섬이 되었어요.'});
+def(69, '혈관벽 암', 'vessel_rock', {h: 1, tool: 'pick', tier: 1, fact: '혈관 벽의 근육과 결합 조직이 굳은 붉은 바위'});
+def(70, '핵산 결정 광맥', 'ore_nucleic', {h: 4, tool: 'pick', tier: 3, light: 4, drop: 336, xp: 5, fact: 'DNA·RNA를 이루는 뉴클레오타이드가 결정으로 굳었어요. 이중 나선 무늬가 보여요.'});
+def(71, '헤모 결정 광맥', 'ore_hemo', {h: 3, tool: 'pick', tier: 2, drop: 337, dropN: [1, 2], xp: 2, fact: '헤모글로빈의 철이 모여 붉게 빛나는 결정'});
+def(72, '열 결정', 'heat_crystal', {kind: 'cut', h: .5, tool: 'pick', light: 15, drop: 262, dropN: [1, 3], fact: '열을 머금고 환하게 빛나는 결정. 부수면 형광 단백질이 나와요.'});
+def(73, '요새 벽돌', 'fort_brick', {h: 4, tool: 'pick', tier: 1, fact: '혈류 요새를 이루는 검붉은 벽돌. 굳은 피떡(혈전)처럼 단단해요.'});
+def(74, '혈관 관문', 'portal', {kind: 'portal', h: Infinity, drop: 0, light: 11, fact: '다른 차원으로 이어진 혈관 통로. 안에 잠시 서 있으면 이동해요.'});
+def(75, '관문 테', 'portal_frame', {h: 25, tool: 'pick', tier: 3, light: 4, fact: '혈관 씨앗이 자라 만든 둥근 관 벽. 아주 질겨요.'});
+def(76, '혈관 싹', 'vseed', {kind: 'plant', h: .2, drop: 339, light: 6, fact: '혈관 씨앗이 칼슘 받침에서 자라는 중이에요. 30초 뒤 관문이 열려요.'});
 // ── 4단계: 신경 회로 (kind flat = 바닥에 얇게, panel = 얇은 판(열린 문))
 const CIRC = '신호 강도는 8칸까지 전해지고 한 칸마다 1씩 약해져요.';
 def(37, '신경 섬유선', 'wire_off', {kind: 'flat', h: 0, fact: '신경 세포의 축삭처럼 전기 신호를 옮기는 선. ' + CIRC});
@@ -192,9 +217,10 @@ export const BCOUNT = B.length;
 export const isSolid = id => id && B[id] && (B[id].kind === 'solid' || B[id].kind === 'cut');
 export const isOpaque = id => id && B[id] && B[id].kind === 'solid';
 export const isLiquid = id => id && B[id] && B[id].kind === 'liquid';
+export const isPortal = id => id === 74;
 export const CRACK = [0, 1, 2, 3, 4, 5].map(k => T['crack' + k]);
 // 창작 모드·단축칸 목록에 보일 블록
-export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11, 37, 39, 41, 43, 45, 48, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65];
+export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11, 37, 39, 41, 43, 45, 48, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75];
 
 // 블록 아이콘(입체 그림) — 단축칸에 씀
 const iconCache = {};

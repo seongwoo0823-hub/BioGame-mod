@@ -159,6 +159,46 @@ Object.assign(MODELS, {
   }
 });
 
+/* ── 5단계: 혈류 차원 생물 ── */
+Object.assign(MODELS, {
+  leuko(g) { // 거대 백혈구: 둥근 몸 + 여러 갈래 핵 + 위족
+    const body = pivot(g, 0, 0, 0), cyto = mat('#f4eef8', '#dcd0e8'), nuc = mat('#8a4ac8', '#b07ae8');
+    const core = pivot(body, 0, 1.15, 0); box(core, 1.9, 1.7, 1.9, cyto, 0, 0, 0); box(core, 1.5, .3, 1.5, cyto, 0, .95, 0); box(core, 2.1, 1.1, 1.5, cyto, 0, -.1, 0);
+    for (const [x, y, z, s] of [[-.4, .2, .5, .55], [.35, .35, .55, .5], [0, -.25, .62, .45], [.45, -.2, .45, .4]]) box(core, s, s, .3, nuc, x, y, z);
+    eyes(core, .45, .96, .38, .16, '#3a1050', true);
+    const pods = []; for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + .4, pd = pivot(body, Math.cos(a) * .85, .5, Math.sin(a) * .85); box(pd, .45, .7, .45, cyto, 0, -.2, 0); pods.push(pd); }
+    return {body, anim(t, m) { const w = m.moving ? 1 : .3; core.scale.set(1 + Math.sin(t * 3) * .04, 1 - Math.sin(t * 3) * .04, 1 + Math.cos(t * 3) * .04); pods.forEach((pd, i) => { pd.rotation.x = Math.sin(t * 5 + i * 1.6) * .5 * w; pd.rotation.z = Math.cos(t * 5 + i) * .3 * w; }); core.position.y = 1.15 + (m.atk > 0 ? -.15 : 0); }};
+  },
+  phage(g) { // 박테리오파지: 정이십면체 머리 + 꼬리 관 + 다리 6개
+    const body = pivot(g, 0, 0, 0), shell = mat('#7ad8f2', '#c8f4ff', 'rings'), tube = plain('#4a6a8a');
+    const head = pivot(body, 0, 1.25, 0); box(head, .7, .7, .7, shell, 0, .2, 0); const h2 = box(head, .7, .7, .7, shell, 0, .2, 0); h2.rotation.set(.6, .6, 0); box(head, .2, .2, .05, plain('#ffe46a'), 0, .2, .42);
+    box(body, .16, .7, .16, tube, 0, .75, 0); box(body, .5, .08, .5, tube, 0, .4, 0);
+    const legs = []; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28, l = pivot(body, Math.cos(a) * .22, .4, Math.sin(a) * .22); l.rotation.y = -a; const up = box(l, .5, .05, .05, tube, .25, 0, 0); const dn = box(l, .05, .45, .05, tube, .5, -.2, 0); legs.push(l); }
+    return {body, anim(t, m) { const w = m.moving ? 1 : 0; legs.forEach((l, i) => { l.position.y = .4 + Math.max(0, Math.sin(t * 10 + i * 2.1)) * .12 * w; }); head.rotation.y = t * .8; head.position.y = 1.25 + (m.atk > 0 ? -.2 : 0); }};
+  },
+  pyro(g) { // 열 원충: 떠다니는 불꽃 원생생물
+    const body = pivot(g, 0, .9, 0), core = mat('#ffb04a', '#fff0a0'), flame = plain('#ff6a2a', {transparent: true, opacity: .8});
+    box(body, .8, .8, .8, core, 0, 0, 0); eyes(body, .05, .41, .18, .14, '#4a1000', false);
+    const fl = []; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28, f = box(body, .18, .5, .18, flame, Math.cos(a) * .55, 0, Math.sin(a) * .55); fl.push(f); }
+    const crown = []; for (let i = 0; i < 3; i++) crown.push(box(body, .2, .4, .2, flame, (i - 1) * .25, .55, 0));
+    return {body, anim(t, m) { body.position.y = .9 + Math.sin(t * 2.5) * .15; body.rotation.y = t * 1.4; fl.forEach((f, i) => { f.position.y = Math.sin(t * 8 + i) * .25; f.scale.y = 1 + Math.sin(t * 11 + i * 2) * .4; }); crown.forEach((c, i) => c.scale.y = 1 + Math.sin(t * 9 + i) * .5); }};
+  },
+  rtgolem(g) { // 역전사 효소 골렘: 요새 벽돌 몸 + 빛나는 이중 나선 척추 + RNA 사슬 팔
+    const body = pivot(g, 0, 0, 0), brick = mat('#4a1420', '#24080e', 'stripe'), glow = plain('#c87aff'), glow2 = plain('#7af2c8');
+    box(body, 2.1, 1.7, 1.3, brick, 0, 2.55, 0); box(body, 1.5, .8, 1.1, brick, 0, 1.55, 0);
+    for (let i = 0; i < 7; i++) { const y = 1.5 + i * .3, o = Math.sin(i * .9) * .35; box(body, .14, .14, .1, glow, o, y, .68); box(body, .14, .14, .1, glow2, -o, y, .68); if (i % 2 === 0) box(body, Math.abs(o * 2) + .1, .05, .06, plain('#ffffff'), 0, y, .7); }
+    const head = pivot(body, 0, 3.55, 0); box(head, 1, .8, .9, brick, 0, .3, 0); box(head, .7, .14, .05, plain('#ff4aa0'), 0, .38, .46);
+    const al = pivot(body, -1.3, 3.2, 0), ar = pivot(body, 1.3, 3.2, 0);
+    box(al, .6, 1.5, .6, brick, 0, -.65, 0); box(al, .75, .6, .75, brick, 0, -1.6, 0);
+    const chain = []; for (let i = 0; i < 6; i++) chain.push(box(ar, .22, .22, .22, i % 2 ? glow : glow2, 0, -.35 - i * .38, 0)); box(ar, .55, .5, .55, brick, 0, 0, 0);
+    const ll = pivot(body, -.5, 1.2, 0), lr = pivot(body, .5, 1.2, 0); for (const l of [ll, lr]) { box(l, .65, 1.2, .65, brick, 0, -.6, 0); box(l, .8, .2, .9, brick, 0, -1.15, .08); }
+    return {body, anim(t, m) { const w = m.moving ? 1 : 0; ll.rotation.x = Math.sin(t * 4) * .45 * w; lr.rotation.x = -Math.sin(t * 4) * .45 * w;
+      al.rotation.x = m.wind > 0 && m.move2 === 'slam' ? -2.7 : m.atk > 0 ? -.3 : -Math.sin(t * 4) * .3 * w;
+      ar.rotation.x = m.wind > 0 && m.move2 === 'whip' ? -2.2 : m.lunge > 0 ? -1.4 : Math.sin(t * 4) * .3 * w; ar.rotation.z = m.lunge > 0 ? Math.sin(t * 20) * .3 : 0;
+      chain.forEach((c, i) => { c.position.x = Math.sin(t * 6 + i) * .08 * (i + 1) / 3; }); head.rotation.y = Math.sin(t * .7) * .25; }};
+  }
+});
+
 /* ── 생물 정보 ── */
 // w: 폭, h: 키, hp, sp: 속도, kind: passive/hostile, move: walk/fly/swim/float
 export const MOBS = {
@@ -179,9 +219,14 @@ export const MOBS = {
   fguard: {name: '균류 수호자', w: 1.8, h: 3.4, hp: 160, sp: 1.3, kind: 'boss', boss: 'fguard', move: 'walk', drops: [[331, 1, 1], [263, 2, 4], [330, 4, 8]], xp: [50, 50], fact: '균류 탑 꼭대기를 지키는 거대 버섯. 땅을 내려치고 포자를 뿌려요.'},
   fgiant: {name: '화석 거인', w: 1.8, h: 3.9, hp: 220, sp: 1.5, kind: 'boss', boss: 'fgiant', move: 'walk', drops: [[332, 1, 1], [258, 6, 10], [259, 3, 6], [330, 4, 8]], xp: [60, 60], fact: '화석 갱도 끝에서 깨어난 뼈 거인. 돌진하다 벽에 부딪히면 잠시 멈춰요 — 그때가 기회!'},
   veel: {name: '열수구 해룡', w: 1.6, h: 1.4, hp: 180, sp: 3.2, kind: 'boss', boss: 'veel', move: 'swim', drops: [[333, 1, 1], [262, 3, 5], [263, 2, 3], [330, 5, 9]], xp: [60, 60], fact: '열수구 신전의 거대한 장어. 물어뜯고 뜨거운 물을 뿜어요. 천장 아래 공기층에서 숨을 쉬어요!'},
+  leuko: {name: '거대 백혈구', w: 2, h: 2.2, hp: 40, sp: 1.7, kind: 'hostile', move: 'walk', dmg: 6, neutral: true, dim: 1, drops: [[273, 1, 3], [337, 0, 1, .4]], xp: [8, 8], fact: '몸을 지키는 면역 세포. 먼저 건드리지 않으면 공격하지 않지만, 한 마리를 때리면 주변 백혈구가 모두 몰려와요.'},
+  phage: {name: '박테리오파지', w: .9, h: 1.7, hp: 18, sp: 2.7, kind: 'hostile', move: 'walk', climb: true, dmg: 4, dim: 1, drops: [[336, 0, 1, .12], [261, 0, 2]], xp: [6, 6], fact: '세균에 유전 물질을 주입하는 바이러스. 다리로 뛰어올라 덮쳐요.'},
+  pyro: {name: '열 원충', w: .9, h: 1.3, hp: 20, sp: 2.2, kind: 'hostile', move: 'float', dmg: 4, heat: true, dim: 1, drops: [[262, 0, 2], [257, 0, 2]], xp: [8, 8], fact: '열을 머금고 떠다니는 원생생물. 멀리서 뜨거운 물방울을 쏴요.'},
+  rtgolem: {name: '역전사 효소 골렘', w: 2.4, h: 4.3, hp: 320, sp: 1.6, kind: 'boss', boss: 'rtgolem', move: 'walk', dim: 1, drops: [[338, 1, 1], [336, 3, 6], [337, 4, 8], [330, 8, 14]], xp: [80, 80], fact: 'RNA를 DNA로 거꾸로 옮겨 쓰는 역전사 효소가 요새를 지키는 골렘이 되었어요. RNA 사슬 팔을 휘둘러요.'},
   tapeworm: {name: '기생 촌충', w: .5, h: .4, hp: 10, sp: 2.4, kind: 'hostile', move: 'swim', dmg: 2, drops: [[273, 0, 1], [269, 0, 1]], xp: [3, 5], fact: '마디마디 길게 이어진 기생충'}
 };
 const PASSIVE_BIOME = {0: ['paramecium', 'paramecium', 'euglena', 'tardigrade'], 1: ['paramecium', 'euglena', 'euglena'], 2: ['yeastcow', 'yeastcow', 'paramecium'], 3: ['tardigrade'], 5: ['tardigrade', 'tardigrade'], 6: ['tardigrade', 'euglena'], 7: ['paramecium', 'euglena']};
+const BLOOD_W = [['leuko', 30], ['phage', 30], ['pyro', 14]];
 const HOSTILE_W = [['infected', 40], ['radiolarian', 25], ['amoeba', 20], ['mite', 20]];
 export const DIFF = [{name: '평화로움', mult: 0, cap: 0, starveMin: 20}, {name: '쉬움', mult: .5, cap: 8, starveMin: 10}, {name: '보통', mult: 1, cap: 14, starveMin: 1}, {name: '어려움', mult: 1.5, cap: 20, starveMin: 0}];
 
@@ -222,7 +267,7 @@ export function makeMobs(scene) {
 
   function spawn(type, x, y, z, o = {}) {
     const def = MOBS[type], g = new THREE.Group(), model = MODELS[type](g); scene.add(g);
-    const mats = []; g.traverse(o2 => { if (o2.material) { if (!o2.material._own) { o2.material = o2.material.clone(); o2.material._own = true; } mats.push(o2.material); } });
+    const mats = []; g.traverse(o2 => { if (o2.material) { if (!o2.material._own) { o2.material = o2.material.clone(); o2.material._own = true; o2.material._base = o2.material.color.clone(); } mats.push(o2.material); } });
     const m = {id: uid++, type, def, g, model, mats, pos: new THREE.Vector3(x, y, z), v: new THREE.Vector3(), yaw: Math.random() * 6.28, hp: o.hp ?? def.hp, t: Math.random() * 10,
       onGround: false, moving: false, mode: 'idle', modeT: 0, dir: null, path: null, pathT: 0, atk: 0, atkCD: 1, fuse: 0, hurtT: 0, invuln: 0, dead: 0, age: o.age ?? 0, love: 0, loveCD: 0, panic: 0, aggro: 0, burnT: 0, light: 1, lightT: 0, outT: 0, seen: 0, scale: 1};
     if (m.age < 0) g.scale.setScalar(.55);
@@ -249,7 +294,7 @@ export function makeMobs(scene) {
     if (from && m.def.kind === 'boss') { m.engagedT = 15; }
     else if (from) { const k = new THREE.Vector3(m.pos.x - from.x, 0, m.pos.z - from.z).normalize().multiplyScalar(cause === 'blast' ? 9 : 5.5); m.v.x = k.x; m.v.z = k.z; m.v.y = Math.max(m.v.y, 4.5); }
     if (m.def.kind === 'passive' || m.def.kind === 'npc') { m.panic = 4; m.dir = null; }
-    else { m.aggro = 12; if (m.def.dayNeutral) m.provoked = true; }
+    else { m.aggro = 12; if (m.def.dayNeutral || m.def.neutral) m.provoked = true; if (m.def.neutral && from) for (const o of list) if (o.type === m.type && !o.dead && o.pos.distanceTo(m.pos) < 24) { o.provoked = true; o.aggro = 20; } }
     C.sfx('mobHurt', m.def.kind === 'hostile');
     if (m.hp <= 0) { m.dead = .6; C.sfx('mobDie'); }
     return true;
@@ -318,7 +363,7 @@ export function makeMobs(scene) {
     const hostile = def.kind === 'hostile' && !P.dead && C.survival && C.diff > 0;
     let chasing = false;
     if (hostile) {
-      const neutral = def.dayNeutral && !m.provoked && C.day > .6 && m.light > .5;
+      const neutral = (def.dayNeutral && !m.provoked && C.day > .6 && m.light > .5) || (def.neutral && !m.provoked);
       if (!neutral && dist < 18 && Math.abs(dy) < 10) { m.seen -= dt; if (m.seen <= 0) { m.seen = .5; if (los(W, new THREE.Vector3(m.pos.x, m.pos.y + def.h * .8, m.pos.z), new THREE.Vector3(pp.x, pp.y + 1.5, pp.z))) m.aggro = Math.max(m.aggro, 8); } }
       chasing = m.aggro > 0 && !neutral;
     }
@@ -335,15 +380,16 @@ export function makeMobs(scene) {
     } else if (def.move === 'fly' || def.move === 'float') {
       if (def.move === 'float' && chasing) {
         const tgt = new THREE.Vector3(pp.x, pp.y + 1.6, pp.z), d = tgt.clone().sub(m.pos); const L = d.length();
-        const keep = def.spores ? 4.5 : 0; const k = L > keep + 1 ? 1 : L < keep - 1 ? -1 : 0; d.normalize().multiplyScalar(speed * k);
+        const keep = def.spores ? 4.5 : def.heat ? 6.5 : 0; const k = L > keep + 1 ? 1 : L < keep - 1 ? -1 : 0; d.normalize().multiplyScalar(speed * k);
         m.v.lerp(d, Math.min(1, dt * 2)); face = tgt.clone().sub(m.pos);
+        if (def.heat && m.atkCD <= 0 && L < 16) { m.atkCD = 3; m.atk = .4; shoot('heat', m.pos.clone().add(new THREE.Vector3(0, 1, 0)), tgt.clone().sub(m.pos).normalize().multiplyScalar(7), 'mob', def.dmg); shots[shots.length - 1].boss = m; C.sfx('spore'); }
         if (def.spores && m.atkCD <= 0 && L < 14) { m.atkCD = 5; m.atk = .4; shoot('spore', m.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), tgt.clone().sub(m.pos).normalize().multiplyScalar(5), 'mob', 0); C.sfx('spore'); }
         if (L < 1.6 && m.atkCD < 4) { C.hurtPlayer(def.dmg, 'mob', m.pos, m); m.atkCD = 5; }
       } else {
         if (!m.dir || m.modeT <= 0) { m.modeT = 1.5 + Math.random() * 3; const a = Math.random() * 6.28; m.dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); m.alt = 1 + Math.random() * 4; m.perch = def.move === 'fly' && Math.random() < .35; if (m.panic > 0) m.perch = false; }
         m.modeT -= dt * (m.panic > 0 ? 2 : 1);
         const ground = W.surface(Math.floor(m.pos.x), Math.floor(m.pos.z)) + 1;
-        const ty = m.perch ? ground : Math.max(ground + m.alt, SEA + 1);
+        const ty = m.perch ? ground : Math.max(ground + m.alt, (W.sea ?? SEA) + 1);
         const sp = speed * (m.panic > 0 ? 1.8 : 1) * (m.perch && m.onGround ? 0 : 1);
         m.v.x += (m.dir.x * sp - m.v.x) * Math.min(1, dt * 3); m.v.z += (m.dir.z * sp - m.v.z) * Math.min(1, dt * 3); m.v.y += ((ty - m.pos.y) * 2 - m.v.y) * Math.min(1, dt * 3);
         face = m.dir; m.moving = sp > 0;
@@ -459,6 +505,20 @@ export function makeMobs(scene) {
       else { m.v.y -= 20 * dt; }
       m.moving = true;
     }
+    else if (def.boss === 'rtgolem') {
+      if (m.wind > 0) { face = new V(dx, 0, dz);
+        if (m.wind <= dt * 1.01) {
+          if (m.move2 === 'slam') { C.sfx('boom'); C.shake(.7); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.28; puff(m.pos.x + Math.cos(a) * 3.5, m.pos.y + .2, m.pos.z + Math.sin(a) * 3.5, '#ff4a6a', 2, 3); } if (d3 < 4.8 && Math.abs(dy) < 3) hit(8); }
+          else { m.lunge = .5; C.sfx('hiss'); const f = new V(Math.sin(m.yaw), 0, Math.cos(m.yaw)); for (let k = 1; k <= 7; k++) puff(m.pos.x + f.x * k, m.pos.y + 2.4, m.pos.z + f.z * k, k % 2 ? '#c87aff' : '#7af2c8', 3, 1.5);
+            const to = new V(dx, 0, dz); if (dist < 7.5 && Math.abs(dy) < 3 && to.normalize().dot(f) > .6) hit(7); }
+        } }
+      else if (engaged) {
+        if (dist < 3.6 && m.atkCD <= 0) { m.wind = .9; m.move2 = 'slam'; m.atkCD = 2.6; C.sfx('hiss'); }
+        else if (dist >= 3.6 && dist < 7 && m.skill <= 0) { m.skill = m.hp < def.hp / 2 ? 3.5 : 5; m.wind = .7; m.move2 = 'whip'; }
+        else if (m.throwCD <= 0 && m.hp < def.hp / 2 && list.filter(o => o.minionOf === m.id && !o.dead).length < 4) { m.throwCD = 9; m.atk = .6; for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28, o = spawn('phage', m.pos.x + Math.cos(a) * 3, m.pos.y + .5, m.pos.z + Math.sin(a) * 3); o.minionOf = m.id; o.aggro = 20; puff(o.pos.x, o.pos.y + .5, o.pos.z, '#7ad8f2', 10); } C.sfx('spore'); }
+        else walkTo();
+      }
+    }
     if (def.move === 'walk') {
       if (want && want.lengthSq() > 1e-4) want.normalize(); const tvx = want ? want.x * speed : 0, tvz = want ? want.z * speed : 0;
       const acc = m.charge > 0 ? 20 : m.onGround ? 8 : 2; m.v.x += (tvx - m.v.x) * Math.min(1, acc * dt); m.v.z += (tvz - m.v.z) * Math.min(1, acc * dt);
@@ -487,7 +547,8 @@ export function makeMobs(scene) {
         for (let y = Math.min(top, 120); y > 3 && cands.length < 30; y--) if (standable(W, x, y, z, 2)) cands.push(y);
         if (cands.length) {
           const y = cands[Math.floor(Math.random() * cands.length)], L = lightAt(C, x + .5, y + .5, z + .5);
-          if (L.v < .32 && Math.hypot(x - P.x, y - P.y, z - P.z) > 20) {
+          if (C.dim === 1) { if (Math.hypot(x - P.x, y - P.y, z - P.z) > 20 && !isLiquid(W.get(x, y, z))) { const pool = BLOOD_W; let t = Math.random() * pool.reduce((s, p) => s + p[1], 0), type; for (const [n, w] of pool) { t -= w; if (t <= 0) { type = n; break; } } const k = type === 'leuko' ? 1 + Math.floor(Math.random() * 3) : 1; for (let i = 0; i < k; i++) spawn(type, x + .5 + (i ? Math.random() * 2 - 1 : 0), y + (type === 'pyro' ? 1.5 : 0), z + .5 + (i ? Math.random() * 2 - 1 : 0)); } }
+          else if (L.v < .32 && Math.hypot(x - P.x, y - P.y, z - P.z) > 20) {
             const water = isLiquid(W.get(x, y, z));
             let type;
             if (water) type = W.get(x, y, z) === 10 ? 'tapeworm' : null;
@@ -498,6 +559,7 @@ export function makeMobs(scene) {
       }
     }
     // 우호 (낮·밤 상관없이 잔디 위, 수가 적을 때)
+    if (C.dim === 1) return;
     passT -= .5;
     if (passT <= 0 && passives < 12) {
       passT = 3;
@@ -539,7 +601,7 @@ export function makeMobs(scene) {
   }
   function tint(m) {
     const b = m.bright ?? 1, h = m.hurtT > 0, w = m.fuse > 0 && Math.floor(m.fuse * 8) % 2 === 0;
-    for (const mt of m.mats) { if (w) mt.color.setRGB(2, 2, 2); else if (h) mt.color.setRGB(Math.min(1.4, b * 1.6 + .3), b * .35, b * .35); else mt.color.setScalar(Math.min(1, b * 1.05 + .02)); }
+    for (const mt of m.mats) { const c = mt._base; if (w) mt.color.setRGB(2, 2, 2); else if (h) mt.color.setRGB(Math.min(1.4, b * 1.6 + .3) * (c ? Math.max(.5, c.r) : 1), b * .35 * (c ? c.g : 1), b * .35 * (c ? c.b : 1)); else { const k = Math.min(1, b * 1.05 + .02); if (c) mt.color.copy(c).multiplyScalar(k); else mt.color.setScalar(k); } }
   }
 
   // 광선으로 생물 고르기

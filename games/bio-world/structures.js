@@ -11,6 +11,7 @@ export const STYPES = {
   tower: {name: '균류 탑', cell: 480, biomes: [2], p: 1, r: 7, k: 3, boss: 'fguard', genome: 331},
   mine: {name: '화석 갱도', cell: 480, biomes: [3], p: 1, r: 70, k: 4, boss: 'fgiant', genome: 332},
   temple: {name: '열수구 신전', cell: 480, biomes: [4], p: 1, r: 13, k: 5, boss: 'veel', genome: 333},
+  fortress: {name: '혈류 요새', cell: 208, biomes: [8], p: 1, r: 34, k: 6, boss: 'rtgolem', genome: 338},
 };
 
 // 격자 칸 (gx, gz)의 구조물 계획(없으면 null) — 캐시
@@ -23,7 +24,7 @@ export function planAt(W, type, gx, gz) {
     if (!T.biomes.includes(W.biomeAt(x, z))) continue;
     const h = W.heightAt(x, z);
     if (type === 'temple' && h > W.sea - 10) continue;
-    if (type !== 'temple' && h < W.sea + 1) continue;
+    if (type !== 'temple' && type !== 'fortress' && h < W.sea + 1) continue;
     if (type === 'village' && [[-14, -14], [14, -14], [-14, 14], [14, 14]].some(([a, b]) => W.heightAt(x + a, z + b) < W.sea + 1 || Math.abs(W.heightAt(x + a, z + b) - h) > 7)) continue;
     plan = BUILD[type].plan(W, x, z, rng(hash(x, z, sd)));
     plan.type = type; plan.id = ck; plan.cx = x; plan.cz = z; plan.name = T.name;
@@ -60,6 +61,36 @@ const key = (x, y, z) => x + ',' + y + ',' + z;
 function level(W, B, x, z, y, fill, clearH) { const g = W.heightAt(x, z); for (let yy = Math.min(g, y - 1); yy < y; yy++) B.put(x, yy, z, fill); for (let yy = y; yy < y + clearH; yy++) B.put(x, yy, z, 0); }
 
 const BUILD = {
+  /* ── 혈류 요새: 혈장 바다 위 기둥에 선 큰 방(역전사 효소 골렘) + 다리 4개 + 감시탑 4개 ── */
+  fortress: {
+    plan(W, cx, cz, R) { const yd = W.sea + 12; return {box: [cx - 32, cz - 32, cx + 32, cz + 32], yd, boss: {x: cx + .5, y: yd, z: cz + .5}, seed: R()}; },
+    build(W, p, B) {
+      const {cx, cz, yd} = p, F = 73, NEST = ['phage', 'pyro', 'phage', 'pyro'];
+      const col = (x, z, top) => { for (let y = top; y > 1; y--) { const c = B.get(x, y, z); if (c > 0 && c !== 67 && y < top - 1) break; B.put(x, y, z, F); } };
+      // 큰 방 21×21, 벽 높이 9
+      for (let a = -10; a <= 10; a++) for (let b = -10; b <= 10; b++) { const x = cx + a, z = cz + b; if (!B.inC(x, z)) continue; const e = Math.max(Math.abs(a), Math.abs(b));
+        B.put(x, yd - 1, z, (a + b) % 7 === 0 && e < 9 ? 72 : F);
+        for (let k = 0; k <= 10; k++) { let id = 0; if (e === 10) { id = F; if (k >= 0 && k <= 3 && (Math.abs(a) <= 1 || Math.abs(b) <= 1)) id = 0; if (k === 5 && (a + b) % 4 === 0 && (Math.abs(a) > 1 && Math.abs(b) > 1)) id = 23; } if (k === 10) id = (Math.abs(a) % 5 === 0 && Math.abs(b) % 5 === 0) ? 72 : F; B.put(x, yd + k, z, id); }
+        if (e === 10 && (Math.abs(a) + Math.abs(b)) % 2 === 0) B.put(x, yd + 11, z, F);
+        if ((Math.abs(a) % 5 === 0 && Math.abs(b) % 5 === 0) || e === 10 && (a % 5 === 0 || b % 5 === 0)) col(x, z, yd - 2); }
+      for (const [a, b] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) for (let k = 0; k < 10; k++) B.put(cx + a, yd + k, cz + b, k === 6 ? 72 : F);
+      // 다리 4개 (3칸 폭, 난간) + 감시탑 (7×7, 높이 8)
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      dirs.forEach(([dx, dz], n) => {
+        for (let t = 11; t <= 22; t++) for (let w = -2; w <= 2; w++) { const x = cx + dx * t + dz * w, z = cz + dz * t + dx * w; if (!B.inC(x, z)) continue;
+          for (let k = 0; k <= 4; k++) B.put(x, yd + k, z, 0);
+          B.put(x, yd - 1, z, F); if (Math.abs(w) === 2) B.put(x, yd, z, F); if (t % 4 === 0 && w === 0) col(x, z, yd - 2); }
+        const tx = cx + dx * 26, tz = cz + dz * 26;
+        for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) { const x = tx + a, z = tz + b; if (!B.inC(x, z)) continue; const e = Math.max(Math.abs(a), Math.abs(b));
+          B.put(x, yd - 1, z, F); for (let k = 0; k <= 8; k++) { let id = 0; if (e === 3) { id = F; const door = (dx && a === -3 * dx && Math.abs(b) <= 1) || (dz && b === -3 * dz && Math.abs(a) <= 1); if (door && k <= 2) id = 0; } if (k === 8) id = F; B.put(x, yd + k, z, id); }
+          if (e === 3 && (a + b) % 2 === 0) B.put(x, yd + 9, z, F); if (e === 3 && Math.abs(a) === 3 && Math.abs(b) === 3) col(x, z, yd - 2); }
+        B.put(tx, yd + 7, tz, 72); B.put(tx, yd, tz, 63); if (B.inC(tx, tz)) W.nests[key(tx, yd, tz)] = NEST[n];
+        const lx = tx + (dz ? 2 : 0), lz = tz + (dx ? 2 : 0); B.put(lx, yd, lz, 26); if (B.inC(lx, lz)) W.loot[key(lx, yd, lz)] = 'fortress';
+      });
+      // 보스 방 안 보물
+      B.put(cx + 8, yd, cz + 8, 26); if (B.inC(cx + 8, cz + 8)) W.loot[key(cx + 8, yd, cz + 8)] = 'fortress';
+    }
+  },
   /* ── 세포 군락 마을: 둥근 세포 집 4채, 십자 길, 체액 샘, 당분 밭 2곳, 주민 ── */
   village: {
     plan(W, cx, cz, R) {
