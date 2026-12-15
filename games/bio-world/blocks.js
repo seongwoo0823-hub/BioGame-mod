@@ -1,7 +1,7 @@
 // 바이오 월드 · 블록 정의 + 16×16 픽셀 텍스처 아틀라스 (모두 코드로 직접 그림)
 import * as THREE from 'three';
 
-export const TILE = 16, COLS = 16, ROWS = 4;
+export const TILE = 16, COLS = 16, ROWS = 8;
 const tiles = {}; let tileN = 0;
 const atlas = document.createElement('canvas'); atlas.width = TILE * COLS; atlas.height = TILE * ROWS;
 const AX = atlas.getContext('2d');
@@ -62,6 +62,48 @@ tile('capsule_top', (s, r) => { noisy('#f4f0ff', .05)(s, r); for (let y = 2; y <
 tile('capsule_side', (s, r) => { noisy('#e9e4f7', .05)(s, r); for (let x = 0; x < 16; x++) { for (let y = 0; y < 5; y++) s(x, y, shade(hex('#bfe6ff'), .9 + r() * .1)); s(x, 5, hex('#8fb8e0')); for (let y = 12; y < 16; y++) s(x, y, hex('#a49a62')); } for (let x = 2; x < 14; x += 3) s(x, 8, hex('#5ef2ff')); });
 tile('sapling', (s) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, [0, 0, 0], 0); for (let y = 7; y < 16; y++) s(7, y, hex('#6f8f3e')); for (const [x, y, c] of [[5, 6, '#3f9e4a'], [6, 5, '#3f9e4a'], [4, 7, '#2f7e3a'], [8, 4, '#3f9e4a'], [9, 5, '#3f9e4a'], [10, 6, '#2f7e3a'], [7, 3, '#7cc86a'], [6, 4, '#7cc86a'], [8, 6, '#2f7e3a'], [6, 9, '#3f9e4a'], [8, 10, '#3f9e4a'], [9, 9, '#7cc86a']]) s(x, y, hex(c)); });
 tile('incub_lit', (s, r) => { noisy('#8f879a', .1)(s, r); for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) s(x, y, hex('#5a2a20')); for (let y = 5; y < 12; y++) for (let x = 5; x < 11; x++) if (r() < .8) s(x, y, hex(y < 8 ? '#ffe27a' : '#ff8a2a')); for (let i = 3; i < 13; i++) { s(i, 3, hex('#5f5868')); s(i, 12, hex('#5f5868')); s(3, i, hex('#5f5868')); s(12, i, hex('#5f5868')); } });
+// ── 4단계: 신경 회로 장치
+const clear = s => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, [0, 0, 0], 0); };
+const frame = (s, c) => { for (let i = 0; i < 16; i++) { s(i, 0, hex(c)); s(i, 15, hex(c)); s(0, i, hex(c)); s(15, i, hex(c)); } };
+const wireTile = on => (s, r) => { clear(s); const c = on ? '#ffe46a' : '#7a4a9a', g = on ? '#fff6c0' : '#a878c8';
+  for (let i = 0; i < 16; i++) { const w = Math.round(Math.sin(i * .9) * .8); s(i, 7 + w, hex(c)); s(i, 8 + w, hex(c)); s(7 + w, i, hex(c)); s(8 + w, i, hex(c)); }
+  for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) s(x, y, hex(g)); if (on) for (let i = 0; i < 6; i++) s(Math.floor(r() * 16), 7 + Math.floor(r() * 2), hex('#ffffff')); };
+tile('wire_off', wireTile(false)); tile('wire_on', wireTile(true));
+const switchTile = on => (s, r) => { noisy('#8f879a', .08)(s, r); frame(s, '#5f5868'); for (let y = 10; y < 14; y++) for (let x = 4; x < 12; x++) s(x, y, hex('#4a4058')); const top = on ? 3 : 9; for (let y = Math.min(top, 10); y <= Math.max(top, 10); y++) { s(7, y, hex('#d8c88a')); s(8, y, hex('#a49a62')); } for (let y = top - 1; y <= top; y++) for (let x = 6; x < 10; x++) s(x, y, hex(on ? '#5aff8a' : '#ff6a7a')); };
+tile('switch_off', switchTile(false)); tile('switch_on', switchTile(true));
+const plateTile = on => (s, r) => { clear(s); for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) s(x, y, shade(hex(on ? '#b8a0c8' : '#d8c8e0'), .92 + r() * .14)); for (let i = 2; i < 14; i++) { s(i, 2, hex('#8a7a98')); s(i, 13, hex('#8a7a98')); s(2, i, hex('#8a7a98')); s(13, i, hex('#8a7a98')); } for (let i = 5; i < 11; i++) { s(i, 8, hex(on ? '#ffe46a' : '#a878c8')); s(8, i, hex(on ? '#ffe46a' : '#a878c8')); } };
+tile('plate', plateTile(false)); tile('plate_on', plateTile(true));
+// 시냅스: 화살표 방향(위=+x, 아래=-x, 왼쪽=+z, 오른쪽=-z)
+const synTile = (dir, on) => (s, r) => { noisy('#cfc8d8', .06)(s, r); frame(s, '#6a5a7a'); const c = hex(on ? '#ffe46a' : '#9a5ac8'), k = hex(on ? '#ff9a3a' : '#5a2a8a');
+  const P = (u, v) => { const [x, y] = dir === 'up' ? [u, v] : dir === 'down' ? [u, 15 - v] : dir === 'left' ? [v, u] : [15 - v, u]; s(x, y, c); };
+  for (let v = 5; v < 13; v++) { P(7, v); P(8, v); } for (let i = 0; i < 4; i++) for (let u = 7 - i; u <= 8 + i; u++) P(u, 2 + i);
+  const Q = (u, v) => { const [x, y] = dir === 'up' ? [u, v] : dir === 'down' ? [u, 15 - v] : dir === 'left' ? [v, u] : [15 - v, u]; s(x, y, k); }; for (let u = 4; u < 12; u++) Q(u, 13); };
+for (const d of ['up', 'down', 'left', 'right']) { tile('syn_' + d, synTile(d, false)); tile('syn_on_' + d, synTile(d, true)); }
+tile('syn_side', (s, r) => { noisy('#cfc8d8', .06)(s, r); frame(s, '#6a5a7a'); for (let x = 2; x < 14; x++) s(x, 8, hex('#9a5ac8')); });
+tile('muscle_side', (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, shade(hex(y % 4 === 0 ? '#a83a4a' : '#d85a6a'), .9 + r() * .15)); for (let y = 0; y < 16; y++) { s(0, y, hex('#6a2030')); s(15, y, hex('#6a2030')); } });
+tile('muscle_front', (s, r) => { noisy('#e8d8c8', .06)(s, r); frame(s, '#8a7a6a'); for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) s(x, y, hex((x + y) % 2 ? '#d85a6a' : '#b84a5a')); });
+tile('muscle_ext', (s, r) => { noisy('#e8d8c8', .06)(s, r); frame(s, '#8a7a6a'); for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) s(x, y, hex('#f2e6d8')); });
+tile('muscle_arm', (s, r) => { noisy('#f2e6d8', .06)(s, r); frame(s, '#b8a898'); for (let i = 2; i < 14; i += 3) for (let x = 2; x < 14; x++) s(x, i, hex('#d8c8b8')); });
+tile('nlamp_off', (s, r) => { noisy('#6a5a7a', .1)(s, r); frame(s, '#3a2a4a'); for (let y = 3; y < 13; y++) for (let x = 3; x < 13; x++) if (Math.hypot(x - 7.5, y - 7.5) < 4.5) s(x, y, hex('#8a7a9a')); });
+tile('nlamp_on', (s, r) => { noisy('#fff0b0', .08)(s, r); frame(s, '#c8902a'); for (let y = 3; y < 13; y++) for (let x = 3; x < 13; x++) if (Math.hypot(x - 7.5, y - 7.5) < 4.5) s(x, y, hex(Math.hypot(x - 7.5, y - 7.5) < 2 ? '#ffffff' : '#ffe46a')); });
+tile('door', (s, r) => { noisy('#e8c8d8', .05)(s, r); frame(s, '#a86a8a'); for (let y = 3; y < 8; y++) for (let x = 3; x < 13; x++) s(x, y, [0, 0, 0], 0); for (let i = 3; i < 13; i++) s(i, 5, hex('#c890b0')); for (let y = 9; y < 14; y++) { s(4, y, hex('#c890b0')); s(11, y, hex('#c890b0')); } s(12, 10, hex('#ffe46a')); });
+tile('disp_front', (s, r) => { noisy('#8f879a', .1)(s, r); frame(s, '#5f5868'); for (let y = 4; y < 12; y++) for (let x = 4; x < 12; x++) s(x, y, hex('#2a2030')); for (let y = 6; y < 10; y++) for (let x = 6; x < 10; x++) s(x, y, hex('#f2eee2')); });
+// ── 4단계: 구조물 재료
+tile('vwall', (s, r) => { noisy('#f4c8d8', .05)(s, r); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const cx = (Math.floor(x / 8) * 8 + 4 + (Math.floor(y / 8) % 2) * 2), cy = Math.floor(y / 8) * 8 + 4; const d = Math.hypot(x - cx, y - cy); if (d > 3.6 && d < 4.6) s(x, y, hex('#d890b0')); if (d < 1.2) s(x, y, hex('#b0607a')); } });
+tile('vfloor', (s, r) => { noisy('#f2e2b8', .06)(s, r); for (let i = 0; i < 16; i++) { s(i, 0, hex('#d8c08a')); s(0, i, hex('#d8c08a')); s(i, 8, hex('#e2cc98')); s(8, i, hex('#e2cc98')); } });
+tile('farm_top', (s, r) => { noisy('#6e3a36', .14)(s, r); for (let y = 1; y < 16; y += 4) for (let x = 0; x < 16; x++) s(x, y, hex('#4e2a26')); blobs(s, r, '#3f9e4a', 3, 1); });
+tile('crop', (s, r) => { clear(s); for (const x0 of [3, 7, 11]) { for (let y = 6; y < 16; y++) s(x0, y, hex('#3f9e4a')); s(x0 - 1, 10, hex('#5fbf5a')); s(x0 + 1, 8, hex('#5fbf5a')); s(x0, 5, hex('#e0304a')); s(x0 + 1, 6, hex('#e0304a')); s(x0 - 1, 6, hex('#ff6a7a')); } });
+tile('fbrick', (s, r) => { noisy('#7a5a98', .1)(s, r); for (let y = 0; y < 16; y += 5) for (let x = 0; x < 16; x++) s(x, y, hex('#4a3068')); for (let y = 0; y < 16; y++) { const o = Math.floor(y / 5) % 2 ? 4 : 11; s(o, y, hex('#4a3068')); } blobs(s, r, '#b8f0a0', 3, 1); });
+tile('fossil_brick', (s, r) => { noisy('#e8dcc0', .06)(s, r); for (let y = 0; y < 16; y += 8) for (let x = 0; x < 16; x++) s(x, y, hex('#b8a888')); for (let y = 0; y < 16; y++) s(Math.floor(y / 8) % 2 ? 4 : 12, y, hex('#b8a888')); blobs(s, r, '#cbbd9c', 5, 1); });
+tile('bone_side', (s, r) => { noisy('#f2ece0', .05)(s, r); for (let x = 0; x < 16; x += 5) for (let y = 0; y < 16; y++) s(x, y, hex('#d8ccb4')); });
+tile('bone_top', (s, r) => { noisy('#f2ece0', .05)(s, r); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 3) s(x, y, hex('#c8b898')); if (d > 6.8) s(x, y, hex('#d8ccb4')); } });
+tile('vent_rock', (s, r) => { noisy('#2e2a3a', .12)(s, r); for (let i = 0; i < 3; i++) { let x = Math.floor(r() * 16), y = 0; for (let k = 0; k < 16; k++) { s(x, y, hex('#ff7a3a')); y++; x += Math.floor(r() * 3) - 1; } } });
+tile('vent_brick', (s, r) => { noisy('#3ab0a0', .08)(s, r); for (let y = 0; y < 16; y += 4) for (let x = 0; x < 16; x++) s(x, y, hex('#1f7a70')); for (let y = 0; y < 16; y++) s((Math.floor(y / 4) % 2) * 8 + 3, y, hex('#1f7a70')); blobs(s, r, '#9af2e2', 4, 1); });
+tile('bench_top', (s, r) => { noisy('#e8eef2', .04)(s, r); frame(s, '#8a9aa8'); for (let y = 3; y < 9; y++) for (let x = 3; x < 7; x++) s(x, y, hex('#bfe9ff')); s(4, 2, hex('#7aa8c8')); s(5, 2, hex('#7aa8c8')); for (let y = 9; y < 13; y++) for (let x = 9; x < 13; x++) s(x, y, hex(y < 11 ? '#ffe46a' : '#f2a531')); for (let x = 8; x < 14; x++) s(x, 4, hex('#3a2a4a')); for (let x = 8; x < 12; x++) s(x, 6, hex('#3a2a4a')); });
+tile('bench_side', (s, r) => { noisy('#c8d0d8', .05)(s, r); for (let x = 0; x < 16; x++) { s(x, 0, hex('#f2f6f8')); s(x, 1, hex('#f2f6f8')); s(x, 2, hex('#8a9aa8')); } for (let y = 3; y < 16; y++) { s(1, y, hex('#6a7a88')); s(14, y, hex('#6a7a88')); } for (let x = 3; x < 13; x++) s(x, 8, hex('#6a7a88')); s(8, 10, hex('#ffe46a')); });
+tile('nest', (s, r) => { clear(s); for (let i = 0; i < 16; i++) { s(i, 0, hex('#4a2a3a')); s(i, 15, hex('#4a2a3a')); s(0, i, hex('#4a2a3a')); s(15, i, hex('#4a2a3a')); } for (let k = 3; k < 16; k += 4) for (let i = 0; i < 16; i++) { s(k, i, hex('#6a3a4a')); s(i, k, hex('#6a3a4a')); } for (let y = 5; y < 11; y++) for (let x = 5; x < 11; x++) if (Math.hypot(x - 7.5, y - 7.5) < 3) s(x, y, hex(r() < .5 ? '#8a9a5a' : '#c84a6a')); });
+tile('vent', (s, r) => { noisy('#2e2a3a', .12)(s, r); for (let y = 3; y < 13; y++) for (let x = 3; x < 13; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 4.5) s(x, y, hex(d < 2 ? '#fff6c0' : d < 3.3 ? '#ffb03a' : '#ff6a2a')); } });
+tile('fossil_ore', (s, r) => { noisy('#dcd2b8', .06)(s, r); const c = hex('#f8f4ea'), d = hex('#a89878'); for (let i = 3; i < 13; i++) { s(i, 8, c); s(i, 9, d); } for (const x of [5, 8, 11]) { s(x, 6, c); s(x, 7, c); s(x - 1, 5, c); s(x, 10, c); s(x, 11, c); s(x + 1, 12, c); } s(2, 7, c); s(2, 8, c); s(13, 9, c); s(14, 10, c); });
 for (let k = 0; k < 6; k++) tile('crack' + k, (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, [0, 0, 0], 0); const rr = rng(77); for (let i = 0; i < 3 + k * 2; i++) { let x = 8, y = 8; const dx = rr() - .5, dy = rr() - .5; for (let j = 0; j < 2 + k; j++) { x += dx * 3 + (rr() - .5); y += dy * 3 + (rr() - .5); s(Math.round(x), Math.round(y), [20, 10, 20], 200); } } });
 
 export const atlasTexture = new THREE.CanvasTexture(atlas);
@@ -111,6 +153,40 @@ def(33, '신경 섬유', 'neuron', {h: 1.5, tool: 'pick', tier: 1, light: 6, fac
 def(34, '휴면 캡슐', ['capsule_top', 'capsule_side', 'planks'], {h: .2, tool: 'axe', fact: '세포가 대사를 줄이고 쉬는 휴면 상태처럼 잠드는 캡슐. 밤을 건너뛰고 부활 지점이 돼요.'});
 def(35, '엽록 새싹', 'sapling', {kind: 'plant', h: 0, fact: '심으면 시간이 지나 세포벽 나무로 자라요. 식물 세포는 분열해 키가 커져요.'});
 def(36, '배양기(작동 중)', ['incub_side', 'incub_lit', 'incub_side'], {h: 3.5, tool: 'pick', tier: 1, light: 9, drop: 25, fact: '열을 가해 재료를 바꾸는 장치'});
+// ── 4단계: 신경 회로 (kind flat = 바닥에 얇게, panel = 얇은 판(열린 문))
+const CIRC = '신호 강도는 8칸까지 전해지고 한 칸마다 1씩 약해져요.';
+def(37, '신경 섬유선', 'wire_off', {kind: 'flat', h: 0, fact: '신경 세포의 축삭처럼 전기 신호를 옮기는 선. ' + CIRC});
+def(38, '신경 섬유선(신호)', 'wire_on', {kind: 'flat', h: 0, drop: 37, fact: '신호가 흐르는 중이에요. ' + CIRC});
+def(39, '감각 스위치', 'switch_off', {h: .4, fact: '눌러서 켜고 끄는 감각 수용기. 켜면 주변에 신호 8을 보내요.'});
+def(40, '감각 스위치(켜짐)', 'switch_on', {h: .4, drop: 39, fact: '켜져서 신호를 보내는 중이에요.'});
+def(41, '압력 감지판', 'plate', {kind: 'flat', h: .3, tool: 'pick', fact: '피부의 압력 감각점처럼, 무언가 올라서면 신호를 보내요.'});
+def(42, '압력 감지판(눌림)', 'plate_on', {kind: 'flat', h: .3, tool: 'pick', drop: 41, fact: '눌려서 신호를 보내는 중이에요.'});
+def(43, '시냅스 블록', ['syn_up', 'syn_side', 'syn_side'], {h: .3, fact: '신호를 한쪽 방향으로만 넘기고 다시 세기 8로 키워요. 눌러서 지연(1~4)을 바꿔요. 화살표 = 신호가 가는 쪽.', topDir: {0: 'syn_up', 1: 'syn_down', 4: 'syn_left', 5: 'syn_right'}});
+def(44, '시냅스 블록(전달 중)', ['syn_on_up', 'syn_side', 'syn_side'], {h: .3, drop: 43, fact: '신호를 넘기는 중이에요.', topDir: {0: 'syn_on_up', 1: 'syn_on_down', 4: 'syn_on_left', 5: 'syn_on_right'}});
+def(45, '근육 블록', ['muscle_side', 'muscle_side', 'muscle_side'], {h: 1.2, tool: 'pick', front: 'muscle_front', fact: '신호를 받으면 근육이 수축하듯 앞의 블록을 밀어내요(최대 12개). 놓을 때 나를 바라보는 쪽이 앞.'});
+def(46, '근육 블록(늘어남)', ['muscle_side', 'muscle_side', 'muscle_side'], {h: 1.2, tool: 'pick', drop: 45, front: 'muscle_ext', fact: '앞으로 밀어낸 상태예요.'});
+def(47, '근육 팔', 'muscle_arm', {h: 1.2, drop: 0, fact: '근육 블록이 내민 부분'});
+def(48, '신경 램프', 'nlamp_off', {h: .3, fact: '신호를 받으면 빛나는 램프'});
+def(49, '신경 램프(켜짐)', 'nlamp_on', {h: .3, drop: 48, light: 14, fact: '신호를 받아 빛나는 중이에요.'});
+def(50, '세포막 문', 'door', {kind: 'cut', h: 1, tool: 'axe', fact: '눌러서 열고 닫아요. 신호를 받으면 저절로 열려요. 두 칸 높이.'});
+def(51, '세포막 문(열림)', 'door', {kind: 'panel', h: 1, tool: 'axe', drop: 50, fact: '열린 문'});
+def(52, '가시 발사기', ['incub_side', 'incub_side', 'incub_side'], {h: 2, tool: 'pick', tier: 1, front: 'disp_front', fact: '신호가 들어올 때마다 앞으로 바늘 가시를 쏴요. 놓을 때 나를 바라보는 쪽이 앞.'});
+// ── 4단계: 구조물 재료
+def(53, '세포 군락 벽', 'vwall', {h: 1.2, tool: 'axe', fact: '세포 군락 주민들이 막 단백질로 지은 말랑한 벽'});
+def(54, '세포질 바닥', 'vfloor', {h: 1, tool: 'axe', fact: '마을 길과 집 바닥에 까는 판'});
+def(55, '배양토', ['farm_top', 'soil', 'soil'], {h: .5, tool: 'shovel', drop: 2, fact: '영양분이 많은 흙. 당분 덤불이 자라요.'});
+def(56, '당분 덤불', 'crop', {kind: 'plant', h: 0, drop: 265, dropN: [1, 3], fact: '포도당 열매가 열리는 덤불. 광합성으로 당을 만들어요.'});
+def(57, '균사 벽돌', 'fbrick', {h: 2, tool: 'pick', tier: 1, fact: '곰팡이 실을 단단히 엮어 구운 벽돌'});
+def(58, '화석 벽돌', 'fossil_brick', {h: 2, tool: 'pick', tier: 1, fact: '오래된 뼈가 돌처럼 굳은 화석을 다듬은 벽돌'});
+def(59, '거대 뼈 블록', ['bone_top', 'bone_side'], {h: 2, tool: 'pick', tier: 1, fact: '먼 옛날 거대 생물의 뼈. 뼈는 인산 칼슘으로 단단해요.'});
+def(60, '열수 현무암', 'vent_rock', {h: 2.5, tool: 'pick', tier: 1, fact: '깊은 바닷속 뜨거운 물이 솟는 곳의 검은 바위'});
+def(61, '열수 결정 벽돌', 'vent_brick', {h: 2, tool: 'pick', tier: 1, fact: '열수구 주변에서 자란 광물 결정을 다듬은 벽돌. 원시 생명이 여기서 시작됐다는 가설이 있어요.'});
+def(62, '실험대', ['bench_top', 'bench_side', 'planks'], {h: 2, tool: 'axe', fact: '버려진 연구소의 실험대. 눌러서 연구 일지를 읽어요.'});
+def(63, '감염 둥지', 'nest', {kind: 'cut', h: 5, tool: 'pick', tier: 1, drop: 0, xp: 12, fact: '병원체가 계속 생겨나는 둥지. 부수면 더 나오지 않아요.'});
+def(64, '열수 분출구', 'vent', {h: 2.5, tool: 'pick', tier: 1, light: 10, fact: '350℃ 넘는 뜨거운 물이 솟아요. 밟으면 데요!'});
+def(65, '화석 광맥', 'fossil_ore', {h: 3, tool: 'pick', tier: 1, drop: 258, dropN: [2, 3], xp: 2, fact: '옛 생물의 뼈가 남은 화석. 칼슘을 얻을 수 있어요.'});
+for (const b of B) if (b) { if (b.front) b.front = T[b.front]; if (b.topDir) for (const k in b.topDir) b.topDir[k] = T[b.topDir[k]]; }
+export const DEVICES = new Set([37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52]);
 export const BLOCKS = B;
 export const BCOUNT = B.length;
 export const isSolid = id => id && B[id] && (B[id].kind === 'solid' || B[id].kind === 'cut');
@@ -118,7 +194,7 @@ export const isOpaque = id => id && B[id] && B[id].kind === 'solid';
 export const isLiquid = id => id && B[id] && B[id].kind === 'liquid';
 export const CRACK = [0, 1, 2, 3, 4, 5].map(k => T['crack' + k]);
 // 창작 모드·단축칸 목록에 보일 블록
-export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11];
+export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11, 37, 39, 41, 43, 45, 48, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65];
 
 // 블록 아이콘(입체 그림) — 단축칸에 씀
 const iconCache = {};
@@ -126,12 +202,12 @@ export function blockIcon(id, size = 48) {
   const k = id + ':' + size; if (iconCache[k]) return iconCache[k];
   const b = B[id], c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   const src = i => [(i % COLS) * TILE, Math.floor(i / COLS) * TILE];
-  if (b.kind === 'plant') { const [sx, sy] = src(b.side); x.drawImage(atlas, sx, sy, 16, 16, size * .1, size * .1, size * .8, size * .8); }
+  if (b.kind === 'plant' || b.kind === 'flat' || b.kind === 'panel') { const [sx, sy] = src(b.kind === 'flat' ? b.top : b.side); x.drawImage(atlas, sx, sy, 16, 16, size * .1, size * .1, size * .8, size * .8); }
   else {
     const cx = size / 2, w = size * .45, h = size * .5, y0 = size * .025;
     const face = (t, O, U, V, shade) => { const [sx, sy] = src(t); x.save(); x.setTransform(U[0], U[1], V[0], V[1], O[0], O[1]); x.drawImage(atlas, sx, sy, 16, 16, 0, 0, 1, 1); if (shade) { x.fillStyle = `rgba(0,0,0,${shade})`; x.fillRect(0, 0, 1, 1); } x.restore(); };
     face(b.top, [cx - w, y0 + w / 2], [w, -w / 2], [w, w / 2], 0);
-    face(b.side, [cx - w, y0 + w / 2], [w, w / 2], [0, h], .18);
+    face(b.front ?? b.side, [cx - w, y0 + w / 2], [w, w / 2], [0, h], .18);
     face(b.side, [cx, y0 + w], [w, -w / 2], [0, h], .36);
   }
   return (iconCache[k] = c.toDataURL());

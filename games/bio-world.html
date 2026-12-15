@@ -137,6 +137,23 @@ input[type=range]{width:100%}
 #cursor i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:calc(var(--f)*100%);background:var(--c)}
 .scBtns{display:flex;gap:6px;justify-content:center;margin-top:8px;flex-wrap:wrap}
 #book{z-index:30}
+#bossBar{position:absolute;left:50%;top:calc(10px + var(--sat,0px));transform:translateX(-50%);width:min(440px,70vw);text-align:center;color:#fff;font-weight:900;font-size:14px;text-shadow:1px 1px 0 #000;pointer-events:none}
+#bossBar .bb{height:12px;border:2px solid #2a1430;border-radius:7px;background:#3a1a3a;margin-top:3px;overflow:hidden}
+#bossBar .bb i{display:block;height:100%;width:calc(var(--p,1)*100%);background:linear-gradient(#ff7aa8,#c8143a);transition:width .2s}
+#compass{position:absolute;left:50%;top:calc(30% + 40px);width:46px;height:46px;margin-left:-23px;pointer-events:none;opacity:0;transition:opacity .3s}
+#compass.on{opacity:.95}
+#compass svg{width:100%;height:100%;filter:drop-shadow(1px 1px 0 #000)}
+.offers{display:flex;flex-direction:column;gap:5px;max-height:min(40vh,300px);overflow:auto;padding:2px}
+.offer{display:flex;align-items:center;gap:6px;background:#fff;border:3px solid var(--ink);border-radius:10px;padding:4px 8px;font:inherit;cursor:pointer;text-align:left}
+.offer.no{opacity:.5}
+.offer .oi{position:relative;width:34px;height:34px;display:inline-block;background:#d8cce0;border-radius:6px}
+.offer .oi img{width:100%;height:100%;image-rendering:pixelated}
+.offer .oi b{position:absolute;right:1px;bottom:-2px;color:#fff;font-size:12px;text-shadow:1px 1px 0 #000}
+.offer .oa{color:#7a5a84;font-size:18px}
+.offer .on{font-weight:900;font-size:13px;color:#3a1a44}
+#note{z-index:31}
+#note .card{max-width:min(520px,92vw)}
+#noteText{background:#fffbe8;border-radius:10px;padding:10px 12px;font-weight:700;line-height:1.65;font-size:14px;white-space:pre-line;max-height:56vh;overflow:auto}
 #bookList{display:flex;flex-direction:column;gap:6px}
 .br{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:6px 8px}
 .bg{display:grid;gap:2px}
@@ -170,6 +187,8 @@ input[type=range]{width:100%}
   <div id="toast"></div>
   <div id="selName"></div>
   <div id="eatBar" class="hidden"></div>
+  <div id="bossBar" class="hidden"><span id="bossName"></span><div class="bb"><i></i></div></div>
+  <div id="compass"><svg viewBox="0 0 40 40"><path d="M20 3 L30 30 L20 24 L10 30 Z" fill="#ffd23a" stroke="#2a1430" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
   <div id="spore"></div><div id="sickTag" class="hidden">🤢 배탈</div>
   <div id="stats" class="hidden"><div class="rows"><div id="hpRow"></div><div id="enRow"></div></div><div id="armRow"></div><div id="airRow"></div><div id="xpBar"><div id="xpFill"></div><span id="xpLvl"></span></div></div>
   <div id="hotbar"></div>
@@ -216,7 +235,7 @@ input[type=range]{width:100%}
     <div class="row"><button class="btn" id="sndBtn"></button><button class="btn" id="modeBtn"></button></div>
     <div class="row"><button class="btn" id="diffBtn">난이도: 보통</button></div>
     <div class="row"><button class="btn" id="saveQuit">저장하고 나가기</button><button class="btn big" id="resumeBtn">계속하기</button></div>
-    <div class="help">3단계까지 들어갔어요: 캐기·제작·도구·배양기·생존 + 생물(우호 5종·적대 6종)·전투·방어구·주사총·난이도. 구조물·차원·최종 보스는 다음 단계에서 들어가요.</div>
+    <div class="help">4단계까지 들어갔어요: 캐기·제작·생존·생물·전투 + 구조물(세포 군락 마을·버려진 연구소·균류 탑·화석 갱도·열수구 신전), 주민 교환(ATP 결정), 신경 회로(스위치·섬유선·시냅스·근육·램프·문·가시 발사기), 미니 보스 3종과 게놈 조각. 차원 이동과 최종 보스는 다음 단계에서 들어가요.</div>
   </div>
 </div>
 
@@ -236,6 +255,13 @@ input[type=range]{width:100%}
     <h2>제작법</h2>
     <div id="bookList"></div>
     <div class="row"><button class="btn big" id="bookClose">닫기</button></div>
+  </div>
+</div>
+<div id="note" class="panel hidden">
+  <div class="card">
+    <h2 id="noteTitle">연구 일지</h2>
+    <div id="noteText"></div>
+    <div class="row"><button class="btn big" id="noteClose">닫기</button></div>
   </div>
 </div>
 <div id="death" class="panel hidden">

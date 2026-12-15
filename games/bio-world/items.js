@@ -46,6 +46,9 @@ const P = {
     const oy = Math.floor((16 - M.length) / 2), ox = Math.floor((16 - M[0].length) / 2);
     M.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') px(ox + x, oy + y, y === 0 ? lighten(c, 1.35) : (x + y) % 5 === 0 ? lighten(c, 1.2) : (x === 0 || x === row.length - 1) ? lighten(c, .7) : c); }));
   },
+  helix: (c, d) => px => { for (let y = 1; y < 15; y++) { const t = y * .55, a = Math.round(7.5 + Math.sin(t) * 4), b = Math.round(7.5 - Math.sin(t) * 4); if (y % 2 === 0) line(px, Math.min(a, b) + 1, y, Math.max(a, b) - 1, y, '#f2eee2'); px(a, y, c); px(a + 1, y, lighten(c, 1.3)); px(b, y, d); px(b - 1, y, lighten(d, 1.3)); } for (const [x, y] of [[2, 2], [13, 13], [12, 3]]) px(x, y, '#ffffff'); },
+  compass: px => { for (let y = 1; y < 15; y++) for (let x = 1; x < 15; x++) { const r = Math.hypot(x - 7.5, y - 7.5); if (r < 6.6) px(x, y, r > 5.4 ? '#2a9a88' : r > 4.6 ? '#3fb8a0' : '#f0f6ff'); } line(px, 7, 7, 10, 3, '#e0304a'); line(px, 8, 8, 5, 12, '#5a6a8a'); px(7, 7, '#ffe46a'); px(8, 8, '#ffe46a'); px(7, 2, '#3a2a4a'); },
+  book: px => { for (let y = 2; y < 15; y++) for (let x = 3; x < 13; x++) px(x, y, x === 3 ? '#4a7a9a' : y === 2 || y === 14 ? '#3a6a8a' : '#6aa8d0'); for (let y = 3; y < 14; y++) px(12, y, '#f2eee2'); for (let y = 5; y < 11; y += 2) line(px, 6, y, 10, y, '#d8ecff'); px(8, 12, '#ffe46a'); },
   bar: px => { for (let y = 5; y < 12; y++) for (let x = 2; x < 14; x++) px(x, y, y === 5 ? '#f2d08a' : (x === 6 || x === 10) ? '#a8702a' : '#d8a050'); for (let x = 3; x < 13; x += 3) px(x, 7, '#e0304a'); }
 };
 // 도구 머리 모양 (손잡이는 왼쪽 아래 → 오른쪽 위)
@@ -90,6 +93,12 @@ item(274, '바늘 가시', {paint: P.spike, fact: '방산충의 규산질 가시
 item(275, '주사총', {stack: 1, bow: {dur: 384}, paint: P.syringe, fact: '꾹 눌러 힘을 모았다가 떼면 바늘 가시를 쏴요'});
 item(276, '용해 효소', {paint: P.vial('#a8e83a'), fact: '리소좀에서 나온 소화 효소. 무엇이든 녹이려 해요.'});
 item(277, '포자 가루', {paint: P.dust('#b8a8d0'), fact: '균류가 퍼뜨리는 아주 작은 번식 세포'});
+item(330, 'ATP 결정', {paint: P.gem('#ffd23a'), fact: '세포의 에너지 화폐 ATP가 결정으로 굳은 것. 세포 군락 주민과 교환할 때 써요.'});
+item(331, '게놈 조각 A', {stack: 1, paint: P.helix('#a86ad8', '#6aff8a'), fact: '균류 수호자가 지키던 유전체 조각. 세 조각을 모으면 최종 차원의 열쇠를 만들 수 있다고 해요.'});
+item(332, '게놈 조각 B', {stack: 1, paint: P.helix('#f2e6c8', '#c8a060'), fact: '화석 거인이 지키던 오래된 유전체 조각. 화석 속 DNA는 보통 오래 남지 못해요.'});
+item(333, '게놈 조각 C', {stack: 1, paint: P.helix('#3ab0a0', '#ff7a3a'), fact: '열수구 해룡이 지키던 유전체 조각. 생명의 시작이 열수구였다는 가설이 있어요.'});
+item(334, '탐사 나침반', {stack: 1, paint: P.compass, fact: '들고 쓰면 아직 정복하지 않은 가장 가까운 큰 구조물(균류 탑·화석 갱도·열수구 신전)을 가리켜요.'});
+item(335, '연구 일지', {stack: 1, paint: P.book, fact: '버려진 연구소에서 찾은 기록. 들고 쓰면 읽을 수 있어요.'});
 item(278, '변성 단백질', {paint: P.meat('#8a9a5a', '#5a6a3a'), food: {e: 4, s: .8, sick: .6}, fact: '감염된 세포의 단백질. 먹으면 배탈이 날 수 있어요.'});
 
 // ── 도구
@@ -163,6 +172,19 @@ for (let tier = 1; tier <= 4; tier++) {
   shaped(toolId('sword', tier), 1, ['  M', ' M ', 'S  '], {M, S: 256});   // 메스: 대각선 날 + 막대
 }
 
+// 4단계: 신경 회로·문·나침반 (모양은 모두 새로 설계)
+shapeless(37, 6, [261, 264]);                                        // 신경 섬유선 6: 인 가루 + 섬모 솜(감싸는 말이집)
+shaped(39, 1, ['S', 'R'], {S: 256, R: 3});                           // 감각 스위치: 막대 + 기질암
+shaped(41, 1, ['LL'], {L: 7});                                       // 압력 감지판: 석회암 둘
+shaped(43, 1, ['WCW', 'RRR'], {W: 37, C: 258, R: 3});                // 시냅스 블록
+shaped(45, 1, ['PPP', 'RIR', 'RWR'], {P: 13, I: 259, R: 3, W: 37});  // 근육 블록
+shaped(48, 1, ['W', 'L', 'W'], {W: 37, L: 22});                      // 신경 램프
+shaped(50, 1, ['GG', 'PP', 'PP'], {G: 23, P: 13});                   // 세포막 문
+shaped(52, 1, ['RRR', 'RJR', 'RWR'], {R: 3, J: 275, W: 37});         // 가시 발사기
+shaped(334, 1, [' C ', 'CWC', ' C '], {C: 260, W: 37});              // 탐사 나침반: 구리 + 신경 섬유선
+shaped(53, 4, ['FF', 'FF'], {F: 264});                               // 세포 군락 벽 4
+shaped(54, 4, ['PP'], {P: 7});                                       // 세포질 바닥 4
+
 // 격자(w×w, 칸마다 id 또는 0) → 결과 {id, n, recipe} 또는 null
 export function matchRecipe(grid, w) {
   let x0 = w, y0 = w, x1 = -1, y1 = -1; const list = [];
@@ -188,4 +210,4 @@ export const SMELT = {17: [259, 1, .7], 19: [260, 1, .7], 6: [23, 1, .1], 12: [2
 export const SMELT_TIME = 8;
 
 // 창작 모드 목록에 보일 아이템
-export const CREATIVE_ITEMS = [256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, ...[1, 2, 3, 4].flatMap(t => TOOL_TYPES.map(ty => toolId(ty, t))), ...[1, 2, 3, 4].flatMap(t => ARMOR_PARTS.map(pa => armorId(pa, t)))];
+export const CREATIVE_ITEMS = [330, 331, 332, 333, 334, 335, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, ...[1, 2, 3, 4].flatMap(t => TOOL_TYPES.map(ty => toolId(ty, t))), ...[1, 2, 3, 4].flatMap(t => ARMOR_PARTS.map(pa => armorId(pa, t)))];

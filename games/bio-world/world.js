@@ -1,6 +1,7 @@
 // 바이오 월드 · 세계 생성(노이즈·바이오옴·동굴·광맥·나무) + 청크 메시 만들기
 import * as THREE from 'three';
-import {BLOCKS, tileUV, isOpaque, isLiquid, atlasTexture} from './blocks.js';
+import {BLOCKS, tileUV, isOpaque, isLiquid, atlasTexture, DEVICES} from './blocks.js';
+import {stampStructures} from './structures.js';
 
 export const CS = 16, CH = 128, SEA = 44;
 const IDX = (x, y, z) => (y * CS + z) * CS + x;
@@ -48,6 +49,7 @@ export class World {
   constructor(seed, diffs) {
     this.seed = seed; this.N = makeNoise(seed); this.N2 = makeNoise(seed * 7 + 3); this.N3 = makeNoise(seed * 13 + 11);
     this.chunks = new Map(); this.diffs = diffs || {}; // diffs: {"cx,cz": {idx: id}}
+    this.sea = SEA; this.splans = new Map(); this.loot = {}; this.nests = {}; this.facing = {}; this.devs = new Set();
   }
   key(cx, cz) { return cx + ',' + cz; }
   biomeAt(x, z) {
@@ -113,12 +115,16 @@ export class World {
       } else if ((top === 1 || top === 8) && r > .86) d[IDX(x, h + 1, z)] = hash(wx, wz, 3) < .12 ? 32 : 31;
       else if (top === 33 && r > .97) for (let k = 1; k <= 3; k++) d[IDX(x, h + k, z)] = 33;
     }
+    // 구조물
+    stampStructures(this, cx, cz, d, IDX, CS, CH);
     // 저장된 변경 적용
     const df = this.diffs[this.key(cx, cz)]; if (df) for (const k in df) d[+k] = df[k];
+    for (let i = 0; i < d.length; i++) if (DEVICES.has(d[i]) || d[i] === 63) this.devs.add((i % CS + x0) + ',' + Math.floor(i / (CS * CS)) + ',' + (Math.floor(i / CS) % CS + z0));
     const c = {cx, cz, d, hm: null, mesh: null, dirty: true}; this.chunks.set(this.key(cx, cz), c); this.calcHeight(c); return c;
   }
   calcHeight(c) { const hm = new Int16Array(CS * CS); for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) { let y = CH - 1; while (y > 0 && !isOpaque(c.d[IDX(x, y, z)])) y--; hm[z * CS + x] = y; } c.hm = hm; }
   get(x, y, z) { if (y < 0) return 5; if (y >= CH) return 0; const cx = Math.floor(x / CS), cz = Math.floor(z / CS), c = this.chunks.get(cx + ',' + cz); if (!c) return 0; return c.d[IDX(x - cx * CS, y, z - cz * CS)]; }
+  faceOf(x, y, z) { const f = this.facing[x + ',' + y + ',' + z]; return f === undefined ? -1 : f; }
   chunk(x, z) { return this.chunks.get(Math.floor(x / CS) + ',' + Math.floor(z / CS)); }
   surface(x, z) { const c = this.chunk(x, z); if (!c) return 0; return c.hm[(z - c.cz * CS) * CS + (x - c.cx * CS)]; }
   set(x, y, z, id) {
@@ -126,6 +132,7 @@ export class World {
     const lx = x - cx * CS, lz = z - cz * CS, i = IDX(lx, y, lz), old = c.d[i]; c.d[i] = id;
     const k = this.key(cx, cz); (this.diffs[k] || (this.diffs[k] = {}))[i] = id;
     let yy = CH - 1; while (yy > 0 && !isOpaque(c.d[IDX(lx, yy, lz)])) yy--; c.hm[lz * CS + lx] = yy;
+    if (DEVICES.has(id) || id === 63) this.devs.add(x + ',' + y + ',' + z);
     c.dirty = true; const mark = (a, b) => { const n = this.chunks.get(a + ',' + b); if (n) n.dirty = true; return n; };
     if (lx === 0) mark(cx - 1, cz); if (lx === CS - 1) mark(cx + 1, cz); if (lz === 0) mark(cx, cz - 1); if (lz === CS - 1) mark(cx, cz + 1);
     if ((old && BLOCKS[old].light) || (id && BLOCKS[id].light)) { c.lamps = null; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) mark(cx + a, cz + b); }
@@ -179,12 +186,19 @@ export function buildMesh(world, c) {
       for (const [ax, az, bx, bz] of [[.15, .15, .85, .85], [.85, .15, .15, .85]]) { const o = P.length / 3; P.push(x + ax, y, z + az, x + ax, y + .9, z + az, x + bx, y + .9, z + bz, x + bx, y, z + bz); U.push(u0, v0, u0, v1, u1, v1, u1, v0); for (let k = 0; k < 4; k++) L.push(s, bl, .9); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); }
       continue;
     }
-    const liquid = b.kind === 'liquid';
+    if (b.kind === 'flat' || b.kind === 'panel') {
+      const [u0, v0, u1, v1] = tileUV(b.kind === 'flat' ? b.top : b.side), s = skyAt(wx, y, wz), bl = Math.max(blockAt(wx, y, wz), b.light / 15), o = P.length / 3;
+      if (b.kind === 'flat') { const h = id === 41 || id === 42 ? (id === 42 ? .04 : .07) : .025; P.push(x, y + h, z + 1, x + 1, y + h, z + 1, x + 1, y + h, z, x, y + h, z); U.push(u0, v0, u0, v1, u1, v1, u1, v0); for (let k = 0; k < 4; k++) L.push(s, bl, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+      else { const f = world.faceOf(wx, y, wz), alongX = f === 4 || f === 5 || f < 0, q = .1; if (alongX) P.push(x, y, z + q, x, y + 1, z + q, x + 1, y + 1, z + q, x + 1, y, z + q); else P.push(x + q, y, z, x + q, y + 1, z, x + q, y + 1, z + 1, x + q, y, z + 1); U.push(u0, v0, u0, v1, u1, v1, u1, v0); for (let k = 0; k < 4; k++) L.push(s, bl, .9); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); }
+      continue;
+    }
+    const liquid = b.kind === 'liquid', fdir = b.front !== undefined || b.topDir ? world.faceOf(wx, y, wz) : -1;
+    let fi = -1;
     for (const f of FACES) {
-      const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2], n = g(nx, ny, nz);
+      fi++; const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2], n = g(nx, ny, nz);
       if (liquid) { if (n === id || isOpaque(n) || (f.d[1] === -1 && n)) continue; }
       else if (isOpaque(n) || (n === id && b.kind === 'cut' && id === 23)) continue;
-      const tex = f.d[1] === 1 ? b.top : f.d[1] === -1 ? b.bot : b.side, [u0, v0, u1, v1] = tileUV(tex);
+      let tex = f.d[1] === 1 ? b.top : f.d[1] === -1 ? b.bot : b.side; if (b.front !== undefined && fi === (fdir < 0 ? 4 : fdir)) tex = b.front; if (b.topDir && fi === 2) tex = b.topDir[fdir < 0 ? 0 : fdir] ?? tex; const [u0, v0, u1, v1] = tileUV(tex);
       const s0 = skyAt(wx + f.d[0], ny, wz + f.d[2]), bl = Math.max(blockAt(wx + f.d[0], ny, wz + f.d[2]), b.light / 15);
       const PP = liquid ? wP : P, UU = liquid ? wU : U, LL = liquid ? wL : L, II = liquid ? wI : I, o = PP.length / 3, ao = [];
       for (let k = 0; k < 4; k++) {

@@ -100,6 +100,7 @@ export function makeUI(G) {
     for (const [e, a] of accs) e.innerHTML = slotHTML(a.get());
     cur.innerHTML = slotHTML(U.cursor); cur.classList.toggle('hidden', !U.cursor);
     if (U.kind === 'inc') updateInc();
+    if (U.kind === 'trade') { const keep = U.offerEl; if (keep && !keep._busy) { keep._busy = 1; drawOffers(); keep._busy = 0; } }
     G.changed();
   }
   function moveCursor(ev) { cur.style.left = ev.clientX + 'px'; cur.style.top = ev.clientY + 'px'; }
@@ -116,8 +117,8 @@ export function makeUI(G) {
   // ── 열기
   function openUI(kind, tile) {
     U.open = true; U.kind = kind; U.tile = tile || null; accs = []; top.innerHTML = ''; mainG.innerHTML = ''; hotG.innerHTML = '';
-    const titles = {bag: '가방 · 2×2 조립', table: '조립대 · 3×3 조립', box: '시료 보관함', inc: '배양기', creative: '창작 목록'};
-    $('#scTitle').textContent = titles[kind];
+    const titles = {bag: '가방 · 2×2 조립', table: '조립대 · 3×3 조립', box: '시료 보관함', inc: '배양기', creative: '창작 목록', trade: '교환'};
+    $('#scTitle').textContent = kind === 'trade' && tile ? `교환 · ${tile.name}` : titles[kind];
     if (kind === 'bag' || kind === 'table') {
       U.cw = kind === 'bag' ? 2 : 3; U.craft = Array(U.cw * U.cw).fill(null);
       const row = document.createElement('div'); row.className = 'craftRow'; top.appendChild(row);
@@ -135,6 +136,8 @@ export function makeUI(G) {
       const pr = document.createElement('div'); pr.id = 'incProg'; pr.className = 'prog'; w.appendChild(pr);
       mkSlot(w, incAcc('out'), 'big');
       const tip = document.createElement('div'); tip.className = 'tip'; tip.innerHTML = '위: 재료(철분·구리 광맥, 석회 모래, 세포벽 줄기, 버섯 조각, 기질암) · 아래: 연료(탄소 덩어리, 섬유판, 막대…)'; top.appendChild(tip);
+    } else if (kind === 'trade') {
+      const L = document.createElement('div'); L.className = 'offers'; top.appendChild(L); U.offerEl = L; drawOffers();
     } else if (kind === 'creative') {
       const g = document.createElement('div'); g.className = 'pal'; top.appendChild(g);
       for (const id of [...PALETTE, ...CREATIVE_ITEMS]) {
@@ -151,11 +154,30 @@ export function makeUI(G) {
     root.classList.remove('hidden'); factEl.textContent = '칸을 눌러 들고, 다른 칸을 눌러 놓아요. (PC: 오른쪽 클릭 = 반/1개, Shift+클릭 = 빠르게 옮기기)';
     refresh();
   }
+  // ── 교환: 내 가방에서 값을 빼고 물건을 받음
+  const countInv = id => { let n = 0; for (let i = 0; i < 36; i++) { const s = G.inv[i]; if (s && s.id === id && !s.d) n += s.n; } return n; };
+  const takeInv = (id, n) => { for (let i = 35; i >= 0 && n; i--) { const s = G.inv[i]; if (s && s.id === id && !s.d) { const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) G.inv[i] = null; } } };
+  function drawOffers() {
+    const L = U.offerEl; if (!L) return; L.innerHTML = '';
+    const ic = st => `<span class="oi"><img src="${itemIcon(st.id)}" alt="">${st.n > 1 ? `<b>${st.n}</b>` : ''}</span>`;
+    U.tile.offers.forEach((o, i) => {
+      const can = o.give.every(g => countInv(g.id) >= g.n), out = o.uses >= o.max;
+      const e = document.createElement('button'); e.className = 'offer' + (can && !out ? '' : ' no');
+      e.innerHTML = `${o.give.map(ic).join('')}<span class="oa">➜</span>${ic(o.get)}<span class="on">${itemName(o.get.id)}${out ? ' · 다 팔렸어요' : ''}</span>`;
+      e.title = o.give.map(g => `${itemName(g.id)} ${g.n}개`).join(' + ') + ` → ${itemName(o.get.id)} ${o.get.n}개`;
+      e.addEventListener('pointerdown', ev => { ev.preventDefault(); ev.stopPropagation(); showFact(o.get.id);
+        if (out) { factEl.textContent = '오늘은 더 바꿀 수 없어요. 내일 다시 와 보세요.'; return; }
+        if (!o.give.every(g => countInv(g.id) >= g.n)) { factEl.innerHTML = `<b>재료가 모자라요</b> — ${o.give.map(g => `${itemName(g.id)} ${g.n}개 (가진 것 ${countInv(g.id)})`).join(', ')}`; G.sfx('slot'); return; }
+        for (const g of o.give) takeInv(g.id, g.n); const left = G.addItem({...o.get}); if (left) G.throwStack({...o.get, n: left});
+        o.uses++; G.sfx('craft'); G.traded && G.traded(U.tile, o); refresh(); });
+      L.appendChild(e);
+    });
+  }
   function closeUI() {
     if (!U.open) return;
     for (let i = 0; i < U.craft.length; i++) if (U.craft[i]) { const left = G.addItem(U.craft[i]); if (left) G.throwStack({...U.craft[i], n: left}); U.craft[i] = null; }
     if (U.cursor) { const left = G.addItem(U.cursor); if (left) G.throwStack({...U.cursor, n: left}); U.cursor = null; }
-    U.craft = []; U.open = false; U.kind = null; U.tile = null; root.classList.add('hidden'); $('#book').classList.add('hidden'); cur.classList.add('hidden'); G.changed();
+    U.craft = []; U.offerEl = null; U.open = false; U.kind = null; U.tile = null; root.classList.add('hidden'); $('#book').classList.add('hidden'); cur.classList.add('hidden'); G.changed();
   }
   $('#oneBtn').onclick = () => { U.one = !U.one; $('#oneBtn').classList.toggle('on', U.one); };
   U.openUI = openUI; U.closeUI = closeUI; U.refresh = () => U.open && refresh();

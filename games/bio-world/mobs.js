@@ -113,6 +113,52 @@ const MODELS = {
   }
 };
 
+/* ── 4단계: 세포 군락 주민 (직업별 모자·소품) ── */
+function villager(hat) { return g => {
+  const body = pivot(g, 0, .2, 0), skin = mat('#f8d0dc', '#f0b0c4');
+  box(body, .82, .98, .7, skin, 0, .78, 0); box(body, .7, .14, .6, skin, 0, 1.33, 0);
+  box(body, .34, .34, .04, plain('#a86ad8'), 0, .72, .36); box(body, .14, .14, .05, plain('#6a2a9a'), .04, .74, .37); // 핵
+  eyes(body, 1.08, .36, .17, .1, '#2a1030', true); box(body, .16, .04, .02, plain('#c0507a'), 0, .93, .36);
+  const al = pivot(body, -.48, 1.05, 0), ar = pivot(body, .48, 1.05, 0); box(al, .16, .5, .16, skin, 0, -.22, 0); box(ar, .16, .5, .16, skin, 0, -.22, 0);
+  const ll = pivot(body, -.2, .3, 0), lr = pivot(body, .2, .3, 0); box(ll, .2, .4, .2, mat('#d890b0'), 0, -.2, 0); box(lr, .2, .4, .2, mat('#d890b0'), 0, -.2, 0);
+  hat(body, ar);
+  return {body, anim(t, m) { const w = m.moving ? 1 : 0; ll.rotation.x = Math.sin(t * 7) * .6 * w; lr.rotation.x = -Math.sin(t * 7) * .6 * w; al.rotation.x = -Math.sin(t * 7) * .4 * w; ar.rotation.x = Math.sin(t * 7) * .4 * w - (m.greet > 0 ? 1.2 : 0); body.position.y = .2 + Math.abs(Math.sin(t * 7)) * .03 * w; }};
+}; }
+Object.assign(MODELS, {
+  vribo: villager((b) => { box(b, .9, .16, .8, mat('#a8503a', '#e8a070'), 0, 1.48, 0); for (const [x, z] of [[-.25, .2], [.2, -.15], [.1, .3]]) box(b, .12, .12, .12, plain('#f2d08a'), x, 1.6, z); box(b, .6, .5, .05, mat('#e8d8b8'), 0, .55, .37); }),
+  venzyme: villager((b) => { box(b, .88, .12, .74, plain('#2a6a8a'), 0, 1.1, 0); box(b, .2, .16, .05, plain('#7af2ff'), -.17, 1.1, .38); box(b, .2, .16, .05, plain('#7af2ff'), .17, 1.1, .38); box(b, .5, .3, .5, mat('#5ef2ff', '#ffffff'), 0, 1.55, 0); }),
+  vbuilder: villager((b, ar) => { box(b, .92, .3, .82, mat('#ffd23a', '#c8a020'), 0, 1.5, 0); box(b, 1.02, .06, .92, plain('#e8b820'), 0, 1.36, 0); box(ar, .1, .5, .1, plain('#7a8f3e'), 0, -.5, .15); box(ar, .3, .16, .16, plain('#9a9aa8'), 0, -.75, .15); }),
+  varchivist: villager((b, ar) => { box(b, .9, .5, .8, mat('#4f9e5a', '#3a7a44'), 0, 1.5, -.05); box(b, .9, .9, .1, mat('#4f9e5a', '#3a7a44'), 0, .9, -.38); box(ar, .34, .42, .12, mat('#6aa8d0'), 0, -.5, .18); box(ar, .3, .38, .02, plain('#f2eee2'), 0, -.5, .25); }),
+  fguard(g) { // 균류 수호자
+    const body = pivot(g, 0, 0, 0), stem = mat('#efe0d0', '#d6c2ae', 'rings'), capM = mat('#7a3aa8', '#f2d6ea');
+    box(body, 1.25, 1.9, 1, stem, 0, 1.85, 0);
+    const cap = pivot(body, 0, 2.9, 0); box(cap, 3.1, .9, 3.1, capM, 0, .35, 0); box(cap, 2.3, .5, 2.3, capM, 0, 1, 0); box(cap, 2.9, .08, 2.9, plain('#d8b0c8'), 0, -.12, 0);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; box(cap, .14, .5, .14, plain('#c8a0b8'), Math.cos(a) * 1.3, -.4, Math.sin(a) * 1.3); }
+    eyes(body, 2.45, .51, .28, .2, '#b8ff7a', false);
+    const al = pivot(body, -.85, 2.55, 0), ar = pivot(body, .85, 2.55, 0); for (const a of [al, ar]) { box(a, .45, 1.5, .45, stem, 0, -.7, 0); box(a, .6, .35, .6, capM, 0, -1.45, 0); }
+    const ll = pivot(body, -.35, .9, 0), lr = pivot(body, .35, .9, 0); for (const l of [ll, lr]) { box(l, .5, .9, .5, mat('#c8b8a8', '#a89888'), 0, -.45, 0); box(l, .7, .15, .7, mat('#c8b8a8'), 0, -.85, .1); }
+    return {body, anim(t, m) { const w = m.moving ? 1 : 0; ll.rotation.x = Math.sin(t * 4) * .45 * w; lr.rotation.x = -Math.sin(t * 4) * .45 * w; const up = m.wind > 0 ? 2.6 : m.atk > 0 ? -.4 : Math.sin(t * 2) * .1; al.rotation.x = -up; ar.rotation.x = -up; cap.rotation.z = Math.sin(t * 1.5) * .05; cap.position.y = 2.9 + (m.wind > 0 ? .15 : 0); }};
+  },
+  fgiant(g) { // 화석 거인
+    const body = pivot(g, 0, 0, 0), bone = mat('#f2ece0', '#d8ccb4'), crust = mat('#dcd2b8', '#bfb396', 'stripe');
+    box(body, 1.3, .45, .7, crust, 0, 1.75, 0); box(body, .28, 1.3, .28, bone, 0, 2.45, -.1);
+    for (let i = 0; i < 4; i++) box(body, 1.35 - i * .1, .14, .75, bone, 0, 2.2 + i * .25, .05);
+    const head = pivot(body, 0, 3.25, .05); box(head, .95, .8, .9, bone, 0, .2, 0); box(head, .22, .2, .05, plain('#1a0a20'), -.22, .25, .46); box(head, .22, .2, .05, plain('#1a0a20'), .22, .25, .46); box(head, .08, .08, .06, plain('#ffb03a'), -.22, .25, .48); box(head, .08, .08, .06, plain('#ffb03a'), .22, .25, .48);
+    const jaw = pivot(head, 0, -.2, .05); box(jaw, .75, .2, .7, bone, 0, -.1, 0); for (let i = -2; i <= 2; i++) box(jaw, .08, .1, .05, plain('#ffffff'), i * .14, 0, .36);
+    const al = pivot(body, -.9, 3, 0), ar = pivot(body, .9, 3, 0); for (const a of [al, ar]) { box(a, .3, 1.9, .3, bone, 0, -.9, 0); box(a, .5, .35, .5, crust, 0, -1.9, 0); }
+    const ll = pivot(body, -.42, 1.6, 0), lr = pivot(body, .42, 1.6, 0); for (const l of [ll, lr]) { box(l, .36, 1.6, .36, bone, 0, -.8, 0); box(l, .55, .2, .7, crust, 0, -1.55, .1); }
+    return {body, anim(t, m) { const run = m.charge > 0 ? 2.2 : 1, w = m.moving || m.charge > 0 ? 1 : 0; ll.rotation.x = Math.sin(t * 5 * run) * .55 * w; lr.rotation.x = -Math.sin(t * 5 * run) * .55 * w; al.rotation.x = m.charge > 0 ? -1.2 : m.atk > 0 ? -2.2 : -Math.sin(t * 5) * .3 * w; ar.rotation.x = m.throwT > 0 ? -2.6 : al.rotation.x; body.rotation.x = m.charge > 0 ? .35 : m.stun > 0 ? Math.sin(t * 9) * .08 : 0; jaw.rotation.x = m.wind > 0 || m.stun > 0 ? .5 : Math.max(0, Math.sin(t * 2)) * .15; head.rotation.z = m.stun > 0 ? Math.sin(t * 6) * .25 : 0; }};
+  },
+  veel(g) { // 열수구 해룡 (장어 모양)
+    const body = pivot(g, 0, .6, 0), skin = mat('#2a8a80', '#9af2e2'), belly = mat('#ffb07a', '#ff7a3a');
+    const head = pivot(body, 0, 0, 0); box(head, 1.1, .8, 1.5, skin, 0, 0, .2); box(head, .9, .25, 1.2, belly, 0, -.4, .25); eyes(head, .18, .96, .32, .16, '#fff6c0', false);
+    const jaw = pivot(head, 0, -.25, .3); box(jaw, .9, .2, 1.1, belly, 0, -.1, .35); for (let i = -2; i <= 2; i++) box(jaw, .07, .14, .05, plain('#ffffff'), i * .16, .05, .9);
+    for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) box(head, .05, .3, .12, plain('#ff6a2a'), sx * .56, .05, -.15 - k * .2);
+    const segs = []; for (let i = 0; i < 9; i++) { const sz = 1 - i * .08, sg = pivot(body, 0, 0, -1.05 - i * .78); box(sg, .9 * sz, .7 * sz, .85, skin, 0, 0, 0); box(sg, .7 * sz, .2, .7, belly, 0, -.33 * sz, 0); box(sg, .08, .35 * sz, .5, plain('#ff8a4a'), 0, .5 * sz, 0); segs.push(sg); }
+    return {body, segs, anim(t, m) { const sp = m.lunge > 0 ? 9 : 5; segs.forEach((sg, i) => { sg.position.x = Math.sin(t * sp - i * .7) * .22 * (i + 1) / 4; sg.rotation.y = Math.cos(t * sp - i * .7) * .25; }); head.rotation.y = Math.sin(t * sp + .7) * .1; jaw.rotation.x = m.lunge > 0 || m.wind > 0 ? .6 : Math.max(0, Math.sin(t * 1.5)) * .2; }};
+  }
+});
+
 /* ── 생물 정보 ── */
 // w: 폭, h: 키, hp, sp: 속도, kind: passive/hostile, move: walk/fly/swim/float
 export const MOBS = {
@@ -126,6 +172,13 @@ export const MOBS = {
   amoeba: {name: '용해 아메바', w: .7, h: 1.4, hp: 14, sp: 1.7, kind: 'hostile', move: 'walk', blast: 3, drops: [[276, 0, 2]], xp: [5, 5], fact: '헛발로 기어가 몸 안의 리소좀 효소를 터뜨려요'},
   mite: {name: '진드기 집게', w: 1.2, h: .7, hp: 16, sp: 2.6, kind: 'hostile', move: 'walk', climb: true, dmg: 2, dayNeutral: true, drops: [[264, 0, 2], [272, 0, 1]], xp: [5, 5], fact: '다리가 8개인 거미류. 벽도 기어올라요.'},
   wraith: {name: '포자 망령', w: .7, h: 1.8, hp: 20, sp: 1.8, kind: 'hostile', move: 'float', dmg: 3, spores: true, drops: [[277, 0, 2], [262, 0, 1, .1]], xp: [5, 5], fact: '포자를 뿌려 앞을 흐리게 하는 균류 유령'},
+  vribo: {name: '리보솜 상인', w: .8, h: 1.7, hp: 20, sp: .9, kind: 'npc', move: 'walk', prof: 'ribo', drops: [], xp: [0, 0], fact: '단백질을 만드는 리보솜처럼 먹을거리를 만들어 파는 주민'},
+  venzyme: {name: '효소 장인', w: .8, h: 1.7, hp: 20, sp: .9, kind: 'npc', move: 'walk', prof: 'enzyme', drops: [], xp: [0, 0], fact: '효소로 도구와 방어구를 다듬는 장인'},
+  vbuilder: {name: '막 건축가', w: .8, h: 1.7, hp: 20, sp: .9, kind: 'npc', move: 'walk', prof: 'builder', drops: [], xp: [0, 0], fact: '세포막처럼 집과 회로 부품을 짓는 건축가'},
+  varchivist: {name: '기록 세포', w: .8, h: 1.7, hp: 20, sp: .9, kind: 'npc', move: 'walk', prof: 'archivist', drops: [], xp: [0, 0], fact: 'DNA처럼 정보를 모아 두는 기록 담당. 탐사 나침반을 팔아요.'},
+  fguard: {name: '균류 수호자', w: 1.8, h: 3.4, hp: 160, sp: 1.3, kind: 'boss', boss: 'fguard', move: 'walk', drops: [[331, 1, 1], [263, 2, 4], [330, 4, 8]], xp: [50, 50], fact: '균류 탑 꼭대기를 지키는 거대 버섯. 땅을 내려치고 포자를 뿌려요.'},
+  fgiant: {name: '화석 거인', w: 1.8, h: 3.9, hp: 220, sp: 1.5, kind: 'boss', boss: 'fgiant', move: 'walk', drops: [[332, 1, 1], [258, 6, 10], [259, 3, 6], [330, 4, 8]], xp: [60, 60], fact: '화석 갱도 끝에서 깨어난 뼈 거인. 돌진하다 벽에 부딪히면 잠시 멈춰요 — 그때가 기회!'},
+  veel: {name: '열수구 해룡', w: 1.6, h: 1.4, hp: 180, sp: 3.2, kind: 'boss', boss: 'veel', move: 'swim', drops: [[333, 1, 1], [262, 3, 5], [263, 2, 3], [330, 5, 9]], xp: [60, 60], fact: '열수구 신전의 거대한 장어. 물어뜯고 뜨거운 물을 뿜어요. 천장 아래 공기층에서 숨을 쉬어요!'},
   tapeworm: {name: '기생 촌충', w: .5, h: .4, hp: 10, sp: 2.4, kind: 'hostile', move: 'swim', dmg: 2, drops: [[273, 0, 1], [269, 0, 1]], xp: [3, 5], fact: '마디마디 길게 이어진 기생충'}
 };
 const PASSIVE_BIOME = {0: ['paramecium', 'paramecium', 'euglena', 'tardigrade'], 1: ['paramecium', 'euglena', 'euglena'], 2: ['yeastcow', 'yeastcow', 'paramecium'], 3: ['tardigrade'], 5: ['tardigrade', 'tardigrade'], 6: ['tardigrade', 'euglena'], 7: ['paramecium', 'euglena']};
@@ -186,14 +239,16 @@ export function makeMobs(scene) {
 
   // 충돌 이동
   function hits(W, m, p) { const hw = m.def.w * m.scale / 2 * .9, h = m.def.h * m.scale; for (let y = Math.floor(p.y); y <= Math.floor(p.y + h - 1e-3); y++) for (let z = Math.floor(p.z - hw); z <= Math.floor(p.z + hw - 1e-3); z++) for (let x = Math.floor(p.x - hw); x <= Math.floor(p.x + hw - 1e-3); x++) if (isSolid(W.get(x, y, z))) return [x, y, z]; return null; }
-  function moveAx(W, m, ax, d) { if (!d) return false; const p = m.pos; p[ax] += d; const h = hits(W, m, p); if (!h) return false; const hw = m.def.w * m.scale / 2 * .9; if (ax === 'y') p.y = d > 0 ? h[1] - m.def.h * m.scale - 1e-3 : h[1] + 1; else { const c = ax === 'x' ? h[0] : h[2]; p[ax] = d > 0 ? c - hw - 1e-3 : c + 1 + hw + 1e-3; } return true; }
+  function moveAx(W, m, ax, d) { if (!d) return false; const p = m.pos; p[ax] += d; const h = hits(W, m, p); if (!h) return false; const hw = m.def.w * m.scale / 2 * .9; let np; if (ax === 'y') np = d > 0 ? h[1] - m.def.h * m.scale - 1e-3 : h[1] + 1; else { const c = ax === 'x' ? h[0] : h[2]; np = d > 0 ? c - hw - 1e-3 : c + 1 + hw + 1e-3; } const back = p[ax] - d; p[ax] = (d > 0 ? np < back : np > back) ? back : np; return true; }
   const fallAt = (W, x, y, z) => { let d = 0; while (d < 6 && !isSolid(W.get(Math.floor(x), Math.floor(y) - 1 - d, Math.floor(z))) && !isLiquid(W.get(Math.floor(x), Math.floor(y) - d, Math.floor(z)))) d++; return d; };
 
   function hurt(m, dmg, from, C, cause) {
     if (m.dead || m.invuln > 0) return false;
+    if (m.def.kind === 'boss' && m.stun > 0) dmg *= 2;
     m.hp -= dmg; m.invuln = .45; m.hurtT = .3;
-    if (from) { const k = new THREE.Vector3(m.pos.x - from.x, 0, m.pos.z - from.z).normalize().multiplyScalar(cause === 'blast' ? 9 : 5.5); m.v.x = k.x; m.v.z = k.z; m.v.y = Math.max(m.v.y, 4.5); }
-    if (m.def.kind === 'passive') { m.panic = 4; m.dir = null; }
+    if (from && m.def.kind === 'boss') { m.engagedT = 15; }
+    else if (from) { const k = new THREE.Vector3(m.pos.x - from.x, 0, m.pos.z - from.z).normalize().multiplyScalar(cause === 'blast' ? 9 : 5.5); m.v.x = k.x; m.v.z = k.z; m.v.y = Math.max(m.v.y, 4.5); }
+    if (m.def.kind === 'passive' || m.def.kind === 'npc') { m.panic = 4; m.dir = null; }
     else { m.aggro = 12; if (m.def.dayNeutral) m.provoked = true; }
     C.sfx('mobHurt', m.def.kind === 'hostile');
     if (m.hp <= 0) { m.dead = .6; C.sfx('mobDie'); }
@@ -203,7 +258,8 @@ export function makeMobs(scene) {
     puff(m.pos.x, m.pos.y + .3, m.pos.z, '#f4f0ff', 12, 2.5);
     if (m.age >= 0) {
       for (const [id, a, b, ch] of m.def.drops) { if (ch && Math.random() > ch) continue; const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) C.drop({id, n}, m.pos.x, m.pos.y + .4, m.pos.z); }
-      if (m.killedByPlayer) C.xp(m.def.xp[0] + Math.floor(Math.random() * (m.def.xp[1] - m.def.xp[0] + 1)));
+      if (m.def.kind === 'boss' && C.bossDown) C.bossDown(m);
+      if (m.killedByPlayer || m.def.kind === 'boss') C.xp(m.def.xp[0] + Math.floor(Math.random() * (m.def.xp[1] - m.def.xp[0] + 1)));
     }
     remove(m);
   }
@@ -224,10 +280,12 @@ export function makeMobs(scene) {
   }
 
   // 투사체: 바늘 가시(방산충·주사총), 포자 덩어리
-  const spikeGeo = new THREE.BoxGeometry(.05, .05, .5), sporeGeo = new THREE.BoxGeometry(.3, .3, .3);
+  const spikeGeo = new THREE.BoxGeometry(.05, .05, .5), sporeGeo = new THREE.BoxGeometry(.3, .3, .3), rockGeo = new THREE.BoxGeometry(.5, .5, .5);
+  const SHOT_LOOK = {spore: [sporeGeo, '#b8a8d8'], heat: [sporeGeo, '#ff8a3a'], rock: [rockGeo, '#dcd2b8'], spike: [spikeGeo, '#f4f0e8']};
   function shoot(kind, from, vel, owner, dmg) {
-    const mesh = new THREE.Mesh(kind === 'spore' ? sporeGeo : spikeGeo, kind === 'spore' ? plain('#b8a8d8', {transparent: true, opacity: .85}) : plain('#f4f0e8')); mesh.position.copy(from); scene.add(mesh);
-    shots.push({kind, pos: from.clone(), v: vel.clone(), owner, dmg, mesh, life: kind === 'spore' ? 4 : 60, stuck: false});
+    const [geo, col] = SHOT_LOOK[kind] || SHOT_LOOK.spike, soft = kind === 'spore' || kind === 'heat';
+    const mesh = new THREE.Mesh(geo, plain(col, soft ? {transparent: true, opacity: .85} : {})); mesh.position.copy(from); scene.add(mesh);
+    shots.push({kind, pos: from.clone(), v: vel.clone(), owner, dmg, mesh, life: soft ? 4 : kind === 'rock' ? 6 : 60, stuck: false});
   }
   function updateShots(dt, C) {
     for (let i = shots.length - 1; i >= 0; i--) {
@@ -237,14 +295,14 @@ export function makeMobs(scene) {
         if (s.owner === 'player' && s.pos.distanceTo(new THREE.Vector3(C.P.pos.x, C.P.pos.y + .5, C.P.pos.z)) < 1.6) { if (!C.give({id: 274, n: 1})) { C.sfx('pop'); scene.remove(s.mesh); shots.splice(i, 1); } }
         continue;
       }
-      if (s.kind !== 'spore') s.v.y -= 14 * dt; else if (s.owner !== 'player') { const to = new THREE.Vector3(C.P.pos.x, C.P.pos.y + 1.4, C.P.pos.z).sub(s.pos).normalize().multiplyScalar(5); s.v.lerp(to, dt * .8); }
+      if (s.kind !== 'spore' && s.kind !== 'heat') s.v.y -= (s.kind === 'rock' ? 18 : 14) * dt; else if (s.owner !== 'player') { const to = new THREE.Vector3(C.P.pos.x, C.P.pos.y + 1.4, C.P.pos.z).sub(s.pos).normalize().multiplyScalar(5); s.v.lerp(to, dt * .8); }
       const steps = Math.ceil(s.v.length() * dt / .25); let done = false;
       for (let k = 0; k < steps && !done; k++) {
         s.pos.addScaledVector(s.v, dt / steps);
         const id = C.world.get(Math.floor(s.pos.x), Math.floor(s.pos.y), Math.floor(s.pos.z));
-        if (isSolid(id)) { if (s.kind === 'spore') { puff(s.pos.x, s.pos.y, s.pos.z, '#b8a8d8', 6); scene.remove(s.mesh); shots.splice(i, 1); } else { s.stuck = true; s.life = s.owner === 'player' ? 60 : 5; s.pos.addScaledVector(s.v, -dt / steps * .5); } done = true; break; }
-        if (s.owner === 'player') { for (const m of list) { if (m.dead) continue; const hw = m.def.w * m.scale / 2 + .1; if (Math.abs(s.pos.x - m.pos.x) < hw && Math.abs(s.pos.z - m.pos.z) < hw && s.pos.y > m.pos.y && s.pos.y < m.pos.y + m.def.h * m.scale) { m.killedByPlayer = true; hurt(m, s.dmg, s.pos.clone().sub(s.v.clone().normalize()), C); scene.remove(s.mesh); shots.splice(i, 1); done = true; break; } } }
-        else { const P = C.P.pos; if (Math.abs(s.pos.x - P.x) < .4 && Math.abs(s.pos.z - P.z) < .4 && s.pos.y > P.y && s.pos.y < P.y + 1.8) { if (s.kind === 'spore') { C.blind(6); puff(s.pos.x, s.pos.y, s.pos.z, '#b8a8d8', 12, 3); } else C.hurtPlayer(s.dmg, 'spike', s.pos.clone().sub(s.v.clone().normalize()), null); scene.remove(s.mesh); shots.splice(i, 1); done = true; } }
+        if (isSolid(id)) { if (s.kind === 'rock') { puff(s.pos.x, s.pos.y, s.pos.z, '#dcd2b8', 10, 3); C.sfx('hit'); scene.remove(s.mesh); shots.splice(i, 1); } else if (s.kind === 'spore' || s.kind === 'heat') { puff(s.pos.x, s.pos.y, s.pos.z, '#b8a8d8', 6); scene.remove(s.mesh); shots.splice(i, 1); } else { s.stuck = true; s.life = s.owner === 'player' ? 60 : 5; s.pos.addScaledVector(s.v, -dt / steps * .5); } done = true; break; }
+        if (s.owner === 'player' || s.owner === 'trap') { let hitM = false; for (const m of list) { if (m.dead) continue; const hw = m.def.w * m.scale / 2 + .1; if (Math.abs(s.pos.x - m.pos.x) < hw && Math.abs(s.pos.z - m.pos.z) < hw && s.pos.y > m.pos.y && s.pos.y < m.pos.y + m.def.h * m.scale) { if (s.owner === 'player') m.killedByPlayer = true; hurt(m, s.dmg, s.pos.clone().sub(s.v.clone().normalize()), C); scene.remove(s.mesh); shots.splice(i, 1); done = true; hitM = true; break; } } if (hitM || s.owner === 'player') continue; }
+        { const P = C.P.pos; if (Math.abs(s.pos.x - P.x) < .4 && Math.abs(s.pos.z - P.z) < .4 && s.pos.y > P.y && s.pos.y < P.y + 1.8) { if (s.kind === 'spore') { C.blind(6); puff(s.pos.x, s.pos.y, s.pos.z, '#b8a8d8', 12, 3); } else C.hurtPlayer(s.dmg, s.kind === 'rock' || s.kind === 'heat' ? 'boss' : s.owner === 'trap' ? 'trap' : 'spike', s.pos.clone().sub(s.v.clone().normalize()), s.boss || null); if (s.kind === 'heat') puff(s.pos.x, s.pos.y, s.pos.z, '#ff8a3a', 10, 3); scene.remove(s.mesh); shots.splice(i, 1); done = true; } }
       }
       if (!done || s.stuck) { s.mesh.position.copy(s.pos); if (!s.stuck || s.kind !== 'spore') s.mesh.lookAt(s.pos.clone().add(s.v)); }
     }
@@ -313,6 +371,8 @@ export function makeMobs(scene) {
         const mate = list.find(o => o !== m && o.type === m.type && o.love > 0 && !o.dead && o.age >= 0 && o.pos.distanceTo(m.pos) < 10);
         if (mate) { want = mate.pos.clone().sub(m.pos).setY(0); face = want.clone(); if (want.length() < 1.2 && m.id < mate.id) { m.love = mate.love = 0; m.loveCD = mate.loveCD = 300; const b = spawn(m.type, m.pos.x, m.pos.y + .2, m.pos.z, {age: -300}); puff(b.pos.x, b.pos.y + .6, b.pos.z, '#ff6a9a', 10); C.xp(1 + Math.floor(Math.random() * 3)); C.sfx('love'); } }
       } else if (def.kind === 'passive' && C.holding === def.food && dist < 7 && !P.dead) { want = new THREE.Vector3(pp.x - m.pos.x, 0, pp.z - m.pos.z); if (dist < 2) want.set(0, 0, 0); face = new THREE.Vector3(pp.x - m.pos.x, 0, pp.z - m.pos.z); speed *= .8; }
+      else if (def.kind === 'npc' && m.panic <= 0 && dist < 3.5 && !P.dead) { face = new THREE.Vector3(pp.x - m.pos.x, 0, pp.z - m.pos.z); m.greet = Math.max(0, (m.greet || 0) - dt); }
+      else if (def.kind === 'npc' && m.home && Math.hypot(m.home.x - m.pos.x, m.home.z - m.pos.z) > 9) { want = new THREE.Vector3(m.home.x - m.pos.x, 0, m.home.z - m.pos.z); face = want.clone(); speed *= .8; }
       else { // 돌아다니기
         m.modeT -= dt * (m.panic > 0 ? 3 : 1);
         if (m.modeT <= 0) { m.modeT = m.panic > 0 ? .8 : 2 + Math.random() * 5; if (m.panic > 0 || Math.random() < .55) { const a = Math.random() * 6.28; m.dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)); } else m.dir = null; }
@@ -345,6 +405,76 @@ export function makeMobs(scene) {
     if (W.get(Math.floor(m.pos.x), Math.floor(m.pos.y + .2), Math.floor(m.pos.z)) === 11) { if (Math.random() < dt * 4) puff(m.pos.x, m.pos.y + .3, m.pos.z, '#c8ff5a', 2); hurt(m, 4, null, C); }
     if (def.burns && C.day > .65 && m.light >= 1 && !inWater) { m.burnT -= dt; if (Math.random() < dt * 8) puff(m.pos.x, m.pos.y + def.h * .7, m.pos.z, '#ffd27a', 1, 1); if (m.burnT <= 0) { m.burnT = 1; m.invuln = 0; hurt(m, 2, null, C); } }
   }
+
+  // ── 미니 보스
+  function bossThink(m, dt, C) {
+    const W = C.world, P = C.P, def = m.def, pp = P.pos, V = THREE.Vector3;
+    const inWater = isLiquid(W.get(Math.floor(m.pos.x), Math.floor(m.pos.y + .5), Math.floor(m.pos.z)));
+    const dx = pp.x - m.pos.x, dz = pp.z - m.pos.z, dist = Math.hypot(dx, dz), dy = pp.y - m.pos.y, d3 = Math.hypot(dx, dy + .5, dz);
+    for (const k of ['atk', 'wind', 'stun', 'charge', 'lunge', 'throwT']) m[k] = Math.max(0, (m[k] || 0) - dt);
+    m.atkCD -= dt; m.skill = (m.skill ?? 3) - dt; m.throwCD = (m.throwCD ?? 2) - dt; m.engagedT = Math.max(0, (m.engagedT || 0) - dt);
+    const sees = !P.dead && C.survival && d3 < 26;
+    if (sees) m.engagedT = Math.max(m.engagedT, 6);
+    const engaged = m.engagedT > 0 && !P.dead && C.survival;
+    if (!engaged) { m.idleT = (m.idleT || 0) + dt; if (m.idleT > 8 && m.hp < def.hp) m.hp = Math.min(def.hp, m.hp + dt * 10); } else m.idleT = 0;
+    let want = null, face = engaged ? new V(dx, 0, dz) : null, speed = def.sp;
+    const hit = (n, from) => C.hurtPlayer(n, 'boss', from || m.pos, m);
+    const walkTo = () => { m.pathT -= dt; if (m.pathT <= 0) { m.pathT = .7; m.path = findPath(W, [Math.floor(m.pos.x), Math.floor(m.pos.y + .01), Math.floor(m.pos.z)], [Math.floor(pp.x), Math.floor(pp.y + .01), Math.floor(pp.z)], 3, 200); }
+      let tx = pp.x, tz = pp.z; if (m.path && m.path.length && dist > 2.5) { const wp = m.path[0]; tx = wp[0] + .5; tz = wp[2] + .5; if (Math.hypot(tx - m.pos.x, tz - m.pos.z) < .5) m.path.shift(); if (wp[1] > m.pos.y + .5 && m.onGround) m.v.y = 8.5; }
+      want = new V(tx - m.pos.x, 0, tz - m.pos.z); };
+    if (def.boss === 'fguard') {
+      if (m.wind > 0) { if (m.wind <= dt * 1.01) { C.sfx('boom'); C.shake(.55); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; puff(m.pos.x + Math.cos(a) * 2.5, m.pos.y + .2, m.pos.z + Math.sin(a) * 2.5, '#c49ae0', 2, 2); } if (d3 < 4.2 && Math.abs(dy) < 2.5) hit(7); } }
+      else if (engaged) {
+        if (dist < 3.2 && m.atkCD <= 0) { m.wind = .85; m.atkCD = 2.4; C.sfx('hiss'); }
+        else if (m.skill <= 0 && d3 < 18) { m.skill = m.hp < def.hp / 2 ? 5 : 7.5; m.atk = .6;
+          for (let k = -1; k <= 1; k++) { const dir = new V(dx, 0, dz).normalize().applyAxisAngle(new V(0, 1, 0), k * .35).multiplyScalar(5); shoot('spore', m.pos.clone().add(new V(0, 3, 0)), dir, 'mob', 0); } C.sfx('spore');
+          if (m.hp < def.hp / 2 && list.filter(o => o.minionOf === m.id).length < 4) for (let k = 0; k < 2; k++) { const a = Math.random() * 6.28, o = spawn('infected', m.pos.x + Math.cos(a) * 2.5, m.pos.y + .5, m.pos.z + Math.sin(a) * 2.5); o.minionOf = m.id; o.aggro = 20; puff(o.pos.x, o.pos.y + .5, o.pos.z, '#8a5bb0', 10); } }
+        else walkTo();
+      }
+    } else if (def.boss === 'fgiant') {
+      if (m.stun > 0) { if (Math.random() < dt * 6) puff(m.pos.x, m.pos.y + 4.2, m.pos.z, '#ffe27a', 1, 1); face = null; }
+      else if (m.charge > 0) { want = m.cdir.clone(); speed = 9; face = m.cdir.clone(); if (!m.chit && d3 < 2.2) { m.chit = true; hit(9); } }
+      else if (m.wind > 0) { face = new V(dx, 0, dz); if (m.wind <= dt * 1.01) { m.charge = 1.2; m.cdir = new V(dx, 0, dz).normalize(); m.chit = false; C.sfx('boom'); } }
+      else if (engaged) {
+        if (dist < 3.2 && m.atkCD <= 0 && Math.abs(dy) < 2.5) { m.atkCD = 1.8; m.atk = .5; hit(6); C.shake(.35); C.sfx('boom'); }
+        else if (dist > 5 && dist < 16 && m.skill <= 0) { m.skill = 5.5; m.wind = .75; C.sfx('hiss'); }
+        else if (m.throwCD <= 0 && dist > 4 && dist < 20) { m.throwCD = 3.4; m.throwT = .4; const from = m.pos.clone().add(new V(0, 3.6, 0)), to = new V(pp.x, pp.y + 1, pp.z), d = to.clone().sub(from), L = d.length(); d.normalize().multiplyScalar(15); d.y += L * .55; shoot('rock', from, d, 'mob', 5); shots[shots.length - 1].boss = m; C.sfx('shoot'); }
+        else walkTo();
+      }
+    } else if (def.boss === 'veel') {
+      if (!m.home) m.home = m.pos.clone();
+      const pIn = isLiquid(W.get(Math.floor(pp.x), Math.floor(pp.y + .9), Math.floor(pp.z)));
+      let tgt;
+      if (m.wind > 0) { tgt = m.pos.clone(); if (m.wind <= dt * 1.01) { C.sfx('boom'); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.28; puff(m.pos.x + Math.cos(a) * 3, m.pos.y + 1, m.pos.z + Math.sin(a) * 3, '#ff8a3a', 2, 3); } if (d3 < 6.5) hit(5); } }
+      else if (engaged && pIn && m.home.distanceTo(pp) < 22) {
+        tgt = new V(pp.x, pp.y + .6, pp.z);
+        if (d3 < 6 && m.atkCD <= 0) { m.atkCD = 2; m.lunge = .55; m.chit = false; m.v.copy(tgt.clone().sub(m.pos).normalize().multiplyScalar(13)); C.sfx('hiss'); }
+        if (m.lunge > 0 && !m.chit && d3 < 2.3) { m.chit = true; hit(7); }
+        if (m.skill <= 0 && d3 < 7) { m.skill = 7; m.wind = 1; }
+      } else if (engaged) { // 물 밖이면 맴돌며 뜨거운 물방울
+        const a = m.t * .6; tgt = m.home.clone().add(new V(Math.cos(a) * 5, 1 + Math.sin(m.t) * .5, Math.sin(a) * 5));
+        if (m.throwCD <= 0 && d3 < 20) { m.throwCD = 3; shoot('heat', m.pos.clone().add(new V(0, .8, 0)), new V(pp.x, pp.y + 1.4, pp.z).sub(m.pos).normalize().multiplyScalar(6), 'mob', 4); shots[shots.length - 1].boss = m; C.sfx('spore'); }
+      } else { const a = m.t * .4; tgt = m.home.clone().add(new V(Math.cos(a) * 4, Math.sin(m.t * .7), Math.sin(a) * 4)); }
+      if (inWater) { if (m.lunge <= 0) { const d = tgt.clone().sub(m.pos); const L = d.length(); if (L > .2) m.v.lerp(d.multiplyScalar(speed / L), Math.min(1, dt * 2.5)); } face = m.v.clone(); m.pitch = Math.atan2(-m.v.y, Math.hypot(m.v.x, m.v.z)) * .6; }
+      else { m.v.y -= 20 * dt; }
+      m.moving = true;
+    }
+    if (def.move === 'walk') {
+      if (want && want.lengthSq() > 1e-4) want.normalize(); const tvx = want ? want.x * speed : 0, tvz = want ? want.z * speed : 0;
+      const acc = m.charge > 0 ? 20 : m.onGround ? 8 : 2; m.v.x += (tvx - m.v.x) * Math.min(1, acc * dt); m.v.z += (tvz - m.v.z) * Math.min(1, acc * dt);
+      m.moving = !!want && Math.hypot(m.v.x, m.v.z) > .3;
+      m.v.y -= 28 * dt; if (m.v.y < -40) m.v.y = -40;
+    }
+    if (face && face.lengthSq() > 1e-4) { const a = Math.atan2(face.x, face.z); let d = a - m.yaw; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; m.yaw += d * Math.min(1, dt * (m.charge > 0 ? 2 : 5)); }
+    const bx = moveAx(W, m, 'x', m.v.x * dt), bz = moveAx(W, m, 'z', m.v.z * dt);
+    if (bx || bz) { if (m.charge > 0) { m.charge = 0; m.stun = 2.4; C.shake(.6); C.sfx('boom'); puff(m.pos.x, m.pos.y + 2, m.pos.z, '#dcd2b8', 18, 4); } else if (def.move === 'walk' && m.onGround) m.v.y = 8.5; }
+    if (bx) m.v.x = 0; if (bz) m.v.z = 0;
+    const vy = m.v.y; if (moveAx(W, m, 'y', m.v.y * dt)) { m.onGround = vy < 0; m.v.y = 0; } else m.onGround = false;
+    if (def.move === 'swim' && inWater) m.v.multiplyScalar(Math.pow(.7, dt));
+    if (W.get(Math.floor(m.pos.x), Math.floor(m.pos.y + .2), Math.floor(m.pos.z)) === 11) hurt(m, 2, null, C);
+    if (m.pos.y < -10) { remove(m); return 'gone'; }
+  }
+  function boss(p) { let b = null, bd = 1e9; for (const m of list) if (m.def.kind === 'boss' && !m.dead && m.engagedT > 0) { const d = m.pos.distanceTo(p); if (d < bd) { b = m; bd = d; } } return b; }
 
   function trySpawn(C) {
     const W = C.world, P = C.P.pos;
@@ -390,15 +520,16 @@ export function makeMobs(scene) {
     if (C.diff === 0) for (const m of [...list]) if (m.def.kind === 'hostile') { puff(m.pos.x, m.pos.y + .5, m.pos.z, '#ffffff', 6); remove(m); }
     for (const m of [...list]) {
       const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
-      if (m.def.kind === 'hostile' && (d > 72 || (d > 36 && Math.random() < dt * .03))) { remove(m); continue; }
+      if (m.def.kind === 'hostile' && !m.nest && !m.minionOf && (d > 72 || (d > 36 && Math.random() < dt * .03))) { remove(m); continue; }
+      if ((m.def.kind === 'boss' || m.nest) && d > 64) { remove(m); continue; }
       if (d > 110) { remove(m); continue; }
       const loaded = C.world.chunk(Math.floor(m.pos.x), Math.floor(m.pos.z)); m.g.visible = !!loaded; if (!loaded) continue;
       m.t += dt; m.invuln = Math.max(0, m.invuln - dt); m.hurtT = Math.max(0, m.hurtT - dt);
       if (m.age < 0) { m.age += dt; m.g.scale.setScalar(m.age < 0 ? .55 : 1); }
       m.lightT -= dt; if (m.lightT <= 0) { m.lightT = .3; const L = lightAt(C, m.pos.x, m.pos.y + m.def.h * .6, m.pos.z); m.light = L.sky; m.bright = Math.max(.1, L.v); }
       if (m.dead) { m.dead -= dt; m.g.rotation.z = Math.min(1.57, (0.6 - m.dead) * 4); if (m.dead <= 0) die(m, C); else { m.g.position.copy(m.pos); tint(m); } continue; }
-      if (think(m, dt, C) === 'gone') continue;
-      m.g.position.copy(m.pos); m.g.rotation.set(0, m.yaw, 0);
+      if ((m.def.kind === 'boss' ? bossThink(m, dt, C) : think(m, dt, C)) === 'gone') continue;
+      m.g.position.copy(m.pos); m.g.rotation.set(m.pitch || 0, m.yaw, 0, 'YXZ');
       m.model.anim(m.t, m); tint(m);
       if (m.love > 0 && Math.random() < dt * 3) puff(m.pos.x, m.pos.y + m.def.h + .2, m.pos.z, '#ff6a9a', 1, .6);
       if (m.def.kind === 'hostile' && Math.random() < dt * .08) C.sfx('mobIdle', m);
@@ -426,5 +557,5 @@ export function makeMobs(scene) {
   function save() { return list.filter(m => m.def.kind === 'passive' && !m.dead).slice(0, 60).map(m => [m.type, +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), m.hp, Math.round(m.age)]); }
   function load(arr) { clear(); for (const [t, x, y, z, hp, age] of arr || []) if (MOBS[t]) spawn(t, x, y, z, {hp, age}); }
   function clear() { for (const m of [...list]) remove(m); for (const s of shots) scene.remove(s.mesh); shots.length = 0; }
-  return {list, spawn, update, hurt, pick, shoot, save, load, clear, puff, MOBS};
+  return {list, spawn, update, hurt, pick, shoot, save, load, clear, puff, remove, boss, MOBS};
 }
