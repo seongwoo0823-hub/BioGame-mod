@@ -1,8 +1,8 @@
 // 바이오 월드 · 렌더·청크 관리·플레이어·조작·캐기/놓기·낮밤·저장 + 2단계(제작·도구·배양기·보관함·생존) + 3단계(생물) + 4단계(구조물·회로·교환·미니 보스)
 import * as THREE from 'three';
 import {BLOCKS, blockColor, isSolid, isLiquid, CRACK, tileUV, atlasTexture} from './blocks.js';
-import {World, BloodWorld, BSEA, BIOMES, CS, CH, SEA, buildMesh, material, waterMat} from './world.js';
-import {IT, itemIcon, itemName, itemFact, maxStack, toolOf, foodOf, digInfo, RECIPES, isBlockItem, armorOf, bowOf} from './items.js';
+import {World, BloodWorld, AbyssWorld, AY, FACTORIES, ARRIVE, BSEA, BIOMES, CS, CH, SEA, buildMesh, material, waterMat} from './world.js';
+import {IT, itemIcon, itemName, itemFact, maxStack, toolOf, foodOf, digInfo, RECIPES, isBlockItem, armorOf, bowOf, drugOf, toolId, armorId, TOOL_TYPES, ARMOR_PARTS} from './items.js';
 import {makeMobs, MOBS, DIFF} from './mobs.js';
 import {makeUI, tickIncubator} from './inv.js';
 import {makeCircuit, opposite} from './circuit.js';
@@ -119,7 +119,8 @@ let time = .3; // 0~1 하루
 const DAY = 1200; // 하루 20분
 let tiles = {};          // "x,y,z" → 보관함·배양기·새싹 정보
 let spawn = [0, 64, 0], bed = null;
-let dim = 0, worlds = {0: null, 1: null}, tilesBy = {0: {}, 1: {}}, portals = {0: [], 1: []}, mobsBy = {0: [], 1: []}, portalT = 0, portalCD = 0, plasmaT = 0; // 5단계: 차원
+let stats = {t: 0, deaths: 0, won: false, winT: 0}; // 6단계: 기록
+let dim = 0, worlds = {0: null, 1: null, 2: null}, tilesBy = {0: {}, 1: {}, 2: {}}, portals = {0: [], 1: []}, mobsBy = {0: [], 1: [], 2: []}, portalT = 0, portalCD = 0, plasmaT = 0; // 5단계: 차원
 let cleared = {}, compassT = 0, compassTo = null, nestT = {}, structT = 0; // 4단계: 물리친 구조물 보스, 나침반, 둥지 타이머
 const tkey = (x, y, z) => x + ',' + y + ',' + z;
 
@@ -152,12 +153,13 @@ const MC = { // 생물에게 넘겨주는 정보·기능
   get world() { return world; }, get dim() { return dim; }, P, get day() { return dayLevel; }, get diff() { return diff; }, get survival() { return survival(); }, get holding() { return inv[sel] && inv[sel].id; },
   blockGrief: true, sfx: (n, a) => AU[n] && AU[n](a), drop: (st, x, y, z) => spawnDrop(st, x, y, z), xp: n => giveXp(n), give: st => addItem(st),
   hurtPlayer, breakBlock: breakBlockBy, shake: v => { shake = Math.max(shake, v); }, blind: t => { if (survival()) P.blind = Math.max(P.blind, t); },
-  bossDown: m => bossDown(m)
+  bossDown: m => bossDown(m), toast: t => toast(t), coreHit: (x, y, z) => { if (world.get(x, y, z) === 87) { world.set(x, y, z, 0); coreDestroyed(x, y, z); } },
+  get abyss() { return dim === 2 ? {y: AY, cores: FACTORIES.filter(F => world.get(F.x, F.top + 1, F.z) === 87).map(F => ({x: F.x, y: F.top + 1, z: F.z}))} : null; }
 };
 let dayLevel = 1;
 function attackMob(hit) {
   if (P.atkCD > 0) return; P.atkCD = .45; swing = 1;
-  const s = inv[sel], t = s && toolOf(s.id); let dmg = t ? t.dmg : 1;
+  const s = inv[sel], t = s && toolOf(s.id); let dmg = (t ? t.dmg : 1) + (P.fx && P.fx.str > 0 ? 3 : 0);
   const crit = !P.onGround && P.vel.y < -1 && !P.inWater; if (crit) dmg *= 1.5;
   hit.m.killedByPlayer = true;
   if (mobs.hurt(hit.m, survival() ? dmg : 999, P.pos, MC)) { AU.hit(); if (crit) mobs.puff(hit.m.pos.x, hit.m.pos.y + hit.m.def.h, hit.m.pos.z, '#ffe27a', 6, 2); if (t) useTool(sel, t.type === 'sword' ? 1 : 2); exhaust(.1); }
@@ -201,7 +203,7 @@ function giveXp(n) {
 }
 const DEATH = {fall: '높은 곳에서 떨어져', lysis: '용해액에 녹아', drown: '산소가 모자라', starve: '에너지(ATP)가 바닥나', void: '세계 밖으로 떨어져', blast: '용해 아메바가 터져서', mob: '생물의 공격을 받아', heat: '열수 분출구에 데어', plasma: '뜨거운 혈장에 데어'};
 function die(why) {
-  P.dead = true; state = 'dead'; breakHold = false; useHold = false; for (const k in keys) keys[k] = false;
+  P.dead = true; state = 'dead'; if (survival()) stats.deaths++; breakHold = false; useHold = false; for (const k in keys) keys[k] = false;
   if (ui.open) ui.closeUI();
   document.exitPointerLock && document.exitPointerLock();
   // 가진 것을 그 자리에 떨어뜨림
@@ -224,6 +226,7 @@ function ensureAround() { const pcx = Math.floor(P.pos.x / CS), pcz = Math.floor
 function survivalTick(dt) {
   if (!survival()) { P.hp = 20; P.energy = 20; P.air = 10; return; }
   P.invuln = Math.max(0, P.invuln - dt);
+  for (const k in P.fx) { P.fx[k] -= dt; if (P.fx[k] <= 0) { delete P.fx[k]; toast(`${FX_NAME[k]} 효과가 끝났어요`); } }
   // 에너지 소모
   P.blind = Math.max(0, P.blind - dt); if (P.sick > 0) { P.sick -= dt; exhaust(dt * .6); }
   if (diff === 0) { P.exh = 0; P.energy = 20; P.regenT += dt; if (P.regenT > 1.5 && P.hp < 20) { P.regenT = 0; heal(1); } }
@@ -236,9 +239,10 @@ function survivalTick(dt) {
   if (isLiquid(head)) { P.air -= dt; if (P.air <= 0) { P.air = 0; P.airT += dt; if (P.airT > 1) { P.airT = 0; P.invuln = 0; damage(2, 'drown'); } } }
   else P.air = Math.min(10, P.air + dt * 5);
   // 열수 분출구
-  if (world.get(Math.floor(P.pos.x), Math.floor(P.pos.y - .05), Math.floor(P.pos.z)) === 64 && P.onGround) damage(1, 'heat');
+  if (world.get(Math.floor(P.pos.x), Math.floor(P.pos.y - .05), Math.floor(P.pos.z)) === 64 && P.onGround && !(P.fx.heat > 0)) damage(1, 'heat');
   // 뜨거운 혈장
   let inPlasma = false; for (const dy of [.1, 1]) if (world.get(Math.floor(P.pos.x), Math.floor(P.pos.y + dy), Math.floor(P.pos.z)) === 67) inPlasma = true;
+  if (P.fx.heat > 0) inPlasma = false;
   if (inPlasma) { plasmaT -= dt; if (plasmaT <= 0) { plasmaT = .8; P.invuln = 0; damage(3, 'plasma'); } } else plasmaT = 0;
   // 용해액
   let inLysis = false; for (const dy of [.1, 1]) if (world.get(Math.floor(P.pos.x), Math.floor(P.pos.y + dy), Math.floor(P.pos.z)) === 11) inLysis = true;
@@ -265,7 +269,7 @@ function physics(dt) {
   const canSprint = !survival() || P.energy > 6;
   const sprint = canSprint && (keys.ControlLeft || P.sprint || (TOUCH && Math.hypot(touchMove.x, touchMove.y) > .95)) && fz < 0 && !P.sneak;
   const eatSlow = eating ? .35 : 1;
-  const speed = (P.fly ? (sprint ? 16 : 9) : P.inWater ? 2.4 : P.sneak ? 1.4 : sprint ? 5.8 : 4.3) * eatSlow;
+  const speed = (P.fly ? (sprint ? 16 : 9) : P.inWater ? 2.4 : P.sneak ? 1.4 : sprint ? 5.8 : 4.3) * eatSlow * (P.fx && P.fx.speed > 0 && !P.fly ? 1.3 : 1);
   const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw);
   const wx = (fx * cy + fz * sy) * speed, wz = (-fx * sy + fz * cy) * speed;
   const acc = P.onGround || P.fly || P.inWater ? 14 : 3; v.x += (wx - v.x) * Math.min(1, acc * dt); v.z += (wz - v.z) * Math.min(1, acc * dt);
@@ -393,6 +397,7 @@ function breakLinked(x, y, z, id, tile0) {
   const k = tkey(x, y, z);
   if (id === 50 || id === 51) for (const dy of [1, -1]) { const o = world.get(x, y + dy, z); if (o === 50 || o === 51) { world.set(x, y + dy, z, 0); delete world.facing[tkey(x, y + dy, z)]; delete tiles[tkey(x, y + dy, z)]; break; } }
   if (id === 75 || id === 74) closePortalNear(x, y, z);
+  if (id === 87) coreDestroyed(x, y, z);
   if (id === 46) { const f = world.faceOf(x, y, z), [dx, dy, dz] = circuit.DIRS[f < 0 ? 0 : f]; if (world.get(x + dx, y + dy, z + dz) === 47) { world.set(x + dx, y + dy, z + dz, 0); delete tiles[tkey(x + dx, y + dy, z + dz)]; } }
   if (id === 47 && tile0 && tile0.of) { const [mx, my, mz] = tile0.of.split(',').map(Number); if (world.get(mx, my, mz) === 46) world.set(mx, my, mz, 45); }
   delete world.facing[k];
@@ -438,10 +443,14 @@ function useAction(fromHold) {
     if (id === 50 || id === 51) { circuit.toggleDoor(t.x, t.y, t.z); swing = 1; markSave(); return; }
     if (id === 62) { openNote('연구 일지', journalText(t.x * 31 + t.z)); return; }
     if (id === 34) { useCapsule(t); return; }
+    if (id === 77) { openEditor(); return; }
+    if (id === 78 || id === 79) { useAltar(t); return; }
   }
   const s = inv[sel];
   if (mobTarget && !fromHold && mobTarget.m.def.kind === 'npc') { openTrade(mobTarget.m); return; }
   if (s && s.id === 334 && !fromHold) { useCompass(); return; }
+  if (s && s.id === 340 && !fromHold) { useKey(); return; }
+  if (s && drugOf(s.id) && !fromHold) { useDrug(s); return; }
   if (s && s.id === 339 && !fromHold) { if (t) plantSeed(t); else toast('칼슘 블록 받침을 바라보고 심어요'); return; }
   if (s && s.id === 335 && !fromHold) { openNote('연구 일지', journalText(Math.floor(Math.random() * 1e6))); return; }
   if (mobTarget && s && !fromHold) { const m = mobTarget.m; if (m.def.food === s.id && m.age >= 0) { if (m.loveCD > 0 || m.love > 0) { toast('지금은 쉬고 싶어 해요'); return; } m.love = 30; if (survival()) { s.n--; if (!s.n) inv[sel] = null; renderHotbar(); } AU.love(); return; } }
@@ -451,7 +460,7 @@ function useAction(fromHold) {
   if (t) doPlace(t);
 }
 function useCapsule(t) {
-  if (dim === 1) { toast('혈류 차원에서는 휴면할 수 없어요. 너무 뜨거워요!'); return; }
+  if (dim === 1 || dim === 2) { toast('혈류 차원에서는 휴면할 수 없어요. 너무 뜨거워요!'); return; }
   if (isNight() && diff > 0 && mobs.list.some(m => m.def.kind === 'hostile' && m.pos.distanceTo(P.pos) < 10)) { toast('근처에 위험한 생물이 있어서 잘 수 없어요'); return; }
   bed = [t.x, t.y, t.z];
   if (!isNight()) { toast('부활 지점을 이 휴면 캡슐로 정했어요 (잠은 밤에만 잘 수 있어요)'); markSave(); return; }
@@ -501,6 +510,7 @@ const LOOT = {
   tower: [[330, 3, 7, 1], [277, 2, 5, .6], [266, 3, 8, .6], [263, 1, 3, .5], [259, 2, 5, .5], [262, 1, 3, .4], [292, 1, 1, .12]],
   mine: [[330, 3, 8, 1], [258, 4, 10, .7], [259, 2, 6, .6], [257, 4, 10, .6], [263, 1, 3, .4], [272, 2, 5, .4], [313, 1, 1, .1], [275, 1, 1, .15]],
   fortress: [[336, 1, 3, .7], [337, 2, 5, .8], [330, 4, 9, 1], [259, 3, 8, .6], [262, 2, 4, .6], [263, 1, 3, .5], [313, 1, 1, .15], [314, 1, 1, .15]],
+  altar: [[346, 1, 2, .7], [336, 2, 4, .6], [330, 4, 8, 1], [341, 1, 2, .5], [343, 1, 1, .3], [263, 1, 3, .5], [274, 8, 16, .5]],
   temple: [[330, 4, 9, 1], [262, 2, 5, .6], [263, 2, 4, .6], [260, 2, 6, .5], [273, 1, 4, .4], [295, 1, 1, .12], [335, 1, 1, .4]]
 };
 function lootTile(kind) {
@@ -517,6 +527,9 @@ const JOURNAL = [
   '연구 기록 #44 · 회로 메모\n감각 스위치 → 신경 섬유선 → 램프. 섬유선은 한 칸마다 신호가 1씩 약해져서 8칸쯤 가면 끊긴다. 멀리 보내려면 중간에 시냅스 블록을 놓아 신호를 다시 키운다.',
   '연구 기록 #47 · 회로 메모\n근육 블록은 신호를 받으면 앞의 블록을 최대 12개까지 밀어낸다. 문 두 칸 옆에 압력 감지판을 놓으면 다가갈 때 저절로 열린다.',
   '연구 기록 #52\n탐사 나침반은 아직 정복하지 않은 수호자의 둥지 쪽을 가리킨다. 기록 세포 주민이 ATP 결정을 받고 판다.',
+  '연구 기록 #61 · 최종 기록\n게놈 조각 세 개와 역전사 결정을 유전자 편집대에서 이으면 완전 게놈 열쇠가 된다. 열쇠를 들고 쓰면 땅속 깊은 곳(높이 14쯤) 고대 핵막 제단 쪽으로 빛이 날아간다.',
+  '연구 기록 #63\n제단 둘레 핵공 기둥 네 개에 형광 결정을 넣고 제단에 열쇠를 꽂으면 바닥이 열린다고 한다. 그 아래는 원형질 심연… 돌아온 연구원은 없다.',
+  '연구 기록 #66\n캡시드 여왕은 섬 둘레 복제 공장이 남아 있는 동안 보호막에 싸여 있다. 공장 꼭대기의 복제 핵을 주사총으로 맞히면 부술 수 있다.',
   '연구 기록 #58\n감염 둥지는 부수지 않으면 병원체를 계속 내보낸다. 철 채굴 집게 정도면 빨리 깰 수 있다.'
 ];
 const journalText = n => JOURNAL[Math.abs(Math.floor(n)) % JOURNAL.length];
@@ -547,6 +560,7 @@ function useCompass() {
   toast(`🧭 ${p.name}: ${dn}쪽으로 약 ${d}칸`);
 }
 function bossDown(m) {
+  if (m.type === 'capsid') { win(m); return; }
   if (m.sid) cleared[m.sid] = true;
   const g = STYPES[Object.keys(STYPES).find(k => STYPES[k].boss === m.type)] || {};
   AU.bossDown(); toast(`${m.def.name}을(를) 물리쳤어요! ${g.genome ? itemName(g.genome) + '을(를) 얻었어요' : ''}${m.type === 'rtgolem' ? ' — 최종 열쇠 재료예요!' : ''}`); saveWorld();
@@ -577,7 +591,7 @@ function tickStructures(dt) {
 }
 function updateHUD4(dt) {
   const b = survival() ? mobs.boss(P.pos) : null, bar = $('#bossBar');
-  if (b) { bar.classList.remove('hidden'); $('#bossName').textContent = b.def.name; bar.querySelector('i').style.setProperty('--p', Math.max(0, b.hp / b.def.hp)); } else if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
+  if (b) { bar.classList.remove('hidden'); $('#bossName').textContent = b.label || b.def.name; bar.querySelector('i').style.setProperty('--p', Math.max(0, b.hp / b.def.hp)); } else if (!bar.classList.contains('hidden')) bar.classList.add('hidden');
   compassT = Math.max(0, compassT - dt); const c = $('#compass'); c.classList.toggle('on', compassT > 0 && !!compassTo);
   if (compassT > 0 && compassTo) { const dx = compassTo.cx - P.pos.x, dz = compassTo.cz - P.pos.z, fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
     c.style.transform = `rotate(${Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz)}rad)`; }
@@ -638,12 +652,102 @@ function travel() {
 }
 function portalTick(dt) {
   portalCD = Math.max(0, portalCD - dt);
+  if (portalCD <= 0 && !P.dead) for (const dy of [.1, 1]) if (world.get(Math.floor(P.pos.x), Math.floor(P.pos.y + dy), Math.floor(P.pos.z)) === 83) { if (dim === 2) exitAbyss(); else if (dim === 0) enterAbyss(); return; }
   let inP = false; for (const dy of [.2, 1.2]) if (world.get(Math.floor(P.pos.x), Math.floor(P.pos.y + dy), Math.floor(P.pos.z)) === 74) inP = true;
   const need = survival() ? 2.5 : .6;
   if (inP && portalCD <= 0 && !P.dead) { portalT += dt; if (Math.random() < dt * 4) AU.spore(); if (portalT >= need) travel(); }
   else portalT = Math.max(0, portalT - dt * 2);
   $('#portalFx').style.opacity = Math.min(.9, portalT / need);
 }
+
+/* ── 6단계: 유전자 편집대 · 약물 · 게놈 열쇠 · 핵막 제단 · 원형질 심연 · 엔딩 ── */
+const FX_NAME = {heat: '내열', speed: '신속', str: '근력'}, FX_ICON = {heat: '🔥', speed: '💨', str: '💪'};
+const EDITOR = [
+  [[[331, 1], [332, 1], [333, 1], [338, 1]], [340, 1]],
+  [[[262, 4], [336, 1]], [346, 1]],
+  [[[336, 4], [263, 4]], [345, 1]],
+  ...TOOL_TYPES.map(ty => [[[toolId(ty, 4), 1], [345, 1]], [toolId(ty, 5), 1]]),
+  ...ARMOR_PARTS.map(pa => [[[armorId(pa, 4), 1], [345, 1]], [armorId(pa, 5), 1]]),
+  [[[265, 3], [273, 1]], [341, 1]],
+  [[[262, 2], [337, 1]], [342, 1]],
+  [[[271, 2], [261, 2]], [343, 1]],
+  [[[272, 2], [336, 1]], [344, 1]]
+];
+function openEditor() { AU.click(); openScreen('trade', {type: 'editor', title: '유전자 편집대 · 자르고 붙이기', name: '유전자 편집대', offers: EDITOR.map(([give, get]) => ({give: give.map(([id, n]) => ({id, n})), get: {id: get[0], n: get[1]}, uses: 0, max: Infinity}))}); }
+function useDrug(s) {
+  const d = drugOf(s.id); if (!survival()) { toast('창작 모드에서는 약물이 필요 없어요'); return; }
+  if (d.heal) { if (P.hp >= 20) { toast('체력이 가득해요'); return; } heal(d.heal); }
+  if (d.fx) P.fx[d.fx] = d.t;
+  s.n--; if (!s.n) inv[sel] = null; renderHotbar(); AU.burp(); AU.xp(); swing = 1;
+  toast(d.heal ? '회복 약물: 체력이 회복됐어요' : `${FX_NAME[d.fx]} 약물: ${Math.round(d.t / 60)}분 동안 효과가 있어요`); markSave();
+}
+function nearestAltar() { const list = structsNear(world, P.pos.x, P.pos.z, 2, ['altar']); list.sort((a, b) => Math.hypot(a.cx - P.pos.x, a.cz - P.pos.z) - Math.hypot(b.cx - P.pos.x, b.cz - P.pos.z)); return list[0]; }
+function useKey() {
+  if (dim !== 0) { toast('게놈 열쇠는 원래 세계에서만 길을 찾을 수 있어요'); return; }
+  const p = nearestAltar(); if (!p) { toast('근처에서 제단을 찾지 못했어요'); return; }
+  const dx = p.cx - P.pos.x, dz = p.cz - P.pos.z, d = Math.round(Math.hypot(dx, dz)), dirs = ['동', '남동', '남', '남서', '서', '북서', '북', '북동'], dn = dirs[(Math.round(Math.atan2(dz, dx) / (Math.PI / 4)) + 8) % 8];
+  compassTo = p; compassT = 10; AU.level(); swing = 1;
+  const v = new THREE.Vector3(dx, 0, dz).normalize(), o = camera.position;
+  for (let i = 1; i <= 14; i++) setTimeout(() => mobs.puff(o.x + v.x * i * 1.2, o.y + i * .25, o.z + v.z * i * 1.2, i % 2 ? '#7af2c8' : '#ffe46a', 3, .6), i * 60);
+  toast(d < 10 ? `🧬 열쇠가 발밑을 가리켜요 — 높이 ${p.yf} 근처를 파 보세요` : `🧬 게놈 열쇠: ${dn}쪽으로 약 ${d}칸, 땅속 깊이(높이 ${p.yf})`);
+}
+function altarAt(x, z) { return structsNear(world, x, z, 1, ['altar']).find(p => Math.hypot(p.cx - x, p.cz - z) < 12); }
+function useAltar(t) {
+  const s = inv[sel], p = altarAt(t.x, t.z);
+  if (t.id === 78) { if (!s || s.id !== 340) { toast('완전 게놈 열쇠를 들고 제단을 써요'); return; } world.set(t.x, t.y, t.z, 82); if (survival()) { s.n--; if (!s.n) inv[sel] = null; renderHotbar(); } AU.level(); toast('제단에 게놈 열쇠를 꽂았어요'); }
+  else { if (!s || s.id !== 346) { toast('형광 결정을 들고 핵공 기둥에 넣어요'); return; } world.set(t.x, t.y, t.z, 80); if (survival()) { s.n--; if (!s.n) inv[sel] = null; renderHotbar(); } AU.xp(); mobs.puff(t.x + .5, t.y + 1, t.z + .5, '#6aff8a', 10, 1.5);
+    if (p) { const n = p.pillars.filter(q => world.get(q.x, q.y, q.z) === 80).length; toast(`핵공 기둥이 빛나요 (${n}/4)`); } }
+  swing = 1; markSave(); if (p) checkAltar(p);
+}
+function checkAltar(p) {
+  if (world.get(p.altar.x, p.altar.y, p.altar.z) !== 82 || !p.pillars.every(q => world.get(q.x, q.y, q.z) === 80)) return;
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { world.set(p.cx + a, p.yf - 2, p.cz + b, 81); world.set(p.cx + a, p.yf - 1, p.cz + b, 83); }
+  world.set(p.altar.x, p.altar.y, p.altar.z, 0); AU.boom(); shake = Math.max(shake, .6);
+  toast('🌌 바닥이 열렸어요! 원형질 심연으로 가는 입구예요'); saveWorld();
+}
+function coreDestroyed(x, y, z) {
+  mobs.puff(x + .5, y + .5, z + .5, '#ff8ad0', 26, 5); AU.boom(); shake = Math.max(shake, .4);
+  if (dim === 2) { const n = MC.abyss.cores.length; toast(n ? `복제 공장을 부쉈어요! 남은 공장 ${n}개` : '복제 공장을 모두 부쉈어요! 여왕의 보호막이 사라졌어요'); }
+  markSave();
+}
+function enterAbyss() {
+  switchDim(2, new THREE.Vector3(ARRIVE.x + .5, ARRIVE.y + .02, ARRIVE.z + .5)); P.yaw = 0; P.pitch = -.05;
+  portalCD = 3; AU.boom(); AU.hiss();
+  toast(stats.won ? '🌌 원형질 심연 — 가운데 섬의 관문으로 돌아갈 수 있어요' : '🌌 원형질 심연 — 복제 공장 4개를 부수고 캡시드 여왕을 물리치세요!'); saveWorld();
+}
+function exitAbyss() {
+  let s = bed && worlds[0] ? [bed[0] + .5, bed[1] + 1, bed[2] + .5] : spawn;
+  switchDim(0, new THREE.Vector3(s[0], s[1], s[2])); if (!bed || isSolid(world.get(Math.floor(P.pos.x), Math.floor(P.pos.y), Math.floor(P.pos.z)))) P.pos.y = world.surface(Math.floor(P.pos.x), Math.floor(P.pos.z)) + 1.01;
+  portalCD = 3; AU.boom(); toast('🌍 원래 세계로 돌아왔어요'); saveWorld();
+}
+let abyssT = 0;
+function tickAbyss(dt) {
+  if (dim !== 2) return; abyssT -= dt; if (abyssT > 0) return; abyssT = 1;
+  if (!stats.won && survival() && !P.dead && !mobs.list.some(m => m.type === 'capsid')) { const m = mobs.spawn('capsid', 0, AY + 30, 0); m.scale = 1.6; m.g.scale.setScalar(1.6); m.engagedT = 10; AU.boom(); shake = Math.max(shake, .5); toast('⚠ 캡시드 여왕이 나타났어요!'); }
+}
+function exitGate() { // 가운데 섬 위 돌아가는 관문
+  const y = world.surface(0, 0);
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const edge = Math.abs(a) === 2 || Math.abs(b) === 2; world.set(a, y, b, edge ? 81 : 83); if (!edge) world.set(a, y - 1, b, 81); for (let k = 1; k <= 3; k++) world.set(a, y + k, b, 0); }
+  world.set(0, y + 1, 3, 22);
+}
+function win(m) {
+  stats.won = true; stats.winT = Math.round(stats.t); AU.bossDown(); shake = Math.max(shake, .8);
+  for (let i = 0; i < 6; i++) setTimeout(() => { mobs.puff(m.pos.x, m.pos.y + 4, m.pos.z, ['#c8a0ff', '#ff8ad0', '#ffe46a'][i % 3], 30, 7); AU.boom(); }, i * 300);
+  for (const o of [...mobs.list]) if (o.def.dim === 2 && o !== m) { mobs.puff(o.pos.x, o.pos.y, o.pos.z, '#ffffff', 8); mobs.remove(o); }
+  exitGate(); toast('🏆 캡시드 여왕을 물리쳤어요! 행성의 감염이 멈추고 있어요…'); saveWorld();
+  setTimeout(showEnding, 3800);
+}
+const fmtT = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + '시간 ' : '') + m + '분 ' + s + '초'; };
+function showEnding() {
+  state = 'ui'; breakHold = false; useHold = false; for (const k in keys) keys[k] = false; document.exitPointerLock && document.exitPointerLock();
+  const e = $('#ending'); $('#endStats').innerHTML = `처치 시간 <b>${fmtT(stats.winT)}</b> · 쓰러진 횟수 <b>${stats.deaths}번</b> · 난이도 <b>${DIFF[diff].name}</b>`;
+  $('#endRank').classList.toggle('hidden', !(window.BioGoal && survival()));
+  e.classList.remove('hidden'); const sc = $('#endScroll'); sc.style.animation = 'none'; void sc.offsetWidth; sc.style.animation = '';
+}
+$('#endRank').onclick = () => { if (!window.BioGoal) return; const v = BioGoal.key([[stats.winT, 1e7, -1], [stats.deaths, 1000, -1]]);
+  BioGoal.result('bio-world', 1, {text: `캡시드 여왕 처치 · ${fmtT(stats.winT)} · 쓰러짐 ${stats.deaths}번`, rank: {v, f: {time: stats.winT, deaths: stats.deaths, diff: DIFF[diff].name}}}); };
+$('#endClose').onclick = () => { $('#ending').classList.add('hidden'); state = 'play'; lockPointer(); toast('계속 탐험해요! 가운데 섬의 관문으로 원래 세계에 돌아갈 수 있어요'); };
+function renderFx() { const el = $('#fxBar'); const ks = Object.keys(P.fx || {}); const h = ks.map(k => `<span>${FX_ICON[k]} ${Math.ceil(P.fx[k])}초</span>`).join(''); if (el._h !== h) { el._h = h; el.innerHTML = h; } }
 
 let tileT = 0;
 function tickTiles(dt) {
@@ -809,7 +913,7 @@ function markSave() { saveDirty = true; }
 function saveWorld() {
   if (!world) return;
   mobsBy[dim] = mobs.save();
-  const data = {v: 3, name: worldName, seed: worlds[0].seed, mode, time, diffs: worlds[0].diffs, inv, sel, tiles: tilesBy[0], spawn, bed,
+  const data = {v: 4, stats, fx: P.fx, diffs2: worlds[2].diffs, facing2: worlds[2].facing, tiles2: tilesBy[2], mobs2: mobsBy[2], name: worldName, seed: worlds[0].seed, mode, time, diffs: worlds[0].diffs, inv, sel, tiles: tilesBy[0], spawn, bed,
     diff, mobs: mobsBy[0], facing: worlds[0].facing, cleared, dim, portals, diffs1: worlds[1].diffs, facing1: worlds[1].facing, tiles1: tilesBy[1], mobs1: mobsBy[1], p: [P.pos.x, P.pos.y, P.pos.z, P.yaw, P.pitch], s: {hp: P.hp, energy: P.energy, sat: P.sat, exh: P.exh, xp: P.xp, lvl: P.lvl, dead: P.dead}, at: Date.now()};
   try { localStorage.setItem(SLOT_KEY(slot), JSON.stringify(data)); saveDirty = false; } catch (e) { toast('저장 공간이 부족해요. 다른 세계를 지워 주세요.'); }
 }
@@ -825,11 +929,12 @@ function startWorld(n, fresh, opts) {
   slot = n; const d = fresh ? null : loadSlot(n);
   const seed = d ? d.seed : (opts.seed || Math.floor(Math.random() * 1e9));
   for (const k of [...meshes.keys()]) dropMesh(k);
-  worlds = {0: new World(seed, d ? d.diffs : {}), 1: new BloodWorld(seed, d && d.diffs1 ? d.diffs1 : {})};
-  if (d && d.facing) Object.assign(worlds[0].facing, d.facing); if (d && d.facing1) Object.assign(worlds[1].facing, d.facing1);
-  dim = d && d.dim ? 1 : 0; world = worlds[dim]; portals = d && d.portals ? d.portals : {0: [], 1: []}; mobsBy = {0: d && d.mobs || [], 1: d && d.mobs1 || []}; portalT = 0; portalCD = 2; cleared = d && d.cleared ? d.cleared : {}; compassT = 0; nestT = {}; mode = d ? d.mode : opts.mode; worldName = d ? d.name : opts.name; time = d ? d.time : .3;
+  worlds = {0: new World(seed, d ? d.diffs : {}), 1: new BloodWorld(seed, d && d.diffs1 ? d.diffs1 : {}), 2: new AbyssWorld(seed, d && d.diffs2 ? d.diffs2 : {})};
+  stats = d && d.stats ? d.stats : {t: 0, deaths: 0, won: false, winT: 0}; P.fx = d && d.fx ? d.fx : {}; $('#ending').classList.add('hidden');
+  if (d && d.facing) Object.assign(worlds[0].facing, d.facing); if (d && d.facing1) Object.assign(worlds[1].facing, d.facing1); if (d && d.facing2) Object.assign(worlds[2].facing, d.facing2);
+  dim = d && d.dim ? d.dim : 0; world = worlds[dim]; portals = d && d.portals ? d.portals : {0: [], 1: []}; mobsBy = {0: d && d.mobs || [], 1: d && d.mobs1 || [], 2: d && d.mobs2 || []}; portalT = 0; portalCD = 2; cleared = d && d.cleared ? d.cleared : {}; compassT = 0; nestT = {}; mode = d ? d.mode : opts.mode; worldName = d ? d.name : opts.name; time = d ? d.time : .3;
   for (let i = 0; i < 40; i++) inv[i] = d && d.inv ? d.inv[i] ?? null : null; sel = d ? d.sel || 0 : 0;
-  tilesBy = {0: d && d.tiles ? d.tiles : {}, 1: d && d.tiles1 ? d.tiles1 : {}}; tiles = tilesBy[dim]; bed = d ? d.bed || null : null; diff = d ? (d.diff ?? 2) : (opts.diff ?? 2); mobs.clear();
+  tilesBy = {0: d && d.tiles ? d.tiles : {}, 1: d && d.tiles1 ? d.tiles1 : {}, 2: d && d.tiles2 ? d.tiles2 : {}}; tiles = tilesBy[dim]; bed = d ? d.bed || null : null; diff = d ? (d.diff ?? 2) : (opts.diff ?? 2); mobs.clear();
   if (d && d.inv && d.inv.length < 40) for (let i = 36; i < 40; i++) inv[i] = null;
   if (mode === 'creative' && !d) [1, 13, 12, 23, 22, 3, 7, 24, 14].forEach((id, i) => inv[i] = {id, n: 64});
   if (d) { P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; P.pitch = d.p[4]; if (d.s) Object.assign(P, d.s); }
@@ -867,7 +972,7 @@ $('#hubBtn').onclick = () => { location.href = '../index.html'; };
 renderSlots();
 
 /* ── 루프 ── */
-const skyDay = new THREE.Color('#ffc9d8'), skyNight = new THREE.Color('#140a24'), skyDusk = new THREE.Color('#ff8a6a'), skyCol = new THREE.Color(), waterFog = new THREE.Color('#1f5f8a'), lysisFog = new THREE.Color('#8acc2a'), bloodSky = new THREE.Color('#5a0c1c'), plasmaFog = new THREE.Color('#ff6a2a');
+const skyDay = new THREE.Color('#ffc9d8'), skyNight = new THREE.Color('#140a24'), skyDusk = new THREE.Color('#ff8a6a'), skyCol = new THREE.Color(), waterFog = new THREE.Color('#1f5f8a'), lysisFog = new THREE.Color('#8acc2a'), bloodSky = new THREE.Color('#5a0c1c'), abyssSky = new THREE.Color('#120824'), plasmaFog = new THREE.Color('#ff6a2a');
 let last = performance.now(), fpsT = 0, fpsN = 0, fps = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
@@ -877,7 +982,7 @@ function frame(now) {
   if (live) {
     { const nt = time + dt / DAY; if (nt >= 1) worldDays++; time = nt % 1; }
     if (state !== 'sleep') physics(dt);
-    flow(dt); survivalTick(dt); tickTiles(dt); portalTick(dt); updateDrops(dt); mobs.update(dt, MC); P.atkCD = Math.max(0, P.atkCD - dt);
+    flow(dt); survivalTick(dt); tickTiles(dt); portalTick(dt); tickAbyss(dt); if (survival() && !P.dead) stats.t += dt; updateDrops(dt); mobs.update(dt, MC); P.atkCD = Math.max(0, P.atkCD - dt);
     target = state === 'play' ? raycast(survival() ? 5 : 7) : null;
     { const o = camera.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); const reach = survival() ? 3.5 : 6;
       mobTarget = state === 'play' ? mobs.pick(o, dir, reach) : null;
@@ -914,8 +1019,8 @@ function frame(now) {
   const eatB = eating ? Math.sin(now / 60) * .03 : 0;
   hand.position.set(eating ? .2 : .42, -.38 + bob + eatB - Math.sin(swing * Math.PI) * .12 + (eating ? .12 : 0), -.62 + Math.sin(swing * Math.PI) * .1); hand.rotation.x = -Math.sin(swing * Math.PI) * .6; if (charging) { const k = Math.min(1, charging.t); hand.position.x = .25; hand.position.z = -.5 + k * .12; hand.rotation.z = .3; } else hand.rotation.z = 0;
   // 하늘·낮밤
-  const sunA = time * Math.PI * 2, sunH = Math.sin(sunA); const day = dim === 1 ? .55 : clamp(sunH * 2.2 + .5, 0, 1); dayLevel = .12 + day * .88;
-  if (dim === 1) skyCol.copy(bloodSky); else { skyCol.copy(skyNight).lerp(skyDay, day); const dusk = Math.max(0, 1 - Math.abs(sunH) * 4) * .55; skyCol.lerp(skyDusk, dusk); }
+  const sunA = time * Math.PI * 2, sunH = Math.sin(sunA); const day = dim === 2 ? .42 : dim === 1 ? .55 : clamp(sunH * 2.2 + .5, 0, 1); dayLevel = .12 + day * .88;
+  if (dim === 2) skyCol.copy(abyssSky); else if (dim === 1) skyCol.copy(bloodSky); else { skyCol.copy(skyNight).lerp(skyDay, day); const dusk = Math.max(0, 1 - Math.abs(sunH) * 4) * .55; skyCol.lerp(skyDusk, dusk); }
   const headId = world.get(Math.floor(camera.position.x), Math.floor(camera.position.y), Math.floor(camera.position.z));
   const under = isLiquid(headId);
   const fogC = under ? (headId === 11 ? lysisFog : headId === 67 ? plasmaFog : waterFog) : skyCol; renderer.setClearColor(fogC);
@@ -932,12 +1037,12 @@ function frame(now) {
   hurtFlash = Math.max(0, hurtFlash - dt); $('#hurt').style.opacity = Math.max(hurtFlash, (P.lysisT > 0 || plasmaT > 0) && survival() ? .35 : 0);
   const bi = BIOMES[world.biomeAt(Math.floor(P.pos.x), Math.floor(P.pos.z))];
   $('#info').textContent = (OPT.debug || DEV.type === 'pc') ? `${bi.name} · X ${Math.floor(P.pos.x)} Y ${Math.floor(P.pos.y)} Z ${Math.floor(P.pos.z)}${OPT.debug ? ` · ${fps}fps · 청크 ${meshes.size}` : ''}` : bi.name;
-  $('#clock').textContent = dim === 1 ? '🩸' : day > .5 ? '☀️' : '🌙';
+  $('#clock').textContent = dim === 2 ? '🌌' : dim === 1 ? '🩸' : day > .5 ? '☀️' : '🌙';
   $('#eatBar').style.setProperty('--p', eating ? eating.t / 1.6 : charging ? Math.min(1, charging.t) : 0); $('#eatBar').classList.toggle('hidden', !eating && !charging);
   $('#spore').style.opacity = Math.min(.85, P.blind / 2); $('#sickTag').classList.toggle('hidden', !(P.sick > 0 && survival()));
-  renderStats(); updateHUD4(dt);
+  renderStats(); updateHUD4(dt); renderFx();
   if (saveDirty) { saveT += dt; if (saveT > 20) { saveT = 0; saveWorld(); } }
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
-window.__bw = {get dim() { return dim; }, switchDim, travel, plantSeed, buildPortal, get portals() { return portals; }, get worlds() { return worlds; }, get portalT() { return portalT; }, circuit, structsNear: (c = 2, t) => structsNear(world, P.pos.x, P.pos.z, c, t), get cleared() { return cleared; }, openTrade, useCompass, lootTile, mobs, MC, get mobTarget() { return mobTarget; }, attackMob, get diff() { return diff; }, set diff(v) { diff = v; }, get charging() { return charging; }, fireBow, get eating() { return eating; }, get world() { return world; }, P, inv, get state() { return state; }, startWorld, raycast: () => raycast(6), doBreak, doPlace, useAction, get target() { return target; }, keys, meshes, get tiles() { return tiles; }, drops, ui, openScreen, closeScreen, addItem, damage, get time() { return time; }, set time(v) { time = v; }, selectSlot, saveWorld};
+window.__bw = {useAltar, useDrug, get stats() { return stats; }, enterAbyss, exitAbyss, win, showEnding, checkAltar, nearestAltar, useKey, openEditor, AY, FACTORIES, get dim() { return dim; }, switchDim, travel, plantSeed, buildPortal, get portals() { return portals; }, get worlds() { return worlds; }, get portalT() { return portalT; }, circuit, structsNear: (c = 2, t) => structsNear(world, P.pos.x, P.pos.z, c, t), get cleared() { return cleared; }, openTrade, useCompass, lootTile, mobs, MC, get mobTarget() { return mobTarget; }, attackMob, get diff() { return diff; }, set diff(v) { diff = v; }, get charging() { return charging; }, fireBow, get eating() { return eating; }, get world() { return world; }, P, inv, get state() { return state; }, startWorld, raycast: () => raycast(6), doBreak, doPlace, useAction, get target() { return target; }, keys, meshes, get tiles() { return tiles; }, drops, ui, openScreen, closeScreen, addItem, damage, get time() { return time; }, set time(v) { time = v; }, selectSlot, saveWorld};

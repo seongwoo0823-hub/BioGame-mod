@@ -12,6 +12,7 @@ export const STYPES = {
   mine: {name: '화석 갱도', cell: 480, biomes: [3], p: 1, r: 70, k: 4, boss: 'fgiant', genome: 332},
   temple: {name: '열수구 신전', cell: 480, biomes: [4], p: 1, r: 13, k: 5, boss: 'veel', genome: 333},
   fortress: {name: '혈류 요새', cell: 208, biomes: [8], p: 1, r: 34, k: 6, boss: 'rtgolem', genome: 338},
+  altar: {name: '고대 핵막 제단', cell: 640, biomes: [0, 1, 2, 3, 4, 5, 6, 7], p: 1, r: 12, k: 7},
 };
 
 // 격자 칸 (gx, gz)의 구조물 계획(없으면 null) — 캐시
@@ -24,7 +25,7 @@ export function planAt(W, type, gx, gz) {
     if (!T.biomes.includes(W.biomeAt(x, z))) continue;
     const h = W.heightAt(x, z);
     if (type === 'temple' && h > W.sea - 10) continue;
-    if (type !== 'temple' && type !== 'fortress' && h < W.sea + 1) continue;
+    if (type !== 'temple' && type !== 'fortress' && type !== 'altar' && h < W.sea + 1) continue;
     if (type === 'village' && [[-14, -14], [14, -14], [-14, 14], [14, 14]].some(([a, b]) => W.heightAt(x + a, z + b) < W.sea + 1 || Math.abs(W.heightAt(x + a, z + b) - h) > 7)) continue;
     plan = BUILD[type].plan(W, x, z, rng(hash(x, z, sd)));
     plan.type = type; plan.id = ck; plan.cx = x; plan.cz = z; plan.name = T.name;
@@ -61,6 +62,25 @@ const key = (x, y, z) => x + ',' + y + ',' + z;
 function level(W, B, x, z, y, fill, clearH) { const g = W.heightAt(x, z); for (let yy = Math.min(g, y - 1); yy < y; yy++) B.put(x, yy, z, fill); for (let yy = y; yy < y + clearH; yy++) B.put(x, yy, z, 0); }
 
 const BUILD = {
+  /* ── 고대 핵막 제단: 땅속 깊은 곳의 방. 가운데 제단 + 핵공 기둥 4개 ── */
+  altar: {
+    plan(W, cx, cz) { const yf = 14; return {box: [cx - 11, cz - 11, cx + 11, cz + 11], yf, altar: {x: cx, y: yf, z: cz}, pillars: [[-4, -4], [4, -4], [-4, 4], [4, 4]].map(([a, b]) => ({x: cx + a, y: yf + 2, z: cz + b}))}; },
+    build(W, p, B) {
+      const {cx, cz, yf} = p, M = 81;
+      for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const x = cx + a, z = cz + b; if (!B.inC(x, z)) continue; const e = Math.max(Math.abs(a), Math.abs(b));
+        for (let y = yf - 2; y <= yf + 8; y++) { let id = 0; if (e === 9 || y <= yf - 1 || y === yf + 8) id = M; if (y === yf - 1 && e < 8 && (Math.abs(a) + Math.abs(b)) % 4 === 0) id = 23; B.put(x, y, z, id); }
+        if (e === 8 && (a + b) % 4 === 0) B.put(x, yf + 4, z, 22); }
+      // 바닥 아래 빛 (유리 밑 램프)
+      for (let a = -7; a <= 7; a++) for (let b = -7; b <= 7; b++) if ((Math.abs(a) + Math.abs(b)) % 4 === 0) B.put(cx + a, yf - 2, cz + b, 22);
+      // 가운데 제단 단 (3×3 위 제단)
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) B.put(cx + a, yf - 1, cz + b, M);
+      B.put(cx, yf, cz, 78);
+      for (const q of p.pillars) { B.put(q.x, yf, q.z, M); B.put(q.x, yf + 1, q.z, M); B.put(q.x, yf + 2, q.z, 79); }
+      // 보물·일지
+      B.put(cx + 7, yf, cz - 7, 26); if (B.inC(cx + 7, cz - 7)) W.loot[key(cx + 7, yf, cz - 7)] = 'altar';
+      B.put(cx - 7, yf, cz + 7, 62);
+    }
+  },
   /* ── 혈류 요새: 혈장 바다 위 기둥에 선 큰 방(역전사 효소 골렘) + 다리 4개 + 감시탑 4개 ── */
   fortress: {
     plan(W, cx, cz, R) { const yd = W.sea + 12; return {box: [cx - 32, cz - 32, cx + 32, cz + 32], yd, boss: {x: cx + .5, y: yd, z: cz + .5}, seed: R()}; },

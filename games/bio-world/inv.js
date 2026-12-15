@@ -118,7 +118,7 @@ export function makeUI(G) {
   function openUI(kind, tile) {
     U.open = true; U.kind = kind; U.tile = tile || null; accs = []; top.innerHTML = ''; mainG.innerHTML = ''; hotG.innerHTML = '';
     const titles = {bag: '가방 · 2×2 조립', table: '조립대 · 3×3 조립', box: '시료 보관함', inc: '배양기', creative: '창작 목록', trade: '교환'};
-    $('#scTitle').textContent = kind === 'trade' && tile ? `교환 · ${tile.name}` : titles[kind];
+    $('#scTitle').textContent = kind === 'trade' && tile ? (tile.title || `교환 · ${tile.name}`) : titles[kind];
     if (kind === 'bag' || kind === 'table') {
       U.cw = kind === 'bag' ? 2 : 3; U.craft = Array(U.cw * U.cw).fill(null);
       const row = document.createElement('div'); row.className = 'craftRow'; top.appendChild(row);

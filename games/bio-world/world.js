@@ -44,6 +44,7 @@ export const BIOMES = [
   {name: '적혈 협곡', top: 30, fill: 30, base: 60, amp: 22, deep: 30},
   {name: '신경 고원', top: 33, fill: 3, base: 68, amp: 14},
   {name: '혈류 차원', top: 68, fill: 69, base: 38, amp: 18},
+  {name: '원형질 심연', top: 85, fill: 84, base: 64, amp: 2},
 ];
 
 export class World {
@@ -185,6 +186,40 @@ export class BloodWorld extends World {
     stampStructures(this, cx, cz, d, IDX, CS, CH);
     const df = this.diffs[this.key(cx, cz)]; if (df) for (const k in df) d[+k] = df[k];
     for (let i = 0; i < d.length; i++) if (DEVICES.has(d[i]) || d[i] === 63) this.devs.add((i % CS + x0) + ',' + Math.floor(i / (CS * CS)) + ',' + (Math.floor(i / CS) % CS + z0));
+    const c = {cx, cz, d, hm: null, mesh: null, dirty: true}; this.chunks.set(this.key(cx, cz), c); this.calcHeight(c); return c;
+  }
+}
+
+/* ── 6단계: 원형질 심연 (어두운 보랏빛 공간에 뜬 섬 + 복제 공장 4개) ── */
+export const AY = 64;                                   // 가운데 섬 높이
+export const FACTORIES = [0, 1, 2, 3].map(k => { const a = Math.PI / 4 + k * Math.PI / 2; return {x: Math.round(Math.cos(a) * 30), z: Math.round(Math.sin(a) * 30), top: AY + 11 + k * 3}; });
+export const ARRIVE = {x: 0, y: AY, z: 76};
+export class AbyssWorld extends World {
+  constructor(seed, diffs) { super((seed * 53 + 29) >>> 0, diffs); this.dim = 2; this.sea = -10; this.baseSeed = seed; }
+  biomeAt() { return 9; }
+  column(x, z) { // [위, 아래] 또는 null
+    const r = Math.hypot(x, z), edge = 46 + this.N.n2(x / 22, z / 22) * 7;
+    if (r < edge) { const top = AY + Math.round(fbm(this.N2.n2, x / 30, z / 30, 2) * 2), k = 1 - (r / edge) ** 2; return [top, AY - 3 - Math.round(Math.sqrt(k) * 24 + this.N3.n2(x / 9, z / 9) * 2)]; }
+    if (r > 105) { const m = fbm(this.N2.n2, x / 38, z / 38, 3); if (m > .42) { const top = AY - 2 + Math.round((m - .42) * 26 + this.N3.n2(x / 60, z / 60) * 6); return [top, top - 2 - Math.round((m - .42) * 70)]; } }
+    return null;
+  }
+  heightAt(x, z) { const c = this.column(x, z); return c ? c[0] : 0; }
+  generate(cx, cz) {
+    const d = new Uint8Array(CS * CS * CH), x0 = cx * CS, z0 = cz * CS;
+    for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
+      const wx = x0 + x, wz = z0 + z, c = this.column(wx, wz); if (!c) continue;
+      for (let y = Math.max(1, c[1]); y <= c[0]; y++) d[IDX(x, y, z)] = y === c[0] ? 85 : 84;
+      if (Math.hypot(wx, wz) > 105 && hash(wx, wz, 5) < .004) { for (let k = 1; k <= 3; k++) d[IDX(x, c[0] + k, z)] = 84; d[IDX(x, c[0] + 4, z)] = 22; }
+    }
+    // 복제 공장 탑 (둥근 기둥 + 꼭대기 복제 핵)
+    for (const F of FACTORIES) for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
+      const wx = F.x + a, wz = F.z + b, lx = wx - x0, lz = wz - z0; if (lx < 0 || lz < 0 || lx >= CS || lz >= CS || Math.hypot(a, b) > 2.7) continue;
+      for (let y = AY - 6; y <= F.top; y++) d[IDX(lx, y, lz)] = 86;
+      if (a === 0 && b === 0) d[IDX(lx, F.top + 1, lz)] = 87;
+    }
+    // 도착 발판
+    for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const lx = ARRIVE.x + a - x0, lz = ARRIVE.z + b - z0; if (lx >= 0 && lz >= 0 && lx < CS && lz < CS) d[IDX(lx, ARRIVE.y - 1, lz)] = 81; }
+    const df = this.diffs[this.key(cx, cz)]; if (df) for (const k in df) d[+k] = df[k];
     const c = {cx, cz, d, hm: null, mesh: null, dirty: true}; this.chunks.set(this.key(cx, cz), c); this.calcHeight(c); return c;
   }
 }

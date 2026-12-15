@@ -46,6 +46,17 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 #clock{position:absolute;right:calc(64px + var(--sar));top:calc(10px + var(--sat));font-size:22px}
 #toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(42,20,48,.85);color:#fff;font-weight:900;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .3s;text-align:center;max-width:90vw}
 #toast.show{opacity:1}
+#fxBar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 112px);display:flex;gap:6px;pointer-events:none}
+#fxBar span{background:rgba(20,8,36,.72);color:#fff;font:800 12px/1 system-ui,sans-serif;padding:5px 8px;border-radius:10px}
+#ending{position:fixed;inset:0;z-index:60;background:radial-gradient(circle at 50% 30%,#2a1450,#05020c 75%);color:#f2eaff;overflow:hidden;display:flex;flex-direction:column;align-items:center}
+#ending.hidden{display:none}
+#endView{flex:1;width:min(640px,92vw);overflow:hidden;position:relative;mask-image:linear-gradient(transparent,#000 12%,#000 85%,transparent)}
+#endScroll{position:absolute;left:0;right:0;top:100%;text-align:center;animation:endRoll 70s linear forwards;font:600 16px/1.8 system-ui,sans-serif}
+#endScroll h2{font-size:26px;color:#ffe46a;margin:26px 0 8px}#endScroll h3{font-size:18px;color:#7af2c8;margin:22px 0 4px}#endScroll p{margin:6px 0;opacity:.92}
+@keyframes endRoll{to{transform:translateY(calc(-100% - 70vh))}}
+#endFoot{padding:12px 12px calc(14px + env(safe-area-inset-bottom));text-align:center;width:100%;background:rgba(5,2,12,.7)}
+#endStats{font:700 14px/1.5 system-ui,sans-serif;margin-bottom:10px}#endStats b{color:#ffe46a}
+#endFoot .btn{margin:4px}
 #portalFx{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,rgba(255,90,120,.15) 20%,rgba(160,20,60,.75) 70%,rgba(80,0,30,.95));mix-blend-mode:normal}
 #hurt{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(255,40,80,.55));opacity:0}
 /* 터치 */
@@ -183,7 +194,7 @@ input[type=range]{width:100%}
 
 <div id="hud" class="hidden">
   <div id="cross"></div>
-  <div id="hurt"></div><div id="portalFx"></div>
+  <div id="hurt"></div><div id="portalFx"></div><div id="fxBar"></div>
   <div id="info"></div><div id="clock"></div>
   <div id="toast"></div>
   <div id="selName"></div>
@@ -236,7 +247,7 @@ input[type=range]{width:100%}
     <div class="row"><button class="btn" id="sndBtn"></button><button class="btn" id="modeBtn"></button></div>
     <div class="row"><button class="btn" id="diffBtn">난이도: 보통</button></div>
     <div class="row"><button class="btn" id="saveQuit">저장하고 나가기</button><button class="btn big" id="resumeBtn">계속하기</button></div>
-    <div class="help">5단계까지 들어갔어요: 캐기·제작·생존·생물·전투, 구조물과 주민 교환, 신경 회로, 미니 보스 3종 + <b>혈류 차원</b>. 헤모 철괴 9개로 혈관 씨앗을 만들어 용해액 웅덩이 옆 칼슘 블록 받침(3×3) 가운데에 심으면 30초 뒤 혈관 관문이 열려요. 혈류 요새의 역전사 효소 골렘을 물리치면 최종 열쇠 재료인 역전사 결정을 얻어요. 마지막 차원과 최종 보스는 다음 단계에서 들어가요.</div>
+    <div class="help">목표: 미니 보스 3종의 게놈 조각 A·B·C와 혈류 요새의 역전사 결정을 모아 <b>유전자 편집대</b>에서 완전 게놈 열쇠를 만들어요. 열쇠를 들고 쓰면 땅속 <b>고대 핵막 제단</b> 쪽으로 빛이 날아가요. 핵공 기둥 4개에 형광 결정을 넣고 제단에 열쇠를 꽂으면 <b>원형질 심연</b>이 열려요. 복제 공장을 부수고 <b>캡시드 여왕</b>을 물리치면 엔딩! (혈류 차원: 헤모 철괴 9개 → 혈관 씨앗 → 용해액 옆 칼슘 블록 3×3 가운데에 심기)</div>
   </div>
 </div>
 
@@ -264,6 +275,29 @@ input[type=range]{width:100%}
     <div id="noteText"></div>
     <div class="row"><button class="btn big" id="noteClose">닫기</button></div>
   </div>
+</div>
+<div id="ending" class="hidden">
+  <div id="endView"><div id="endScroll">
+    <h2>행성의 감염이 멈췄어요</h2>
+    <p>캡시드 여왕이 무너지자, 원형질 심연을 가득 채우던 복제 공장의 빛이 하나씩 꺼졌어요.</p>
+    <p>더는 새 바이러스가 만들어지지 않아요. 감염 세포는 면역 세포에게 치워지고, 상피 초원에는 다시 짚신이와 유글레나 새가 돌아왔어요.</p>
+    <p>당신이 이어 붙인 완전 게놈은 이 행성 생명의 설계도였어요. 망가진 곳을 고치는 기준이 되어, 세포들은 다시 스스로 자라고 나뉘기 시작했어요.</p>
+    <h3>당신이 지나온 생명과학</h3>
+    <p>세포 — 모든 생물을 이루는 가장 작은 단위</p>
+    <p>ATP — 세포가 쓰는 에너지 화폐</p>
+    <p>효소 — 반응을 빠르게 해 주는 단백질 (리소좀의 용해 효소, 역전사 효소)</p>
+    <p>DNA·RNA — 유전 정보를 담은 핵산, 게놈은 그 전체</p>
+    <p>혈액 — 적혈구의 헤모글로빈이 산소를 나르고, 혈소판이 상처를 막고, 백혈구가 몸을 지켜요</p>
+    <p>바이러스 — 단백질 껍질(캡시드) 속 유전 물질. 숙주 세포 없이는 늘어날 수 없어요</p>
+    <p>핵막과 핵공 — 세포핵을 감싸는 두 겹의 막과 그 사이의 문</p>
+    <h3>바이오 월드</h3>
+    <p>생명과학을 주제로 만든 오리지널 복셀 생존 제작 게임</p>
+    <p>그림·소리·세계 생성 — 모두 코드로 직접 만들었어요</p>
+    <p>BIO ARCADE</p>
+    <h2>플레이해 줘서 고마워요!</h2>
+    <p>세계는 계속 이어져요. 가운데 섬의 관문으로 돌아갈 수 있어요.</p>
+  </div></div>
+  <div id="endFoot"><div id="endStats"></div><button class="btn big" id="endRank">🏆 랭킹에 올리기</button><button class="btn big" id="endClose">계속 플레이하기</button></div>
 </div>
 <div id="death" class="panel hidden">
   <div class="card" style="text-align:center">

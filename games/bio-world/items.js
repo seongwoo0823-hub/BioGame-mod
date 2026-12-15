@@ -104,18 +104,26 @@ item(336, '핵산 조각', {paint: P.helix('#7af2c8', '#c87aff'), fact: 'DNA와 
 item(337, '헤모 결정', {paint: P.gem('#ff3a4a'), fact: '헤모글로빈의 철(헴)이 모인 붉은 결정. 혈액이 붉은 것은 바로 이 철 때문이에요.'});
 item(338, '역전사 결정', {stack: 1, paint: P.gem('#c87aff'), fact: 'RNA를 거꾸로 DNA로 옮겨 쓰는 역전사 효소가 굳은 결정. 혈류 요새의 골렘이 지켜요. 최종 열쇠의 재료예요.'});
 item(339, '혈관 씨앗', {stack: 16, paint: P.seed, fact: '헤모 철괴로 만든 씨앗. 용해액 옆에 깐 칼슘 블록 3×3 받침 가운데에 심으면 30초 뒤 혈관 관문이 열려요.'});
+item(340, '완전 게놈 열쇠', {stack: 1, paint: P.helix('#ffe46a', '#7af2c8'), fact: '게놈 조각 세 개와 역전사 결정을 이어 붙인 완전한 유전체. 들고 쓰면 고대 핵막 제단 쪽으로 빛이 날아가요.'});
+item(341, '회복 약물', {stack: 16, paint: P.vial('#ff5a7a'), drug: {heal: 8}, fact: '세포 재생을 돕는 성장 인자가 든 약물. 쓰면 체력이 바로 8 회복돼요.'});
+item(342, '내열 약물', {stack: 16, paint: P.vial('#ff9a3a'), drug: {fx: 'heat', t: 240}, fact: '열 충격 단백질(HSP)을 늘려 열에 버티게 해 줘요. 4분 동안 혈장과 분출구 피해를 막아요.'});
+item(343, '신속 약물', {stack: 16, paint: P.vial('#5ae0ff'), drug: {fx: 'speed', t: 240}, fact: '근육 세포에 ATP를 빨리 공급해 4분 동안 더 빨리 움직여요.'});
+item(344, '근력 약물', {stack: 16, paint: P.vial('#b06aff'), drug: {fx: 'str', t: 240}, fact: '근섬유 단백질을 늘려 4분 동안 공격이 세져요(+3).'});
+item(345, '핵산 합금', {paint: P.ingot('#7af2c8'), fact: '핵산 조각과 효소 결정을 엮은 최고급 재료. 유전자 편집대에서 효소 결정 도구·방어구를 강화해요.'});
+item(346, '형광 결정', {paint: P.gem('#6aff8a'), fact: '형광 단백질(GFP)을 굳힌 결정. 핵공 기둥에 넣으면 빛나요. 기둥 네 개가 필요해요.'});
+item(347, '캡시드 껍질', {stack: 1, paint: P.plate('#c8a0ff'), fact: '캡시드 여왕을 물리친 증거. 바이러스의 단백질 껍질(캡시드)은 정이십면체 모양이 많아요.'});
 item(278, '변성 단백질', {paint: P.meat('#8a9a5a', '#5a6a3a'), food: {e: 4, s: .8, sick: .6}, fact: '감염된 세포의 단백질. 먹으면 배탈이 날 수 있어요.'});
 
 // ── 도구
 export const TOOL_TYPES = ['pick', 'axe', 'shovel', 'sword'];
 const TOOL_NAMES = {pick: '채굴 집게', axe: '절단기', shovel: '흙손', sword: '메스'};
-const TIER_NAMES = ['', '섬유', '뼈', '헤모 철', '효소 결정'];
-const TIER_COL = ['', '#d8c88a', '#f2eee2', '#d0504a', '#5ef2ff'];
+const TIER_NAMES = ['', '섬유', '뼈', '헤모 철', '효소 결정', '핵산 합금'];
+const TIER_COL = ['', '#d8c88a', '#f2eee2', '#d0504a', '#5ef2ff', '#7af2c8'];
 export const TIER_MAT = [0, 13, 258, 259, 263];
-const SPEED = [1, 2, 4, 6, 8], DUR = [0, 60, 130, 250, 1500], DMG = {pick: 1, axe: 2, shovel: .5, sword: 3};
+const SPEED = [1, 2, 4, 6, 8, 10], DUR = [0, 60, 130, 250, 1500, 2600], DMG = {pick: 1, axe: 2, shovel: .5, sword: 3};
 const TOOL_FACT = {pick: '단단한 돌과 광석을 집어 깨는 집게', axe: '세포벽 줄기와 판을 빨리 자르는 절단기', shovel: '흙과 모래를 퍼내는 흙손', sword: '날카로운 수술용 칼. 생물과 싸울 때 써요.'};
 export const toolId = (type, tier) => 280 + tier * 4 + TOOL_TYPES.indexOf(type);
-for (let tier = 1; tier <= 4; tier++) for (const type of TOOL_TYPES) item(toolId(type, tier), `${TIER_NAMES[tier]} ${TOOL_NAMES[type]}`, {stack: 1, tool: {type, tier, speed: SPEED[tier], dur: DUR[tier], dmg: DMG[type] + tier}, fact: TOOL_FACT[type]});
+for (let tier = 1; tier <= 5; tier++) for (const type of TOOL_TYPES) item(toolId(type, tier), `${TIER_NAMES[tier]} ${TOOL_NAMES[type]}`, {stack: 1, tool: {type, tier, speed: SPEED[tier], dur: DUR[tier], dmg: DMG[type] + tier}, fact: TOOL_FACT[type]});
 
 // ── 공통 함수
 export const isBlockItem = id => !!BLOCKS[id];
@@ -125,14 +133,15 @@ export const maxStack = id => IT[id] ? IT[id].stack : 64;
 // ── 방어구 (모자·조끼·바지·장화 × 섬유·키틴·헤모 철·효소 결정)
 export const ARMOR_PARTS = ['head', 'chest', 'legs', 'feet'];
 const PART_NAMES = {head: '모자', chest: '조끼', legs: '바지', feet: '장화'};
-const A_TIER = ['', '섬유', '키틴', '헤모 철', '효소 결정'], A_MAT = [0, 13, 272, 259, 263], A_COL = ['', '#d8c88a', '#c89a5a', '#d0504a', '#5ef2ff'];
-const A_PTS = [null, [1, 3, 2, 1], [2, 4, 3, 1], [2, 6, 5, 2], [3, 8, 6, 3]], A_DUR = [0, 5, 9, 15, 33];
+const A_TIER = ['', '섬유', '키틴', '헤모 철', '효소 결정', '핵산 합금'], A_MAT = [0, 13, 272, 259, 263], A_COL = ['', '#d8c88a', '#c89a5a', '#d0504a', '#5ef2ff', '#7af2c8'];
+const A_PTS = [null, [1, 3, 2, 1], [2, 4, 3, 1], [2, 6, 5, 2], [3, 8, 6, 3], [4, 9, 7, 4]], A_DUR = [0, 5, 9, 15, 33, 40];
 export const armorId = (part, tier) => 300 + tier * 4 + ARMOR_PARTS.indexOf(part);
-for (let tier = 1; tier <= 4; tier++) ARMOR_PARTS.forEach((part, k) => item(armorId(part, tier), `${A_TIER[tier]} ${PART_NAMES[part]}`, {stack: 1, armor: {part, slot: k, pts: A_PTS[tier][k], dur: A_DUR[tier] * [11, 16, 15, 13][k]}, paint: P.armor(part, A_COL[tier]), fact: '입으면 생물에게 받는 피해가 줄어요'}));
+for (let tier = 1; tier <= 5; tier++) ARMOR_PARTS.forEach((part, k) => item(armorId(part, tier), `${A_TIER[tier]} ${PART_NAMES[part]}`, {stack: 1, armor: {part, slot: k, pts: A_PTS[tier][k], dur: A_DUR[tier] * [11, 16, 15, 13][k]}, paint: P.armor(part, A_COL[tier]), fact: '입으면 생물에게 받는 피해가 줄어요'}));
 export const armorOf = id => IT[id] && IT[id].armor || null;
 export const bowOf = id => IT[id] && IT[id].bow || null;
 export const toolOf = id => IT[id] && IT[id].tool || null;
 export const foodOf = id => IT[id] && IT[id].food || null;
+export const drugOf = id => IT[id] && IT[id].drug || null;
 const BLOCK_FUEL = {12: 15, 13: 15, 24: 15, 26: 15, 27: 5, 35: 5};
 export const fuelOf = id => BLOCK_FUEL[id] || (IT[id] && IT[id].fuel) || 0;
 
@@ -153,7 +162,8 @@ function shaped(out, n, shape, key) { RECIPES.push({out, n, shape, key}); }
 function shapeless(out, n, items) { RECIPES.push({out, n, items}); }
 shapeless(13, 4, [12]);                                             // 줄기 → 섬유판 4
 shaped(256, 4, ['P', 'P'], {P: 13});                                // 막대 4
-shaped(24, 1, ['PP', 'SS'], {P: 13, S: 256});                       // 조립대: 판 둘 위에 막대 둘
+shaped(24, 1, ['PP', 'SS'], {P: 13, S: 256});
+shaped(77, 1, ['NGN', 'ETE', 'BBB'], {N: 336, G: 23, E: 263, T: 24, B: 73});   // 유전자 편집대                       // 조립대: 판 둘 위에 막대 둘
 shaped(25, 1, ['RRR', 'RCR', 'RRR'], {R: 3, C: 257});               // 배양기: 기질암 고리 + 가운데 탄소(열원)
 shaped(26, 1, ['PPP', 'PSP', 'PPP'], {P: 13, S: 256});              // 시료 보관함: 판 고리 + 가운데 막대(손잡이)
 shaped(34, 1, ['GGG', 'FFF', 'PPP'], {G: 23, F: 264, P: 13});       // 휴면 캡슐: 유리 덮개 · 솜 · 판
@@ -218,4 +228,4 @@ export const SMELT = {17: [259, 1, .7], 19: [260, 1, .7], 6: [23, 1, .1], 12: [2
 export const SMELT_TIME = 8;
 
 // 창작 모드 목록에 보일 아이템
-export const CREATIVE_ITEMS = [330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, ...[1, 2, 3, 4].flatMap(t => TOOL_TYPES.map(ty => toolId(ty, t))), ...[1, 2, 3, 4].flatMap(t => ARMOR_PARTS.map(pa => armorId(pa, t)))];
+export const CREATIVE_ITEMS = [330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, ...[1, 2, 3, 4, 5].flatMap(t => TOOL_TYPES.map(ty => toolId(ty, t))), ...[1, 2, 3, 4, 5].flatMap(t => ARMOR_PARTS.map(pa => armorId(pa, t)))];

@@ -117,6 +117,20 @@ tile('fort_brick', (s, r) => { noisy('#4a1420', .1)(s, r); for (let y = 0; y < 1
 tile('portal', (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = Math.sin(x * .7 + y * .4) + Math.sin(y * .9 - x * .3) + r() * .6; s(x, y, v > .9 ? hex('#ffb0c0') : v > -.2 ? hex('#e8304a') : hex('#8a0a2a'), 230); } });
 tile('portal_frame', (s, r) => { noisy('#c83a50', .08)(s, r); for (let y = 0; y < 16; y += 3) for (let x = 0; x < 16; x++) s(x, y, shade(hex('#8a1a30'), .9 + r() * .2)); frame(s, '#5a0a1a'); for (let k = 0; k < 4; k++) s(4 + k * 2, 8, hex('#ffd0d8')); });
 tile('vseed', (s) => { clear(s); for (let y = 6; y < 16; y++) { s(7, y, hex('#a8203a')); s(8, y, hex('#c83a50')); } for (const [x, y] of [[5, 8], [10, 10], [4, 12], [11, 6]]) { s(x, y, hex('#e85a6a')); s(x + (x < 8 ? 1 : -1), y, hex('#c83a50')); } s(7, 4, hex('#ff8a9a')); s(8, 5, hex('#ff8a9a')); s(7, 5, hex('#ffd0d8')); });
+// ── 6단계: 유전자 편집대 · 핵막 제단 · 원형질 심연
+tile('editor_top', (s, r) => { noisy('#3a2a5a', .08)(s, r); frame(s, '#1e1430'); for (let y = 3; y < 13; y++) { const t = y * .8, a = Math.round(7.5 + Math.sin(t) * 3), b = Math.round(7.5 - Math.sin(t) * 3); s(a, y, hex('#7af2c8')); s(b, y, hex('#c87aff')); if (y % 2) for (let x = Math.min(a, b) + 1; x < Math.max(a, b); x++) s(x, y, hex('#e8e0ff')); } });
+tile('editor_side', (s, r) => { noisy('#4a3a6a', .08)(s, r); for (let x = 0; x < 16; x++) { s(x, 0, hex('#c8b8ff')); s(x, 1, hex('#8a78c8')); } for (let y = 5; y < 11; y++) for (let x = 4; x < 12; x++) s(x, y, (x + y) % 3 ? hex('#1e1430') : hex('#7af2c8')); frame(s, '#2a1e44'); });
+tile('membrane_brick', (s, r) => { noisy('#4a2a6a', .1)(s, r); for (let y = 0; y < 16; y += 4) for (let x = 0; x < 16; x++) s(x, y, hex('#2a1640')); for (let y = 0; y < 16; y += 4) { const o = (y / 4) % 2 ? 4 : 0; for (let k = 1; k < 4; k++) { s(o % 16, y + k, hex('#2a1640')); s((o + 8) % 16, y + k, hex('#2a1640')); } } blobs(s, r, '#6a4a8a', 4, 1); });
+tile('altar_top', (s, r) => { noisy('#5a3a7a', .06)(s, r); frame(s, '#2a1640'); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 4.5 && d > 3.2) s(x, y, hex('#b88aff')); if (d < 2) s(x, y, hex('#14081e')); } });
+tile('altar_key', (s, r) => { noisy('#5a3a7a', .06)(s, r); frame(s, '#2a1640'); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 4.5 && d > 3.2) s(x, y, hex('#ffe46a')); if (d < 2.4) s(x, y, (x + y) % 2 ? hex('#7af2c8') : hex('#c87aff')); } });
+tile('altar_side', (s, r) => { noisy('#4a2a6a', .08)(s, r); for (let x = 0; x < 16; x++) { s(x, 0, hex('#b88aff')); s(x, 15, hex('#2a1640')); } for (let k = 0; k < 4; k++) for (let y = 5; y < 11; y++) s(2 + k * 4, y, hex('#8a5ac8')); });
+tile('pore', (s, r) => { noisy('#4a2a6a', .08)(s, r); frame(s, '#2a1640'); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 5) s(x, y, d < 3 ? hex('#0e0616') : hex('#8a5ac8')); } });
+tile('pore_lit', (s, r) => { noisy('#4a2a6a', .08)(s, r); frame(s, '#2a1640'); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 5) s(x, y, d < 3 ? (d < 1.5 ? hex('#f0fff4') : hex('#6aff8a')) : hex('#b88aff')); } });
+tile('abyss_gate', (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = r(); s(x, y, v > .97 ? hex('#ffffff') : v > .9 ? hex('#c8a0ff') : v > .5 ? hex('#1a0a30') : hex('#0a0418'), 240); } });
+tile('proto_rock', (s, r) => { noisy('#cfc0e8', .08)(s, r); blobs(s, r, '#b0a0d0', 7, 2); blobs(s, r, '#e8e0f8', 4, 1); });
+tile('proto_top', (s, r) => { noisy('#a87ad8', .1)(s, r); blobs(s, r, '#d8b0ff', 6, 1); blobs(s, r, '#7a4aa8', 5, 2); });
+tile('factory_wall', (s, r) => { noisy('#4a4662', .1)(s, r); for (let y = 0; y < 16; y += 5) for (let x = 0; x < 16; x++) s(x, y, hex('#24223a')); for (let y = 2; y < 16; y += 5) for (let x = 2; x < 14; x += 4) s(x, y, hex('#ff4aa0')); });
+tile('factory_core', (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); s(x, y, d < 3 ? hex('#ffffff') : d < 6 ? hex('#ff8ad0') : d < 8 ? hex('#c83a9a') : hex('#5a1a4a')); } });
 for (let k = 0; k < 6; k++) tile('crack' + k, (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, [0, 0, 0], 0); const rr = rng(77); for (let i = 0; i < 3 + k * 2; i++) { let x = 8, y = 8; const dx = rr() - .5, dy = rr() - .5; for (let j = 0; j < 2 + k; j++) { x += dx * 3 + (rr() - .5); y += dy * 3 + (rr() - .5); s(Math.round(x), Math.round(y), [20, 10, 20], 200); } } });
 
 export const atlasTexture = new THREE.CanvasTexture(atlas);
@@ -178,6 +192,18 @@ def(73, '요새 벽돌', 'fort_brick', {h: 4, tool: 'pick', tier: 1, fact: '혈�
 def(74, '혈관 관문', 'portal', {kind: 'portal', h: Infinity, drop: 0, light: 11, fact: '다른 차원으로 이어진 혈관 통로. 안에 잠시 서 있으면 이동해요.'});
 def(75, '관문 테', 'portal_frame', {h: 25, tool: 'pick', tier: 3, light: 4, fact: '혈관 씨앗이 자라 만든 둥근 관 벽. 아주 질겨요.'});
 def(76, '혈관 싹', 'vseed', {kind: 'plant', h: .2, drop: 339, light: 6, fact: '혈관 씨앗이 칼슘 받침에서 자라는 중이에요. 30초 뒤 관문이 열려요.'});
+// ── 6단계: 최종
+def(77, '유전자 편집대', ['editor_top', 'editor_side', 'membrane_brick'], {h: 3, tool: 'pick', tier: 1, light: 5, fact: 'DNA를 자르고 붙이는 편집 효소(유전자 가위)를 담은 작업대. 게놈 열쇠·약물·핵산 합금을 만들어요.'});
+def(78, '핵막 제단', ['altar_top', 'altar_side', 'membrane_brick'], {h: Infinity, light: 6, fact: '아주 오래된 세포핵의 중심. 완전 게놈 열쇠를 꽂는 자리가 있어요.'});
+def(79, '핵공 기둥', ['pore', 'membrane_brick', 'membrane_brick'], {h: Infinity, fact: '핵막에 뚫린 구멍(핵공). 형광 결정을 넣으면 빛나요.'});
+def(80, '빛나는 핵공 기둥', ['pore_lit', 'membrane_brick', 'membrane_brick'], {h: Infinity, light: 13, fact: '형광 결정이 들어가 빛나는 핵공. 네 기둥이 모두 빛나야 길이 열려요.'});
+def(81, '핵막 벽돌', 'membrane_brick', {h: 6, tool: 'pick', tier: 2, fact: '세포핵을 감싸는 두 겹의 막(핵막)이 굳은 벽돌'});
+def(82, '열쇠 꽂힌 제단', ['altar_key', 'altar_side', 'membrane_brick'], {h: Infinity, light: 12, fact: '완전 게놈 열쇠가 꽂혀 빛나는 제단'});
+def(83, '심연 입구', 'abyss_gate', {kind: 'portal', h: Infinity, drop: 0, light: 12, fact: '원형질 심연으로 떨어지는 구멍. 들어가면 바로 이동해요.'});
+def(84, '원형질 바위', 'proto_rock', {h: 3, tool: 'pick', tier: 1, fact: '세포 안을 채운 원형질이 굳은 창백한 바위'});
+def(85, '원형질 이끼', ['proto_top', 'proto_rock', 'proto_rock'], {h: 2, tool: 'pick', drop: 84, fact: '원형질 심연의 섬을 덮은 보랏빛 이끼'});
+def(86, '복제 공장 벽', 'factory_wall', {h: 30, tool: 'pick', tier: 3, fact: '바이러스를 찍어 내는 복제 공장의 벽'});
+def(87, '복제 핵', 'factory_core', {kind: 'cut', h: .3, drop: 0, light: 15, fact: '캡시드 여왕에게 보호막을 주는 복제 공장의 핵. 부수면(주사총으로 맞혀도 돼요) 보호막이 약해져요.'});
 // ── 4단계: 신경 회로 (kind flat = 바닥에 얇게, panel = 얇은 판(열린 문))
 const CIRC = '신호 강도는 8칸까지 전해지고 한 칸마다 1씩 약해져요.';
 def(37, '신경 섬유선', 'wire_off', {kind: 'flat', h: 0, fact: '신경 세포의 축삭처럼 전기 신호를 옮기는 선. ' + CIRC});
@@ -220,7 +246,7 @@ export const isLiquid = id => id && B[id] && B[id].kind === 'liquid';
 export const isPortal = id => id === 74;
 export const CRACK = [0, 1, 2, 3, 4, 5].map(k => T['crack' + k]);
 // 창작 모드·단축칸 목록에 보일 블록
-export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11, 37, 39, 41, 43, 45, 48, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75];
+export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11, 37, 39, 41, 43, 45, 48, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 77, 81, 84, 85, 86, 87];
 
 // 블록 아이콘(입체 그림) — 단축칸에 씀
 const iconCache = {};
