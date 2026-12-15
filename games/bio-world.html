@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<script src="../icons.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>바이오 월드 · 세포 블록으로 짓는 생명 행성</title>
+<meta name="theme-color" content="#2a1430">
+<link rel="manifest" href="../manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon-v2.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));</script>
+<script type="importmap">{"imports":{"three":"../vendor/three-r187/three.module.js"}}</script>
+<style>
+:root{--ink:#2a1430;--card:#fff4f7;--pink:#ff6f9a;--gold:#ffd24a;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1430;font-family:'Noto Sans KR',system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.btn{border:3px solid var(--ink);border-radius:12px;background:#fff;font-weight:900;padding:10px 16px;font-size:15px;box-shadow:0 4px 0 var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn.big{background:var(--pink);color:#fff}
+.btn.sm{padding:7px 10px;font-size:13px}
+.btn.on{background:var(--gold)}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;transform:translate(-50%,-50%)}
+#cross::before,#cross::after{content:'';position:absolute;background:#fff;mix-blend-mode:difference}
+#cross::before{left:10px;top:0;width:2px;height:22px}#cross::after{top:10px;left:0;height:2px;width:22px}
+#hotbar{position:absolute;left:50%;bottom:calc(10px + var(--sab));transform:translateX(-50%);display:flex;gap:3px;padding:4px;background:rgba(42,20,48,.72);border-radius:10px;pointer-events:auto}
+.hs{width:min(9.4vw,52px);height:min(9.4vw,52px);border:3px solid #7a5a84;border-radius:6px;background:rgba(255,255,255,.12);padding:3px;position:relative}
+.hs.on{border-color:#fff;background:rgba(255,255,255,.3);box-shadow:0 0 0 2px var(--gold)}
+.hs img{width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+.hs b{position:absolute;right:2px;bottom:0;color:#fff;font-size:12px;text-shadow:1px 1px 0 #000}
+#selName{position:absolute;left:50%;bottom:calc(84px + var(--sab));transform:translateX(-50%);color:#fff;font-weight:900;text-shadow:0 2px 0 #000;opacity:0;white-space:nowrap}
+#selName.show{animation:fadeOut 2s forwards}
+@keyframes fadeOut{0%,60%{opacity:1}100%{opacity:0}}
+#info{position:absolute;left:calc(10px + var(--sal));top:calc(8px + var(--sat));color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 0 #000;background:rgba(0,0,0,.25);padding:3px 8px;border-radius:6px}
+#clock{position:absolute;right:calc(64px + var(--sar));top:calc(10px + var(--sat));font-size:22px}
+#toast{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(42,20,48,.85);color:#fff;font-weight:900;padding:10px 16px;border-radius:12px;opacity:0;transition:opacity .3s;text-align:center;max-width:90vw}
+#toast.show{opacity:1}
+#hurt{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(255,40,80,.55));opacity:0}
+/* 터치 */
+#touchUI{position:fixed;inset:0;pointer-events:none;z-index:6}
+#joy{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);left:calc(30px + var(--sal));bottom:calc(90px + var(--sab));top:auto;opacity:.55}
+#joy.on{opacity:1}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.7)}
+.tb{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;border:3px solid rgba(255,255,255,.7);background:rgba(42,20,48,.45);color:#fff;font-weight:900;font-size:13px}
+.tb.on,.tb.lock{background:rgba(255,111,154,.75)}
+#tJump{right:calc(24px + var(--sar));bottom:calc(96px + var(--sab));width:74px;height:74px;font-size:15px}
+#tBreak{right:calc(108px + var(--sar));bottom:calc(150px + var(--sab))}
+#tSneak{right:calc(108px + var(--sar));bottom:calc(76px + var(--sab))}
+#tBag{right:calc(12px + var(--sar));top:calc(64px + var(--sat));width:48px;height:48px;border-radius:12px}
+#tPause{right:calc(12px + var(--sar));top:calc(8px + var(--sat));width:48px;height:48px;border-radius:12px}
+/* 패널 */
+.panel{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(42,20,48,.55);padding:16px}
+.card{background:var(--card);border:4px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);padding:18px;width:min(560px,100%);max-height:calc(100% - 20px);overflow:auto}
+.card h2{margin:0 0 10px;font-family:Jua,sans-serif;font-size:26px}
+#title{background:linear-gradient(180deg,#ffb8cf 0%,#c98ad8 55%,#5a2a6a 100%)}
+#title .card{text-align:center}
+#title h1{font-family:Jua,sans-serif;font-size:clamp(40px,9vw,68px);margin:0;color:#fff;text-shadow:0 5px 0 var(--ink),4px 0 0 var(--ink),-4px 0 0 var(--ink),0 -4px 0 var(--ink);letter-spacing:2px}
+#title .sub{font-weight:900;margin:6px 0 14px}
+.slot{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:8px 10px;margin:8px 0;text-align:left}
+.slot .sn{flex:1;min-width:0}.slot .sn b{display:block}.slot small{color:#7a5a84;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}
+label.f{display:block;text-align:left;font-weight:900;margin:8px 0 4px}
+input[type=text]{width:100%;padding:9px;border:3px solid var(--ink);border-radius:10px;font:inherit;font-weight:700}
+.help{font-size:13px;color:#5a3a64;font-weight:700;line-height:1.6;margin-top:12px;text-align:left}
+#bagGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.bs{border:3px solid #7a5a84;border-radius:8px;background:#fff;padding:4px;min-height:74px;position:relative;font-size:10.5px;font-weight:700;line-height:1.2}
+.bs img{width:38px;height:38px;image-rendering:pixelated;display:block;margin:0 auto 2px}
+.bs b{position:absolute;right:4px;top:2px;font-size:12px}
+#fact{margin-top:10px;font-size:13px;font-weight:700;background:#fff;border-radius:10px;padding:8px;min-height:38px}
+input[type=range]{width:100%}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="cross"></div>
+  <div id="hurt"></div>
+  <div id="info"></div><div id="clock"></div>
+  <div id="toast"></div>
+  <div id="selName"></div>
+  <div id="hotbar"></div>
+</div>
+
+<div id="touchUI" class="hidden">
+  <div id="joy"><div id="knob"></div></div>
+  <button class="tb" id="tJump">점프</button>
+  <button class="tb" id="tBreak">캐기</button>
+  <button class="tb" id="tSneak">웅크</button>
+  <button class="tb" id="tBag">🎒</button>
+  <button class="tb" id="tPause">Ⅱ</button>
+</div>
+
+<div id="title" class="panel">
+  <div class="card">
+    <h1>바이오 월드</h1>
+    <div class="sub">세포 블록을 캐고 쌓아 나만의 생명 행성을 만들어요</div>
+    <div id="slots"></div>
+    <div class="row"><button class="btn" id="hubBtn">← 게임 목록</button></div>
+    <div class="help" id="helpText"></div>
+  </div>
+</div>
+
+<div id="newBox" class="panel hidden">
+  <div class="card">
+    <h2>새 세계 만들기</h2>
+    <label class="f">세계 이름</label><input type="text" id="wName" maxlength="20">
+    <label class="f">씨앗 (비우면 무작위 · 같은 씨앗 = 같은 지형)</label><input type="text" id="wSeed" maxlength="20" placeholder="예: 세포 1234">
+    <label class="f">모드</label>
+    <div class="row"><button class="btn on" data-mode="survival">탐험 (캐서 모으기)</button><button class="btn" data-mode="creative">창작 (무한 블록·비행)</button></div>
+    <div class="row"><button class="btn" id="newCancel">취소</button><button class="btn big" id="createBtn">세계 만들기</button></div>
+  </div>
+</div>
+
+<div id="pause" class="panel hidden">
+  <div class="card">
+    <h2>잠깐 멈춤</h2>
+    <label class="f">보이는 거리: <span id="distV"></span> 청크</label><input type="range" id="distR" min="2" max="12" step="1">
+    <label class="f">시점 감도</label><input type="range" id="sensR" min=".3" max="2.5" step=".1">
+    <div class="row"><button class="btn" id="sndBtn"></button><button class="btn" id="modeBtn"></button></div>
+    <div class="row"><button class="btn" id="saveQuit">저장하고 나가기</button><button class="btn big" id="resumeBtn">계속하기</button></div>
+    <div class="help">1단계 엔진 미리보기예요. 조립대·배양기·생물·차원·최종 보스는 다음 단계에서 차례로 들어가요.</div>
+  </div>
+</div>
+
+<div id="bag" class="panel hidden">
+  <div class="card">
+    <h2 id="bagTitle">가방</h2>
+    <div id="bagGrid"></div>
+    <div id="fact">블록을 고르면 생명과학 이야기가 나와요.</div>
+    <div class="row"><button class="btn big" id="bagClose">닫기 (E)</button></div>
+  </div>
+</div>
+
+<script>
+document.getElementById('helpText').innerHTML = (window.BioDevice && BioDevice.touch)
+  ? '<b>조작</b> · 왼쪽 끌기: 이동 · 오른쪽 끌기: 둘러보기 · 짧게 톡: 블록 놓기 · 꾹 누르기 또는 [캐기]: 캐기 · 🎒: 가방'
+  : '<b>조작</b> · WASD 이동 · 마우스 둘러보기 · 왼쪽 클릭(꾹): 캐기 · 오른쪽 클릭: 놓기 · 1~9/휠: 단축칸 · 스페이스: 점프 · Shift: 웅크리기 · W 두 번: 달리기 · E: 가방 · Esc: 멈춤 · F3: 정보';
+</script>
+<script type="module" src="bio-world/main.js"></script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>
