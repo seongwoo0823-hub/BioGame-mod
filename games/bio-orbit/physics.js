@@ -12,7 +12,10 @@ export const CFG = {
   dampIn: 1.6,       // 접시 안 감쇠 (1초당)
   dampOut: 0.18,     // 접시 밖 감쇠
   rest: 0.12,        // 튕김
-  fric: 0.08,        // 마찰 (회전으로 바뀌는 몫)
+  fric: 0.02,        // 마찰 (회전으로 바뀌는 몫) — 크면 더미 속 세포가 계속 빙글빙글 돎
+  spinDamp: 6,       // 회전 감쇠 (1초당)
+  maxSpin: 2.5,      // 회전 속도 상한 (rad/s)
+  orbitDamp: 2.2,    // 접시 안에서 핵 둘레를 도는(접선) 움직임 감쇠 → 더미 전체가 돌지 않게
   outLimit: 3,       // 경계 밖 허용 시간(초)
   dt: 1 / 120, iters: 4,
   maxBodies: 70,
@@ -46,7 +49,12 @@ export class World {
       const [ax, ay, d] = this.gravity(b.x, b.y);
       b.vx += ax * dt; b.vy += ay * dt;
       const k = Math.exp(-(d < C.R + b.r ? C.dampIn : C.dampOut) * dt);
-      b.vx *= k; b.vy *= k; b.w *= Math.exp(-2.5 * dt);
+      b.vx *= k; b.vy *= k; b.w *= Math.exp(-C.spinDamp * dt);
+      if (d < C.R + b.r && d > 1) {   // 핵 둘레 접선 속도만 따로 더 줄임
+        const tx = -b.y / d, ty = b.x / d, vt = b.vx * tx + b.vy * ty, kt = 1 - Math.exp(-C.orbitDamp * dt);
+        b.vx -= vt * tx * kt; b.vy -= vt * ty * kt;
+      }
+      if (b.w > C.maxSpin) b.w = C.maxSpin; else if (b.w < -C.maxSpin) b.w = -C.maxSpin;
       b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
       if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 4);
     }
@@ -76,7 +84,7 @@ export class World {
             const jn = -(1 + C.rest) * vn / (1 / a.m + 1 / b.m);
             a.vx -= jn * nx / a.m; a.vy -= jn * ny / a.m; b.vx += jn * nx / b.m; b.vy += jn * ny / b.m;
             // 미끄러지는 몫은 굴러가는 회전으로
-            const vt = rvx * -ny + rvy * nx;
+            const vt0 = rvx * -ny + rvy * nx, vt = Math.abs(vt0) < 12 ? 0 : vt0;   // 살짝 비비는 건 회전으로 안 바꿈
             a.w += vt * C.fric * b.m / M / a.r * 2.5; b.w += vt * C.fric * a.m / M / b.r * 2.5;
           }
         }
@@ -118,6 +126,7 @@ export class World {
       const [ax, ay, d] = this.gravity(x, y);
       vx += ax * h; vy += ay * h;
       const k = Math.exp(-(d < CFG.R ? CFG.dampIn : CFG.dampOut) * h); vx *= k; vy *= k;
+      if (d < CFG.R && d > 1) { const tx = -y / d, ty = x / d, vt = vx * tx + vy * ty, kt = 1 - Math.exp(-CFG.orbitDamp * h); vx -= vt * tx * kt; vy -= vt * ty * kt; }
       x += vx * h; y += vy * h; t += h;
       if (t >= next) { out.push([x, y]); next += every; }
       if (d < CFG.coreR + 4) break;

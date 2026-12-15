@@ -62,6 +62,15 @@ h1,h2,h3,.bh{font-family:'Black Han Sans',sans-serif;font-weight:400;letter-spac
 .pickc img{grid-row:span 2;width:44px;height:44px;object-fit:contain}.pickc b{font-size:14px}.pickc small{font-size:11px;opacity:.8}
 .pickc .lk{grid-row:span 2;width:44px;height:44px;display:grid;place-items:center;font-style:normal;font-size:22px;opacity:.5;background:rgba(74,48,32,.08);border-radius:4px}
 .pickc.on{border-color:var(--acc);background:#e4f0ec}.pickc.lock{opacity:.35}
+#upgGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.upc{display:grid;grid-template-columns:56px 1fr;gap:4px 10px;align-items:center;background:var(--page2);border-radius:6px;padding:10px;box-shadow:0 0 0 1px rgba(90,60,40,.2)}
+.upc img{grid-row:span 3;width:56px;height:56px;object-fit:contain}.upc b{font-size:15px}.upc b em{font-style:normal;color:var(--acc);margin-left:6px}
+.upc .lvbar{display:flex;gap:2px}.upc .lvbar i{flex:1;height:6px;border-radius:3px;background:rgba(74,48,32,.15)}.upc .lvbar i.on{background:linear-gradient(90deg,#ffb84a,#ff6f5a)}
+.upc small{font-size:12px;opacity:.85;line-height:1.35}.upc .btn{grid-column:1/-1;min-height:38px;padding:6px 10px;font-size:14px}
+.upc.lock{opacity:.4}.upc.max .btn{background:#e4f0ec}
+#upgCoin{margin-left:auto;font-weight:900;font-size:18px;background:linear-gradient(90deg,#ffe08a,#ffb84a);color:#4a2a10;padding:6px 14px;border-radius:20px}
+.coinGot{margin:8px auto 4px;display:inline-block;font-weight:900;background:linear-gradient(90deg,#ffe08a,#ffb84a);color:#4a2a10;padding:6px 16px;border-radius:20px}
+html.dev-phone #upgGrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .deckSide{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.foe{display:flex;flex-direction:column;align-items:center;width:64px}.foe img{width:48px;height:48px;object-fit:contain}.foe small{font-size:10px;text-align:center}
 #deckTip{font-size:13px;opacity:.85}
 .deckBar{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
@@ -165,12 +174,12 @@ html.dev-phone.is-portrait #topbar{flex-wrap:wrap}html.dev-phone.is-portrait #ca
 <section id="title" class="scr">
   <div class="logo"><h1>면역 방어선</h1><div class="en">IMMUNE LINE</div></div>
   <div id="tStat"></div>
-  <div class="tmenu"><button class="btn big" data-act="start">시작하기</button><button class="btn" data-act="codex">도감</button><button class="btn" data-act="help">게임 방법</button><button class="btn" data-act="opt">설정</button><button class="btn" data-act="hub">게임 목록</button></div>
+  <div class="tmenu"><button class="btn big" data-act="start">시작하기</button><button class="btn" data-act="upg">세포 강화 🧬</button><button class="btn" data-act="codex">도감</button><button class="btn" data-act="help">게임 방법</button><button class="btn" data-act="opt">설정</button><button class="btn" data-act="hub">게임 목록</button></div>
 </section>
 <section id="map" class="scr"><div class="panel">
   <div class="ph"><h2>월드 지도</h2><span class="sp" id="mapStat"></span></div>
   <div id="worlds"></div>
-  <div class="mapfoot"><button class="btn" id="endlessBtn" data-act="endless">무한 모드</button><button class="btn" data-act="codex">도감</button><button class="btn" data-act="title">메인 화면</button></div>
+  <div class="mapfoot"><button class="btn" id="endlessBtn" data-act="endless">무한 모드</button><button class="btn" data-act="upg">세포 강화 🧬</button><button class="btn" data-act="codex">도감</button><button class="btn" data-act="title">메인 화면</button></div>
 </div></section>
 <section id="deck" class="scr"><div class="panel">
   <div class="ph"><h2 id="deckTitle">세포 고르기</h2></div>
@@ -180,6 +189,12 @@ html.dev-phone.is-portrait #topbar{flex-wrap:wrap}html.dev-phone.is-portrait #ca
   <div class="deckSide" id="deckFoes"></div>
   <p id="deckTip"></p>
   <div class="deckBar"><button class="btn" data-act="map">뒤로</button><button class="btn big" id="deckGo" data-act="go">전투 시작</button></div>
+</div></section>
+<section id="upg" class="scr"><div class="panel">
+  <div class="ph"><h2>세포 강화</h2><span id="upgCoin"></span></div>
+  <p style="margin:0 0 10px;font-size:14px;opacity:.85">스테이지가 끝날 때마다 <b>면역 결정 🧬</b>을 얻어요. 결정으로 세포의 공격력·체력(생산 세포는 ATP 생산량)을 단계마다 8%씩 올릴 수 있어요. 최대 10단계.</p>
+  <div id="upgGrid"></div>
+  <div class="btns"><button class="btn" data-act="map">월드 지도</button><button class="btn" data-act="title">메인 화면</button></div>
 </div></section>
 <section id="codex" class="scr"><div class="panel">
   <div class="ph"><h2>도감</h2><div class="tabs" style="margin-left:auto"><button data-tab="cells">면역세포</button><button data-tab="foes">병원체</button></div></div>
@@ -1018,6 +1033,46 @@ try { const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (raw 
 if (!SAVE.cleared || typeof SAVE.cleared !== 'object') SAVE.cleared = {};
 const OPT = Object.assign({ music: 0.5, sfx: 0.8, shadow: !(window.BioDevice && BioDevice.lowPower), auto: false, speed: 1 }, SAVE.opt || {});
 function save() { SAVE.opt = OPT; try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} }
+// ---- 세포 강화: 면역 결정(coin)으로 세포별 능력치 강화 ----
+const UPG_MAX = 10, UPG_STEP = 0.08;
+if (typeof SAVE.coin !== 'number') SAVE.coin = 0;
+if (!SAVE.upg || typeof SAVE.upg !== 'object') SAVE.upg = {};
+const upgLv = k => Math.max(0, Math.min(UPG_MAX, SAVE.upg[k] | 0));
+const upgCost = lv => 30 + lv * 30 + lv * lv * 6;           // 0→1: 30 … 9→10: 786
+const BASE_CELLS = JSON.parse(JSON.stringify(CELLS));
+function applyUpg() {   // 전투 시작 전에 강화 단계를 세포 능력치에 반영
+  for (const k in CELLS) {
+    const b = BASE_CELLS[k], d = CELLS[k], m = 1 + UPG_STEP * upgLv(k);
+    if (b.dmg != null) d.dmg = Math.round(b.dmg * m);
+    if (b.hp) d.hp = Math.round(b.hp * m);
+    if (b.give != null) d.give = Math.round(b.give * m);
+    if (b.digest != null) d.digest = Math.max(10, Math.round(b.digest / m));
+  }
+}
+function upgStat(k, lv) {
+  const b = BASE_CELLS[k], m = 1 + UPG_STEP * lv, out = [];
+  if (b.give != null) out.push(`ATP ${Math.round(b.give * m)}`);
+  if (b.dmg != null) out.push(`공격 ${Math.round(b.dmg * m)}`);
+  if (b.hp) out.push(`체력 ${Math.round(b.hp * m)}`);
+  if (b.digest != null) out.push(`소화 ${Math.max(10, Math.round(b.digest / m))}초`);
+  return out.join(' · ') || '효과 강화';
+}
+function stageCoin(st, win, stars, first, wave) {   // 스테이지 보상
+  if (st.endless) return 10 + wave * 6;
+  if (!win) return 8 + Math.min(12, Math.max(0, S.wave - 1) * 2);
+  return 25 + st.world * 10 + stars * 8 + (first ? 30 : 0) + (st.boss ? 25 : 0);
+}
+function renderUpg() {
+  const un = unlockedCells();
+  $('#upgCoin').textContent = `🧬 ${SAVE.coin}`;
+  $('#upgGrid').innerHTML = CELL_ORDER.map(k => {
+    const ok = un.includes(k), lv = upgLv(k), max = lv >= UPG_MAX, c = upgCost(lv), d = CELLS[k];
+    if (!ok) return `<div class="upc lock"><i class="lk" style="grid-row:span 3;width:56px;height:56px;display:grid;place-items:center;font-style:normal;font-size:24px">?</i><b>???</b><small>스테이지를 깨면 합류해요</small><small></small></div>`;
+    return `<div class="upc ${max ? 'max' : ''}"><img src="${ICON[k]}" alt=""><b>${d.name}<em>+${lv}</em></b><div class="lvbar">${Array.from({ length: UPG_MAX }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
+      <small>${upgStat(k, lv)}${max ? '' : `<br>→ ${upgStat(k, lv + 1)}`}</small>
+      <button class="btn" data-upg="${k}" ${max || SAVE.coin < c ? 'disabled' : ''}>${max ? '최대 강화' : `강화 🧬 ${c}`}</button></div>`;
+  }).join('');
+}
 function unlockedCells() { const u = [...START_CELLS]; for (const s of STAGES) if (SAVE.cleared[s.id] && s.unlock && !u.includes(s.unlock)) u.push(s.unlock); return CELL_ORDER.filter(k => u.includes(k)); }
 const stageOpen = i => i === 0 || !!SAVE.cleared[STAGES[i - 1].id];
 const clearedCount = () => STAGES.filter(s => SAVE.cleared[s.id]).length;
@@ -1155,6 +1210,7 @@ function updGhost(px, py) {
 /* ---------------- 전투 시작 · 끝 ---------------- */
 function startBattle(stage, deck) {
   UI.deck = deck; UI.sel = null; UI.paused = false; UI.tut = 0; UI.ended = false;
+  applyUpg();
   newBattle(stage, deck, (stage.idx || 0) * 7919 + (Date.now() % 100000));
   buildBoard(); hudCards(); UI.waveBar(); show('battle');
   $('#stageName').textContent = stage.endless ? '무한 모드' : `${stage.id} · ${WORLDS[stage.world].name}`;
@@ -1181,8 +1237,11 @@ UI.endBattle = function (res) {
     } else {
       html = `<h2>방어선이 뚫렸어요</h2><p>${FOES[S.foes.size ? [...S.foes.values()][0].type : 'cold'].name} 등이 몸속 깊이 들어왔어요.</p><p class="tip">💡 ${TIPS[Math.floor(Math.random() * TIPS.length)]}</p>`;
     }
+    { const w = Math.max(0, S.wave - 1), sc = win && !st.endless ? (SAVE.cleared[st.id] || 0) : 0, got = stageCoin(st, win, sc, win && !stars0 && !st.endless, w);
+      SAVE.coin = (SAVE.coin || 0) + got; save();
+      html = html.replace(/(<\/h2>)/, `$1<div class="coinGot">🧬 면역 결정 +${got} <small style="opacity:.75">(보유 ${SAVE.coin})</small></div>`); }
     const next = !st.endless && win && st.idx + 1 < STAGES.length;
-    html += `<div class="btns">${next ? '<button class="btn big" data-act="next">다음 스테이지</button>' : ''}${!win || st.endless ? '<button class="btn big" data-act="retry">다시 도전</button>' : ''}<button class="btn" data-act="map">월드 지도</button></div>`;
+    html += `<div class="btns"><button class="btn" data-act="upg">세포 강화 🧬</button>${next ? '<button class="btn big" data-act="next">다음 스테이지</button>' : ''}${!win || st.endless ? '<button class="btn big" data-act="retry">다시 도전</button>' : ''}<button class="btn" data-act="map">월드 지도</button></div>`;
     $('#resBox').innerHTML = html; show('result'); win ? SND.win() : SND.lose(); SND.music(0, false);
   }, res === 'win' ? 900 : 1200);
 };
@@ -1296,6 +1355,7 @@ function bindInput() {
     const acts = {
       start: () => { renderMap(); show('map'); },
       codex: () => { renderCodex('cells'); show('codex'); }, help: helpModal, opt: optModal,
+      upg: () => { renderUpg(); show('upg'); },
       hub: () => { location.href = '../index.html'; }, title: () => { pauseBattle(false); SND.music(0, false); showcase(); show('title'); },
       map: () => { pauseBattle(false); SND.music(0, false); renderMap(); show('map'); },
       next: () => openDeck(STAGES[S.stage.idx + 1]), retry: () => openDeck(S.stage),
@@ -1311,6 +1371,10 @@ function bindInput() {
   $('#gMenu').addEventListener('click', () => { SND.init(); SND.click(); if (UI.screen === 'battle' && S && !S.over) pauseBattle(true); else $('#sheet').classList.toggle('on'); });
   $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
   $('#worlds').addEventListener('click', e => { const b = e.target.closest('.stg'); if (!b || b.disabled) return; SND.click(); openDeck(STAGES[+b.dataset.i]); });
+  $('#upgGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-upg]'); if (!b || b.disabled) return; const k = b.dataset.upg, lv = upgLv(k), c = upgCost(lv);
+    if (lv >= UPG_MAX || SAVE.coin < c) return; SAVE.coin -= c; SAVE.upg[k] = lv + 1; save(); SND.init(); SND.win && SND.win(); renderUpg();
+  });
   $('#deckAll').addEventListener('click', e => { const b = e.target.closest('.pickc'); if (!b || b.disabled) return; const k = b.dataset.k; const i = UI.pick.indexOf(k);
     if (i >= 0) UI.pick.splice(i, 1); else if (UI.pick.length < UI.slots) UI.pick.push(k); else { SND.deny(); return; } SND.click(); renderDeck(); });
   $('#deckSlots').addEventListener('click', e => { const b = e.target.closest('.slot.full'); if (!b) return; UI.pick.splice(UI.pick.indexOf(b.dataset.k), 1); SND.click(); renderDeck(); });
@@ -1345,7 +1409,7 @@ function boot() {
     paperBg(); initRender(); makeIcons(); bindInput(); showcase(); show('title');
     $('#loading').classList.add('off');
     $('#speedBtn').textContent = '×' + OPT.speed;
-    $('#tStat').textContent = clearedCount() ? `클리어 ${clearedCount()}/25 · 무한 모드 최고 ${SAVE.endlessBest || 0}웨이브` : '면역세포를 배치해 몸속을 지키는 디펜스 게임';
+    $('#tStat').textContent = clearedCount() ? `클리어 ${clearedCount()}/25 · 무한 모드 최고 ${SAVE.endlessBest || 0}웨이브 · 🧬 ${SAVE.coin || 0}` : '면역세포를 배치해 몸속을 지키는 디펜스 게임';
     const sync = () => { const h = document.documentElement, touch = h.classList.contains('is-touch'), land = innerWidth > innerHeight;
       h.classList.toggle('cards-left', (touch && land) || (h.classList.contains('dev-phone') && land)); fitView(); };
     addEventListener('resize', sync); sync();
