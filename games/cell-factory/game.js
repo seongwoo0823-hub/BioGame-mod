@@ -35,7 +35,7 @@ export class Game {
     }
     for (let i = 0; i + 1 < this.portals.length; i += 2) { this.portals[i].pair = this.portals[i + 1]; this.portals[i + 1].pair = this.portals[i]; }
     this.rafts = (L.rafts || []).map(r => { const hz = r.z != null; return { hz, line: hz ? r.z : r.x, a: r.a, b: r.b, p: r.a, dir: 1, wait: 0.5, x: hz ? r.a : r.x, z: hz ? r.z : r.a, dx: 0, dz: 0 }; });
-    this.players = (L.spawn || [[2, 1], [10, 7]]).slice(0, np).map(([x, z], i) => ({ i, x, z, vx: 0, vz: 0, dx: 0, dz: 1, hold: null, dashT: 0, dashCD: 0, working: false, spraying: false, walk: 0, portalLock: false, onRaft: null }));
+    this.players = this.spawns(np).map(([x, z], i) => ({ i, x, z, vx: 0, vz: 0, dx: 0, dz: 1, hold: null, dashT: 0, dashCD: 0, working: false, spraying: false, walk: 0, portalLock: false, onRaft: null }));
     this.floor = [];            // 바닥에 떨어진 것 · 날아가는 것 {item, x, z, vx, vz, t, fly, by}
     this.orders = []; this.returns = []; this.events = []; this.viruses = [];
     this.score = 0; this.combo = 0; this.delivered = 0; this.failed = 0; this.tips = 0; this.kills = 0;
@@ -46,6 +46,18 @@ export class Game {
     this.divided = false; this.divWarned = false;
     this.recipeKeys = Object.keys(L.recipes);
     for (const r of L.first || []) this.addOrder(r);
+  }
+  // 판의 출발 자리 + 모자라면 가까운 빈 바닥 (3~4명)
+  spawns(np) {
+    const base = (this.level.spawn || [[2, 1], [10, 7]]).slice(0, np), used = new Set(base.map(([x, z]) => x + ',' + z));
+    for (let k = 0; base.length < np && k < 2; k++) {
+      const [sx, sz] = this.level.spawn[k % this.level.spawn.length], q = [[sx, sz]], seen = new Set([sx + ',' + sz]);
+      while (q.length) { const [x, z] = q.shift(), key = x + ',' + z, t = this.tile(x, z);
+        if (t && !t.solid && !t.pit && !t.flow && !t.split && !used.has(key) && Math.abs(x - sx) + Math.abs(z - sz) >= 2) { base.push([x, z]); used.add(key); break; }
+        for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = this.tile(x + ox, z + oz), nk = (x + ox) + ',' + (z + oz); if (n && !n.solid && !seen.has(nk)) { seen.add(nk); q.push([x + ox, z + oz]); } } }
+    }
+    while (base.length < np) base.push(base[0]);
+    return base;
   }
   tile(x, z) { return x < 0 || z < 0 || x >= this.W || z >= this.H ? null : this.tiles[z * this.W + x]; }
   solid(x, z) { const t = this.tile(x, z); return !t || t.solid; }
@@ -426,5 +438,41 @@ export class Game {
     if (this.nextOrder <= 0 && this.orders.length < (L.maxOrders || R.maxOrders)) { this.addOrder(); this.nextOrder = L.orderEvery || R.orderEvery; }
     if (!this.orders.length && this.nextOrder > 2) this.nextOrder = 2;
   }
+  // ---------- 온라인: 방장이 보내는 상태 (움직이는 것만)
+  snap() {
+    const it = o => o ? [o.id, o.kind, o.food || 0, o.dirty ? 1 : 0, o.n || 1] : 0, r2 = v => Math.round(v * 100) / 100;
+    const T = [];
+    this.tiles.forEach((t, i) => {
+      const hv = t.r && Object.keys(t.r.have).length;
+      if (t.item || t.prog || t.fire || (t.r && (t.r.state !== 'idle' || hv)) || t.dirty || t.cp) T.push([i, it(t.item), r2(t.prog), r2(t.fire), t.r ? [t.r.state, r2(t.r.t), t.r.have, t.r.fired ? 1 : 0] : 0, t.dirty || 0, r2(t.cp || 0)]);
+    });
+    return {
+      tm: r2(this.time), cd: r2(this.cd), ov: this.over ? 1 : 0, sc: this.score, cb: this.combo, dl: this.delivered, fl: this.failed, tp: this.tips, kl: this.kills,
+      li: this.light ? 1 : 0, lT: r2(this.lightT), dv: this.divided ? 1 : 0, dw: this.divWarned ? 1 : 0, rc: this.rack ? this.rack.clean : 0,
+      P: this.players.map(p => [r2(p.x), r2(p.z), r2(p.vx), r2(p.vz), r2(p.dx), r2(p.dz), it(p.hold), r2(p.dashT), p.working ? 1 : 0, p.spraying ? 1 : 0, r2(p.walk)]),
+      T, F: this.floor.map(f => [it(f.item), r2(f.x), r2(f.z), f.fly ? 1 : 0, r2(f.t)]),
+      O: this.orders.map(o => [o.id, o.r, r2(o.t), o.total]), RF: this.rafts.map(r => [r2(r.p), r.dir, r2(r.wait)]),
+      V: this.viruses.map(v => [v.id, r2(v.x), r2(v.z), r2(v.dx), r2(v.dz), r2(v.inf), v.dead ? 1 : 0, r2(v.t)]),
+    };
+  }
+  apply(S, me = -1) {
+    const it = a => a ? { id: a[0], kind: a[1], food: a[2] || null, dirty: !!a[3], n: a[4] } : null;
+    Object.assign(this, { time: S.tm, cd: S.cd, over: !!S.ov, score: S.sc, combo: S.cb, delivered: S.dl, failed: S.fl, tips: S.tp, kills: S.kl, light: !!S.li, lightT: S.lT, divWarned: !!S.dw });
+    if (this.rack) this.rack.clean = S.rc;
+    if (S.dv && !this.divided) { this.divided = true; for (const t of this.tiles) if (t.split) { t.solid = true; t.ch = 'C'; } }
+    for (const t of this.tiles) { t.item = null; t.prog = 0; t.fire = 0; if (t.r) { t.r.state = 'idle'; t.r.t = 0; t.r.have = {}; } if (t.dirty != null) t.dirty = 0; if (t.conv) t.cp = 0; }
+    for (const [i, item, prog, fire, r, dirty, cp] of S.T) { const t = this.tiles[i]; t.item = it(item); t.prog = prog; t.fire = fire; if (r && t.r) { t.r.state = r[0]; t.r.t = r[1]; t.r.have = r[2]; t.r.fired = !!r[3]; } if (t.dirty != null) t.dirty = dirty; if (t.conv) t.cp = cp; }
+    S.P.forEach((a, i) => { const p = this.players[i]; if (!p) return;
+      Object.assign(p, { hold: it(a[6]), working: !!a[8], spraying: !!a[9] });
+      if (i === me) { const d = Math.hypot(a[0] - p.x, a[1] - p.z); if (d > 0.9) { p.x = a[0]; p.z = a[1]; } else { p.x += (a[0] - p.x) * 0.25; p.z += (a[1] - p.z) * 0.25; } }
+      else { p.tx = a[0]; p.tz = a[1]; if (p.tx0 == null || Math.hypot(a[0] - p.x, a[1] - p.z) > 1.5) { p.x = a[0]; p.z = a[1]; } p.tx0 = 1; Object.assign(p, { vx: a[2], vz: a[3], dx: a[4], dz: a[5], dashT: a[7], walk: a[10] }); }
+    });
+    this.floor = S.F.map(a => ({ item: it(a[0]), x: a[1], z: a[2], fly: !!a[3], t: a[4], vx: 0, vz: 0 }));
+    this.orders = S.O.map(a => ({ id: a[0], r: a[1], t: a[2], total: a[3] }));
+    S.RF.forEach((a, i) => { const r = this.rafts[i]; if (!r) return; r.p = a[0]; r.dir = a[1]; r.wait = a[2]; if (r.hz) { r.x = r.p; r.z = r.line; } else { r.x = r.line; r.z = r.p; } });
+    this.viruses = S.V.map(a => ({ id: a[0], x: a[1], z: a[2], dx: a[3], dz: a[4], inf: a[5], dead: !!a[6], t: a[7] }));
+  }
+  // 다른 사람 요원은 받은 자리로 부드럽게
+  smooth(dt, me) { this.players.forEach((p, i) => { if (i === me || p.tx == null) return; const k = Math.min(1, dt * 14); p.x += (p.tx - p.x) * k; p.z += (p.tz - p.z) * k; }); }
   stars() { return this.level.stars.filter(s => this.score >= s).length; }
 }

@@ -4,6 +4,7 @@ import { Game } from './game.js';
 import { RECIPES, RULE, LEVELS, REGIONS, COOK, WORK, BOX, ITEMS } from './data.js';
 import { itemMesh, setPlate, charMesh, setFace, counterInstances, stationMesh, floorMesh, membrane, cytoplasm, decorMesh, toon, COL, CHARS, flowMesh, flowTex, convTex, convMesh, portalMesh, streamTex, streamMesh, raftMesh, splitMesh, wallMesh, virusMesh } from './models.js';
 import { FX } from './fx.js';
+import { NET } from './online.js';
 
 const $ = id => document.getElementById(id);
 const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -19,7 +20,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const hemi = new THREE.HemisphereLight('#ffffff', '#9a8fc8', 1.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffffff', 1.9); sun.position.set(-4, 10, 7); scene.add(sun);
 
-let th = REGIONS[0], dev = null, game = null, mode = 'solo', active = 0, chars = [], stations = new Map(), world = null, cyto = null, anim = [], shake = 0;
+let online = null, th = REGIONS[0], dev = null, game = null, mode = 'solo', active = 0, chars = [], stations = new Map(), world = null, cyto = null, anim = [], shake = 0;
 const decor = new Map(); let camBase = null;
 let sel = (() => { try { const v = JSON.parse(localStorage.getItem('cellFactoryChars')); if (Array.isArray(v) && v.length === 2) return v.map(n => Math.max(0, Math.min(CHARS.length - 1, n | 0))); } catch (e) {} return [0, 1]; })();
 const fx = new FX(scene);
@@ -43,7 +44,7 @@ function build() {
   decor.clear();
   [[0, 0], [game.W - 1, 0], [0, game.H - 1], [game.W - 1, game.H - 1]].forEach(([x, z], i) => { const t = game.tile(x, z); if (t && t.ch === 'C') { const d = decorMesh(i); d.position.set(x + (x ? 0.1 : -0.1), TOP, z + (z ? 0.1 : -0.12)); d.rotation.y = i * 0.9; world.add(d); decor.set(t, d); } });
   for (const t of game.tiles) if (BOX[t.ch] || WORK[t.ch] || COOK[t.ch] || 'DSPBT'.includes(t.ch)) { const m = stationMesh(t); world.add(m); stations.set(t, m); }
-  chars = game.players.map((p, i) => { const m = charMesh(sel[i], i); world.add(m); return m; });
+  const cs = charSel(); chars = game.players.map((p, i) => { const m = charMesh(cs[i] ?? i % CHARS.length, i); world.add(m); return m; });
   anim = game.players.map(() => ({ pick: 0, thr: 0, cat: 0, emo: null, emoT: 0, blink: 2 + Math.random() * 2, land: 0, step: 0 }));
   for (const m of itemMeshes.values()) m.removeFromParent();
   itemMeshes.clear();
@@ -257,11 +258,11 @@ function badge(key, x, z, cls, txt) { const [sx, sy] = proj(x, 1.75, z), e = ovE
 function popAt(x, z, txt, col = '#fff') { const [sx, sy] = proj(x, 1.4, z), e = document.createElement('div'); e.className = 'pop'; e.textContent = txt; e.style.left = sx + 'px'; e.style.top = sy + 'px'; e.style.color = col; $('ov').appendChild(e); setTimeout(() => e.remove(), 1150); }
 
 // ---------- 조작
-const keys = new Set(), prev = [{}, {}];
-addEventListener('keydown', e => { if (e.code === 'Tab' || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (!e.repeat) keys.add(e.code); audio(); });
+const keys = new Set(), tapped = new Set(), prev = [{}, {}];   // tapped: 한 프레임 안에 눌렀다 뗀 키도 놓치지 않게
+addEventListener('keydown', e => { if (e.code === 'Tab' || e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault(); if (!e.repeat) { keys.add(e.code); tapped.add(e.code); } audio(); });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
-const K = c => keys.has(c);
+const K = c => keys.has(c) || tapped.has(c);
 const T = { mx: 0, mz: 0, grab: false, work: false, dash: false, swap: false };   // 터치 상태
 function joystick() {
   const j = $('joy'), knob = j.firstElementChild; let id = null, cx = 0, cy = 0;
@@ -288,7 +289,7 @@ function pad(i) {
 // 사람 하나의 입력 상태 (눌린 그대로)
 function raw(slot) {
   const g = pad(slot) || {};
-  if (mode === 'solo') {
+  if (mode !== 'duo') {
     return {
       mx: (K('KeyD') || K('ArrowRight') ? 1 : 0) - (K('KeyA') || K('ArrowLeft') ? 1 : 0) + T.mx + (g.mx || 0),
       mz: (K('KeyS') || K('ArrowDown') ? 1 : 0) - (K('KeyW') || K('ArrowUp') ? 1 : 0) + T.mz + (g.mz || 0),
@@ -308,6 +309,15 @@ function raw(slot) {
 const auto = [false, false];   // 혼자 할 때: 교대한 요원이 하던 작업을 계속
 function inputs() {
   const out = [{}, {}];
+  if (online) {   // 온라인: 내 요원 하나 + (방장이면) 참가자들이 보낸 입력
+    const r = raw(0), pv = prev[0], n = game.players.length, o = [];
+    for (let i = 0; i < n; i++) o.push({});
+    o[online.me] = { mx: r.mx, mz: r.mz, grab: r.grab && !pv.grab, work: r.work, workPress: r.work && !pv.work, dash: r.dash && !pv.dash };
+    prev[0] = r;
+    if (online.host) online.roster.forEach((pl, i) => { if (i === online.me) return; const k = online.ins.get(pl.id); if (!k) return; const L = online.last.get(pl.id) || { g: k.g, wp: k.wp, d: k.d };
+      o[i] = { mx: k.mx, mz: k.mz, work: !!k.w, grab: k.g !== L.g, workPress: k.wp !== L.wp, dash: k.d !== L.d }; online.last.set(pl.id, { g: k.g, wp: k.wp, d: k.d }); });
+    return o;
+  }
   if (mode === 'solo') {
     const r = raw(0), pv = prev[0];
     if (r.swap && !pv.swap) { auto[active] = game.players[active].working; active = 1 - active; auto[active] = false; SFX.pick(); }
@@ -436,7 +446,9 @@ function draw(dt) {
     // 표정 (깜박 · 기쁨 · 슬픔 · 놀람 · 작업 중 집중)
     A.blink -= dt; if (A.blink < -0.12) A.blink = 2 + Math.random() * 3;
     setFace(u, cheer ? 'h' : A.emo ? A.emo : A.blink < 0 ? 'b' : 'n');
-    u.arrow.visible = mode === 'solo' && i === active && !game.over; u.arrow.position.y = 1.25 + Math.sin(T0 * 5) * 0.06;
+    const mine = online ? online.me : mode === 'solo' ? active : -1;
+    u.arrow.visible = i === mine && !game.over;
+    if (online && online.roster[i]) { const [nx, ny] = proj(p.x, 1.5, p.z), e = ovEl('nm' + i, 'nmT r' + i, ''); if (e.textContent !== online.roster[i].name) e.textContent = online.roster[i].name; e.style.left = nx + 'px'; e.style.top = ny + 'px'; } u.arrow.position.y = 1.25 + Math.sin(T0 * 5) * 0.06;
     u.ring.material.opacity = mode === 'solo' && i !== active ? 0.35 : 0.85;
     // 발소리 먼지
     if (walk > 0.6 && !game.over) { A.step -= dt; if (A.step < 0) { A.step = 0.22; fx.emit(p.x - p.dx * 0.2, 0.06, p.z - p.dz * 0.2, { n: 1, col: '#ffffff', size: 0.14, size1: 0.3, sp: 0.2, up: 0.2, life: 0.35, alpha: 0.6 }); } }
@@ -556,16 +568,18 @@ function hud() {
 // ---------- 메뉴 · 결과
 let paused = true;
 function start(id = selLv) {
+  document.querySelectorAll('.bg-res').forEach(e => e.remove());   // 지난 판 목표 카드 닫기
   selLv = id; active = 0; auto[0] = auto[1] = false; prev[0] = {}; prev[1] = {};
-  game = new Game({ level: id, players: 2 }); build(); $('orders').innerHTML = ''; shownOrders = [];
+  game = new Game({ level: id, players: online ? online.roster.length : 2 }); build(); $('orders').innerHTML = ''; shownOrders = [];
+  if (online) { online.outEv = []; online.inEv = []; online.snapT = 0; online.ins.clear(); online.last.clear(); online.cnt = { g: 0, wp: 0, d: 0 }; online.prevIn = {}; }
   dim = 0; $('ban').className = 'cp'; $('rgn').textContent = `${game.level.id === 'SP' ? '특별판' : game.level.id} · ${game.level.name}`;
   for (const f of fires.values()) f.removeFromParent(); fires.clear();
   for (const arr of stacks.values()) arr.forEach(x => x.removeFromParent()); stacks.clear();
   parts.length = 0; fx.clear(); shake = 0; $('big').textContent = '';
   $('menu').classList.add('hidden'); $('result').classList.add('hidden');
   $('tSwap').classList.toggle('hidden', mode !== 'solo');
-  paused = false; audio(); SFX.count();
-  $('big').textContent = '3'; bigPulse();
+  paused = false; audio(); if (!online || online.host) SFX.count();
+  $('big').textContent = online && !online.host ? '' : '3'; bigPulse();
 }
 // 진행 기록 {판 id: {s: 별, b: 최고 점수}}
 const ALL = /[?&]all=1/.test(location.search);
@@ -575,7 +589,12 @@ let selLv = (() => { let k = 0; LEVELS.forEach((L, i) => { if (unlocked(i) && LE
 function showResult() {
   const L = game.level, st = game.stars(), b = prog[L.id] || { s: 0, b: 0 }, prevBest = b.b || 0;
   prog[L.id] = { s: Math.max(b.s || 0, st), b: Math.max(prevBest, game.score) }; try { localStorage.setItem('cellFactoryProg', JSON.stringify(prog)); } catch (e) {}
-  const ni = LEVELS.indexOf(L) + 1; $('rNext').classList.toggle('hidden', !(ni < LEVELS.length && unlocked(ni)));
+  const ni = LEVELS.indexOf(L) + 1, guest = online && !online.host; $('rNext').classList.toggle('hidden', guest || !(ni < LEVELS.length && unlocked(ni)));
+  $('rAgain').classList.toggle('hidden', !!guest); $('rWait').classList.toggle('hidden', !guest);
+  // 사이트 목표 · 랭킹
+  setTimeout(() => { if (!window.BioGoal) return; const lv = LEVELS.indexOf(L) + 1;
+    BioGoal.result('cell-factory', st >= 1 ? lv : 0, { text: `${L.id === 'SP' ? '특별판' : L.id} ${L.name} · ${game.score}점 · 별 ${st}개`,
+      rank: { v: BioGoal.key([[st ? lv : 0, 32, 1], [game.score, 100000, 1]]), f: { stage: `${L.id} ${L.name}`, score: game.score, stars: '★'.repeat(st) || '-', mode: online ? `온라인 ${online.roster.length}명` : mode === 'duo' ? '둘이' : '혼자' } } }); }, 1600);
   $('rStars').innerHTML = [0, 1, 2].map(i => `<i class="${i < st ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.3}s">★</i>`).join('');
   [0, 1, 2].forEach(i => { if (i < st) setTimeout(() => tone(880 + i * 220, 0.18, 'square', 0.05), 250 + i * 300); });
   $('rScore').textContent = game.score; $('rDel').textContent = game.delivered; $('rFail').textContent = game.failed; $('rTip').textContent = game.tips;
@@ -587,9 +606,9 @@ function showResult() {
   $('result').classList.remove('hidden');
 }
 // 모드 고르기 · 판 지도
-const setMode = m => { mode = m; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); try { localStorage.setItem('cellFactoryMode', m); } catch (e) {} };
+const setMode = m => { mode = m; if (m !== 'online' && online) { NET.leave(); online = null; } if (m === 'online') slot = 0; setTimeout(() => { drawLobby(); drawPick(); }); document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m)); try { localStorage.setItem('cellFactoryMode', m); } catch (e) {} };
 document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => { audio(); SFX.plate(); setMode(b.dataset.mode); }));
-setMode((() => { try { return localStorage.getItem('cellFactoryMode') === 'duo' ? 'duo' : 'solo'; } catch (e) { return 'solo'; } })());
+setMode((() => { try { return localStorage.getItem('cellFactoryMode') === 'duo' ? 'duo' : 'solo'; } catch (e) { return 'solo'; } })());   // 온라인은 매번 직접 고름
 const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 function recipeRows(L) {
   const keys = Object.keys(L.recipes), rows = []; let blood = false;
@@ -609,13 +628,75 @@ function drawLevels() {
   $('lcard').innerHTML = `<div class="lh" style="background:${Rg.floorA}"><b>${L.id === 'SP' ? '특별판' : L.id} ${L.name}</b><span>${Rg.name} · ${Math.round(L.time / 60 * 10) / 10}분</span></div><p>${L.tip}</p>${recipeRows(L)}<div class="lf"><span>별 ${L.stars.map((v, k) => `<em>${'★'.repeat(k + 1)}</em>${v}`).join(' ')}</span><span>${pr ? `최고 ${pr.b}점 ${starTxt(pr.s)}` : '첫 도전'}</span></div>`;
 }
 $('lvmap').addEventListener('click', e => {
-  const b = e.target.closest('.lv'); if (!b || b.disabled) return; audio(); SFX.pick();
-  selLv = b.dataset.lv; drawLevels(); game = new Game({ level: selLv, players: 2 }); build();
+  const b = e.target.closest('.lv'); if (!b || b.disabled) return;
+  if (online && !online.host) { banner('판은 방장이 골라요'); return; }
+  audio(); SFX.pick();
+  selLv = b.dataset.lv; drawLevels(); game = new Game({ level: selLv, players: 2 }); build(); if (online) sendLobby();
 });
-$('lStart').onclick = () => start(selLv);
-$('rAgain').onclick = () => start(selLv);
-$('rNext').onclick = () => { const i = LEVELS.findIndex(l => l.id === selLv); start(LEVELS[i + 1].id); };
-$('rMenu').onclick = $('btnExit').onclick = () => { paused = true; $('result').classList.add('hidden'); $('menu').classList.remove('hidden'); drawLevels(); };
+const go = id => { if (online) { if (!online.host) return; if (online.roster.length < 2) { onLog('친구가 들어오면 시작할 수 있어요. 방 코드를 알려 주세요!'); return; } NET.broadcast({ t: 'go', lv: id, roster: online.roster }); } start(id); };
+$('lStart').onclick = () => go(selLv);
+$('rAgain').onclick = () => go(selLv);
+$('rNext').onclick = () => { const i = LEVELS.findIndex(l => l.id === selLv); go(LEVELS[i + 1].id); };
+const toMenu = () => { paused = true; $('result').classList.add('hidden'); $('menu').classList.remove('hidden'); drawLevels(); drawLobby(); };
+$('rMenu').onclick = toMenu;
+$('btnExit').onclick = () => { if (online && !paused) { if (online.host) NET.broadcast({ t: 'menu' }); else { NET.leave(); online = null; setMode('solo'); } } toMenu(); };
+
+// ---------- 온라인 협동 (방 코드로 2~4명). 방장 기기가 게임을 계산하고 참가자는 입력만 보냄
+const nickIn = $('onNick');
+nickIn.value = (() => { try { return localStorage.getItem('cellFactoryNick') || ''; } catch (e) { return ''; } })() || '요원' + (10 + Math.floor(Math.random() * 90));
+const nick = () => { const v = (nickIn.value || '요원').trim().slice(0, 8) || '요원'; try { localStorage.setItem('cellFactoryNick', v); } catch (e) {} return v; };
+['keydown', 'keyup'].forEach(k => { nickIn.addEventListener(k, e => e.stopPropagation()); $('onCode').addEventListener(k, e => e.stopPropagation()); });
+function onLog(t) { $('onLog').innerHTML = t; }
+NET.log = onLog;
+function charSel() { return online ? online.roster.map(r => r.ci) : sel; }
+function sendLobby() { if (online && online.host) NET.broadcast({ t: 'lobby', roster: online.roster, lv: selLv }); drawLobby(); }
+function drawLobby() {
+  document.body.classList.toggle('onl', mode === 'online');
+  const box = $('onLobby'), st = $('lStart'); if (!box) return;
+  if (mode !== 'online') { st.disabled = false; st.textContent = '작업 시작!'; return; }
+  $('onSetup').classList.toggle('hidden', !!online);
+  if (!online) { box.innerHTML = ''; st.disabled = true; st.textContent = '방을 만들거나 참가하세요'; return; }
+  box.innerHTML = `<div class="code">방 코드 <b>${NET.code}</b></div><div class="who">${online.roster.map((r, i) => `<span class="r${i}"><img src="${portraits[r.ci]}" alt="">${esc(r.name)}${i === 0 ? ' 👑' : ''}${r.id === NET.myId ? ' (나)' : ''}</span>`).join('')}${online.roster.length < 4 ? '<span class="emp">빈 자리</span>' : ''}</div><button class="bt" type="button" id="onLeave">방 나가기</button>`;
+  $('onLeave').onclick = () => { NET.leave(); online = null; onLog('방에서 나왔어요.'); drawLobby(); };
+  st.disabled = !online.host; st.textContent = online.host ? `작업 시작! (${online.roster.length}명)` : '방장이 시작하기를 기다리는 중…';
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mkOnline = host => ({ host, me: 0, roster: [], ins: new Map(), last: new Map(), outEv: [], inEv: [], snapT: 0, cnt: { g: 0, wp: 0, d: 0 }, prevIn: {}, snap: null });
+$('onHost').onclick = async () => {
+  audio(); $('onHost').disabled = true; onLog('방을 만드는 중…');
+  await NET.host(nick()); $('onHost').disabled = false; if (NET.role !== 'host') return;
+  online = mkOnline(true); online.roster = [{ id: NET.myId, name: nick(), ci: sel[0] }]; sendLobby();
+};
+$('onJoin').onclick = async () => {
+  audio(); const code = $('onCode').value; online = mkOnline(false);
+  const ok = await NET.join(code, nick(), sel[0]); if (!ok) { online = null; } drawLobby();
+};
+NET.listen('join', (pid, m) => { if (!online || !online.host) return '방이 닫혔어요.'; if (!paused) return '지금 게임 중이에요. 판이 끝나면 다시 들어와 주세요.'; if (online.roster.length >= 4 && !online.roster.find(r => r.id === pid)) return '방이 가득 찼어요 (최대 4명).'; return null; });
+NET.listen('joined', (pid, m) => { if (!online) return; let r = online.roster.find(r => r.id === pid); if (!r) online.roster.push(r = { id: pid }); r.name = String(m.name || '요원').slice(0, 8); r.ci = Math.max(0, Math.min(CHARS.length - 1, m.combo | 0)); SFX.order(); sendLobby(); });
+NET.listen('left', pid => { if (!online || !online.host) return; const i = online.roster.findIndex(r => r.id === pid); if (i < 0) return; if (paused) { online.roster.splice(i, 1); sendLobby(); } else banner(online.roster[i].name + ' 요원이 나갔어요'); });
+NET.listen('pick', m => { if (!online || !online.host) return; const r = online.roster.find(r => r.id === m.from); if (r) { r.ci = Math.max(0, Math.min(CHARS.length - 1, m.ci | 0)); sendLobby(); } });
+NET.listen('in', m => { if (online && online.host) online.ins.set(m.from, m); });
+NET.listen('welcome', () => { onLog('방에 들어왔어요!'); });
+NET.listen('lobby', m => { if (!online || online.host) return; online.roster = m.roster; online.me = Math.max(0, m.roster.findIndex(r => r.id === NET.myId)); if (paused && m.lv !== selLv) { selLv = m.lv; game = new Game({ level: selLv, players: 2 }); build(); } selLv = m.lv; drawLevels(); drawLobby(); });
+NET.listen('go', m => { if (!online || online.host) return; online.roster = m.roster; online.me = Math.max(0, m.roster.findIndex(r => r.id === NET.myId)); start(m.lv); });
+NET.listen('s', m => { if (!online || online.host || paused) return; online.snap = m; if (m.ev) online.inEv.push(...m.ev); });
+NET.listen('menu', () => { if (online && !online.host) toMenu(); });
+const lost = why => { if (!online) return; online = null; if (!paused) toMenu(); onLog(why); banner(why); drawLobby(); };
+NET.listen('deny', m => lost(m.why || '방에서 나왔어요.'));
+NET.listen('lost', () => lost('방장과 연결이 끊겼어요.'));
+// 참가자: 입력 보내기 · 받은 상태 적용 · 내 요원은 먼저 움직여 보기
+function guestTick(dt) {
+  const r = raw(0), pv = online.prevIn, c = online.cnt;
+  if (r.grab && !pv.grab) c.g++; if (r.work && !pv.work) c.wp++; if (r.dash && !pv.dash) c.d++;
+  online.prevIn = r;
+  const k = { mx: Math.round(r.mx * 100) / 100, mz: Math.round(r.mz * 100) / 100, w: r.work ? 1 : 0, g: c.g, wp: c.wp, d: c.d }, key = JSON.stringify(k);
+  online.sendT -= dt; if (key !== online.lastKey || online.sendT <= 0) { NET.toHost(Object.assign({ t: 'in' }, k)); online.lastKey = key; online.sendT = 0.25; }
+  if (online.snap) { game.apply(online.snap, online.me); online.snap = null; }
+  const p = game.players[online.me];
+  if (p && game.cd <= 0 && !game.over) { acc += dt; const inp = { mx: r.mx, mz: r.mz, dash: r.dash && !pv.dash }; while (acc >= 1 / 120) { game.movePlayer(p, inp, 1 / 120); inp.dash = false; acc -= 1 / 120; } game.events.length = 0; }
+  game.smooth(dt, online.me);
+  if (online.inEv.length) { handle(online.inEv); online.inEv = []; }
+}
 $('mExit').onclick = $('rExit').onclick = () => { location.href = '../index.html'; };
 $('btnSnd').onclick = () => { soundOn = !soundOn; try { localStorage.setItem('cellFactorySnd', soundOn ? '1' : '0'); } catch (e) {} audio(); $('btnSnd').style.opacity = soundOn ? 1 : 0.45; };
 $('btnSnd').style.opacity = soundOn ? 1 : 0.45;
@@ -651,7 +732,9 @@ function drawPick() {
 $('chars').addEventListener('click', e => {
   const b = e.target.closest('.ch'); if (!b) return; audio(); SFX.pick();
   sel[slot] = +b.dataset.c; try { localStorage.setItem('cellFactoryChars', JSON.stringify(sel)); } catch (err) {}
-  slot = 1 - slot; drawPick(); build();
+  if (mode === 'online') { slot = 0; if (online) { if (online.host) { online.roster[0].ci = sel[0]; sendLobby(); } else NET.toHost({ t: 'pick', ci: sel[0] }); } }
+  else slot = 1 - slot;
+  drawPick(); build();
 });
 document.querySelectorAll('.slot').forEach(b => b.addEventListener('click', () => { slot = +b.dataset.slot; audio(); SFX.plate(); drawPick(); }));
 
@@ -660,14 +743,21 @@ game = new Game({ level: selLv, players: 2 }); build(); drawPick(); drawLevels()
 let last = performance.now(), acc = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!paused && !document.hidden) {
-    const inp = inputs();
-    acc += dt; while (acc >= 1 / 120) { game.step(1 / 120, inp); inp.forEach(k => { k.grab = k.workPress = k.dash = false; }); acc -= 1 / 120; }
-    handle(game.events); game.events.length = 0;
-    hud();
-  }
+  if (!paused && (!document.hidden || online)) tick(dt);
+  tapped.clear();
   draw(dt);
   requestAnimationFrame(frame);
 }
+function tick(dt) {
+  if (online && !online.host) { guestTick(dt); hud(); return; }
+  const inp = inputs();
+  acc += dt; while (acc >= 1 / 120) { game.step(1 / 120, inp); inp.forEach(k => { k.grab = k.workPress = k.dash = false; }); acc -= 1 / 120; }
+  if (online) { online.outEv.push(...game.events); online.snapT -= dt; if (online.snapT <= 0 || game.over) { online.snapT = 0.05; const S = game.snap(); S.t = 's'; S.ev = online.outEv; online.outEv = []; NET.broadcast(S); } }
+  handle(game.events); game.events.length = 0;
+  hud();
+}
+// 방장 탭이 뒤로 가도 게임은 계속 (참가자들이 멈추지 않게)
+let hidT = performance.now();
+setInterval(() => { const now = performance.now(); if (document.hidden && online && online.host && !paused) tick(Math.min(0.1, (now - hidT) / 1000)); hidT = now; }, 50);
 requestAnimationFrame(frame);
-window.CF = { get game() { return game; }, start, setMode, drawLevels, SFX, scene, camera, chars: () => chars, anim: () => anim, cam: (p, l) => { camBase.set(...p); camera.position.copy(camBase); camera.lookAt(...l); }, setSel: v => { sel = v; build(); drawPick(); } };
+window.CF = { get game() { return game; }, get online() { return online; }, NET, start, setMode, drawLevels, SFX, scene, camera, chars: () => chars, anim: () => anim, cam: (p, l) => { camBase.set(...p); camera.position.copy(camBase); camera.lookAt(...l); }, setSel: v => { sel = v; build(); drawPick(); } };
