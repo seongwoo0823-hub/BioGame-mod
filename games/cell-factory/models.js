@@ -40,6 +40,7 @@ export const COL = {
 // ---------- 재료 · 완성품
 export function itemMesh(kind) {
   const g = new THREE.Group();
+  if (EXTRA[kind]) { EXTRA[kind](g); return g; }
   if (kind === 'glucose') { g.add(part(cyl(0.2, 0.2, 0.11, 6), COL.glucose, [0, 0.06, 0])); g.add(part(sph(0.045, 8, 6), '#ff6b6b', [0.2, 0.12, 0], { th: 0.012 })); g.add(part(box(0.1, 0.012, 0.035), '#fff6c8', [-0.05, 0.118, -0.08], { line: false, rot: [0, 0.5, 0] })); }
   else if (kind === 'pyruvate') { g.add(part(cyl(0.13, 0.13, 0.1, 3), COL.pyruvate, [-0.09, 0.05, 0], { rot: [0, 0.3, 0] })); g.add(part(cyl(0.13, 0.13, 0.1, 3), COL.pyruvate, [0.1, 0.05, 0.02], { rot: [0, 1.2, 0] })); }
   else if (kind === 'oxygen') { for (const s of [-1, 1]) { g.add(part(sph(0.11), COL.oxygen, [s * 0.08, 0.12, 0])); g.add(part(sph(0.03, 6, 4), '#ffffff', [s * 0.08 - 0.03, 0.19, 0.06], { line: false })); } }
@@ -55,6 +56,47 @@ export function itemMesh(kind) {
   } else if (kind === 'plate') return plateMesh();
   return g;
 }
+// 새 재료 · 중간물 · 완성품
+const hexG = () => cyl(0.13, 0.13, 0.08, 6);
+const bag = (g, col, label) => {
+  g.add(part(G('bagG', () => new THREE.CapsuleGeometry(0.13, 0.14, 4, 10)), col, [0, 0.16, 0], { scale: [1.1, 1, 0.55] }));
+  g.add(part(cyl(0.03, 0.03, 0.08, 8), '#e6f8ff', [0, 0.36, 0], { th: 0.01 }));
+  const lb = new THREE.Mesh(G('bagL', () => new THREE.PlaneGeometry(0.2, 0.14)), new THREE.MeshBasicMaterial({ map: textTex(label, '#ffffff', 36) })); lb.position.set(0, 0.18, 0.085); g.add(lb);
+};
+const tubeT = (g, col, top) => {
+  g.add(part(cap(0.06, 0.2), '#e6f8ff', [0, 0.17, 0], { m: { transparent: true, opacity: 0.85 }, th: 0.012 }));
+  g.add(part(cap(0.05, 0.08), col, [0, 0.11, 0], { line: false }));
+  g.add(part(cyl(0.075, 0.075, 0.04, 12), '#3a3355', [0, 0.32, 0], { th: 0.01 }));
+  if (top) g.add(top);
+};
+const spiky = (r, col) => { const g = new THREE.Group(); g.add(part(G('ico' + r, () => new THREE.IcosahedronGeometry(r, 0)), col, [0, 0, 0], { th: 0.012 })); for (let i = 0; i < 8; i++) { const a = i * 2.4, b = Math.acos(1 - 2 * (i + 0.5) / 8), d = new THREE.Vector3(Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)); const c = part(G('spk2', () => new THREE.ConeGeometry(r * 0.35, r * 0.8, 5)), col, d.clone().multiplyScalar(r * 1.05).toArray(), { th: 0.01 }); c.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); g.add(c); } return g; };
+const BEADS = ['#6fd36a', '#ffb84d', '#5ab0ff', '#ff6fa8', '#b48cff', '#ffd23f'];
+const EXTRA = {
+  water: g => { g.add(part(sph(0.12, 14, 10), '#7fd3ff', [0, 0.13, 0])); g.add(part(G('drop', () => new THREE.ConeGeometry(0.085, 0.14, 12)), '#7fd3ff', [0, 0.27, 0], { th: 0.014 })); g.add(part(sph(0.03, 6, 4), '#ffffff', [-0.04, 0.18, 0.08], { line: false })); },
+  co2: g => { g.add(part(sph(0.1, 12, 8), '#4a4a5a', [0, 0.12, 0])); for (const s of [-1, 1]) g.add(part(sph(0.075, 10, 8), '#ff6b6b', [s * 0.15, 0.12, 0])); },
+  dna: g => { for (let i = 0; i < 6; i++) { const a = i * 0.75, x = -0.2 + i * 0.08, y1 = Math.cos(a) * 0.09, z1 = Math.sin(a) * 0.09; g.add(part(sph(0.032, 8, 6), '#5ab0ff', [x, 0.14 + y1, z1], { th: 0.01 })); g.add(part(sph(0.032, 8, 6), '#ff6fa8', [x, 0.14 - y1, -z1], { th: 0.01 })); const r = part(box(0.018, 0.16, 0.018), BEADS[i % 4], [x, 0.14, 0], { line: false }); r.rotation.x = -a; g.add(r); } },
+  mrna: g => { for (let i = 0; i < 6; i++) { const x = -0.2 + i * 0.08, y = 0.1 + Math.sin(i * 1.2) * 0.04; g.add(part(sph(0.04, 8, 6), '#ff9a4d', [x, y, 0], { th: 0.01 })); g.add(part(box(0.02, 0.07, 0.02), BEADS[i % 4], [x, y + 0.06, 0], { line: false })); } },
+  amino: g => { g.add(part(sph(0.1, 12, 8), '#6fd36a', [0, 0.11, 0])); g.add(part(sph(0.045, 8, 6), '#ffd23f', [0.08, 0.2, 0], { th: 0.01 })); },
+  poly: g => { for (let i = 0; i < 4; i++) g.add(part(sph(0.075, 10, 8), BEADS[i], [-0.16 + i * 0.105, 0.1 + (i % 2) * 0.05, 0])); },
+  folded: g => { for (let i = 0; i < 7; i++) { const a = i * 2.4, b = Math.acos(1 - 2 * (i + 0.5) / 7); g.add(part(sph(0.07, 10, 8), BEADS[i % 6], [Math.sin(b) * Math.cos(a) * 0.09, 0.15 + Math.cos(b) * 0.09, Math.sin(b) * Math.sin(a) * 0.09], { th: 0.01 })); } },
+  protein: g => { EXTRA.folded(g); g.children.forEach(c => c.scale.setScalar(0.8)); g.add(part(sph(0.19, 16, 12), '#ffb0d0', [0, 0.15, 0], { m: { transparent: true, opacity: 0.45 }, th: 0.014 })); },
+  starch: g => { for (let i = 0; i < 3; i++) g.add(part(hexG(), '#f4f0e0', [-0.15 + i * 0.15, 0.05, (i % 2) * 0.05])); },
+  amylase: g => { g.add(part(G('enz2', () => new THREE.SphereGeometry(0.13, 16, 12, 0.5, Math.PI * 2 - 1)), '#3fd0b0', [0, 0.13, 0], { rot: [0, Math.PI / 2, 0] })); g.add(part(sph(0.025, 6, 4), INK, [0.06, 0.22, 0.06], { line: false })); },
+  maltose: g => { g.add(part(hexG(), '#ffb84d', [-0.08, 0.05, 0])); g.add(part(hexG(), '#ffb84d', [0.1, 0.05, 0.02])); g.add(part(sph(0.035, 6, 4), '#ff6b6b', [0.01, 0.07, 0.01], { th: 0.01 })); },
+  sample: g => tubeT(g, '#9aa0b0'),
+  antigen: g => { const sp = spiky(0.06, '#ff5a5f'); sp.position.set(0, 0.42, 0); tubeT(g, '#ff8a8a', sp); },
+  antibody: g => { g.add(part(cap(0.035, 0.16), '#5b8cff', [0, 0.12, 0])); for (const s of [-1, 1]) { g.add(part(cap(0.035, 0.14), '#5b8cff', [s * 0.07, 0.3, 0], { rot: [0, 0, -s * 0.6] })); g.add(part(sph(0.035, 8, 6), '#ffd23f', [s * 0.13, 0.38, 0], { th: 0.01 })); } },
+  blood: g => bag(g, '#d8323c', '?'),
+  bloodA: g => bag(g, '#d8323c', 'A'), bloodB: g => bag(g, '#d8323c', 'B'), bloodO: g => bag(g, '#d8323c', 'O'), bloodAB: g => bag(g, '#d8323c', 'AB'),
+  vaccine: g => { g.add(part(cyl(0.05, 0.05, 0.26, 12), '#e6f8ff', [0, 0.06, 0], { rot: [0, 0, Math.PI / 2], m: { transparent: true, opacity: 0.9 } })); g.add(part(cyl(0.04, 0.04, 0.18, 10), '#7be3ff', [0.02, 0.06, 0], { rot: [0, 0, Math.PI / 2], line: false })); g.add(part(cyl(0.01, 0.01, 0.12, 6), '#9aa9c4', [0.19, 0.06, 0], { rot: [0, 0, Math.PI / 2], th: 0.006 })); g.add(part(box(0.03, 0.12, 0.12), '#3fd08a', [-0.14, 0.06, 0])); },
+};
+function textTex(t, bg, size = 30, fg = INK) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = bg; x.beginPath(); x.roundRect(4, 4, 120, 56, 12); x.fill(); x.lineWidth = 5; x.strokeStyle = INK; x.stroke();
+  x.fillStyle = fg; x.font = `bold ${size}px sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 64, 35);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+}
+
 // 페트리 접시: 투명한 접시 + (담긴 것) + 더러우면 얼룩
 const glass = new THREE.MeshToonMaterial({ color: '#d6f6ff', gradientMap: grad, transparent: true, opacity: 0.72 });
 export function plateMesh() {
@@ -201,6 +243,18 @@ export function counterInstances(tiles) {
   return grp;
 }
 const TOP = 0.92;   // 작업대 윗면 높이
+// 익히는 장치 공통: 빛 · 상태 등 · 넣은 재료 아이콘
+function cookParts(g, t, shell, glowCol) {
+  const glow = new THREE.Mesh(sph(0.36, 16, 10), new THREE.MeshBasicMaterial({ color: glowCol, transparent: true, opacity: 0, depthWrite: false }));
+  glow.position.y = TOP + 0.3; glow.scale.set(1.5, 1, 1.3); g.add(glow);
+  const bulb = new THREE.Mesh(sph(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: '#c6d2e6' })); bulb.position.set(0.38, TOP + 0.62, 0.22); outline(bulb, 0.015); g.add(bulb);
+  g.add(part(cyl(0.035, 0.035, 0.3, 8), '#9aa9c4', [0.38, TOP + 0.42, 0.22], { th: 0.012 }));
+  const C = COOK_NEED[t.ch] || {}, slots = {}, kinds = Object.entries(C); let n = 0; kinds.forEach(([, c]) => { n += c; });
+  let i = 0;
+  for (const [k, c] of kinds) { slots[k] = []; for (let j = 0; j < c; j++) { const m = itemMesh(k); m.scale.setScalar(0.75); m.position.set((i - (n - 1) / 2) * 0.24, TOP + 0.72, 0.18); m.visible = false; g.add(m); slots[k].push(m); i++; } }
+  Object.assign(g.userData, { glow, bulb, shell, mat: shell && shell.material, base: shell && shell.material.color.getStyle(), slots });
+}
+const COOK_NEED = { F: { water: 1, co2: 1 }, A: { starch: 1, amylase: 1 }, Y: { antigen: 1 }, Z: { dna: 1 }, M: { mrna: 1, amino: 3 } };
 export function stationMesh(t) {
   const g = new THREE.Group(); g.position.set(t.x, 0, t.z); g.userData = {};
   const crate = (col, icon) => {
@@ -216,6 +270,65 @@ export function stationMesh(t) {
   switch (t.ch) {
     case 'G': crate('#ffe9a3', 'glucose'); break;
     case 'O': crate('#cfe6ff', 'oxygen'); break;
+    case 'W': crate('#c8ecff', 'water'); break;
+    case 'Q': crate('#dcdce6', 'co2'); break;
+    case 'N': crate('#e4d8ff', 'dna'); break;
+    case 'U': crate('#d8f5cf', 'amino'); break;
+    case 'H': crate('#f6f0dc', 'starch'); break;
+    case 'E': crate('#c8f3ea', 'amylase'); break;
+    case 'V': crate('#e6e8f0', 'sample'); break;
+    case 'L': crate('#ffd0d4', 'blood'); break;
+    case '+': crate('#d0f6ff', 'vaccine'); break;
+    case 'I': {   // 현미경: 뒤쪽에 큰 현미경, 앞에 유리 받침
+      g.add(part(box(0.5, 0.04, 0.36), '#e6f8ff', [0, TOP + 0.02, 0.12], { m: { transparent: true, opacity: 0.85 } }));
+      const sc = decorMesh(0); sc.scale.setScalar(1.6); sc.position.set(0, TOP, -0.22); g.add(sc); g.userData.scope = sc; break;
+    }
+    case 'J': {   // 혈액형 판정대: 시약 칸 3개 (항 A · 항 B · 항 Rh)
+      g.add(part(box(0.78, 0.04, 0.3), '#ffffff', [0, TOP + 0.02, -0.28]));
+      ['#5ab0ff', '#ffd23f', '#e6f8ff'].forEach((c, i) => { g.add(part(cyl(0.08, 0.08, 0.03, 14), '#e8eef8', [-0.24 + i * 0.24, TOP + 0.05, -0.28], { th: 0.01 })); g.add(part(cyl(0.06, 0.06, 0.02, 14), c, [-0.24 + i * 0.24, TOP + 0.065, -0.28], { line: false })); });
+      g.add(part(box(0.6, 0.03, 0.4), '#ffe0e4', [0, TOP + 0.015, 0.14])); break;
+    }
+    case 'e': {   // 소포체: 뒤쪽에 겹친 주름 띠
+      for (let k = 0; k < 3; k++) g.add(tube([[-0.38, TOP + 0.08 + k * 0.1, -0.32], [-0.18, TOP + 0.12 + k * 0.1, -0.24], [0, TOP + 0.08 + k * 0.1, -0.32], [0.18, TOP + 0.12 + k * 0.1, -0.24], [0.38, TOP + 0.08 + k * 0.1, -0.32]], 0.045, ['#c89cff', '#b48cff', '#d8b8ff'][k], { th: 0.012 }));
+      for (let k = 0; k < 6; k++) g.add(part(sph(0.03, 6, 4), '#5b8cff', [-0.3 + k * 0.12, TOP + 0.36, -0.28], { line: false }));
+      g.add(part(box(0.66, 0.03, 0.4), '#efe4ff', [0, TOP + 0.015, 0.12])); break;
+    }
+    case 'g': {   // 골지체: 뒤쪽에 휜 주머니 더미 + 소포
+      for (let k = 0; k < 4; k++) g.add(part(G('gol' + k, () => new THREE.TorusGeometry(0.34 - k * 0.04, 0.045, 6, 14, 2.4)), ['#ffb84d', '#ff9a4d', '#ffcf7a', '#ffb84d'][k], [0, TOP + 0.06 + k * 0.08, -0.12], { rot: [Math.PI / 2, 0, Math.PI + 0.37], th: 0.012 }));
+      g.add(part(sph(0.06, 8, 6), '#ffb0d0', [0.36, TOP + 0.3, -0.2], { th: 0.01 }));
+      g.add(part(box(0.62, 0.03, 0.36), '#fff1dc', [0, TOP + 0.015, 0.16])); break;
+    }
+    case 'F': {   // 엽록체: 초록 캡슐 + 틸라코이드 더미 + 햇빛 판
+      const shell = part(cap(0.3, 0.42), '#58c26a', [0, TOP + 0.3, 0], { rot: [0, 0, Math.PI / 2] }); g.add(shell);
+      for (let k = -1; k <= 1; k++) for (let j = 0; j < 3; j++) g.add(part(cyl(0.07, 0.07, 0.03, 12), '#2f8a3f', [k * 0.22, TOP + 0.6 + j * 0.035, 0.0], { line: false }));
+      const panel = part(box(0.34, 0.02, 0.22), '#ffe066', [0, TOP + 0.75, -0.3], { rot: [0.5, 0, 0], m: { emissive: '#ffcc00' } }); g.add(panel); g.userData.panel = panel;
+      cookParts(g, t, shell, '#d4ff8a'); break;
+    }
+    case 'A': {   // 반응조: 넓은 통 + 젓개
+      g.add(part(cyl(0.38, 0.32, 0.4, 20), '#e8eef8', [0, TOP + 0.2, 0]));
+      const liq = new THREE.Mesh(G('liq', () => new THREE.CircleGeometry(0.34, 20)), new THREE.MeshToonMaterial({ color: '#f4e3b0', gradientMap: grad })); liq.rotation.x = -Math.PI / 2; liq.position.y = TOP + 0.36; g.add(liq);
+      const pad = new THREE.Group(); pad.position.set(0, TOP + 0.36, 0); pad.add(part(cyl(0.02, 0.02, 0.5, 6), '#9aa9c4', [0.1, 0.18, 0], { rot: [0, 0, 0.35], th: 0.01 })); pad.add(part(box(0.14, 0.02, 0.06), '#9aa9c4', [0.03, 0.0, 0], { th: 0.01 })); g.add(pad);
+      g.userData.liq = liq; g.userData.pad = pad; cookParts(g, t, null, '#ffe9a8'); break;
+    }
+    case 'Y': {   // B세포 공장: 파란 세포 반구 + Y자 안테나
+      const shell = part(sph(0.36, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#7a9cff', [0, TOP, 0]); g.add(shell);
+      for (const s of [-1, 1]) { const y = EXTRA.antibody, a = new THREE.Group(); y(a); a.position.set(s * 0.18, TOP + 0.26, 0); a.rotation.z = -s * 0.4; a.scale.setScalar(0.9); g.add(a); }
+      for (const s of [-1, 1]) g.add(part(cap(0.03, 0.05), INK, [s * 0.1, TOP + 0.2, 0.31], { line: false }));
+      cookParts(g, t, shell, '#bcd0ff'); break;
+    }
+    case 'Z': {   // 전사기: 보라 핵 반구(이중막) + 위에서 도는 DNA
+      const shell = part(sph(0.36, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#8f6fe0', [0, TOP, 0]); g.add(shell);
+      g.add(part(G('nmem', () => new THREE.TorusGeometry(0.36, 0.03, 6, 24)), '#c8b4ff', [0, TOP + 0.01, 0], { rot: [Math.PI / 2, 0, 0], line: false }));
+      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; g.add(part(sph(0.035, 6, 4), '#e4d8ff', [Math.cos(a) * 0.25, TOP + 0.22, Math.sin(a) * 0.25], { line: false })); }
+      const helix = new THREE.Group(); EXTRA.dna(helix); helix.position.set(0, TOP + 0.36, 0); helix.rotation.z = Math.PI / 2; helix.scale.setScalar(1.2); g.add(helix); g.userData.helix = helix;
+      cookParts(g, t, shell, '#e0d0ff'); break;
+    }
+    case 'M': {   // 리보솜: 큰 소단위 + 작은 소단위
+      const shell = part(sph(0.3, 16, 12), '#5b8cff', [0, TOP + 0.24, 0], { scale: [1.2, 0.8, 1] }); g.add(shell);
+      g.add(part(sph(0.2, 14, 10), '#9ab8ff', [0, TOP + 0.52, 0], { scale: [1.2, 0.7, 1] }));
+      const strand = new THREE.Group(); EXTRA.mrna(strand); strand.position.set(0, TOP + 0.36, 0.05); strand.scale.set(1.5, 0.9, 0.9); g.add(strand); g.userData.strand = strand;
+      cookParts(g, t, shell, '#c8d8ff'); break;
+    }
     case 'K': {   // 효소 절단대: 도마 + 가위 효소(팩맨 모양)
       g.add(part(box(0.78, 0.05, 0.62), '#b8f0b0', [0, TOP + 0.025, 0.04]));
       const enz = part(G('enz', () => new THREE.SphereGeometry(0.14, 16, 12, 0.5, Math.PI * 2 - 1)), COL.enzyme, [0.3, TOP + 0.16, -0.3], { rot: [0, Math.PI / 2, 0] });
@@ -237,7 +350,8 @@ export function stationMesh(t) {
       crist.add(part(G('win', () => new THREE.CircleGeometry(0.17, 18)), '#ffe9c8', [0, 0, 0], { line: false }));
       crist.add(tube([[-0.13, 0, 0.01], [-0.08, 0.08, 0.01], [-0.03, -0.08, 0.01], [0.02, 0.08, 0.01], [0.07, -0.08, 0.01], [0.12, 0.02, 0.01]], 0.018, COL.mitoDark, { line: false }));
       const rim = part(G('wrim', () => new THREE.TorusGeometry(0.17, 0.025, 6, 20)), COL.mitoDark, [0, 0, 0], { line: false }); crist.add(rim);
-      g.userData = { shell, glow, pyr, oxy, mat: shell.material, bulb, crist };
+      pyr.visible = oxy.visible = false;
+      g.userData = { shell, glow, mat: shell.material, bulb, crist, base: COL.mito, slots: { pyruvate: [pyr], oxygen: [oxy] } };
       break;
     }
     case 'D': {   // 납품구: 컨베이어 + 세포막 아치
@@ -288,7 +402,8 @@ function labelTex(kind) {
   const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
   x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(4, 4, 120, 56, 12); x.fill(); x.lineWidth = 5; x.strokeStyle = INK; x.stroke();
   x.fillStyle = INK; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText(kind === 'glucose' ? 'C₆H₁₂O₆' : 'O₂', 64, 34);
+  const L = { glucose: 'C₆H₁₂O₆', oxygen: 'O₂', water: 'H₂O', co2: 'CO₂', dna: 'DNA', amino: '아미노산', starch: '녹말', amylase: '효소', sample: '샘플', blood: '혈액', vaccine: '백신' }[kind] || kind;
+  x.font = `bold ${L.length > 4 ? 24 : 30}px sans-serif`; x.fillText(L, 64, 34);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // 구석 작업대 장식 (현미경 · 시험관 꽂이 · 플라스크 · 화분 같은 엽록체 병)
@@ -315,16 +430,30 @@ export function decorMesh(kind) {
   return g;
 }
 // 세포막 바깥 세포질: 떠다니는 소기관 (배경)
-export function cytoplasm(W, H) {
+export function cytoplasm(W, H, th = {}) {
   const grp = new THREE.Group(), anim = []; grp.userData.anim = anim;
   const cx = (W - 1) / 2, cz = (H - 1) / 2, rnd = mulberry(7);
-  const dim = c => { const k = new THREE.Color(c); k.lerp(new THREE.Color('#3a2b5c'), 0.38); return '#' + k.getHexString(); };
+  const dim = c => { const k = new THREE.Color(c); k.lerp(new THREE.Color(th.back || '#3a2b5c'), 0.38); return '#' + k.getHexString(); };
   const add = (m, x, z, o = {}) => { m.position.set(x, o.y ?? 0.05, z); m.rotation.y = o.ry ?? rnd() * 6.28; grp.add(m); anim.push({ m, x, z, ph: rnd() * 6.28, sp: o.sp ?? 0.3, amp: o.amp ?? 0.15, spin: o.spin ?? 0 }); return m; };
   const ring = (fn) => { const out = []; for (let i = 0; i < 400 && out.length < 60; i++) { const x = cx + (rnd() - 0.5) * (W + 16), z = cz + (rnd() - 0.5) * (H + 12); if (Math.abs(x - cx) < W / 2 + 1.6 && Math.abs(z - cz) < H / 2 + 1.6) continue; if (out.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.7)) continue; out.push([x, z]); } return out; };
   const spots = ring();
   spots.forEach(([x, z], i) => {
-    const t = i % 6, g = new THREE.Group();
-    if (t === 0) {   // 미토콘드리아
+    const t = i % 6, g = new THREE.Group(), rg = th.id || 1;
+    if (rg === 3 && t % 2 === 0) {   // 엽록체 온실: 틸라코이드 더미 · 녹말 알갱이
+      for (let k = 0; k < 4; k++) g.add(part(cyl(0.2, 0.2, 0.07, 14), dim('#58c26a'), [0, 0.05 + k * 0.08, 0], { th: 0.015 }));
+      g.add(part(cyl(0.2, 0.2, 0.07, 14), dim('#58c26a'), [0.5, 0.05, 0.2], { th: 0.015 }));
+      add(g, x, z, { sp: 0.2 });
+    } else if (rg === 4 && t % 2 === 0) {   // 혈관: 떠내려가는 적혈구
+      g.add(part(G('rbcT', () => new THREE.TorusGeometry(0.22, 0.1, 8, 16)), dim('#ff5a5f'), [0, 0.1, 0], { rot: [Math.PI / 2, 0, 0], th: 0.015 }));
+      g.add(part(G('rbcC', () => new THREE.CircleGeometry(0.22, 16)), dim('#c8323c'), [0, 0.07, 0], { rot: [-Math.PI / 2, 0, 0], line: false }));
+      add(g, x, z, { sp: 0.6, amp: 0.5, spin: 0.4 });
+    } else if (rg === 5 && t % 2 === 0) {   // 면역 전선: 떠다니는 항체 · 바이러스
+      if (t === 0) { const a = new THREE.Group(); EXTRA.antibody(a); a.scale.setScalar(1.8); a.rotation.x = -1.2; g.add(a); } else { const v = spiky(0.18, dim('#7be38a')); v.position.y = 0.2; g.add(v); }
+      add(g, x, z, { sp: 0.5, amp: 0.35, spin: 0.3 });
+    } else if (rg === 2 && t % 2 === 0) {   // 핵 연구소: DNA 가닥
+      const d = new THREE.Group(); EXTRA.dna(d); d.scale.setScalar(2.6); g.add(d);
+      add(g, x, z, { sp: 0.25, spin: 0.2 });
+    } else if (t === 0) {   // 미토콘드리아
       g.add(part(cap(0.28, 0.5), dim(COL.mito), [0, 0.2, 0], { rot: [0, 0, Math.PI / 2], th: 0.02 }));
       g.add(tube([[-0.38, 0.4, 0], [-0.25, 0.42, 0.18], [-0.1, 0.42, -0.18], [0.05, 0.42, 0.18], [0.2, 0.42, -0.18], [0.36, 0.4, 0]], 0.03, dim(COL.mitoDark), { line: false }));
       add(g, x, z, { spin: 0.1 });
@@ -353,12 +482,12 @@ export function cytoplasm(W, H) {
   nuc.add(part(sph(2.2, 28, 18), dim('#7a5fd0'), [0, -1.2, 0], { th: 0.04 }));
   nuc.add(part(sph(0.8, 16, 12), dim('#5a3fb0'), [0.4, 0.4, 0.6], { line: false }));
   for (let k = 0; k < 10; k++) { const a = k / 10 * 6.28; nuc.add(part(sph(0.1, 6, 4), dim('#c8b4ff'), [Math.cos(a) * 1.95, -0.2, Math.sin(a) * 1.95], { line: false })); }
-  nuc.position.set(-3.6, 0, -2.6); grp.add(nuc);
+  nuc.position.set(-3.6, 0, -2.6); if ([1, 2, 6].includes(th.id || 1)) grp.add(nuc);
   return grp;
 }
-function cytoTex() {
+function cytoTex(back = '#3a2b5c') {
   const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'), r = mulberry(3);
-  x.fillStyle = '#3a2b5c'; x.fillRect(0, 0, 512, 512);
+  x.fillStyle = back; x.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 70; i++) { const px = r() * 512, py = r() * 512, rad = 10 + r() * 40, g = x.createRadialGradient(px, py, 0, px, py, rad); g.addColorStop(0, `rgba(${120 + r() * 60 | 0},${90 + r() * 50 | 0},${170 + r() * 50 | 0},0.22)`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - rad, py - rad, rad * 2, rad * 2); }
   for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(200,180,255,${0.08 + r() * 0.12})`; x.beginPath(); x.arc(r() * 512, r() * 512, 1 + r() * 2.2, 0, 6.283); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); return t;
@@ -366,10 +495,13 @@ function cytoTex() {
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // ---------- 바닥 · 세포막 테두리 · 배경
-export function floorMesh(W, H) {
+export function floorMesh(W, H, th = {}, tiles = []) {
   const c = document.createElement('canvas'), px = 32; c.width = W * px; c.height = H * px; const x = c.getContext('2d');
   for (let z = 0; z < H; z++) for (let i = 0; i < W; i++) {
-    x.fillStyle = (i + z) & 1 ? COL.floorA : COL.floorB; x.fillRect(i * px, z * px, px, px);
+    const tt = tiles[z * W + i];
+    x.fillStyle = (i + z) & 1 ? th.floorA || COL.floorA : th.floorB || COL.floorB; x.fillRect(i * px, z * px, px, px);
+    if (tt && tt.pit) { x.fillStyle = '#7a1424'; x.fillRect(i * px, z * px, px, px); continue; }
+    if (tt && tt.hole) { x.fillStyle = '#1b1530'; x.beginPath(); x.arc(i * px + 16, z * px + 16, 13, 0, 6.283); x.fill(); continue; }
     x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(i * px + 3, z * px + 3, px - 10, 3);
     x.fillStyle = 'rgba(0,80,70,0.08)'; x.fillRect(i * px, z * px + px - 2, px, 2);
   }
@@ -378,19 +510,83 @@ export function floorMesh(W, H) {
   m.rotation.x = -Math.PI / 2; m.position.set((W - 1) / 2, 0, (H - 1) / 2);
   return m;
 }
-export function membrane(W, H) {   // 인지질 구슬 두 줄로 둥근 사각 테두리
+export function membrane(W, H, th = {}) {   // 인지질 구슬 두 줄로 둥근 사각 테두리
   const grp = new THREE.Group(), pts = [], pad = 0.95, cx = (W - 1) / 2, cz = (H - 1) / 2, hw = W / 2 + pad, hh = H / 2 + pad, rr = 1.2;
   const sh = new THREE.Shape(), x0 = -hw, z0 = -hh, w = hw * 2, h = hh * 2;
   sh.moveTo(x0 + rr, z0); sh.lineTo(x0 + w - rr, z0); sh.quadraticCurveTo(x0 + w, z0, x0 + w, z0 + rr); sh.lineTo(x0 + w, z0 + h - rr); sh.quadraticCurveTo(x0 + w, z0 + h, x0 + w - rr, z0 + h);
   sh.lineTo(x0 + rr, z0 + h); sh.quadraticCurveTo(x0, z0 + h, x0, z0 + h - rr); sh.lineTo(x0, z0 + rr); sh.quadraticCurveTo(x0, z0, x0 + rr, z0);
   const N = Math.round(sh.getLength() / 0.3), sp = sh.getSpacedPoints(N);
   for (let i = 0; i < N; i++) { const a = sp[(i + N - 1) % N], b = sp[(i + 1) % N], tx = b.x - a.x, tz = b.y - a.y, l = Math.hypot(tx, tz) || 1; pts.push([cx + sp[i].x, cz + sp[i].y, tz / l, -tx / l]); }
-  const im = new THREE.InstancedMesh(sph(0.15, 10, 8), toon(COL.membrane), pts.length * 2), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1);
+  const im = new THREE.InstancedMesh(sph(0.15, 10, 8), toon(th.mem || COL.membrane), pts.length * 2), M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1);
   pts.forEach(([x, z, nx, nz], i) => { M.compose(new THREE.Vector3(x - nx * 0.16, 0.12, z - nz * 0.16), q, s); im.setMatrixAt(i * 2, M); M.compose(new THREE.Vector3(x + nx * 0.2, 0.12, z + nz * 0.2), q, s); im.setMatrixAt(i * 2 + 1, M); });
   grp.add(im);
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(W + 30, H + 30), new THREE.MeshBasicMaterial({ map: cytoTex() }));
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(W + 30, H + 30), new THREE.MeshBasicMaterial({ map: cytoTex(th.back) }));
   back.rotation.x = -Math.PI / 2; back.position.set(cx, -0.02, cz); grp.add(back);
-  const inner = new THREE.Mesh(new THREE.PlaneGeometry(W + pad * 2, H + pad * 2), new THREE.MeshBasicMaterial({ color: '#8fd9c8' }));
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(W + pad * 2, H + pad * 2), new THREE.MeshBasicMaterial({ color: th.inner || '#8fd9c8' }));
   inner.rotation.x = -Math.PI / 2; inner.position.set(cx, -0.01, cz); grp.add(inner);
   return grp;
+}
+
+// ---------- 맵 장치 모양
+function arrowTex(col, bg) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, 64, 64); x.fillStyle = col;
+  for (const y of [6, 38]) { x.beginPath(); x.moveTo(14, y + 16); x.lineTo(32, y); x.lineTo(50, y + 16); x.lineTo(42, y + 16); x.lineTo(32, y + 8); x.lineTo(22, y + 16); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const rotFor = ([dx, dz]) => Math.atan2(-dx, -dz);   // 무늬의 '위'(-z)를 화살표 쪽으로
+export function flowMesh(t, tex) {   // 흐르는 바닥: 반투명 화살표 무늬 (텍스처 하나를 같이 움직임)
+  const m = new THREE.Mesh(G('flowP', () => new THREE.PlaneGeometry(0.98, 0.98)), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false }));
+  m.rotation.set(-Math.PI / 2, 0, rotFor(t.flow)); m.position.set(t.x, 0.006, t.z); return m;
+}
+export const flowTex = () => arrowTex('rgba(255,255,255,0.9)', 'rgba(60,170,150,0.35)');
+export const convTex = () => arrowTex('#ffd23f', '#3a2b5c');
+export function convMesh(t, tex) {   // 컨베이어 작업대 윗면
+  const m = new THREE.Mesh(G('convP', () => new THREE.PlaneGeometry(0.9, 0.9)), new THREE.MeshBasicMaterial({ map: tex }));
+  m.rotation.set(-Math.PI / 2, 0, rotFor(t.conv)); m.position.set(t.x, TOP + 0.004, t.z); return m;
+}
+export function portalMesh(t, col) {   // 핵공: 빛나는 고리 + 도는 소용돌이
+  const g = new THREE.Group(); g.position.set(t.x, 0.02, t.z);
+  const ring = part(G('pring', () => new THREE.TorusGeometry(0.36, 0.07, 8, 24)), col, [0, 0.03, 0], { rot: [Math.PI / 2, 0, 0], th: 0.015 }); g.add(ring);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; g.add(part(sph(0.05, 6, 4), '#ffffff', [Math.cos(a) * 0.36, 0.08, Math.sin(a) * 0.36], { line: false })); }
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 30);
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineWidth = 4; for (let k = 0; k < 3; k++) { x.beginPath(); x.arc(32, 32, 8 + k * 7, k * 2, k * 2 + 2.4); x.stroke(); }
+  const sw = new THREE.Mesh(G('pswirl', () => new THREE.CircleGeometry(0.32, 20)), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  sw.rotation.x = -Math.PI / 2; sw.position.y = 0.01; g.add(sw); g.userData = { swirl: sw, ring };
+  return g;
+}
+export function streamTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = '#a3182c'; x.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 5; i++) { const px = (i * 23) % 64, py = (i * 37) % 64; x.fillStyle = '#e0404f'; x.beginPath(); x.ellipse(px, py, 7, 5, 0, 0, 6.283); x.fill(); x.fillStyle = '#b8202f'; x.beginPath(); x.ellipse(px, py, 3, 2, 0, 0, 6.283); x.fill(); }
+  x.strokeStyle = 'rgba(255,200,200,0.35)'; x.lineWidth = 2; for (let y = 8; y < 64; y += 16) { x.beginPath(); x.moveTo(0, y); x.bezierCurveTo(20, y - 4, 40, y + 4, 64, y); x.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function streamMesh(t, tex, horiz) {
+  const m = new THREE.Mesh(G('strP', () => new THREE.PlaneGeometry(1, 1)), new THREE.MeshBasicMaterial({ map: tex }));
+  m.rotation.set(-Math.PI / 2, 0, horiz ? Math.PI / 2 : 0); m.position.set(t.x, 0.004, t.z); return m;
+}
+export function raftMesh() {   // 적혈구 뗏목 (가운데 오목한 원반)
+  const g = new THREE.Group();
+  g.add(part(G('raftT', () => new THREE.TorusGeometry(0.34, 0.13, 10, 24)), '#ff5a5f', [0, 0.1, 0], { rot: [Math.PI / 2, 0, 0], th: 0.02 }));
+  const c = new THREE.Mesh(G('raftC', () => new THREE.CircleGeometry(0.36, 22)), toon('#d8323c')); c.rotation.x = -Math.PI / 2; c.position.y = 0.05; g.add(c);
+  return g;
+}
+export function splitMesh(t) {   // 분열선 (점선)
+  const m = new THREE.Mesh(G('splP', () => new THREE.PlaneGeometry(0.16, 0.6)), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.85 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(t.x, 0.006, t.z); return m;
+}
+export function wallMesh(t) {   // 분열 뒤 생긴 막 작업대
+  const g = new THREE.Group(); g.position.set(t.x, 0, t.z);
+  g.add(part(box(0.98, 0.82, 0.98), '#ffc6dc', [0, 0.41, 0]));
+  g.add(part(box(1.0, 0.1, 1.0), '#ffffff', [0, 0.87, 0]));
+  for (let k = 0; k < 3; k++) g.add(part(sph(0.13, 10, 8), COL.membrane, [0, 0.5, -0.33 + k * 0.33], { th: 0.015 }));
+  return g;
+}
+export function virusMesh() {   // 바이러스: 가시 공 + 성난 눈
+  const g = new THREE.Group(), b = spiky(0.2, '#7be38a'); b.position.y = 0.42; g.add(b);
+  for (const s of [-1, 1]) { const e = part(cap(0.03, 0.04), INK, [s * 0.08, 0.46, 0.18], { line: false }); g.add(e); const br = part(box(0.08, 0.02, 0.02), INK, [s * 0.08, 0.53, 0.18], { line: false, rot: [0, 0, s * 0.5] }); g.add(br); }
+  const sh = new THREE.Mesh(G('vshd', () => new THREE.CircleGeometry(0.22, 16)), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.01; g.add(sh);
+  g.userData.body = b; return g;
 }
