@@ -1,5 +1,5 @@
 // 바이오 월드 · 가방·조립대·보관함·배양기·창작 목록 화면 (칸 옮기기, 제작, 배양)
-import {itemIcon, itemName, itemFact, maxStack, toolOf, matchRecipe, fuelOf, SMELT, SMELT_TIME, CREATIVE_ITEMS} from './items.js';
+import {itemIcon, itemName, itemFact, maxStack, toolOf, armorOf, matchRecipe, fuelOf, SMELT, SMELT_TIME, CREATIVE_ITEMS} from './items.js';
 import {PALETTE} from './blocks.js';
 
 const $ = s => document.querySelector(s);
@@ -16,6 +16,7 @@ export function makeUI(G) {
   const craftAcc = i => ({get: () => U.craft[i], set: s => { U.craft[i] = s; }, accept: () => true, craft: true});
   const boxAcc = i => ({get: () => U.tile.slots[i], set: s => { U.tile.slots[i] = s; }, accept: () => true, box: true});
   const incAcc = k => ({get: () => U.tile[k], set: s => { U.tile[k] = s; }, accept: id => k === 'in' ? true : k === 'fuel' ? fuelOf(id) > 0 : false, output: k === 'out', inc: k});
+  const armorAcc = k => ({get: () => G.inv[36 + k], set: s => { G.inv[36 + k] = s; }, accept: id => { const a = armorOf(id); return !!a && a.slot === k; }, armor: k});
   const resultAcc = {get: () => { const r = craftResult(); return r ? {id: r.id, n: r.n} : null; }, set: () => {}, accept: () => false, result: true};
 
   function craftResult() { return matchRecipe(U.craft.map(s => s ? s.id : 0), U.cw); }
@@ -31,7 +32,8 @@ export function makeUI(G) {
   function quickMove(a) {
     const s = a.get(); if (!s) return;
     let targets;
-    if (a.inv) {
+    if (a.inv && armorOf(s.id) && U.kind === 'bag' && !G.inv[36 + armorOf(s.id).slot]) targets = [armorAcc(armorOf(s.id).slot)];
+    else if (a.inv) {
       if (U.kind === 'box') targets = U.tile.slots.map((_, i) => boxAcc(i));
       else if (U.kind === 'inc') targets = SMELT[s.id] ? [incAcc('in')] : fuelOf(s.id) ? [incAcc('fuel')] : null;
       if (!targets) targets = a.hot ? [...Array(27).keys()].map(i => invAcc(i + 9)) : [...Array(9).keys()].map(invAcc);
@@ -119,6 +121,7 @@ export function makeUI(G) {
     if (kind === 'bag' || kind === 'table') {
       U.cw = kind === 'bag' ? 2 : 3; U.craft = Array(U.cw * U.cw).fill(null);
       const row = document.createElement('div'); row.className = 'craftRow'; top.appendChild(row);
+      if (kind === 'bag') { const ac = document.createElement('div'); ac.className = 'armCol'; row.appendChild(ac); for (let k = 0; k < 4; k++) mkSlot(ac, armorAcc(k), 'arm arm' + k); const sp = document.createElement('div'); sp.style.width = '10px'; row.appendChild(sp); }
       const g = grid(row, U.cw * U.cw, U.cw); for (let i = 0; i < U.cw * U.cw; i++) mkSlot(g, craftAcc(i));
       const ar = document.createElement('div'); ar.className = 'arrow'; ar.textContent = '➜'; row.appendChild(ar);
       mkSlot(row, resultAcc, 'big');

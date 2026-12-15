@@ -31,6 +31,21 @@ const P = {
   berry: px => { for (const [cx, cy] of [[6, 10], [10, 10], [8, 6]]) for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.hypot(x - cx, y - cy); if (d < 2.8) px(x, y, d < 1 ? '#ffb0c0' : '#e0304a'); } line(px, 8, 3, 10, 1, '#3f9e4a'); px(9, 3, '#3f9e4a'); },
   mush: c => px => { for (let y = 3; y < 9; y++) for (let x = 2; x < 14; x++) if (Math.hypot((x - 7.5) / 6, (y - 8) / 5) < 1) px(x, y, (x * y) % 7 === 1 ? '#f2d6ea' : c); for (let y = 9; y < 14; y++) for (let x = 6; x < 10; x++) px(x, y, '#efe0d0'); },
   skewer: px => { line(px, 2, 14, 13, 3, '#c9b07a'); for (const [x, y] of [[5, 9], [8, 6], [11, 3]]) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) px(x + dx, y + dy + 1, dx + dy > 0 ? '#6a3a20' : '#a8603a'); },
+  meat: (c, d) => px => { for (let y = 4; y < 13; y++) for (let x = 2; x < 14; x++) { const v = Math.hypot((x - 7.5) / 5.5, (y - 8.5) / 4); if (v < 1) px(x, y, v > .8 ? d : (x * 3 + y * 5) % 7 === 0 ? '#ffffff' : c); } for (let x = 3; x < 7; x++) px(x, 12, '#f2e6d8'); },
+  feather: px => { line(px, 3, 14, 12, 2, '#3f7e2a'); for (let i = 0; i < 9; i++) { const x = 4 + i, y = 12 - i * 1.2; line(px, x, Math.round(y), x - 2, Math.round(y) - 2, i % 2 ? '#7cd86a' : '#4fbf4a'); line(px, x, Math.round(y), x + 2, Math.round(y) + 1, i % 2 ? '#9be08a' : '#6fcf5a'); } },
+  plate: c => px => { for (let y = 3; y < 13; y++) for (let x = 3; x < 13; x++) { const d = Math.abs(x - 7.5) + Math.abs(y - 8) * .8; if (d < 6) px(x, y, d > 4.8 ? lighten(c, .7) : (y % 3 === 0) ? lighten(c, 1.25) : c); } },
+  jelly: px => { for (let y = 4; y < 13; y++) for (let x = 3; x < 13; x++) px(x, y, (x === 3 || x === 12 || y === 4 || y === 12) ? '#c06ad8' : (x < 6 && y < 7) ? '#ffe0ff' : '#e8a0f0'); },
+  spike: px => { line(px, 2, 14, 13, 3, '#f2eee2'); line(px, 3, 14, 14, 3, '#bfb8a8'); px(14, 2, '#ffffff'); px(15, 1, '#ffffff'); for (const [x, y] of [[2, 12], [4, 14], [3, 13]]) px(x, y, '#4fbf4a'); },
+  syringe: px => { for (let i = 0; i < 9; i++) { const x = 4 + i, y = 11 - i; for (let k = -1; k <= 1; k++) px(x + k, y + k, k === 0 ? '#bfe9ff' : '#7aa8c8'); if (i > 1 && i < 7) px(x, y, '#ff6a8a'); } line(px, 13, 2, 15, 0, '#d8d8e0'); line(px, 1, 13, 4, 10, '#6a5a74'); line(px, 0, 11, 3, 14, '#6a5a74'); },
+  vial: c => px => { for (let y = 5; y < 15; y++) for (let x = 5; x < 11; x++) px(x, y, (x === 5 || x === 10 || y === 14) ? '#bfe9ff' : y > 8 ? c : '#f0fbff'); for (let x = 6; x < 10; x++) { px(x, 3, '#a8703a'); px(x, 4, '#a8703a'); } },
+  armor: (part, c) => px => {
+    const M = {head: ['  XXXXXXXXXX  ', ' XXXXXXXXXXXX ', ' XXX      XXX ', ' XX        XX ', ' XX        XX '],
+      chest: ['XXX      XXX', 'XXXX    XXXX', 'XXXXXXXXXXXX', ' XXXXXXXXXX ', ' XXXXXXXXXX ', ' XXXXXXXXXX ', ' XXXXXXXXXX ', ' XXXXXXXXXX ', ' XXXXXXXXXX '],
+      legs: ['XXXXXXXXXX', 'XXXXXXXXXX', 'XXXX  XXXX', 'XXX    XXX', 'XXX    XXX', 'XXX    XXX', 'XXX    XXX', 'XXX    XXX'],
+      feet: [' XXX    XXX ', ' XXX    XXX ', 'XXXX    XXXX', 'XXXX    XXXX']}[part];
+    const oy = Math.floor((16 - M.length) / 2), ox = Math.floor((16 - M[0].length) / 2);
+    M.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'X') px(ox + x, oy + y, y === 0 ? lighten(c, 1.35) : (x + y) % 5 === 0 ? lighten(c, 1.2) : (x === 0 || x === row.length - 1) ? lighten(c, .7) : c); }));
+  },
   bar: px => { for (let y = 5; y < 12; y++) for (let x = 2; x < 14; x++) px(x, y, y === 5 ? '#f2d08a' : (x === 6 || x === 10) ? '#a8702a' : '#d8a050'); for (let x = 3; x < 13; x += 3) px(x, 7, '#e0304a'); }
 };
 // 도구 머리 모양 (손잡이는 왼쪽 아래 → 오른쪽 위)
@@ -66,6 +81,16 @@ item(265, '당분 열매', {paint: P.berry, food: {e: 4, s: 2.4}, fact: '포도�
 item(266, '버섯 조각', {paint: P.mush('#a8407a'), food: {e: 2, s: 1.2}, fact: '버섯은 식물이 아니라 균류예요'});
 item(267, '구운 버섯 꼬치', {paint: P.skewer, food: {e: 6, s: 7}, fact: '익히면 단백질 구조가 바뀌어(변성) 소화가 쉬워져요'});
 item(268, '영양 바', {paint: P.bar, food: {e: 8, s: 12}, fact: '탄수화물·단백질을 함께 담은 든든한 간식'});
+item(269, '영양 덩어리', {paint: P.meat('#ff8aa0', '#d0506a'), food: {e: 3, s: 1.8}, fact: '단백질과 지방이 뭉친 생물 조직. 익히면 더 든든해요.'});
+item(270, '익힌 영양 덩어리', {paint: P.meat('#c8703a', '#8a4420'), food: {e: 8, s: 12.8}, fact: '열을 가하면 단백질이 변성되고 세균이 죽어 안전해져요'});
+item(271, '엽록 깃털', {paint: P.feather, fact: '유글레나 새의 깃털. 엽록체가 있어 초록색이에요.'});
+item(272, '키틴 조각', {paint: P.plate('#c89a5a'), fact: '곤충·진드기 껍데기와 곰팡이 세포벽을 이루는 질긴 다당류'});
+item(273, '젤라틴', {paint: P.jelly, fact: '콜라겐에서 얻는 말랑한 단백질. 해파리 몸은 대부분 물과 젤라틴이에요.'});
+item(274, '바늘 가시', {paint: P.spike, fact: '방산충의 규산질 가시. 주사총에 넣어 쏴요.'});
+item(275, '주사총', {stack: 1, bow: {dur: 384}, paint: P.syringe, fact: '꾹 눌러 힘을 모았다가 떼면 바늘 가시를 쏴요'});
+item(276, '용해 효소', {paint: P.vial('#a8e83a'), fact: '리소좀에서 나온 소화 효소. 무엇이든 녹이려 해요.'});
+item(277, '포자 가루', {paint: P.dust('#b8a8d0'), fact: '균류가 퍼뜨리는 아주 작은 번식 세포'});
+item(278, '변성 단백질', {paint: P.meat('#8a9a5a', '#5a6a3a'), food: {e: 4, s: .8, sick: .6}, fact: '감염된 세포의 단백질. 먹으면 배탈이 날 수 있어요.'});
 
 // ── 도구
 export const TOOL_TYPES = ['pick', 'axe', 'shovel', 'sword'];
@@ -83,6 +108,15 @@ export const isBlockItem = id => !!BLOCKS[id];
 export const itemName = id => BLOCKS[id] ? BLOCKS[id].name : IT[id] ? IT[id].name : '?';
 export const itemFact = id => BLOCKS[id] ? BLOCKS[id].fact : IT[id] ? IT[id].fact : '';
 export const maxStack = id => IT[id] ? IT[id].stack : 64;
+// ── 방어구 (모자·조끼·바지·장화 × 섬유·키틴·헤모 철·효소 결정)
+export const ARMOR_PARTS = ['head', 'chest', 'legs', 'feet'];
+const PART_NAMES = {head: '모자', chest: '조끼', legs: '바지', feet: '장화'};
+const A_TIER = ['', '섬유', '키틴', '헤모 철', '효소 결정'], A_MAT = [0, 13, 272, 259, 263], A_COL = ['', '#d8c88a', '#c89a5a', '#d0504a', '#5ef2ff'];
+const A_PTS = [null, [1, 3, 2, 1], [2, 4, 3, 1], [2, 6, 5, 2], [3, 8, 6, 3]], A_DUR = [0, 5, 9, 15, 33];
+export const armorId = (part, tier) => 300 + tier * 4 + ARMOR_PARTS.indexOf(part);
+for (let tier = 1; tier <= 4; tier++) ARMOR_PARTS.forEach((part, k) => item(armorId(part, tier), `${A_TIER[tier]} ${PART_NAMES[part]}`, {stack: 1, armor: {part, slot: k, pts: A_PTS[tier][k], dur: A_DUR[tier] * [11, 16, 15, 13][k]}, paint: P.armor(part, A_COL[tier]), fact: '입으면 생물에게 받는 피해가 줄어요'}));
+export const armorOf = id => IT[id] && IT[id].armor || null;
+export const bowOf = id => IT[id] && IT[id].bow || null;
 export const toolOf = id => IT[id] && IT[id].tool || null;
 export const foodOf = id => IT[id] && IT[id].food || null;
 const BLOCK_FUEL = {12: 15, 13: 15, 24: 15, 26: 15, 27: 5, 35: 5};
@@ -112,6 +146,15 @@ shaped(34, 1, ['GGG', 'FFF', 'PPP'], {G: 23, F: 264, P: 13});       // 휴면 �
 shapeless(22, 2, [257, 261, 13]);                                   // 생물 발광등 2: 탄소 + 인 + 판
 shapeless(22, 4, [262, 23]);                                        // 생물 발광등 4: 형광 단백질 + 유리
 shapeless(268, 1, [265, 265, 267]);                                 // 영양 바
+shaped(275, 1, ['GG', 'FS', ' S'], {G: 23, F: 264, S: 256});         // 주사총: 유리 통 + 솜 피스톤 + 막대 손잡이
+shapeless(274, 4, [258, 256, 271]);                                 // 바늘 가시 4: 칼슘 + 막대 + 깃털
+for (let tier = 1; tier <= 4; tier++) {
+  const M = A_MAT[tier], F = 264;
+  shaped(armorId('head', tier), 1, ['MFM', 'M M'], {M, F});           // 모자: 솜 안감
+  shaped(armorId('chest', tier), 1, ['M M', 'MFM', 'MMM'], {M, F});   // 조끼
+  shaped(armorId('legs', tier), 1, ['MFM', 'M M', 'M M'], {M, F});    // 바지
+  shaped(armorId('feet', tier), 1, ['F F', 'M M'], {M, F});           // 장화
+}
 for (let tier = 1; tier <= 4; tier++) {
   const M = TIER_MAT[tier];
   shaped(toolId('pick', tier), 1, ['M M', ' S ', ' S '], {M, S: 256});   // 채굴 집게: V자 집게 + 막대 둘
@@ -141,8 +184,8 @@ export function matchRecipe(grid, w) {
 export const recipesFor = id => RECIPES.filter(r => r.out === id);
 
 // ── 배양(제련): 재료 → 결과
-export const SMELT = {17: [259, 1, .7], 19: [260, 1, .7], 6: [23, 1, .1], 12: [257, 1, .15], 266: [267, 1, .35], 3: [7, 1, .1]};
+export const SMELT = {17: [259, 1, .7], 19: [260, 1, .7], 6: [23, 1, .1], 12: [257, 1, .15], 266: [267, 1, .35], 3: [7, 1, .1], 269: [270, 1, .35]};
 export const SMELT_TIME = 8;
 
 // 창작 모드 목록에 보일 아이템
-export const CREATIVE_ITEMS = [256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, ...[1, 2, 3, 4].flatMap(t => TOOL_TYPES.map(ty => toolId(ty, t)))];
+export const CREATIVE_ITEMS = [256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, ...[1, 2, 3, 4].flatMap(t => TOOL_TYPES.map(ty => toolId(ty, t))), ...[1, 2, 3, 4].flatMap(t => ARMOR_PARTS.map(pa => armorId(pa, t)))];

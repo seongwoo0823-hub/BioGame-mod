@@ -82,7 +82,11 @@ input[type=range]{width:100%}
 /* 생존 표시 */
 #stats{position:absolute;left:50%;bottom:calc(76px + var(--sab));transform:translateX(-50%);width:min(94vw,486px);pointer-events:none}
 #stats .rows{display:flex;justify-content:space-between;align-items:flex-end}
-#hpRow,#enRow,#airRow{display:flex;gap:1px}
+#hpRow,#enRow,#airRow,#armRow{display:flex;gap:1px}
+#spore{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 20%,#4a3a5a 75%);z-index:3;transition:opacity .2s}
+#sickTag{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#6a8a3acc;color:#fff;font-weight:800;font-size:12px;padding:3px 10px;border-radius:10px;pointer-events:none}
+#cross.mob::before,#cross.mob::after{background:#ff5a6a;mix-blend-mode:normal}
+.row.diff .btn{flex:1;min-width:0;padding-left:4px;padding-right:4px}
 #stats img{width:min(4.2vw,20px);height:min(4.2vw,20px);image-rendering:pixelated}
 #hpRow.low img{animation:shake .4s infinite}
 @keyframes shake{25%{transform:translateY(-1px)}75%{transform:translateY(1px)}}
@@ -107,6 +111,12 @@ input[type=range]{width:100%}
 .sl img{width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
 .sl b{position:absolute;right:1px;bottom:-1px;color:#fff;font-size:12px;text-shadow:1px 1px 0 #000;pointer-events:none}
 #scTop{margin-bottom:8px}
+.armCol{display:flex;flex-direction:column;gap:3px}
+.sl.arm:empty::after,.sl.arm:not(:has(img))::after{content:'';position:absolute;inset:18%;opacity:.25;background:center/contain no-repeat}
+.sl.arm0:not(:has(img))::after{content:'🧢';display:grid;place-items:center;font-size:calc(var(--sl)*.42);inset:0;background:none}
+.sl.arm1:not(:has(img))::after{content:'🦺';display:grid;place-items:center;font-size:calc(var(--sl)*.42);inset:0;background:none}
+.sl.arm2:not(:has(img))::after{content:'👖';display:grid;place-items:center;font-size:calc(var(--sl)*.42);inset:0;background:none}
+.sl.arm3:not(:has(img))::after{content:'🥾';display:grid;place-items:center;font-size:calc(var(--sl)*.42);inset:0;background:none}
 .craftRow,.incRow{display:flex;align-items:center;justify-content:center;gap:12px}
 .incCol{display:flex;flex-direction:column;align-items:center;gap:4px}
 .arrow{font-size:28px;color:#7a5a84}
@@ -141,6 +151,7 @@ input[type=range]{width:100%}
 #tUse{right:calc(108px + var(--sar));bottom:calc(224px + var(--sab))}
 @media (max-width:420px){#screen .card{padding:10px 6px}}
 @media (max-height:520px) and (orientation:landscape){
+  .armCol{display:grid;grid-template-columns:repeat(2,var(--sl));gap:3px}
 #screen{--sl:min(8.6vh,42px);padding:6px}
 #screen .card{display:grid;grid-template-columns:auto auto;grid-template-areas:"title main" "top main" "top hot" "fact hot" "btns hot";column-gap:14px;align-items:start;padding:8px 12px;max-height:calc(100% - 4px)}
 #scTitle{grid-area:title;font-size:20px;margin:0 0 4px}#scTop{grid-area:top}#scMain{grid-area:main;margin:0}#scHot{grid-area:hot}#scFact{grid-area:fact;max-width:calc(var(--sl)*5)}.scBtns{grid-area:btns;justify-content:flex-start}
@@ -159,7 +170,8 @@ input[type=range]{width:100%}
   <div id="toast"></div>
   <div id="selName"></div>
   <div id="eatBar" class="hidden"></div>
-  <div id="stats" class="hidden"><div class="rows"><div id="hpRow"></div><div id="enRow"></div></div><div id="airRow"></div><div id="xpBar"><div id="xpFill"></div><span id="xpLvl"></span></div></div>
+  <div id="spore"></div><div id="sickTag" class="hidden">🤢 배탈</div>
+  <div id="stats" class="hidden"><div class="rows"><div id="hpRow"></div><div id="enRow"></div></div><div id="armRow"></div><div id="airRow"></div><div id="xpBar"><div id="xpFill"></div><span id="xpLvl"></span></div></div>
   <div id="hotbar"></div>
 </div>
 
@@ -190,6 +202,8 @@ input[type=range]{width:100%}
     <label class="f">씨앗 (비우면 무작위 · 같은 씨앗 = 같은 지형)</label><input type="text" id="wSeed" maxlength="20" placeholder="예: 세포 1234">
     <label class="f">모드</label>
     <div class="row"><button class="btn on" data-mode="survival">탐험 (캐서 모으기)</button><button class="btn" data-mode="creative">창작 (무한 블록·비행)</button></div>
+    <label class="f">난이도</label>
+    <div class="row diff"><button class="btn" data-diff="0">평화로움</button><button class="btn" data-diff="1">쉬움</button><button class="btn on" data-diff="2">보통</button><button class="btn" data-diff="3">어려움</button></div>
     <div class="row"><button class="btn" id="newCancel">취소</button><button class="btn big" id="createBtn">세계 만들기</button></div>
   </div>
 </div>
@@ -200,8 +214,9 @@ input[type=range]{width:100%}
     <label class="f">보이는 거리: <span id="distV"></span> 청크</label><input type="range" id="distR" min="2" max="12" step="1">
     <label class="f">시점 감도</label><input type="range" id="sensR" min=".3" max="2.5" step=".1">
     <div class="row"><button class="btn" id="sndBtn"></button><button class="btn" id="modeBtn"></button></div>
+    <div class="row"><button class="btn" id="diffBtn">난이도: 보통</button></div>
     <div class="row"><button class="btn" id="saveQuit">저장하고 나가기</button><button class="btn big" id="resumeBtn">계속하기</button></div>
-    <div class="help">2단계까지 들어갔어요: 캐기·제작·도구·배양기·보관함·체력/에너지. 생물·구조물·차원·최종 보스는 다음 단계에서 차례로 들어가요.</div>
+    <div class="help">3단계까지 들어갔어요: 캐기·제작·도구·배양기·생존 + 생물(우호 5종·적대 6종)·전투·방어구·주사총·난이도. 구조물·차원·최종 보스는 다음 단계에서 들어가요.</div>
   </div>
 </div>
 
@@ -235,8 +250,8 @@ input[type=range]{width:100%}
 
 <script>
 document.getElementById('helpText').innerHTML = (window.BioDevice && BioDevice.touch)
-  ? '<b>조작</b> · 왼쪽 끌기: 이동 · 오른쪽 끌기: 둘러보기 · 짧게 톡 또는 [쓰기]: 놓기·열기·먹기 · 꾹 누르기 또는 [캐기]: 캐기 · 🎒: 가방·제작'
-  : '<b>조작</b> · WASD 이동 · 마우스 둘러보기 · 왼쪽 클릭(꾹): 캐기 · 오른쪽 클릭: 놓기·열기·먹기 · 1~9/휠: 단축칸 · 스페이스: 점프 · Shift: 웅크리기 · W 두 번: 달리기 · E: 가방·제작 · Q: 버리기 · Esc: 멈춤 · F3: 정보';
+  ? '<b>조작</b> · 왼쪽 끌기: 이동 · 오른쪽 끌기: 둘러보기 · 짧게 톡: 생물 공격 / 놓기·열기·먹기 · [쓰기]: 놓기·먹이 주기 · 꾹 누르기 또는 [캐기]: 캐기 · 주사총: [쓰기] 꾹 누른 뒤 떼기 · 🎒: 가방·제작'
+  : '<b>조작</b> · WASD 이동 · 마우스 둘러보기 · 왼쪽 클릭: 공격 / 꾹: 캐기 · 오른쪽 클릭: 놓기·열기·먹기·먹이 주기 · 주사총: 오른쪽 꾹 눌렀다 떼기 · 1~9/휠: 단축칸 · 스페이스: 점프 · Shift: 웅크리기 · W 두 번: 달리기 · E: 가방·제작 · Q: 버리기 · Esc: 멈춤 · F3: 정보';
 </script>
 <script type="module" src="bio-world/main.js"></script>
 <script src="../goal.js"></script>
