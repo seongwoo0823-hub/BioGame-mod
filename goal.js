@@ -71,6 +71,8 @@
       'background:rgba(20,28,48,.72);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);',
       'box-shadow:0 8px 28px rgba(0,0,0,.35);transition:transform .45s cubic-bezier(.2,.9,.3,1.2);pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}',
       '.bg-pill.on{transform:translate(-50%,0)}',
+      '@media (max-width:700px){.bg-pill{white-space:normal;text-align:center;width:max-content;max-width:calc(100vw - 2*min(118px,30vw));font-size:12.5px;padding:6px 12px;border-radius:14px;line-height:1.35}}',
+      '@media (max-height:460px){.bg-pill{font-size:12px;padding:5px 12px;top:max(6px,env(safe-area-inset-top))}}',
       '.bg-res{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;pointer-events:none}',
       '.bg-card{pointer-events:auto;min-width:min(86vw,320px);padding:22px 26px 18px;border-radius:24px;text-align:center;color:#fff;',
       'font-family:"Noto Sans KR",system-ui,sans-serif;background:rgba(18,24,40,.78);border:1px solid rgba(255,255,255,.25);',
@@ -95,7 +97,7 @@
     var st = load()[id];
     pillEl.textContent = '🎯 목표 · ' + g.goal + (st && st.ok ? '  ✅ 달성함' : '');
     requestAnimationFrame(function () { pillEl.classList.add('on'); });
-    clearTimeout(pillT); pillT = setTimeout(function () { pillEl.classList.remove('on'); }, ms || 5200);
+    clearTimeout(pillT); pillT = setTimeout(function () { pillEl.classList.remove('on'); }, ms || 4500);
   }
   var resEl = null, resT = null;
   function result(id, value, o) {
@@ -180,7 +182,7 @@
         var t = Date.now(), min = function (ms) { return Math.max(1, Math.ceil(ms / 60000)); }, hm = function (x) { var d = new Date(x); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
         var txt = t < tm.start ? '🏆 토너먼트 ' + hm(tm.start) + ' 시작 · 지금은 연습' : t < tm.end ? '🏆 토너먼트 진행 중 · 남은 ' + min(tm.end - t) + '분 · 이번 판 기록이 들어가요' : '';
         if (txt && tm.fixName) txt += ' · ' + tm.fixName;
-        if (txt) { css(); if (!pillEl) { pillEl = document.createElement('div'); pillEl.className = 'bg-pill'; document.body.appendChild(pillEl); } pillEl.textContent = txt; requestAnimationFrame(function () { pillEl.classList.add('on'); }); clearTimeout(pillT); pillT = setTimeout(function () { pillEl.classList.remove('on'); }, 7000); }
+        if (txt) { css(); if (!pillEl) { pillEl = document.createElement('div'); pillEl.className = 'bg-pill'; document.body.appendChild(pillEl); } pillEl.textContent = txt; requestAnimationFrame(function () { pillEl.classList.add('on'); }); clearTimeout(pillT); pillT = setTimeout(function () { pillEl.classList.remove('on'); }, 4500); }
       }, 6600);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();

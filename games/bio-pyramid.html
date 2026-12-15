@@ -220,6 +220,7 @@
             #top-hud > div:first-child{width:100%}
             #joystick-zone{bottom:5rem}
         }
+    .text-\[9px\]{font-size:10.5px!important;line-height:1.25}.text-\[10px\]{font-size:11px!important}
     </style>
 </head>
 <body class="relative w-full h-full overflow-hidden">
@@ -2901,7 +2902,9 @@
             ].map(it => Object.assign(it, { el: document.getElementById(it.id), v: new THREE.Vector3(), lx: -1, ly: -1 }));
             updateWorldLabels3D.items.forEach(it => {
                 const v = it.v.copy(it.pos).project(camera);
-                const x = Math.round((v.x * 0.5 + 0.5) * window.innerWidth), y = Math.round((-v.y * 0.5 + 0.5) * window.innerHeight);
+                let x = Math.round((v.x * 0.5 + 0.5) * window.innerWidth); const y = Math.round((-v.y * 0.5 + 0.5) * window.innerHeight);
+                // 화면 가장자리에서 이름표가 잘리지 않도록 가로 위치를 화면 안으로 붙잡음
+                if (v.z < 1 && y > 0 && y < window.innerHeight + 60) { if (!(it.hwN-- > 0)) { it.hwN = 30; const r = it.el.getBoundingClientRect(), k = it.el.offsetWidth ? r.width / it.el.offsetWidth : 1; it.hw = Math.max(r.width, it.el.scrollWidth * k, (it.el.firstElementChild ? it.el.firstElementChild.scrollWidth : 0) * k) / 2 + 10; } const hw = it.hw; if (hw > 0) x = Math.max(hw + 6, Math.min(window.innerWidth - hw - 6, x)); }
                 if (x !== it.lx || y !== it.ly) { it.lx = x; it.ly = y; it.el.style.left = x + 'px'; it.el.style.top = y + 'px'; }
             });
         }

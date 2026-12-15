@@ -230,6 +230,7 @@ a.card:active{transform:scale(.985)}
 .dev-phone .resume img{width:96px}
 .dev-phone .resume .pl span{display:none}
 .dev-phone .resume .pl{width:44px;padding:0;justify-content:center}
+@media (min-width:601px) and (max-width:1000px){.bar-in{flex-wrap:wrap}.acts{margin-left:auto}.search{order:5;flex-basis:100%;max-width:none;margin-left:0}}
 @media (max-width:600px){
   .search{display:none;margin:0;max-width:none}.ib-search{display:inline-flex}.bar-in{flex-wrap:wrap}.acts{margin-left:auto}
   .bar.searching .search{display:flex;order:5;flex-basis:100%}.search kbd{display:none}
@@ -252,6 +253,8 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
 .sheet header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px;flex:none}
 .sheet header img{width:28px;height:28px;border-radius:7px}
 .sheet header .ib{margin-left:auto;width:36px;height:36px;font-size:18px}
+.mback{display:none;align-items:center;gap:4px;height:36px;padding:0 12px;border-radius:10px;background:var(--acc);color:var(--onacc,#fff);font-weight:800;font-size:14px;border:0;flex:none}
+@media (max-width:900px),(pointer:coarse){.mback{display:inline-flex}}
 .sheet .bd{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--sub);overflow:auto}
 .step{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--soft)}
 .step .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--acc);color:var(--onacc);font:700 12px/22px system-ui;text-align:center}
@@ -496,6 +499,23 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   </div>
 </div>
 
+<script>
+// 팝업 창: '← 게임 목록' 버튼과 휴대폰 뒤로 가기로 닫기
+(()=>{
+  const closeOf=m=>m.querySelector('header .ib[aria-label="닫기"]')||m.querySelector('[data-rclose],[data-tclose],[data-close]');
+  const shut=m=>{const b=closeOf(m);if(b)b.click();else m.hidden=true;};
+  let popping=false;
+  document.querySelectorAll('.modal').forEach(m=>{
+    const h=m.querySelector('header');
+    if(h&&!h.querySelector('.mback')){const b=document.createElement('button');b.type='button';b.className='mback';b.textContent='← 게임 목록';b.setAttribute('aria-label','닫고 게임 목록으로');b.addEventListener('click',()=>shut(m));h.insertBefore(b,h.firstChild);}
+    new MutationObserver(()=>{
+      if(!m.hidden){if(!(history.state&&history.state.modal===m.id))history.pushState({modal:m.id},'');}
+      else if(!popping&&history.state&&history.state.modal===m.id)history.back();
+    }).observe(m,{attributes:true,attributeFilter:['hidden']});
+  });
+  addEventListener('popstate',()=>{const open=[...document.querySelectorAll('.modal')].filter(m=>!m.hidden);if(!open.length)return;popping=true;open.forEach(shut);open.forEach(m=>{m.hidden=true;});setTimeout(()=>{popping=false;},0);});
+})();
+</script>
 <script src="goal.js"></script>
 <script src="rank.js"></script>
 <script src="tour.js"></script>

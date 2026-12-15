@@ -132,8 +132,8 @@
     try { if (localStorage.getItem('ilogNotice')) return; localStorage.setItem('ilogNotice', '1'); } catch (e) { return; }
     const n = document.createElement('div');
     n.textContent = '안내: 문제를 찾기 위해 이 기기에 입력 기록(누른 키·터치와 게임 상태)을 최근 5판까지 저장합니다. 채팅·이름 입력 내용은 저장하지 않으며, 선생님 화면에는 판 수와 끊김 횟수만 올라갑니다.';
-    Object.assign(n.style, {position: 'fixed', left: '50%', bottom: '14px', transform: 'translateX(-50%)', maxWidth: 'min(92vw,560px)', zIndex: 2147483000, background: 'rgba(12,16,24,.94)', color: '#e8eef6', font: '13px/1.5 system-ui,sans-serif', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(255,255,255,.18)', boxShadow: '0 6px 24px rgba(0,0,0,.4)', pointerEvents: 'none'});
-    document.body.appendChild(n); setTimeout(() => n.remove(), 7000);
+    Object.assign(n.style, {position: 'fixed', left: '12px', right: '12px', margin: '0 auto', width: 'fit-content', bottom: 'max(12px, env(safe-area-inset-bottom))', maxWidth: '560px', zIndex: 2147483000, background: 'rgba(12,16,24,.94)', color: '#e8eef6', font: '12px/1.45 system-ui,sans-serif', padding: '8px 12px', borderRadius: '10px', border: '1px solid rgba(255,255,255,.18)', boxShadow: '0 6px 24px rgba(0,0,0,.4)', pointerEvents: 'none'});
+    document.body.appendChild(n); setTimeout(() => n.remove(), 6000);
   }
   if (document.body) notice(); else addEventListener('DOMContentLoaded', notice);
 
