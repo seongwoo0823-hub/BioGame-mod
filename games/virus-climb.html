@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<script src="../icons.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>바이러스 클라임 · 알약을 피해 끝없이 오르기</title>
+<meta name="theme-color" content="#20123a">
+<link rel="manifest" href="../manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon-v2.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));</script>
+<style>
+:root{--ink:#20123a;--card:#f7f3ff;--gold:#ffd24a;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#20123a;font-family:'Noto Sans KR',system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;color:inherit}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#gauge{position:absolute;left:50%;top:calc(12px + var(--sat));transform:translateX(-50%);width:min(70vw,460px);height:22px;border:4px solid var(--ink);border-radius:6px;background:#3d2a5c;overflow:hidden;box-shadow:0 4px 0 var(--ink)}
+#gFill{height:100%;width:100%;background:linear-gradient(#ff8fa8,#ff3d6a);transform-origin:left;transition:background .3s}
+#gauge.low #gFill{background:linear-gradient(#ffe08a,#ff7a1a);animation:low .3s steps(2) infinite}
+@keyframes low{50%{filter:brightness(1.6)}}
+#gauge::after{content:'💊';position:absolute;left:-2px;top:50%;transform:translateY(-50%);font-size:14px}
+#score{position:absolute;left:50%;top:calc(46px + var(--sat));transform:translateX(-50%);font-family:Jua,sans-serif;font-size:clamp(46px,10vmin,84px);color:#fff;text-shadow:0 4px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 var(--ink);line-height:1}
+#best{position:absolute;left:calc(12px + var(--sal));top:calc(12px + var(--sat));color:#e8dcff;font-weight:900;font-size:13px;text-shadow:0 2px 0 var(--ink);line-height:1.5}
+#best b{color:var(--gold)}
+#pauseBtn{position:absolute;right:calc(10px + var(--sar));top:calc(8px + var(--sat));width:46px;height:46px;border-radius:12px;border:3px solid var(--ink);background:#fff;font-weight:900;font-size:20px;pointer-events:auto;box-shadow:0 4px 0 var(--ink)}
+#zone{position:absolute;left:50%;top:32%;transform:translate(-50%,-50%) scale(.6);font-family:Jua,sans-serif;font-size:clamp(28px,6vmin,46px);color:#fff;text-shadow:0 4px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink);opacity:0;white-space:nowrap;text-align:center}
+#zone small{display:block;font-size:.45em;font-family:'Noto Sans KR';font-weight:900}
+#zone.go{animation:zone 2.2s ease-out forwards}
+@keyframes zone{10%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}20%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
+#ctrl{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:space-between;padding:0 calc(14px + var(--sar)) calc(16px + var(--sab)) calc(14px + var(--sal));pointer-events:none}
+.cb{pointer-events:auto;width:clamp(120px,30vmin,190px);height:clamp(84px,19vmin,120px);border-radius:24px;border:4px solid var(--ink);box-shadow:0 7px 0 var(--ink);font-family:Jua,sans-serif;font-size:clamp(20px,4.4vmin,30px);display:grid;place-items:center;align-content:center;line-height:1.05;touch-action:none;padding:0}
+.cb small{font-family:'Noto Sans KR';font-size:11px;font-weight:900;opacity:.7}
+.cb.on{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+#turnB{background:linear-gradient(#a8f0ff,#4cc7ea)}
+#climbB{background:linear-gradient(#ffe88a,#ffbb2e)}
+.ov{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:calc(12px + var(--sat)) calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal))}
+.panel{background:var(--card);border:4px solid var(--ink);border-radius:20px;box-shadow:0 10px 0 var(--ink);padding:18px;width:min(520px,100%);max-height:100%;overflow:auto;text-align:center}
+.btn{border:3px solid var(--ink);background:#fff;border-radius:14px;padding:10px 16px;font-weight:900;font-size:16px;box-shadow:0 4px 0 var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn.big{background:linear-gradient(#ffe88a,#ffbb2e);font-family:Jua,sans-serif;font-weight:400;font-size:clamp(20px,4vmin,26px);padding:12px 34px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
+#title{flex-direction:column;justify-content:space-between;background:linear-gradient(rgba(32,18,58,.5),rgba(32,18,58,0) 35%,rgba(32,18,58,.75))}
+#logo{text-align:center;margin-top:clamp(4px,4vh,48px)}
+#logo h1{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(44px,11vmin,96px);line-height:1;color:#fff;text-shadow:0 6px 0 var(--ink),4px 0 0 var(--ink),-4px 0 0 var(--ink),0 -4px 0 var(--ink),4px 6px 0 var(--ink),-4px 6px 0 var(--ink)}
+#logo h1 b{color:#ff6b8a;font-weight:400}
+#logo p{margin:8px 0 0;color:#fff;font-weight:900;text-shadow:0 2px 0 var(--ink);font-size:clamp(13px,2.6vmin,18px)}
+#tBox{width:min(720px,100%);background:rgba(247,243,255,.96);border:4px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);padding:12px;display:flex;flex-direction:column;gap:10px}
+#tTop{display:flex;justify-content:space-between;font-weight:900;gap:8px}
+#skins{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.sk{position:relative;border:3px solid var(--ink);border-radius:14px;background:#fff;padding:4px 2px 6px;box-shadow:0 4px 0 var(--ink);min-width:0}
+.sk img{width:70%;image-rendering:pixelated;display:block;margin:0 auto}
+.sk .n{font-weight:900;font-size:clamp(11px,2.2vmin,14px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sk.sel{background:#fff1a8;outline:4px solid var(--gold);outline-offset:-1px}
+.sk.lock img{filter:brightness(0) opacity(.3)}
+.sk .cost{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);background:var(--ink);color:var(--gold);font-weight:900;font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+#skInfo{background:#fff;border:3px dashed #cbb8f0;border-radius:12px;padding:8px 10px;font-size:clamp(12px,2.4vmin,15px);text-align:left}
+#skInfo b{color:#7b3fe0}
+@media (max-aspect-ratio:4/5){#skins{grid-template-columns:repeat(3,1fr)}.sk img{width:46%}}
+@media (max-height:520px) and (orientation:landscape){#logo h1{font-size:42px}#logo p{display:none}#tBox{padding:8px;gap:6px}.sk img{width:44%}}
+#over h2{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(34px,7vmin,48px);color:#7b3fe0}
+#over .cause{font-weight:700;color:#5a4a7a;margin:4px 0 10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:#fff;border:3px solid var(--ink);border-radius:12px;padding:8px 4px}
+.stats b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(24px,5vmin,34px)}
+.stats small{font-weight:700;color:#6a5a8a}
+.newb{display:inline-block;background:var(--gold);border:3px solid var(--ink);border-radius:999px;padding:2px 12px;font-weight:900;margin-bottom:6px}
+.help{text-align:left;font-size:14px;line-height:1.65;padding-left:20px}
+#toast{position:fixed;left:50%;top:calc(90px + var(--sat));transform:translate(-50%,-20px);background:var(--ink);color:#fff;font-weight:900;padding:10px 18px;border-radius:999px;z-index:30;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#kbd{position:fixed;left:50%;bottom:calc(20px + var(--sab));transform:translateX(-50%);color:#e8dcff;font-weight:900;font-size:13px;z-index:6;text-shadow:0 2px 0 var(--ink);pointer-events:none;white-space:nowrap}
+html.is-touch #kbd{display:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="hidden">
+  <div id="gauge"><div id="gFill"></div></div>
+  <div id="score">0</div>
+  <div id="best">최고 <b id="bestN">0</b><br>⚡ <b id="atpN">0</b></div>
+  <button id="pauseBtn" aria-label="일시 정지">Ⅱ</button>
+  <div id="zone"></div>
+</div>
+<div id="ctrl" class="hidden">
+  <button class="cb" id="turnB">방향 전환<small>← / A</small></button>
+  <button class="cb" id="climbB">오르기<small>→ / D</small></button>
+</div>
+<div id="kbd" class="hidden">← A : 방향 바꿔 오르기 · → D : 그대로 오르기</div>
+
+<section id="title" class="ov">
+  <div id="logo"><h1>바이러스 <b>클라임</b></h1><p>차오르는 알약을 피해 끝없이 올라가라!</p></div>
+  <div id="tBox">
+    <div id="tTop"><span>병원균 고르기</span><span>최고 <b id="tBest">0</b>칸 · ⚡ <b id="tAtp">0</b></span></div>
+    <div id="skins"></div>
+    <div id="skInfo"></div>
+    <div class="btns" style="margin-top:0"><button class="btn big" id="startBtn">오르기 시작!</button><button class="btn" id="helpBtn">게임 방법</button><button class="btn" id="muteBtn">소리 켜짐</button><button class="btn" id="hubBtn">게임 목록</button></div>
+  </div>
+</section>
+<section id="over" class="ov hidden"><div class="panel">
+  <div id="newBest" class="newb hidden">🏆 최고 기록!</div>
+  <h2 id="oTitle">퇴치됐어요!</h2>
+  <div class="cause" id="cause"></div>
+  <div class="stats"><div><b id="oScore">0</b><small>오른 칸</small></div><div><b id="oBest">0</b><small>최고 기록</small></div><div><b id="oAtp">0</b><small>얻은 ATP</small></div></div>
+  <div class="btns"><button class="btn big" id="retryBtn">다시 오르기</button><button class="btn" id="toTitleBtn">병원균 바꾸기</button></div>
+</div></section>
+<section id="pause" class="ov hidden"><div class="panel">
+  <h2 style="margin:0 0 4px;font-family:Jua,sans-serif;font-weight:400;font-size:38px">잠깐 멈춤</h2>
+  <div class="btns"><button class="btn big" id="resumeBtn">계속하기</button><button class="btn" id="quitBtn">처음 화면</button></div>
+</div></section>
+<section id="help" class="ov hidden"><div class="panel">
+  <h2 style="margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:34px">게임 방법</h2>
+  <ul class="help">
+    <li><b>오르기</b>(→ · D · 화면 오른쪽): 바라보는 방향으로 한 칸 올라가요.</li>
+    <li><b>방향 전환</b>(← · A · 화면 왼쪽): 몸을 반대로 돌리면서 한 칸 올라가요.</li>
+    <li>계단이 없는 쪽으로 가면 <b>떨어져요!</b></li>
+    <li>아래에서 <b>알약(항생제·항바이러스제)</b>이 계속 차올라요. 위쪽 게이지가 다 닳으면 알약에 잡혀요. 계단을 오를수록 게이지가 차요.</li>
+    <li>높이 오를수록 알약이 빨리 차올라요. 100칸마다 몸속 다른 곳으로 이동해요.</li>
+    <li><b>⚡ ATP</b>를 모아 다른 병원균으로 바꿀 수 있어요.</li>
+  </ul>
+  <div class="btns"><button class="btn" data-close>알겠어요</button></div>
+</div></section>
+<div id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const lo = document.createElement('canvas'), L = lo.getContext('2d');
+let LW = 200, LH = 320;
+
+/* ── 저장 ── */
+const SKEY = 'virusClimbSave';
+let SV = {best: 0, atp: 0, own: ['flu'], sel: 'flu', runs: 0, mute: 0};
+try { const r = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (r && typeof r === 'object') SV = Object.assign(SV, r); } catch (e) {}
+if (!Array.isArray(SV.own)) SV.own = ['flu'];
+const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(SV)); } catch (e) {} };
+
+/* ── 소리 ── */
+const AU = {ctx: null, on: !SV.mute,
+  init() { if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.m = this.ctx.createGain(); this.m.gain.value = .45; this.m.connect(this.ctx.destination); } catch (e) {} },
+  tone(f, d, type = 'square', v = .1, slide = 0, delay = 0) { if (!this.ctx || !this.on) return; const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(this.m); o.start(t); o.stop(t + d + .03); },
+  noise(d, v = .2, fc = 1500) { if (!this.ctx || !this.on) return; const n = Math.floor(this.ctx.sampleRate * d), b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), ch = b.getChannelData(0); for (let i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = b; f.type = 'lowpass'; f.frequency.value = fc; g.gain.value = v; s.connect(f); f.connect(g); g.connect(this.m); s.start(); },
+  step(n) { const sc = [0, 2, 4, 7, 9, 12, 14, 16]; this.tone(392 * Math.pow(2, sc[n % 8] / 12), .06, 'square', .05); },
+  turn(n) { this.tone(330 * Math.pow(2, (n % 5) / 12), .06, 'triangle', .09, 1.4); },
+  coin() { this.tone(1046, .05, 'square', .05); this.tone(1568, .1, 'square', .05, 1, .05); },
+  fall() { this.tone(600, .7, 'square', .08, .15); },
+  gulp() { this.noise(.6, .25, 900); for (let i = 0; i < 5; i++) this.tone(200 + i * 70, .08, 'sine', .08, 1.8, i * .07); },
+  zone() { [0, 4, 7, 12].forEach((s, i) => this.tone(523 * Math.pow(2, s / 12), .14, 'square', .06, 1, i * .09)); }
+};
+
+/* ── 도트 그림 만들기 ── */
+function pix(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), id = x.createImageData(w, h), g = []; for (let i = 0; i < w * h; i++) g.push(null);
+  const put = (px, py, col) => { px |= 0; py |= 0; if (px >= 0 && py >= 0 && px < w && py < h) g[py * w + px] = col; }, get = (px, py) => (px >= 0 && py >= 0 && px < w && py < h) ? g[py * w + px] : null;
+  fn(put, get);
+  // 테두리
+  const ol = g.slice(); for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) if (!g[y * w + xx] && (get(xx - 1, y) || get(xx + 1, y) || get(xx, y - 1) || get(xx, y + 1)) && [get(xx - 1, y), get(xx + 1, y), get(xx, y - 1), get(xx, y + 1)].some(v => v && v !== 'E')) ol[y * w + xx] = '#20123a';
+  for (let i = 0; i < w * h; i++) { const v = ol[i]; if (!v || v === 'E') continue; const n = parseInt(v.slice(1), 16); id.data[i * 4] = n >> 16; id.data[i * 4 + 1] = (n >> 8) & 255; id.data[i * 4 + 2] = n & 255; id.data[i * 4 + 3] = 255; }
+  x.putImageData(id, 0, 0); return c; }
+const disc = (put, cx, cy, rx, ry, col, shade, hi) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const dx = (x - cx) / rx, dy = (y - cy) / ry, d = dx * dx + dy * dy; if (d <= 1) put(x, y, shade && dx + dy > .55 ? shade : hi && dx + dy < -.75 ? hi : col); } };
+const eyes = (put, x, y) => { for (const ex of [x, x + 4]) { put(ex, y, '#ffffff'); put(ex + 1, y, '#ffffff'); put(ex, y + 1, '#ffffff'); put(ex + 1, y + 1, '#1a1020'); } };
+const SKINS = [
+  {id: 'flu', name: '독감 바이러스', cost: 0, desc: '돌기로 세포에 착 달라붙는 바이러스'},
+  {id: 'ecoli', name: '대장균', cost: 40, desc: '편모를 휘저으며 움직이는 막대 세균'},
+  {id: 'spore', name: '곰팡이 포자', cost: 80, desc: '어디든 날아가 자라는 곰팡이 씨앗'},
+  {id: 'amoeba', name: '아메바', cost: 120, desc: '몸 모양을 바꾸며 기어가는 원생생물'},
+  {id: 'phage', name: '박테리오파지', cost: 180, desc: '다리로 착지하는 로봇 같은 바이러스'},
+  {id: 'crown', name: '왕관 바이러스', cost: 250, desc: '왕관 모양 돌기를 두른 바이러스'},
+];
+function skinSprite(id, f = 0) { // 18×18, 오른쪽을 봄
+  return pix(18, 18, put => {
+    const b = f ? 1 : 0;
+    if (id === 'flu') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + f * .2; put(9 + Math.cos(a) * 6.5, 10 + Math.sin(a) * 6.5, '#ffd1d9'); put(9 + Math.cos(a) * 7.6, 10 + Math.sin(a) * 7.6, '#ffd1d9'); } disc(put, 9, 10, 5.2, 5.2, '#ff5a6e', '#cf3550', '#ff9aa8'); eyes(put, 8, 8); put(11, 12, '#7a1830'); }
+    else if (id === 'ecoli') { for (let i = 0; i < 5; i++) { put(2 - i * .0, 9 + Math.round(Math.sin(i + f * 2) * 1.5), '#cdeea0'); put(1 - 0, 10 + Math.round(Math.sin(i * 1.3 + f) * 2), '#cdeea0'); } for (let x = 0; x < 4; x++) put(x, 11 + (x + b) % 2, '#cdeea0'); disc(put, 10, 11, 7, 3.6, '#7bc96f', '#54a148', '#a8e094'); eyes(put, 11, 9); put(15, 12, '#2a5a20'); }
+    else if (id === 'spore') { for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + f * .3; put(9 + Math.cos(a) * 6.6, 10 + Math.sin(a) * 6.6, i % 2 ? '#d6e6a8' : '#b8cc80'); } disc(put, 9, 10, 5.4, 5.4, '#8fa36b', '#6b7d4a', '#b5c78e'); eyes(put, 8, 8); put(11, 12, '#3a4520'); }
+    else if (id === 'amoeba') { disc(put, 8, 11 - b * .5, 6.5 + b * .5, 4.5, '#ff9ad5', '#e070b4', '#ffc4e8'); disc(put, 13, 12, 3.4 - b, 3, '#ff9ad5', '#e070b4'); disc(put, 4, 13, 2.6 + b, 2.2, '#ff9ad5', '#e070b4'); disc(put, 6, 12, 1.6, 1.4, '#b03c86'); eyes(put, 9, 9); put(12, 12, '#7a1d5a'); }
+    else if (id === 'phage') { disc(put, 9, 5, 4.2, 4.2, '#8ec8ff', '#5f95d6', '#c0e2ff'); for (let y = 9; y < 14; y++) { put(8, y, '#d0e4f8'); put(9, y, '#b6cce6'); } for (let x = 6; x < 13; x++) put(x, 13, '#5f8fc0'); const s = b ? 1 : 0; for (const [x0, dx] of [[7, -1], [11, 1]]) { put(x0 + dx, 14, '#d0e4f8'); put(x0 + dx * 2, 15 + s, '#d0e4f8'); put(x0 + dx * 3, 16, '#d0e4f8'); } eyes(put, 8, 4); }
+    else { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; put(9 + Math.cos(a) * 6.4, 10 + Math.sin(a) * 6.4, '#ffcc4d'); put(9 + Math.cos(a) * 7.4, 10 + Math.sin(a) * 7.4, '#ffe48a'); } disc(put, 9, 10, 5.4, 5.4, '#4f7be0', '#3558b8', '#86a8f0'); eyes(put, 8, 8); put(11, 12, '#1a2a60'); }
+  });
+}
+const SPR = {}; SKINS.forEach(s => { SPR[s.id] = [skinSprite(s.id, 0), skinSprite(s.id, 1)]; });
+// 알약
+const PILLS = [];
+for (const [a, b] of [['#ff5a6e', '#ffffff'], ['#4f9cff', '#ffe066'], ['#7be08a', '#ffffff'], ['#ffb23a', '#ff6a3a'], ['#c77dff', '#ffffff'], ['#ffffff', '#4fd6c8']]) {
+  PILLS.push(pix(13, 7, put => { for (let y = 1; y < 6; y++) for (let x = 1; x < 12; x++) { const r = (x < 3 || x > 9) ? ((x === 1 || x === 11) ? (y > 1 && y < 5) : true) : true; if (r) put(x, y, x < 6.5 ? a : b); } put(3, 2, '#ffffff'); put(4, 2, '#ffffff'); }));
+}
+for (const c of ['#ffffff', '#ffd24a', '#ff9ab0', '#a8e6ff', '#ffb878']) PILLS.push(pix(9, 9, put => { disc(put, 4, 4, 3.6, 3.6, c, c === '#ffffff' ? '#d8d8e8' : null); for (let x = 2; x < 7; x++) put(x, 4, '#c8b8d8'); put(2, 2, '#ffffff'); }));
+for (const c of ['#ff6a8a', '#ffe066', '#6ad4ff']) PILLS.push(pix(7, 7, put => { disc(put, 3, 3, 2.4, 2.4, c); put(2, 2, '#ffffff'); }));
+const ATP = pix(9, 10, put => { const pts = [[5, 1], [4, 2], [5, 2], [3, 3], [4, 3], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [4, 5], [5, 5], [3, 6], [4, 6], [3, 7], [2, 8]]; for (const [x, y] of pts) put(x, y, '#ffd24a'); put(5, 4, '#fff3b0'); put(4, 3, '#fff3b0'); });
+
+/* ── 구역(몸속 여행) ── */
+const ZONES = [
+  {name: '소장 융털', sub: '영양분이 흡수되는 곳', top: '#ffb38a', bot: '#d9577a', step: ['#ffe2c8', '#f2a77e', '#c46a52'], deco: 'villi', dc: '#f58a8a'},
+  {name: '혈관 속', sub: '적혈구가 흐르는 고속도로', top: '#9e1838', bot: '#4a0820', step: ['#ffb0be', '#e05a74', '#a02a48'], deco: 'rbc', dc: '#d8323c'},
+  {name: '폐포', sub: '산소와 이산화 탄소를 바꾸는 곳', top: '#ffd0e4', bot: '#a874c8', step: ['#ffffff', '#e8c8f0', '#a87cc0'], deco: 'bubble', dc: '#fff0fa'},
+  {name: '림프절', sub: '면역 세포들의 기지', top: '#5fd4b0', bot: '#1d6a6a', step: ['#e0fff2', '#8ee0c0', '#3a9a82'], deco: 'lymph', dc: '#b0f0d8'},
+  {name: '뇌 신경', sub: '전기 신호가 번쩍이는 곳', top: '#3a2a8a', bot: '#0d0a2a', step: ['#d8d0ff', '#8a7ae8', '#4a3aa0'], deco: 'neuron', dc: '#9a8aff'},
+];
+const zoneOf = s => ZONES[Math.min(ZONES.length - 1, Math.floor(s / 100))];
+// 계단 블록 그림 (구역마다)
+const STEP_W = 22, STEP_H = 12, RISE = 13;
+const STEPSPR = ZONES.map(z => pix(STEP_W + 2, STEP_H + 2, put => { for (let y = 1; y <= STEP_H; y++) for (let x = 1; x <= STEP_W; x++) put(x, y, y <= 4 ? (y === 1 ? z.step[0] : z.step[0]) : (y === 5 ? z.step[2] : z.step[1])); for (let x = 3; x < STEP_W; x += 5) { put(x, 8, z.step[2]); put(x + 1, 9, z.step[2]); } put(3, 2, '#ffffff'); put(4, 2, '#ffffff'); }));
+
+/* ── 게임 상태 ── */
+let skin = SKINS.find(s => s.id === SV.sel && SV.own.includes(s.id)) || SKINS[0];
+const G = {state: 'title', steps: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, px: 0, py: 0, camX: 0, camY: 0, t: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, lastT: 0, flash: 0, parts: []};
+function genSteps(n) { const s = G.steps; while (s.length < n) { const k = s.length; if (k < 1) { s.push({c: 0, coin: false}); continue; } const prev = s[k - 1]; let d = prev.d || 1; if (k > 1 && Math.random() < .42) d = -d; if (k < 3) d = 1; s.push({c: prev.c + d, d, coin: k > 6 && Math.random() < .14}); } }
+const stepPos = i => ({x: G.steps[i].c * (STEP_W - 4), y: -i * RISE});
+function reset() {
+  Object.assign(G, {steps: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, flash: 0, parts: []});
+  genSteps(60); const p = stepPos(0); G.px = p.x; G.py = p.y; G.camX = p.x; G.camY = p.y;
+}
+function act(turn) {
+  if (G.state !== 'play') return;
+  AU.init();
+  if (turn) G.dir = -G.dir;
+  if (!G.started) { G.started = true; }
+  genSteps(G.i + 60);
+  const nx = G.steps[G.i].c + G.dir, next = G.steps[G.i + 1];
+  if (nx !== next.c) { return fallOff(nx); }
+  G.i++; G.score = G.i; G.combo++;
+  const add = clamp(.072 - G.score * .00006, .045, .072); G.gauge = Math.min(1, G.gauge + add);
+  turn ? AU.turn(G.combo) : AU.step(G.combo);
+  if (next.coin) { next.coin = false; G.atp++; AU.coin(); const p = stepPos(G.i); burst(p.x, p.y - 16, '#ffd24a', 6); }
+  $('#score').textContent = G.score;
+  const z = Math.floor(G.score / 100); if (z !== G.zone && z < ZONES.length) { G.zone = z; showZone(); G.gauge = Math.min(1, G.gauge + .25); }
+  else if (G.score % 100 === 0 && G.score) { showZone(); G.gauge = Math.min(1, G.gauge + .25); }
+}
+function fallOff(nx) {
+  const from = stepPos(G.i); G.fall = {x: from.x, y: from.y, vx: G.dir * 48, vy: -70, r: 0, tx: nx * (STEP_W - 4)};
+  G.state = 'dying'; G.cause = '계단이 없는 곳으로 발을 내디뎌 떨어졌어요!'; AU.fall(); setTimeout(gameOver, 1300);
+}
+function gulped() { G.state = 'dying'; G.gulp = .001; G.cause = '차오른 알약에 잡혀 퇴치됐어요!'; AU.gulp(); burst(G.px, G.py - 8, '#ffffff', 16); setTimeout(gameOver, 1300); }
+function showZone() { const z = zoneOf(G.score), e = $('#zone'); e.innerHTML = (G.score >= 500 && G.score % 100 === 0 ? `${G.score}칸 돌파!` : z.name) + `<small>${G.score >= 500 && G.score % 100 === 0 ? '알약 게이지 회복' : z.sub}</small>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); AU.zone(); }
+function burst(x, y, c, n) { for (let i = 0; i < n; i++) G.parts.push({x, y, vx: (Math.random() - .5) * 90, vy: -Math.random() * 90 - 20, t: .6 + Math.random() * .3, c}); }
+function gameOver() {
+  G.state = 'over'; const nb = G.score > SV.best; SV.best = Math.max(SV.best, G.score); SV.atp += G.atp; SV.runs++; save();
+  $('#hud').classList.add('hidden'); $('#ctrl').classList.add('hidden'); $('#kbd').classList.add('hidden'); $('#over').classList.remove('hidden');
+  $('#cause').textContent = G.cause; $('#oScore').textContent = G.score; $('#oBest').textContent = SV.best; $('#oAtp').textContent = '+' + G.atp; $('#newBest').classList.toggle('hidden', !nb);
+  $('#oTitle').textContent = G.score >= 300 ? '전설의 병원균!' : G.score >= 100 ? '대단한 증식력!' : '퇴치됐어요!';
+  if (window.BioGoal) BioGoal.result('virus-climb', G.score, {text: `${G.score}칸 · ${skin.name}`, rank: {v: BioGoal.key([[G.score, 1e5, 1]]), f: {score: G.score, skin: skin.name, zone: zoneOf(G.score).name}}});
+}
+
+/* ── 그리기 ── */
+function resize() {
+  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  LH = h > w ? 300 : 240; LW = Math.max(170, Math.round(LH * w / h)); lo.width = LW; lo.height = LH;
+}
+addEventListener('resize', resize); resize();
+const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function lerpCol(a, b, t) { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16); const r = (x >> 16) + ((y >> 16) - (x >> 16)) * t, g = ((x >> 8) & 255) + (((y >> 8) & 255) - ((x >> 8) & 255)) * t, bb = (x & 255) + ((y & 255) - (x & 255)) * t; return `rgb(${r | 0},${g | 0},${bb | 0})`; }
+function drawBg(z, camX, camY) {
+  const gr = L.createLinearGradient(0, 0, 0, LH); gr.addColorStop(0, z.top); gr.addColorStop(1, z.bot); L.fillStyle = gr; L.fillRect(0, 0, LW, LH);
+  const par = .3, ox = -camX * par, oy = -camY * par, T = G.t;
+  L.fillStyle = z.dc;
+  for (let gy = Math.floor((oy - 40) / 60) - 1; gy < (oy + LH) / 60 + 1; gy++) for (let gx = Math.floor((-ox - 40) / 70) - 1; gx < (-ox + LW) / 70 + 1; gx++) {
+    const h1 = hash(gx, gy), h2 = hash(gy, gx * 7); if (h1 > .62) continue; const x = Math.round(gx * 70 + ox + h2 * 40), y = Math.round(gy * 60 - oy + h1 * 30);
+    L.globalAlpha = .35;
+    if (z.deco === 'villi') { L.fillRect(x, y, 10, 34); L.fillRect(x + 1, y - 2, 8, 2); L.fillRect(x + 3, y - 3, 4, 1); }
+    else if (z.deco === 'rbc') { const xx = x + Math.round(Math.sin(T + h1 * 9) * 4); L.fillRect(xx, y, 14, 6); L.fillRect(xx + 2, y - 1, 10, 8); L.fillStyle = '#7a0a1c'; L.fillRect(xx + 4, y + 2, 6, 2); L.fillStyle = z.dc; }
+    else if (z.deco === 'bubble') { const r = 6 + Math.round(h2 * 8); L.fillRect(x - r, y - 2, r * 2, 4); L.fillRect(x - r + 2, y - r + 2, r * 2 - 4, r * 2 - 4); L.fillRect(x - 2, y - r, 4, r * 2); }
+    else if (z.deco === 'lymph') { L.fillRect(x, y, 9, 9); L.fillRect(x - 1, y + 2, 11, 5); L.fillStyle = '#2a8a70'; L.fillRect(x + 3, y + 3, 3, 3); L.fillStyle = z.dc; }
+    else { L.fillRect(x, y, 5, 5); for (let k = 0; k < 4; k++) L.fillRect(x + 5 + k * 4, y + 2 + ((k % 2) ? 1 : -1), 4, 1); if (Math.sin(T * 3 + h1 * 20) > .85) { L.globalAlpha = .8; L.fillStyle = '#ffffff'; L.fillRect(x + 1, y + 1, 3, 3); L.fillStyle = z.dc; } }
+  }
+  L.globalAlpha = 1;
+}
+function draw() {
+  const z = zoneOf(G.score), camX = Math.round(G.camX - LW / 2), camY = Math.round(G.camY - LH * (G.state === 'title' ? (LH > LW ? .3 : .42) : .58));
+  drawBg(z, camX, camY);
+  // 계단
+  const i0 = Math.max(0, G.i - Math.ceil(LH / RISE)), i1 = Math.min(G.steps.length - 1, G.i + Math.ceil(LH / RISE) + 2);
+  for (let i = i1; i >= i0; i--) { const p = stepPos(i), x = p.x - STEP_W / 2 - camX, y = p.y - camY; if (y < -20 || y > LH + 20) continue; L.drawImage(STEPSPR[Math.min(ZONES.length - 1, Math.floor(i / 100))], Math.round(x) - 1, Math.round(y) - 1);
+    if (G.steps[i].coin) L.drawImage(ATP, Math.round(x + STEP_W / 2 - 4), Math.round(y - 13 + Math.sin(G.t * 5 + i) * 1.5));
+    if (i % 50 === 0 && i > 0) { L.fillStyle = '#ffffff'; L.font = 'bold 8px monospace'; L.textAlign = 'center'; L.fillText(i, Math.round(x + STEP_W / 2), Math.round(y + 10)); } }
+  // 플레이어
+  const fr = (Math.floor(G.t * 4) % 2), spr = SPR[skin.id][fr];
+  if (G.fall) { const f = G.fall; L.save(); L.translate(Math.round(f.x - camX), Math.round(f.y - camY - 9)); L.rotate(f.r); L.scale(G.dir, 1); L.drawImage(spr, -9, -9); L.restore(); }
+  else if (G.gulp > 0) { const s = Math.max(0, 1 - G.gulp * 1.4); if (s > 0) { L.save(); L.translate(Math.round(G.px - camX), Math.round(G.py - camY - 9)); L.scale(G.dir * s, s); L.globalAlpha = s; L.drawImage(spr, -9, -9); L.restore(); } }
+  else { const bob = G.state === 'play' ? Math.round(Math.abs(Math.sin(G.t * 6)) * 1) : 0; L.save(); L.translate(Math.round(G.px - camX), Math.round(G.py - camY - 9 - bob)); L.scale(G.dir, 1); L.drawImage(spr, -9, -9); L.restore(); }
+  // 알약 바다
+  const seaY = Math.round(seaTop() - camY);
+  if (seaY < LH + 10) {
+    L.fillStyle = 'rgba(255,255,255,.18)'; L.fillRect(0, seaY - 3, LW, 3);
+    const base = Math.floor((camY + seaY) / 8);
+    for (let ry = 0; ry * 8 + seaY - 6 < LH; ry++) { const wy = base + ry; for (let cx = Math.floor(camX / 11) - 1; cx * 11 - camX < LW + 12; cx++) {
+      const h = hash(cx, wy), sp = PILLS[Math.floor(h * PILLS.length)], ph = h * 6.28; const x = Math.round(cx * 11 - camX + (wy % 2) * 5 + Math.sin(G.t * 2 + ph) * 1.5), y = Math.round(seaY + ry * 8 - 4 + Math.sin(G.t * 3 + ph) * (ry ? 1 : 2.5));
+      L.drawImage(sp, x, y); } if (ry > 6) { L.fillStyle = 'rgba(40,20,70,.55)'; L.fillRect(0, seaY + ry * 8 + 4, LW, LH); break; } }
+  }
+  // 입자
+  for (const p of G.parts) { L.fillStyle = p.c; L.fillRect(Math.round(p.x - camX), Math.round(p.y - camY), 2, 2); }
+  if (G.flash > 0) { L.fillStyle = `rgba(255,60,90,${G.flash * .5})`; L.fillRect(0, 0, LW, LH); }
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(lo, 0, 0, cv.width, cv.height);
+}
+const SEA_RANGE = () => LH * .5;
+const seaTop = () => G.py + 4 + G.gauge * SEA_RANGE() - (G.gulp > 0 ? G.gulp * 30 : 0);
+
+/* ── 루프 ── */
+let last = performance.now(), paused = false;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+  if (!paused) {
+    G.t += dt;
+    if (G.state === 'play' && G.started) {
+      const drain = Math.min(.5, .16 + G.score * .0011); G.gauge -= drain * dt;
+      if (G.gauge <= 0) { G.gauge = 0; gulped(); }
+      $('#gFill').style.transform = `scaleX(${G.gauge})`; $('#gauge').classList.toggle('low', G.gauge < .25);
+    }
+    if (G.state === 'title') { // 제목 화면: 저절로 오르기 시연
+      G.demoT = (G.demoT || 0) + dt; if (G.demoT > .28) { G.demoT = 0; genSteps(G.i + 60); const n = G.steps[G.i + 1]; G.dir = n.c > G.steps[G.i].c ? 1 : -1; G.i++; if (G.i > 400) reset(); }
+    }
+    if (G.fall) { const f = G.fall; f.vy += 260 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += dt * 8 * G.dir; }
+    else { const p = stepPos(G.i); G.px += (p.x - G.px) * Math.min(1, dt * 30); G.py += (p.y - G.py) * Math.min(1, dt * 30); }
+    if (G.gulp > 0) G.gulp += dt;
+    const tx = G.fall ? G.camX : G.px, ty = G.fall ? G.camY : G.py; G.camX += (tx - G.camX) * Math.min(1, dt * 10); G.camY += (ty - G.camY) * Math.min(1, dt * 10);
+    for (let i = G.parts.length - 1; i >= 0; i--) { const p = G.parts[i]; p.t -= dt; p.vy += 240 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t <= 0) G.parts.splice(i, 1); }
+    if (G.flash > 0) G.flash -= dt * 2;
+    if (G.state === 'play' && G.gauge < .2) G.flash = Math.max(G.flash, (Math.sin(G.t * 12) > .6) ? .25 : 0);
+  }
+  draw();
+}
+
+/* ── 화면 ── */
+function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 1600); }
+function startGame() {
+  AU.init(); reset(); G.state = 'play'; paused = false;
+  ['#title', '#over', '#pause', '#help'].forEach(s => $(s).classList.add('hidden')); ['#hud', '#ctrl', '#kbd'].forEach(s => $(s).classList.remove('hidden'));
+  $('#score').textContent = '0'; $('#bestN').textContent = SV.best; $('#atpN').textContent = SV.atp; $('#gFill').style.transform = 'scaleX(1)'; $('#gauge').classList.remove('low');
+  const e = $('#zone'); e.innerHTML = '소장 융털<small>오르기를 눌러 출발!</small>'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+  if (window.BioGoal && BioGoal.show) BioGoal.show('virus-climb');
+}
+function toTitle() { G.state = 'title'; paused = false; reset(); ['#over', '#pause', '#hud', '#ctrl', '#kbd'].forEach(s => $(s).classList.add('hidden')); $('#title').classList.remove('hidden'); renderTitle(); }
+const THUMB = {}; SKINS.forEach(s => { const c = document.createElement('canvas'); c.width = c.height = 72; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(SPR[s.id][0], 0, 0, 72, 72); THUMB[s.id] = c.toDataURL(); });
+function renderTitle() {
+  $('#tBest').textContent = SV.best; $('#tAtp').textContent = SV.atp; $('#muteBtn').textContent = AU.on ? '소리 켜짐' : '소리 꺼짐';
+  $('#skins').innerHTML = SKINS.map(s => { const own = SV.own.includes(s.id); return `<button class="sk${s.id === skin.id ? ' sel' : ''}${own ? '' : ' lock'}" data-id="${s.id}"><img src="${THUMB[s.id]}" alt=""><div class="n">${s.name}</div>${own ? '' : `<span class="cost">⚡ ${s.cost}</span>`}</button>`; }).join('');
+  $('#skInfo').innerHTML = `<b>${skin.name}</b> · ${skin.desc}${SV.own.includes(skin.id) ? '' : ` <b>(⚡ ${skin.cost} ATP로 열 수 있어요)</b>`}`;
+}
+$('#skins').addEventListener('click', e => { const b = e.target.closest('.sk'); if (!b) return; AU.init(); const s = SKINS.find(x => x.id === b.dataset.id);
+  if (!SV.own.includes(s.id)) { if (SV.atp < s.cost) { skin = s; renderTitle(); toast(`ATP가 ${s.cost - SV.atp}개 더 필요해요`); return; } SV.atp -= s.cost; SV.own.push(s.id); AU.coin(); toast(`${s.name}(으)로 변신!`); }
+  skin = s; SV.sel = s.id; save(); renderTitle(); });
+$('#startBtn').onclick = () => { if (!SV.own.includes(skin.id)) { skin = SKINS.find(s => s.id === SV.sel && SV.own.includes(s.id)) || SKINS[0]; toast(skin.name + '(으)로 출발해요'); } startGame(); };
+$('#retryBtn').onclick = startGame; $('#toTitleBtn').onclick = toTitle; $('#hubBtn').onclick = () => { location.href = '../index.html'; };
+$('#muteBtn').onclick = () => { AU.on = !AU.on; SV.mute = AU.on ? 0 : 1; save(); AU.init(); renderTitle(); };
+$('#helpBtn').onclick = () => $('#help').classList.remove('hidden');
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.ov').classList.add('hidden'));
+$('#pauseBtn').onclick = () => { if (G.state !== 'play') return; paused = true; $('#pause').classList.remove('hidden'); };
+$('#resumeBtn').onclick = () => { paused = false; last = performance.now(); $('#pause').classList.add('hidden'); };
+$('#quitBtn').onclick = toTitle;
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && G.started && !paused) { paused = true; $('#pause').classList.remove('hidden'); } });
+
+/* ── 조작 ── */
+function press(turn, el) { if (paused) return; act(turn); if (el) { el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 80); } }
+$('#turnB').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press(true, e.currentTarget); });
+$('#climbB').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press(false, e.currentTarget); });
+cv.addEventListener('pointerdown', e => { if (G.state !== 'play') return; press(e.clientX < innerWidth / 2, e.clientX < innerWidth / 2 ? $('#turnB') : $('#climbB')); });
+addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (G.state === 'title' && (e.code === 'Enter' || e.code === 'Space') && $('#help').classList.contains('hidden')) { e.preventDefault(); $('#startBtn').click(); return; }
+  if (G.state === 'over' && (e.code === 'Enter' || e.code === 'Space') && !document.querySelector('.bg-res')) { e.preventDefault(); startGame(); return; }
+  if (G.state !== 'play') return;
+  if (e.code === 'Escape' || e.code === 'KeyP') { paused ? $('#resumeBtn').click() : $('#pauseBtn').click(); return; }
+  if (e.repeat) return;
+  if (['ArrowLeft', 'KeyA', 'KeyJ', 'KeyF'].includes(e.code)) { e.preventDefault(); press(true, $('#turnB')); }
+  else if (['ArrowRight', 'KeyD', 'KeyK', 'ArrowUp', 'KeyW', 'Space', 'KeyL'].includes(e.code)) { e.preventDefault(); press(false, $('#climbB')); }
+});
+
+reset(); renderTitle(); requestAnimationFrame(frame);
+window.__climb = {G, act, startGame};
+})();
+</script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>
