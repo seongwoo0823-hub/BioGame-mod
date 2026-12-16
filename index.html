@@ -248,11 +248,14 @@ a.card:active{transform:scale(.985)}
 footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
 
 /* ---------- 창 ---------- */
-.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(3,6,14,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top,0px)) 20px max(20px,env(safe-area-inset-bottom,0px));background:rgba(3,6,14,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .sheet{width:min(440px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;border-radius:20px;background:var(--bg2);border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.4);overflow:hidden}
 .sheet header{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px;flex:none}
 .sheet header img{width:28px;height:28px;border-radius:7px}
 .sheet header .ib{margin-left:auto;width:36px;height:36px;font-size:18px}
+.rosnow{padding:10px 12px;border-radius:12px;background:var(--bg3,rgba(255,255,255,.05));border:1px solid var(--line);font-size:14px;font-weight:700}
+.rosprev{padding:10px 12px;border-radius:12px;border:1px dashed var(--line2);font-size:13px;line-height:1.6;max-height:28vh;overflow:auto}
+.rosprev b{color:var(--ink)}.ar .bad{color:#f87171;font-weight:800}
 .mback{display:none;align-items:center;gap:4px;height:36px;padding:0 12px;border-radius:10px;background:var(--acc);color:var(--onacc,#fff);font-weight:800;font-size:14px;border:0;flex:none}
 @media (max-width:900px),(pointer:coarse){.mback{display:inline-flex}}
 .sheet .bd{padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px;font-size:14px;color:var(--sub);overflow:auto}
@@ -351,8 +354,10 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
 .rrow .okd{color:var(--ok);font-weight:700}
 .rme{display:flex;gap:8px;flex:none}
 @media (max-width:720px){
-  #rankModal{padding:0;align-items:stretch}
-  #rankModal .sheet{width:100%;height:100%;max-height:none;border-radius:0}
+  #rankModal{padding:env(safe-area-inset-top,0px) 0 0;align-items:stretch;background:var(--bg2)}
+  #rankModal .sheet{width:100%;height:100%;max-height:none;border-radius:0;border:0}
+  #rankModal .sheet>header{position:sticky;top:0;z-index:3;background:var(--bg2);flex:none;min-height:56px}
+  #rankModal .rme{padding-bottom:env(safe-area-inset-bottom,0px)}
   .rk{grid-template-columns:1fr}
   .rk-games{display:none}
   .rk-sel{display:block;flex:none}
@@ -434,7 +439,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         <span id="gPwMsg" style="color:#fca5a5;font-size:13px"></span>
       </div>
       <div id="gEditor" hidden style="display:flex;flex-direction:column;gap:8px">
-        <div class="seg rseg" id="admTabs"><button type="button" class="on" data-at="goal">성공 기준</button><button type="button" data-at="rank">랭킹 기록 관리</button><button type="button" data-at="ron">랭킹 적용 게임</button><button type="button" data-at="gift">사은품 적용 게임</button><button type="button" data-at="tour">토너먼트 게임</button></div>
+        <div class="seg rseg" id="admTabs"><button type="button" class="on" data-at="goal">성공 기준</button><button type="button" data-at="rank">랭킹 기록 관리</button><button type="button" data-at="ron">랭킹 적용 게임</button><button type="button" data-at="gift">사은품 적용 게임</button><button type="button" data-at="tour">토너먼트 게임</button><button type="button" data-at="roster">학생 명단</button></div>
         <div data-ap="goal" style="display:flex;flex-direction:column;gap:8px">
           <div id="gRows" style="display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto"></div>
           <div class="sw"><button class="btn ghost" type="button" id="gDefault">처음 값으로</button><button class="btn" type="button" id="gSave">저장</button></div>
@@ -443,7 +448,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         <div data-ap="rank" hidden style="display:flex;flex-direction:column;gap:8px">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="admGame" class="fld" style="flex:1;min-width:160px"></select><button class="btn ghost" type="button" id="admReload">새로 불러오기</button></div>
           <div id="admList" class="admlist"></div>
-          <div class="sw"><button class="btn ghost" type="button" id="admDelGame">이 게임 랭킹 모두 지우기</button><button class="btn danger" type="button" id="admDelAll">모든 게임 랭킹 모두 지우기</button></div>
+          <div class="sw"><button class="btn ghost" type="button" id="admDelBad" hidden>명단에 없는 이름 기록 지우기</button><button class="btn ghost" type="button" id="admDelGame">이 게임 랭킹 모두 지우기</button><button class="btn danger" type="button" id="admDelAll">모든 게임 랭킹 모두 지우기</button></div>
           <span id="admMsg" style="font-size:12.5px;color:var(--dim)">기록을 지우면 되돌릴 수 없어요.</span>
         </div>
         <div data-ap="ron" hidden style="display:flex;flex-direction:column;gap:8px">
@@ -455,6 +460,15 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
           <span style="font-size:13px;color:var(--dim)">켠 게임은 4시간마다(0·4·8·12·16·20시) 토너먼트가 열려요. 처음 참여한 사람 기준 15분 뒤 시작해 20분 동안 최고 기록으로 겨루고, 참가자가 1명뿐이면 취소돼요.</span>
           <div id="admTour" class="admchk"></div>
           <div class="sw"><button class="btn ghost" type="button" data-alltour="0">모두 끄기</button><button class="btn" type="button" id="admTourSave">저장</button></div>
+        </div>
+        <div data-ap="roster" hidden style="display:flex;flex-direction:column;gap:8px">
+          <span style="font-size:13px;color:var(--dim);line-height:1.6">학생 명단 엑셀(.xlsx · .xls) 또는 CSV 파일을 올리면, <b style="color:var(--ink)">명단에 있는 학번·이름과 똑같이 적은 학생만</b> 랭킹과 토너먼트에 등록할 수 있어요.<br>파일에는 <b style="color:var(--ink)">학번(5자리)·이름</b> 칸이나 <b style="color:var(--ink)">학년·반·번호·이름</b> 칸이 있으면 돼요. (예: 1학년 7반 15번 → 10715) 이름은 그대로 저장하지 않고 알아볼 수 없는 확인 값으로만 저장해요.</span>
+          <div id="rosNow" class="rosnow">명단을 불러오는 중…</div>
+          <label class="btn ghost" style="justify-content:center;cursor:pointer"><input id="rosFile" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>📄 명단 파일 고르기</label>
+          <div id="rosPrev" class="rosprev" hidden></div>
+          <div class="sw"><button class="btn ghost" type="button" id="rosClear">명단 해제 (누구나 등록)</button><button class="btn" type="button" id="rosSave" disabled>이 명단으로 저장</button></div>
+          <div style="display:flex;gap:8px"><input id="rosTest" class="fld" placeholder="이름 확인: 20800 홍길동" autocomplete="off" style="flex:1;min-width:0"><button class="btn ghost" type="button" id="rosTestBtn">확인</button></div>
+          <span id="rosMsg" style="font-size:12.5px;color:var(--dim)"></span>
         </div>
         <div data-ap="gift" hidden style="display:flex;flex-direction:column;gap:8px">
           <span style="font-size:13px;color:var(--dim)">켠 게임에서 목표를 달성하면 결과 창에 🎁 사은품 대상 안내와 확인 코드가 나오고, 메인 화면 카드에 🎁 표시가 붙어요.</span>
@@ -757,10 +771,12 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   });
   // ---------- 관리자: 랭킹 기록 관리 · 랭킹 적용 게임 · 사은품 적용 게임 ----------
   const admMsg=t=>{document.getElementById('admMsg').textContent=t;};
+  let admBad=[];
   function admTab(t){document.querySelectorAll('#admTabs button').forEach(b=>b.classList.toggle('on',b.dataset.at===t));document.querySelectorAll('[data-ap]').forEach(p=>p.hidden=p.dataset.ap!==t);
     if(t==='rank'){const sel=document.getElementById('admGame');if(!sel.options.length)sel.innerHTML=Object.keys(BioGoal.GOALS).map(id=>`<option value="${id}">${esc(NAME[id]||id)}</option>`).join('');admLoad();}
     if(t==='ron'||t==='gift')admChecks(t);
-    if(t==='tour')tourChecks();}
+    if(t==='tour')tourChecks();
+    if(t==='roster')rosShow();}
   document.querySelectorAll('#admTabs button').forEach(b=>b.addEventListener('click',()=>{tone('tap');admTab(b.dataset.at);}));
   async function admLoad(){
     const id=document.getElementById('admGame').value,L=document.getElementById('admList');
@@ -768,8 +784,10 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     L.innerHTML='<div class="rempty">불러오는 중…</div>';
     try{const rows=await BioRank.all(id);
       if(!rows.length){L.innerHTML='<div class="rempty">이 게임에는 기록이 없어요</div>';admMsg('기록 0개');return;}
-      L.innerHTML=rows.map((r,i)=>`<div class="ar"><b>${i+1}</b><span><b>${esc(r.sid)} ${esc(r.name)}</b> <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${day(r.t)}</small></span><small>${r.ok?'목표 달성':''}</small><button type="button" data-del="${esc(r._id)}">삭제</button></div>`).join('');
-      admMsg(`기록 ${rows.length}개 · 같은 학생의 여러 기록도 모두 보여요`);
+      const ros=await BioRank.curRoster().catch(()=>null),bad=ros?rows.filter(r=>!BioRank.rosterHas(ros,String(r.sid),String(r.name))):[];admBad=bad.map(r=>r._id);
+      const db=document.getElementById('admDelBad');db.hidden=!bad.length;db.textContent=`명단에 없는 이름 기록 지우기 (${bad.length})`;
+      L.innerHTML=rows.map((r,i)=>`<div class="ar"><b>${i+1}</b><span><b>${esc(r.sid)} ${esc(r.name)}</b>${ros&&admBad.includes(r._id)?' <span class="bad">명단 없음</span>':''} <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${day(r.t)}</small></span><small>${r.ok?'목표 달성':''}</small><button type="button" data-del="${esc(r._id)}">삭제</button></div>`).join('');
+      admMsg(`기록 ${rows.length}개 · 같은 학생의 여러 기록도 모두 보여요`+(bad.length?` · 명단에 없는 이름 ${bad.length}개`:''));
       L.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('이 기록을 지울까요?'))return;b.disabled=true;try{await BioRank.remove(b.dataset.del);b.closest('.ar').remove();admMsg('지웠어요');}catch(e){b.disabled=false;admMsg('지우지 못했어요: '+BioRank.errMsg(e));}}));
     }catch(e){L.innerHTML='<div class="rempty">불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
   }
@@ -794,6 +812,69 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     renderGoals();toast(t==='ron'?'랭킹 적용 게임을 저장했어요':'사은품 적용 게임을 저장했어요');}
   document.getElementById('admRonSave').addEventListener('click',()=>admSave('ron'));
   document.getElementById('admGiftSave').addEventListener('click',()=>admSave('gift'));
+  // ---------- 관리자: 학생 명단 (엑셀·CSV → 명단에 있는 학번·이름만 랭킹 등록) ----------
+  document.getElementById('admDelBad').addEventListener('click',async()=>{
+    if(!admBad.length)return;if(!confirm(`명단에 없는 이름의 기록 ${admBad.length}개를 지울까요? 되돌릴 수 없어요.`))return;
+    admMsg('지우는 중…');try{await BioRank.removeMany(admBad.slice());admMsg(`${admBad.length}개 지움`);}catch(e){admMsg('실패: '+BioRank.errMsg(e));}admLoad();});
+  const rosMsg=t=>{document.getElementById('rosMsg').textContent=t;};
+  let rosNew=null;
+  function rosShow(){
+    const r=(BioGoal.config()||{})._roster,el=document.getElementById('rosNow');
+    el.innerHTML=r&&r.h?`✅ 지금 명단: <b>${r.n}명</b> · ${day(r.at)}에 올림<br><small style="color:var(--dim);font-weight:500">명단에 있는 학생만 랭킹·토너먼트에 등록할 수 있어요</small>`:'⚪ 명단 없음 — 지금은 누구나 아무 이름으로 등록할 수 있어요';
+    document.getElementById('rosClear').disabled=!(r&&r.h);}
+  function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='vendor/sheetjs/xlsx.mini.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>no(new Error('엑셀 읽기 도구를 불러오지 못했어요'));document.head.appendChild(sc);});}
+  function csvRows(tx){return tx.replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>{const o=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}else if(ch==='"')q=true;else if(ch===','||ch==='\t'){o.push(cur);cur='';}else cur+=ch;}o.push(cur);return o;});}
+  // 표(줄 × 칸)에서 학번·이름 찾기
+  function rosParse(rows){
+    const T=v=>String(v==null?'':v).trim(),KN=v=>T(v).replace(/\s+/g,''),pad=v=>('0'+(+v)).slice(-2);
+    let H=null;
+    for(let i=0;i<Math.min(rows.length,10)&&!H;i++){const r=rows[i].map(KN),f=re=>r.findIndex(c=>re.test(c));
+      const h={sid:f(/^학번$/),g:f(/^학년$/),c:f(/^(반|학급)$/),n:f(/^(번호|번)$/),name:f(/^(이름|성명|학생명|학생이름)$/)};
+      if(h.name>=0&&(h.sid>=0||(h.g>=0&&h.c>=0&&h.n>=0)))H=Object.assign(h,{row:i});}
+    const out=[],seen={};let skip=0;
+    rows.forEach((row,i)=>{
+      if(H&&i<=H.row)return;const cells=row.map(T);if(!cells.some(Boolean))return;
+      let sid='',name='';
+      if(H){name=KN(cells[H.name]);
+        if(H.sid>=0&&/^\d{5}$/.test(KN(cells[H.sid])))sid=KN(cells[H.sid]);
+        else if(H.g>=0&&/^\d$/.test(KN(cells[H.g]))&&/^\d{1,2}$/.test(KN(cells[H.c]))&&/^\d{1,2}$/.test(KN(cells[H.n])))sid=KN(cells[H.g])+pad(KN(cells[H.c]))+pad(KN(cells[H.n]));}
+      if(!sid||!/^[가-힣]{2,5}$/.test(name)){sid='';name='';
+        for(const c of cells){const m=/^(\d{5})\s*([가-힣]{2,5})$/.exec(c.replace(/\s+/g,' '));if(m){sid=m[1];name=m[2];break;}}
+        if(!sid){const s=cells.map(KN).find(c=>/^\d{5}$/.test(c)),n=cells.map(KN).find(c=>/^[가-힣]{2,5}$/.test(c)&&!/^(이름|성명|학번|학년|번호|남|여|남자|여자)$/.test(c));if(s&&n){sid=s;name=n;}}}
+      if(sid&&/^[가-힣]{2,5}$/.test(name)){const k=sid+' '+name;if(!seen[k]){seen[k]=1;out.push({sid,name});}}else skip++;
+    });
+    return {list:out,skip};}
+  document.getElementById('rosFile').addEventListener('change',async e=>{
+    const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+    const P=document.getElementById('rosPrev'),save=document.getElementById('rosSave');rosNew=null;save.disabled=true;P.hidden=false;P.textContent='읽는 중…';
+    try{let rows=[];const buf=await f.arrayBuffer();
+      if(/\.csv$/i.test(f.name)||f.type==='text/csv'){let tx=new TextDecoder('utf-8').decode(buf);if(tx.includes('\uFFFD'))try{tx=new TextDecoder('euc-kr').decode(buf);}catch(_){}rows=csvRows(tx);}
+      else{const X=await loadXLSX(),wb=X.read(new Uint8Array(buf),{type:'array'});wb.SheetNames.forEach(n=>{rows=rows.concat(X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}));});}
+      const {list,skip}=rosParse(rows);
+      if(!list.length){P.innerHTML='학번과 이름을 찾지 못했어요. <b>학번(5자리)·이름</b> 칸이나 <b>학년·반·번호·이름</b> 칸이 있는지 확인해 주세요.';return;}
+      if(list.length>3500){P.innerHTML=`학생이 ${list.length}명이에요. 한 번에 3,500명까지 올릴 수 있어요.`;return;}
+      rosNew=list;save.disabled=false;
+      P.innerHTML=`<b>${esc(f.name)}</b>에서 학생 <b>${list.length}명</b>을 찾았어요${skip?` (학번·이름이 없는 ${skip}줄은 건너뜀)`:''}.<br>${list.slice(0,12).map(x=>esc(x.sid+' '+x.name)).join(', ')}${list.length>12?` 외 ${list.length-12}명`:''}<br><small style="color:var(--dim)">맞으면 [이 명단으로 저장]을 누르세요.</small>`;
+    }catch(err){P.textContent='파일을 읽지 못했어요: '+(err&&err.message||err);}
+  });
+  async function rosStore(r){
+    const cfg=Object.assign({},BioGoal.config());if(r)cfg._roster=r;else delete cfg._roster;
+    if(JSON.stringify(cfg).length>39000)throw new Error('명단이 너무 커요');
+    BioGoal.setConfig(cfg);if(window.BioRank&&BioRank.ready())await BioRank.saveGoalConfig(cfg);}
+  document.getElementById('rosSave').addEventListener('click',async()=>{
+    if(!rosNew)return;const b=document.getElementById('rosSave');b.disabled=true;rosMsg('저장하는 중…');
+    try{await rosStore(BioRank.makeRoster(rosNew));rosMsg(`저장했어요. 이제 명단에 있는 ${rosNew.length}명만 랭킹에 등록할 수 있어요 (다른 기기에는 몇 분 안에 적용).`);toast('학생 명단을 저장했어요');rosNew=null;document.getElementById('rosPrev').hidden=true;}
+    catch(e){b.disabled=false;rosMsg('저장하지 못했어요: '+BioRank.errMsg(e));}rosShow();});
+  document.getElementById('rosClear').addEventListener('click',async()=>{
+    if(!confirm('학생 명단을 해제할까요? 다시 누구나 아무 이름으로 랭킹에 등록할 수 있게 돼요.'))return;
+    try{await rosStore(null);rosMsg('명단을 해제했어요.');toast('학생 명단을 해제했어요');}catch(e){rosMsg('해제하지 못했어요: '+BioRank.errMsg(e));}rosShow();});
+  document.getElementById('rosTestBtn').addEventListener('click',()=>{
+    const w=BioRank.parseName(document.getElementById('rosTest').value),r=(BioGoal.config()||{})._roster;
+    if(!w)return rosMsg("'20800 홍길동' 처럼 학번 5자리와 이름을 띄어 적어 주세요");
+    if(!(r&&r.h))return rosMsg('지금은 명단이 없어서 누구나 등록할 수 있어요');
+    rosMsg(BioRank.rosterHas(r,w.sid,w.name)?`✅ ${w.sid} ${w.name}: 명단에 있어요 (등록 가능)`:`❌ ${w.sid} ${w.name}: 명단에 없어요 (등록 안 됨)`);});
+  document.getElementById('rosTest').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('rosTestBtn').click();});
+
   function tourChecks(){
     const on=new Set(window.BioTour?BioTour.games():[]),el=document.getElementById('admTour');
     el.innerHTML=Object.keys(BioGoal.GOALS).filter(id=>NAME[id]).map(id=>`<label><input type="checkbox" data-g="${id}" ${on.has(id)?'checked':''}>🏆 ${esc(NAME[id])}</label>`).join('');}

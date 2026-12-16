@@ -1,5 +1,5 @@
 // 바이오 월드 · 가방·조립대·보관함·배양기·창작 목록 화면 (칸 옮기기, 제작, 배양)
-import {itemIcon, itemName, itemFact, maxStack, toolOf, armorOf, matchRecipe, fuelOf, SMELT, SMELT_TIME, CREATIVE_ITEMS} from './items.js';
+import {itemIcon, itemName, itemFact, maxStack, toolOf, armorOf, matchRecipe, fuelOf, SMELT, SMELT_TIME, CREATIVE_ITEMS, RECIPES} from './items.js';
 import {PALETTE} from './blocks.js';
 
 const $ = s => document.querySelector(s);
@@ -100,6 +100,7 @@ export function makeUI(G) {
     for (const [e, a] of accs) e.innerHTML = slotHTML(a.get());
     cur.innerHTML = slotHTML(U.cursor); cur.classList.toggle('hidden', !U.cursor);
     if (U.kind === 'inc') updateInc();
+    if ((U.kind === 'bag' || U.kind === 'table') && U.qcEl) drawQuick();
     if (U.kind === 'trade') { const keep = U.offerEl; if (keep && !keep._busy) { keep._busy = 1; drawOffers(); keep._busy = 0; } }
     G.changed();
   }
@@ -127,6 +128,9 @@ export function makeUI(G) {
       const ar = document.createElement('div'); ar.className = 'arrow'; ar.textContent = '➜'; row.appendChild(ar);
       mkSlot(row, resultAcc, 'big');
       const tip = document.createElement('div'); tip.className = 'tip'; tip.innerHTML = kind === 'bag' ? '재료를 칸에 놓으면 오른쪽에 만들 수 있는 것이 보여요. 도구·배양기는 <b>조립대</b>에서 만들어요.' : '모양대로 놓아요. 아래 <b>📖 도감</b>에서 제작법을 누르면 재료가 채워져요.'; top.appendChild(tip);
+      const qc = document.createElement('div'); qc.className = 'qc'; qc.innerHTML = '<div class="qcH">⚡ 바로 만들기 <small>누르면 재료가 저절로 들어가 1개 만들어요 · <b>전부</b>는 재료가 되는 만큼</small></div><div class="qcL"></div>'; top.appendChild(qc); U.qcEl = qc.querySelector('.qcL');
+      U.qcEl.addEventListener('pointerdown', ev => ev.stopPropagation());
+      U.qcEl.addEventListener('click', ev => { const b = ev.target.closest('[data-qr]'); if (!b) return; ev.preventDefault(); const r = RECIPES[+b.dataset.qr]; const k = quickCraft(r, b.dataset.all ? 999 : 1); if (k) { showFact(r.out); factEl.innerHTML = `<b>${itemName(r.out)}</b> ${k * r.n}개를 만들어 가방에 넣었어요!`; } refresh(); });
     } else if (kind === 'box') {
       const g = grid(top, 27, 9); for (let i = 0; i < 27; i++) mkSlot(g, boxAcc(i));
     } else if (kind === 'inc') {
@@ -177,9 +181,34 @@ export function makeUI(G) {
     if (!U.open) return;
     for (let i = 0; i < U.craft.length; i++) if (U.craft[i]) { const left = G.addItem(U.craft[i]); if (left) G.throwStack({...U.craft[i], n: left}); U.craft[i] = null; }
     if (U.cursor) { const left = G.addItem(U.cursor); if (left) G.throwStack({...U.cursor, n: left}); U.cursor = null; }
-    U.craft = []; U.offerEl = null; U.open = false; U.kind = null; U.tile = null; root.classList.add('hidden'); $('#book').classList.add('hidden'); cur.classList.add('hidden'); G.changed();
+    U.craft = []; U.offerEl = null; U.qcEl = null; U.open = false; U.kind = null; U.tile = null; root.classList.add('hidden'); $('#book').classList.add('hidden'); cur.classList.add('hidden'); G.changed();
   }
   $('#oneBtn').onclick = () => { U.one = !U.one; $('#oneBtn').classList.toggle('on', U.one); };
+  // ── 바로 만들기: 조립 칸에 재료를 나눠 넣지 않고 가방 재료로 곧장 제작
+  const recNeed = r => { const need = {}; const add = id => { need[id] = (need[id] || 0) + 1; }; if (r.items) r.items.forEach(add); else r.shape.forEach(row => [...row].forEach(ch => { if (ch !== ' ') add(r.key[ch]); })); return need; };
+  const recFits = r => r.items ? r.items.length <= U.cw * U.cw : Math.max(...r.shape.map(x => x.length)) <= U.cw && r.shape.length <= U.cw;
+  function craftMax(r) {
+    if (!recFits(r)) return 0; if (G.creative()) return 64;
+    let m = Infinity; const need = recNeed(r); for (const id in need) m = Math.min(m, Math.floor(countInv(+id) / need[id])); return m === Infinity ? 0 : m;
+  }
+  function quickCraft(r, times) {
+    const max = Math.min(times, craftMax(r), Math.max(1, Math.floor(maxStack(r.out) * 4 / r.n))); if (max <= 0) return 0;
+    const need = recNeed(r);
+    for (let t = 0; t < max; t++) {
+      if (!G.creative()) for (const id in need) takeInv(+id, need[id]);
+      const left = G.addItem({id: r.out, n: r.n}); if (left) G.throwStack({id: r.out, n: left});
+    }
+    G.sfx('craft'); return max;
+  }
+  let qcSig = '';
+  function drawQuick() {
+    const seen = new Set(), list = [];
+    RECIPES.forEach((r, i) => { if (seen.has(r.out)) return; const m = craftMax(r); if (m > 0) { seen.add(r.out); list.push([r, i, m]); } });
+    const sig = list.map(([, i, m]) => i + ':' + Math.min(m, 99)).join(',') + '|' + U.cw; if (sig === qcSig && U.qcEl.childElementCount) return; qcSig = sig;
+    U.qcEl.innerHTML = list.length ? list.map(([r, i, m]) => `<div class="qi"><button type="button" class="qb" data-qr="${i}" title="${itemName(r.out)}"><img src="${itemIcon(r.out, 32)}" alt=""><span>${itemName(r.out)}${r.n > 1 ? ` ×${r.n}` : ''}</span></button>${m > 1 ? `<button type="button" class="qa" data-qr="${i}" data-all="1">전부 ${G.creative() ? '' : m}</button>` : ''}</div>`).join('')
+      : `<div class="qe">${U.cw === 2 ? '지금 재료로 만들 수 있는 것이 없어요. 줄기를 모아 보세요! (큰 물건은 조립대에서)' : '지금 재료로 만들 수 있는 것이 없어요.'}</div>`;
+  }
+
   // ── 도감에서 고른 제작법으로 조립 칸 채우기 → 'ok' | 'closed' | 'small' | {lack: [[id, 모자란 수]]}
   function fillRecipe(r) {
     if (!(U.kind === 'bag' || U.kind === 'table')) return 'closed';

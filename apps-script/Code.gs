@@ -101,6 +101,7 @@ function mine_(game, sid, name) {
 }
 function add_(p) {
   var d = p.doc || {}, game = game_(p.game);
+  rosterCheck_(sid_(d.sid), name_(d.name));
   var o = {id: Utilities.getUuid(), game: game, sid: txt_(sid_(d.sid)), name: txt_(name_(d.name)), value: num_(d.value),
     text: txt_(String(d.text || '').slice(0, 200)), ok: !!d.ok, t: Date.now(), cat: txt_(String(d.cat || '').slice(0, 40)), f: txt_(f_(d.f)), dev: txt_(String(d.dev || '').slice(0, 80))};
   append_('scores', o);
@@ -118,6 +119,15 @@ function del_(match) {
 }
 
 // ---------- 관리자 설정
+// 학생 명단: 관리자 모드에서 엑셀로 올린 명단(cfg._roster)에 있는 학번·이름만 기록 가능
+//  명단은 '소금|학번 이름'의 SHA-256 앞 10글자만 저장 (이름 그대로는 저장하지 않음)
+function rosterCheck_(sid, name) {
+  var r = cfg_()._roster; if (!r || !r.h) return;
+  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(r.s || '') + '|' + sid + ' ' + name, Utilities.Charset.UTF_8), hex = '';
+  for (var i = 0; i < 5; i++) { var v = (b[i] + 256) % 256; hex += (v < 16 ? '0' : '') + v.toString(16); }
+  for (var j = 0; j < r.h.length; j += 10) if (r.h.substr(j, 10) === hex) return;
+  throw new Error('학생 명단에 없는 이름이에요. 선생님이 올린 명단과 똑같이 학번과 이름을 적어 주세요');
+}
 function cfg_() {
   var C = CacheService.getScriptCache(), hit = C.get('cfg');
   if (hit) return JSON.parse(hit);
@@ -147,6 +157,7 @@ function tour_(keys) {
 function tadd_(p) {
   var d = p.doc || {}, key = key_(p.key), cat = String(d.cat || '');
   if (cat !== 'join' && cat !== 'res') throw new Error('토너먼트 기록 종류가 이상해요');
+  rosterCheck_(sid_(d.sid), name_(d.name));
   var o = {id: Utilities.getUuid(), key: key, sid: txt_(sid_(d.sid)), name: txt_(name_(d.name)), cat: cat, value: num_(d.value || 0),
     text: txt_(String(d.text || '').slice(0, 120)), t: Date.now(), f: txt_(f_(d.f)), dev: txt_(String(d.dev || '').slice(0, 80))};
   append_('tour', o);

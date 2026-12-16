@@ -28,7 +28,7 @@
   var D = window.BioDevice = {type: type, touch: touch, portrait: innerHeight > innerWidth, maxDpr: maxDpr, lowPower: lowPower};
   var root = document.documentElement;
   function apply() {
-    var vv = window.visualViewport, h = vv ? vv.height : innerHeight, w = vv ? vv.width : innerWidth;
+    var vv = window.visualViewport, sc = vv && vv.scale > 1.01 ? vv.scale : 1, h = vv ? vv.height * sc : innerHeight, w = vv ? vv.width * sc : innerWidth; // 확대된 상태여도 실제 화면 크기로 계산
     D.portrait = h > w;
     root.classList.remove('dev-phone', 'dev-tablet', 'dev-pc', 'is-portrait', 'is-landscape');
     root.classList.add('dev-' + type, D.portrait ? 'is-portrait' : 'is-landscape');
@@ -87,8 +87,25 @@
     'html.is-touch input,html.is-touch textarea,html.is-touch [contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}' +
     'img,canvas{-webkit-user-drag:none}button,canvas,[role=button]{touch-action:manipulation}' +
     'html.is-touch button,html.is-touch [role=button]{min-height:32px}' +
-    'html.is-touch input,html.is-touch textarea,html.is-touch select{font-size:max(16px,1em)}';
+    'html.is-touch input:not([type=range]):not([type=checkbox]):not([type=radio]),html.is-touch textarea,html.is-touch select{font-size:max(16px,1em)!important}';
   (document.head || root).appendChild(css);
+
+  // 확대가 남아 있으면 되돌리기: 입력칸을 누를 때 브라우저(특히 갤럭시 탭)가 자동 확대한 뒤
+  // user-scalable=no 때문에 다시 줄일 수 없어 화면이 커진 채로 굳던 문제
+  var meta = document.querySelector('meta[name=viewport]');
+  if (meta && /user-scalable\s*=\s*no/.test(meta.content) && window.visualViewport) {
+    var base = meta.content, busy = false;
+    var unzoom = function () {
+      if (busy || visualViewport.scale <= 1.02 || editable(document.activeElement)) return;
+      busy = true;
+      meta.content = base.replace(/,?\s*(initial|minimum|maximum)-scale\s*=\s*[\d.]+/g, '') + ', initial-scale=1, minimum-scale=1, maximum-scale=1';
+      try { window.scrollTo(0, 0); } catch (e) {}
+      setTimeout(function () { meta.content = base; busy = false; apply(); }, 300);
+    };
+    visualViewport.addEventListener('resize', function () { setTimeout(unzoom, 120); });
+    document.addEventListener('focusout', function () { setTimeout(unzoom, 350); setTimeout(function () { try { if (!editable(document.activeElement)) { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; if (document.body) document.body.scrollTop = 0; } } catch (e) {} }, 400); });
+    setInterval(unzoom, 2000);
+  }
 
   // 가로 화면이 좋은 게임(<html data-prefer="landscape">): 휴대폰 세로일 때 닫을 수 있는 안내
   function orientHint() {

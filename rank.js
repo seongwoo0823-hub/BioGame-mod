@@ -71,6 +71,48 @@
     if (/abort/i.test(m)) return '랭킹 서버 응답이 늦어요. 조금 뒤 다시 해 주세요';
     return m.slice(0, 80);
   }
+  // ---------- 학생 명단 (관리자가 엑셀로 올림) — 이름 그대로가 아니라 지문(해시)만 공용 설정에 저장
+  //  cfg._roster = {v: 1, s: 소금, n: 인원, at: 올린 시각, h: '10글자 지문'을 이어 붙인 글자}
+  function sha256hex(str) {
+    var b = unescape(encodeURIComponent(str)), n = b.length, i, j, K = [], H = [];
+    var isP = function (x) { for (var d = 2; d * d <= x; d++) if (x % d === 0) return false; return true; };
+    for (i = 2, j = 0; j < 64; i++) if (isP(i)) { if (j < 8) H[j] = (Math.pow(i, 1 / 2) * 4294967296) | 0; K[j++] = (Math.pow(i, 1 / 3) * 4294967296) | 0; }
+    var w = [], words = []; for (i = 0; i < n; i++) words[i >> 2] |= b.charCodeAt(i) << (24 - (i % 4) * 8);
+    words[n >> 2] |= 0x80 << (24 - (n % 4) * 8); words[((n + 8) >> 6) * 16 + 15] = n * 8;
+    for (j = 0; j < words.length; j += 16) {
+      var a = H.slice(0);
+      for (i = 0; i < 64; i++) {
+        if (i < 16) w[i] = words[j + i] | 0;
+        else { var x = w[i - 15], y = w[i - 2]; w[i] = (((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ (x >>> 3)) + w[i - 7] + ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ (y >>> 10)) + w[i - 16]) | 0; }
+        var e = a[4], t1 = (a[7] + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + ((e & a[5]) ^ (~e & a[6])) + K[i] + w[i]) | 0;
+        var c = a[0], t2 = (((c >>> 2 | c << 30) ^ (c >>> 13 | c << 19) ^ (c >>> 22 | c << 10)) + ((c & a[1]) ^ (c & a[2]) ^ (a[1] & a[2]))) | 0;
+        a = [(t1 + t2) | 0].concat(a); a[4] = (a[4] + t1) | 0; a.length = 8;
+      }
+      for (i = 0; i < 8; i++) H[i] = (H[i] + a[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) out += ('00000000' + (H[i] >>> 0).toString(16)).slice(-8); return out;
+  }
+  var HL = 10;
+  function rosterKey(salt, sid, name) { return sha256hex(salt + '|' + sid + ' ' + name).slice(0, HL); }
+  function rosterHas(r, sid, name) {
+    if (!r || !r.h) return true;   // 명단이 없으면 누구나
+    var k = rosterKey(r.s || '', sid, name);
+    for (var i = 0; i < r.h.length; i += HL) if (r.h.substr(i, HL) === k) return true;
+    return false;
+  }
+  function makeRoster(list) {   // list: [{sid, name}] → cfg._roster
+    var salt = Math.random().toString(16).slice(2, 10), seen = {}, h = '', n = 0;
+    list.forEach(function (x) { var k = x.sid + ' ' + x.name; if (seen[k]) return; seen[k] = 1; h += rosterKey(salt, x.sid, x.name); n++; });
+    return {v: 1, s: salt, n: n, at: Date.now(), h: h};
+  }
+  function curRoster() {
+    var c = window.BioGoal ? BioGoal.config() : {};
+    return loadGoalConfig().then(function (cfg) { return (cfg || c || {})._roster || null; }, function () { return (c || {})._roster || null; });
+  }
+  var NOT_ON = '학생 명단에 없는 이름이에요. 선생님이 올린 명단과 똑같이 학번과 이름을 적어 주세요 (예: 20800 홍길동)';
+  function checkRoster(sid, name) {
+    return curRoster().then(function (r) { if (!rosterHas(r, sid, name)) throw new Error(NOT_ON); });
+  }
   function parseName(s) {
     var m = NAME_RE.exec(String(s || '').trim().replace(/\s+/g, ' '));
     return m ? {sid: m[1], name: m[2]} : null;
@@ -130,7 +172,7 @@
     if (!who) return Promise.reject(new Error("'20800 홍길동' 처럼 학번 5자리와 이름을 띄어 써 주세요"));
     var R = entry.rank || {};
     var doc = {sid: who.sid, name: who.name, value: Number(R.v != null ? R.v : entry.value) || 0, text: entry.text || '', ok: !!entry.ok, cat: R.cat || '', f: R.f || {}, dev: (navigator.userAgent || '').slice(0, 80)};
-    return send('add', {game: game, doc: doc}).then(function (r) { cdel('top:' + game + ':'); cdel('mine:' + game + ':'); return r; });
+    return checkRoster(who.sid, who.name).then(function () { return send('add', {game: game, doc: doc}); }).then(function (r) { cdel('top:' + game + ':'); cdel('mine:' + game + ':'); return r; });
   }
   function norm(x) { x.f = x.f || {}; x.cat = x.cat || ''; x.r = 2; if (x.id) x._id = x.id; return x; }
   // 게임별 기록 보정 (예전 방식으로 저장된 기록을 새 기준에 맞춤)
@@ -217,12 +259,12 @@
   }
   function tourAdd(k, doc) {
     cdel('tour:' + k);
-    return send('tadd', {key: k, doc: doc}).then(function (r) { cdel('tour:' + k); return r; });
+    return checkRoster(doc.sid, doc.name).then(function () { return send('tadd', {key: k, doc: doc}); }).then(function (r) { cdel('tour:' + k); return r; });
   }
 
   window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, errMsg: errMsg, now: now,
     loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, auth: auth, setAdmin: setAdmin, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame,
-    tourGet: tourGet, tourAdd: tourAdd};
+    tourGet: tourGet, tourAdd: tourAdd, sha256hex: sha256hex, makeRoster: makeRoster, rosterHas: rosterHas, checkRoster: checkRoster, curRoster: curRoster};
   // 시작할 때 공용 설정을 받아 적용
   if (ready()) loadGoalConfig().then(function (cfg) { if (cfg && window.BioGoal) BioGoal.setConfig(cfg); if (window.onBioGoalCfg) window.onBioGoalCfg(); });
 })();

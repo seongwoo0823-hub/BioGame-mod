@@ -41,6 +41,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .cb{pointer-events:auto;width:clamp(120px,30vmin,190px);height:clamp(84px,19vmin,120px);border-radius:24px;border:4px solid var(--ink);box-shadow:0 7px 0 var(--ink);font-family:Jua,sans-serif;font-size:clamp(20px,4.4vmin,30px);display:grid;place-items:center;align-content:center;line-height:1.05;touch-action:none;padding:0}
 .cb small{font-family:'Noto Sans KR';font-size:11px;font-weight:900;opacity:.7}
 .cb.on{transform:translateY(5px);box-shadow:0 2px 0 var(--ink)}
+.cb.need{outline:5px solid #fff;outline-offset:3px;filter:brightness(1.12)}
 #ctrl .ar{display:inline-block;font-family:'Noto Sans KR';font-weight:900;font-size:1.05em}
 #turnB{background:linear-gradient(#a8f0ff,#4cc7ea)}
 #climbB{background:linear-gradient(#ffe88a,#ffbb2e)}
@@ -87,7 +88,7 @@ html.is-touch #kbd{display:none}
 <div id="hud" class="hidden">
   <div id="gauge"><div id="gFill"></div></div>
   <div id="score">0</div>
-  <div id="best">최고 <b id="bestN">0</b><br>⚡ <b id="atpN">0</b></div>
+  <div id="best">최고 <b id="bestN">0</b><br>⚡ <b id="atpN">0</b><br>🛡️ <b id="saveN">2</b></div>
   <button id="pauseBtn" aria-label="일시 정지">Ⅱ</button>
   <div id="zone"></div>
 </div>
@@ -122,7 +123,7 @@ html.is-touch #kbd{display:none}
   <ul class="help">
     <li><b>오르기</b> 버튼: 지금 바라보는 방향으로 한 칸 올라가요. <b>방향 전환</b> 버튼: 몸을 반대로 돌리면서 한 칸 올라가요. 버튼의 화살표가 실제로 갈 방향이에요.</li>
     <li>키보드: <b>← / A</b> 왼쪽 위로, <b>→ / D</b> 오른쪽 위로 (↑ W 그대로, ↓ S 방향 전환)</li>
-    <li>계단이 없는 쪽으로 가면 <b>떨어져요!</b></li>
+    <li>계단이 없는 쪽으로 가면 <b>떨어져요!</b> 하지만 판마다 <b>🛡️ 실수 보호막 2개</b>가 있어서 두 번까지는 제자리에서 버텨요.</li><li>처음 20칸은 눌러야 할 버튼이 <b>하얗게 빛나요</b>.</li>
     <li>아래에서 <b>알약(항생제·항바이러스제)</b>이 계속 차올라요. 위쪽 게이지가 다 닳으면 알약에 잡혀요. 계단을 오를수록 게이지가 차요.</li>
     <li>높이 오를수록 알약이 빨리 차올라요. 100칸마다 몸속 다른 곳으로 이동해요.</li>
     <li><b>⚡ ATP</b>를 모아 다른 병원균으로 바꿀 수 있어요.</li>
@@ -218,7 +219,7 @@ const G = {state: 'title', steps: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, 
 function genSteps(n) { const s = G.steps; while (s.length < n) { const k = s.length; if (k < 1) { s.push({c: 0, coin: false}); continue; } const prev = s[k - 1]; let d = prev.d || 1; if (k > 1 && Math.random() < .42) d = -d; if (k < 3) d = 1; s.push({c: prev.c + d, d, coin: k > 6 && Math.random() < .14}); } }
 const stepPos = i => ({x: G.steps[i].c * (STEP_W - 4), y: -i * RISE});
 function reset() {
-  Object.assign(G, {steps: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, flash: 0, parts: []});
+  Object.assign(G, {saves: 2, steps: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, flash: 0, parts: []});
   genSteps(60); const p = stepPos(0); G.px = p.x; G.py = p.y; G.camX = p.x; G.camY = p.y;
 }
 function act(turn) {
@@ -228,12 +229,16 @@ function act(turn) {
   if (!G.started) { G.started = true; }
   genSteps(G.i + 60);
   const nx = G.steps[G.i].c + G.dir, next = G.steps[G.i + 1];
-  if (nx !== next.c) { return fallOff(nx); }
+  if (nx !== next.c) {
+    // 실수 보호막: 판마다 2번까지는 잘못 디뎌도 떨어지지 않고 제자리
+    if (G.saves > 0) { G.saves--; if (turn) G.dir = -G.dir; G.combo = 0; G.flash = .35; const p = stepPos(G.i); burst(p.x, p.y - 10, '#7fd0ff', 10); AU.turn(0); toast(`🛡️ 실수 보호! 남은 보호막 ${G.saves}개`); hudSaves(); guide(); return; }
+    return fallOff(nx);
+  }
   G.i++; G.score = G.i; G.combo++;
-  const add = clamp(.072 - G.score * .00006, .045, .072); G.gauge = Math.min(1, G.gauge + add);
+  const add = clamp(.085 - G.score * .00004, .06, .085); G.gauge = Math.min(1, G.gauge + add);
   turn ? AU.turn(G.combo) : AU.step(G.combo);
   if (next.coin) { next.coin = false; G.atp++; AU.coin(); const p = stepPos(G.i); burst(p.x, p.y - 16, '#ffd24a', 6); }
-  $('#score').textContent = G.score;
+  $('#score').textContent = G.score; guide();
   const z = Math.floor(G.score / 100); if (z !== G.zone && z < ZONES.length) { G.zone = z; showZone(); G.gauge = Math.min(1, G.gauge + .25); }
   else if (G.score % 100 === 0 && G.score) { showZone(); G.gauge = Math.min(1, G.gauge + .25); }
 }
@@ -317,7 +322,7 @@ function frame(now) {
   if (!paused) {
     G.t += dt;
     if (G.state === 'play' && G.started) {
-      const drain = Math.min(.5, .16 + G.score * .0011); G.gauge -= drain * dt;
+      const drain = Math.min(.3, .1 + G.score * .0005); // 쉽게: 알약이 더 천천히 차오름 G.gauge -= drain * dt;
       if (G.gauge <= 0) { G.gauge = 0; gulped(); }
       $('#gFill').style.transform = `scaleX(${G.gauge})`; $('#gauge').classList.toggle('low', G.gauge < .25);
     }
@@ -338,7 +343,7 @@ function frame(now) {
 /* ── 화면 ── */
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 1600); }
 function startGame() {
-  AU.init(); reset(); G.state = 'play'; paused = false;
+  AU.init(); reset(); G.state = 'play'; paused = false; hudSaves(); setTimeout(guide, 0);
   ['#title', '#over', '#pause', '#help'].forEach(s => $(s).classList.add('hidden')); ['#hud', '#ctrl', '#kbd'].forEach(s => $(s).classList.remove('hidden'));
   $('#score').textContent = '0'; $('#bestN').textContent = SV.best; $('#atpN').textContent = SV.atp; $('#gFill').style.transform = 'scaleX(1)'; $('#gauge').classList.remove('low');
   const e = $('#zone'); e.innerHTML = '소장 융털<small>오르기를 눌러 출발!</small>'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
@@ -366,6 +371,9 @@ $('#quitBtn').onclick = toTitle;
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && G.started && !paused) { paused = true; $('#pause').classList.remove('hidden'); } });
 
 /* ── 조작 ── */
+function hudSaves() { const e = $('#saveN'); if (e) e.textContent = G.saves; }
+// 처음 20칸은 눌러야 할 버튼을 빛내서 안내
+function guide() { const on = G.state === 'play' && G.i < 20 && G.steps[G.i + 1]; const need = on ? (G.steps[G.i].c + G.dir === G.steps[G.i + 1].c ? 'climbB' : 'turnB') : ''; $('#climbB').classList.toggle('need', need === 'climbB'); $('#turnB').classList.toggle('need', need === 'turnB'); }
 function arrows() { $('#turnA').textContent = G.dir > 0 ? '↖' : '↗'; $('#climbA').textContent = G.dir > 0 ? '↗' : '↖'; }
 function press(turn, el) { if (paused) return; act(turn); arrows(); if (el) { el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 80); } }
 $('#turnB').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); press(true, e.currentTarget); });
