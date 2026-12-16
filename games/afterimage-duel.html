@@ -103,7 +103,7 @@ th{color:var(--gold);font-weight:700}
   <div class="box">
     <h1 class="logo">잔상 결투</h1>
     <p class="sub">3D 모델을 셀 셰이딩 · 외곽선 · 끊어지는 프레임으로 그린 2.5D 격투</p>
-    <div class="btns"><button id="b1">CPU 대전</button><button id="b2" class="alt">2인 대전</button></div>
+    <div class="btns"><button id="b1">CPU 대전</button><button id="b2" class="alt">2인 대전</button><button id="hub" class="alt" hidden>허브로</button></div>
     <div class="mdl"><span>Blender 모델 (.glb)</span>
       <label class="mb">1P 불러오기<input type="file" id="f1" accept=".glb,.gltf"></label>
       <label class="mb">2P 불러오기<input type="file" id="f2" accept=".glb,.gltf"></label>
@@ -120,6 +120,7 @@ th{color:var(--gold);font-weight:700}
     </table>
   </div>
 </div>
+<script src="../goal.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -645,7 +646,8 @@ function stepRound() {
       const L = game.koLoser; if (L) { const W = fs[1 - L.i]; game.wins[W.i]++; W.st = 'pose'; W.setClip('win'); if (!L.air && L.st !== 'down') { L.st = 'pose'; L.setClip('lose'); } announce(CHARS[W.ci].name + ' 승리', true); } else announce('무승부');
     }
     if (game.pt === 220) {
-      if (game.wins[0] >= 2 || game.wins[1] >= 2) { game.phase = 'end'; game.pt = 0; const w = game.wins[0] >= 2 ? 0 : 1; announce((game.cpu && w === 1 ? 'CPU' : (w + 1) + 'P') + ' 최종 승리', true); setTimeout(toMenu, 2600); }
+      if (game.wins[0] >= 2 || game.wins[1] >= 2) { game.phase = 'end'; game.pt = 0; const w = game.wins[0] >= 2 ? 0 : 1; announce((game.cpu && w === 1 ? 'CPU' : (w + 1) + 'P') + ' 최종 승리', true); setTimeout(toMenu, 2600);
+        if (game.cpu && window.BioGoal) BioGoal.result('afterimage-duel', game.wins[0], { text: game.wins[0] + ' : ' + game.wins[1] + (w === 0 ? ' 승리' : ' 패배'), rank: { v: BioGoal.key([[game.wins[0], 10, 1], [fs[0].hp, 1001, 1]]), f: { win: game.wins[0], hp: fs[0].hp } } }); }
       else { game.round++; startRound(); }
     }
   }
@@ -656,6 +658,7 @@ function start(cpu) {
 }
 function toMenu() { game.mode = 'menu'; $('menu').classList.remove('hide'); hideAnn(); for (const f of fs) f.reset(); for (const p of projs) scene.remove(p.g); projs.length = 0; $('b1').focus(); }
 $('b1').onclick = () => start(true); $('b2').onclick = () => start(false);
+if (window.BioGoal) { $('hub').hidden = false; $('hub').onclick = () => { location.href = '../index.html'; }; if (BioGoal.show) BioGoal.show('afterimage-duel'); }
 
 /* ---------- Blender 모델 (.glb) 연결 ---------- */
 // 뼈 이름 → 게임 관절. .R(오른쪽) = 화면 앞쪽 팔다리이며 무기를 드는 손. Mixamo 이름도 인식.
