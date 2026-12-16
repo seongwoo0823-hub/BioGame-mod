@@ -141,7 +141,20 @@ addEventListener('resize', resize); resize();
 /* ---------- 셀 셰이딩 재료 ---------- */
 const grad = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 255, 255, 255, 255]), 2, 1, THREE.RGBAFormat);
 grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
-const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra });
+const RIM = { value: new THREE.Color(0xffe6c8) };
+// rim = 캐릭터용: 가장자리에 끊어지는 림 라이트 (애니메 느낌)
+const toon = (color, extra = {}, rim = false) => {
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra });
+  if (rim) {
+    m.onBeforeCompile = sh => {
+      sh.uniforms.rimC = RIM;
+      sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 rimC;\nvoid main() {').replace('#include <opaque_fragment>',
+        'float rimF = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));\noutgoingLight += rimC * diffuseColor.rgb * step(0.7, rimF) * 0.45;\n#include <opaque_fragment>');
+    };
+    m.customProgramCacheKey = () => 'rimtoon';
+  }
+  return m;
+};
 const outlineMat = new THREE.ShaderMaterial({
   uniforms: { w: { value: 0.022 } },
   vertexShader: 'uniform float w; void main(){ vec3 p = position + normal * w; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
@@ -176,68 +189,113 @@ function part(geo, mat, box = false) {
 }
 
 /* ---------- 캐릭터 ---------- */
+const GRIP = -0.35; // 칼을 쥔 각도: 자세에서 칼날이 얼굴을 가리지 않고 앞쪽 위로 향하게
 const CHARS = [
-  { name: '레이', pal: { coat: 0xe0323e, coat2: 0x8c1424, pants: 0x26222f, skin: 0xffd9bf, hair: 0xf4f1ea, boot: 0x1a1622, acc: 0xffc93c, blade: 0xe9f2ff }, weapon: 'katana', tail: 'acc', fx: 0xff5a3c, cc: '#ff4150' },
-  { name: '노바', pal: { coat: 0x1fb5a6, coat2: 0x173a5e, pants: 0x2a2140, skin: 0xf6cfae, hair: 0x2b2546, boot: 0x14121c, acc: 0xb77bff, blade: 0xcdbbff }, weapon: 'broad', tail: 'hair', fx: 0x8a5cff, cc: '#25b0c0' }
+  { name: '레이', pal: { coat: 0xe0323e, coat2: 0x8c1424, shirt: 0x2a2433, pants: 0x26222f, skin: 0xffd9bf, hair: 0xf4f1ea, boot: 0x2b1f24, sole: 0x120d12, acc: 0xffc93c, metal: 0xc9ccd8, iris: 0xffa51f, blade: 0xe9f2ff }, weapon: 'katana', hair: 'spiky', tail: 'acc', fx: 0xff5a3c, cc: '#ff4150' },
+  { name: '노바', pal: { coat: 0x1fb5a6, coat2: 0x173a5e, shirt: 0xe9eef2, pants: 0x2a2140, skin: 0xf6cfae, hair: 0x2b2546, boot: 0x1d2236, sole: 0x0e0e16, acc: 0xb77bff, metal: 0x9fe8ff, iris: 0x9a6bff, blade: 0xcdbbff }, weapon: 'broad', hair: 'bob', tail: 'hair', fx: 0x8a5cff, cc: '#25b0c0' }
 ];
 
 function buildRig(ch) {
-  const pal = ch.pal, mats = [], cache = {};
-  const M = k => { if (!cache[k]) { cache[k] = toon(pal[k]); mats.push(cache[k]); } return cache[k]; };
+  const pal = ch.pal, mats = [], cache = {}, rei = ch.hair === 'spiky';
+  const M = k => { if (!cache[k]) { cache[k] = toon(pal[k], {}, true); mats.push(cache[k]); } return cache[k]; };
   const root = new THREE.Group(), turn = new THREE.Group(), body = new THREE.Group();
   root.add(turn); turn.add(body); turn.rotation.y = Math.PI / 2 - 0.55;
   const j = {};
   const G = (p, x, y, z, n) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); if (n) j[n] = g; return g; };
   const add = (p, m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); p.add(m); return m; };
   const cap = (p, r, len, mat, dir = -1) => add(p, part(new THREE.CapsuleGeometry(r, len, 4, 10), mat), 0, dir * len / 2, 0);
-  const ball = (p, r, mat, x, y, z) => add(p, part(new THREE.SphereGeometry(r, 16, 12), mat), x, y, z);
+  const ball = (p, r, mat, x, y, z) => add(p, part(new THREE.SphereGeometry(r, 18, 14), mat), x, y, z);
   const box = (p, w, h, d, mat, x, y, z) => add(p, part(new THREE.BoxGeometry(w, h, d), mat, true), x, y, z);
+  const cyl = (p, rt, rb, h, mat, x, y, z) => add(p, part(new THREE.CylinderGeometry(rt, rb, h, 14), mat), x, y, z);
+  const cone = (p, r, h, mat, x, y, z, rx, ry, rz) => { const c = add(p, part(new THREE.ConeGeometry(r, h, 6), mat), x, y, z); c.rotation.set(rx, ry, rz); return c; };
 
+  // 골반 · 벨트
   const hips = G(body, 0, 1, 0, 'hips');
-  ball(hips, 0.17, M('pants'), 0, 0, 0).scale.set(1, 0.8, 0.9);
+  ball(hips, 0.165, M('pants'), 0, -0.01, 0).scale.set(1.05, 0.8, 0.85);
+  add(hips, part(new THREE.TorusGeometry(0.16, 0.03, 6, 20), M('acc')), 0, 0.05, 0).rotation.x = Math.PI / 2;
+  box(hips, 0.08, 0.07, 0.03, M('metal'), 0, 0.05, 0.16);
+  // 몸통: 허리는 좁고 어깨는 넓게
   const spine = G(hips, 0, 0.04, 0, 'spine');
-  cap(spine, 0.15, 0.14, M('coat2'), 1);
+  cyl(spine, 0.15, 0.14, 0.24, M(rei ? 'coat2' : 'shirt'), 0, 0.12, 0).scale.z = 0.8;
   const chest = G(spine, 0, 0.22, 0, 'chest');
-  add(chest, part(new THREE.CapsuleGeometry(0.19, 0.1, 4, 12), M('coat')), 0, 0.12, 0).scale.set(1, 1, 0.8);
-  box(chest, 0.3, 0.06, 0.24, M('acc'), 0, 0.27, 0);
-  const head = G(chest, 0, 0.3, 0, 'head');
-  cap(head, 0.06, 0.08, M('skin'), 1);
-  ball(head, 0.155, M('skin'), 0, 0.15, 0.01);
-  ball(head, 0.165, M('hair'), 0, 0.2, -0.04).scale.set(1, 0.85, 1);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 6 - 0.5) * 2.4, cone = part(new THREE.ConeGeometry(0.06, 0.26, 6), M('hair'));
-    cone.position.set(Math.sin(a) * 0.12, 0.25 + Math.cos(a) * 0.04, -0.08 - Math.cos(a) * 0.05);
-    cone.rotation.set(-1.9 + Math.cos(a) * 0.4, 0, -a * 0.6); head.add(cone);
+  add(chest, part(new THREE.CapsuleGeometry(0.17, 0.1, 4, 14), M('coat')), 0, 0.12, -0.01).scale.set(1.18, 1, 0.78);
+  box(chest, 0.14, 0.24, 0.05, M('shirt'), 0, 0.1, 0.12);                       // 앞섶 안쪽 셔츠
+  for (const s of [-1, 1]) box(chest, 0.05, 0.26, 0.04, M('acc'), s * 0.09, 0.1, 0.125).rotation.z = s * 0.25; // 옷깃 라인
+  add(chest, part(new THREE.CylinderGeometry(0.13, 0.15, 0.13, 16, 1, true), toon(pal.coat2, { side: THREE.DoubleSide }, true)), 0, 0.3, -0.02); // 높은 칼라
+  for (const s of [-1, 1]) {   // 어깨 보호대
+    const pad = rei ? add(chest, part(new THREE.SphereGeometry(0.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M('acc')), s * 0.24, 0.21, 0)
+      : box(chest, 0.16, 0.06, 0.18, M('coat2'), s * 0.24, 0.24, 0);
+    pad.rotation.z = -s * 0.45;
   }
-  const bang = part(new THREE.ConeGeometry(0.07, 0.22, 6), M('hair')); bang.position.set(0.02, 0.24, 0.13); bang.rotation.set(2.3, 0, 0.2); head.add(bang);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0x1a1020 });
-  for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.02), eyeM); e.position.set(s * 0.06, 0.15, 0.15); head.add(e); }
-
+  // 머리 · 얼굴
+  const head = G(chest, 0, 0.3, 0, 'head');
+  cyl(head, 0.055, 0.065, 0.12, M('skin'), 0, 0.04, 0);
+  const HC = new THREE.Vector3(0, 0.16, 0.01);
+  ball(head, 0.15, M('skin'), HC.x, HC.y, HC.z).scale.set(0.95, 1.05, 1);
+  ball(head, 0.09, M('skin'), 0, 0.08, 0.05).scale.set(1, 0.9, 1);             // 턱
+  const flat = c => new THREE.MeshBasicMaterial({ color: c });
+  const onFace = (m, az, el, r, extra = 0) => { const d = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); m.position.copy(HC).addScaledVector(d, r); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), d); m.rotateZ(extra); head.add(m); return m; };
+  for (const s of [-1, 1]) {
+    onFace(new THREE.Mesh(new THREE.CircleGeometry(0.038, 14), flat(0xffffff)), s * 0.42, 0.02, 0.149).scale.set(0.9, 1.15, 1);
+    onFace(new THREE.Mesh(new THREE.CircleGeometry(0.026, 14), flat(pal.iris)), s * 0.4, 0.0, 0.151).scale.set(0.8, 1.2, 1);
+    onFace(new THREE.Mesh(new THREE.CircleGeometry(0.014, 10), flat(0x140c18)), s * 0.4, 0.0, 0.152).scale.set(0.8, 1.2, 1);
+    onFace(new THREE.Mesh(new THREE.CircleGeometry(0.008, 8), flat(0xffffff)), s * 0.37, 0.025, 0.153);
+    onFace(new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.016), flat(0x140c18)), s * 0.42, 0.205, 0.152, s * 0.15);      // 윗눈꺼풀
+    onFace(new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.014), flat(rei ? 0xb8b2ad : 0x1b1828)), s * 0.42, 0.32, 0.152, s * 0.3); // 눈썹
+  }
+  onFace(new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.008), flat(0x7a3a3a)), 0, -0.62, 0.142);                   // 입
+  // 머리카락
+  ball(head, 0.163, M('hair'), 0, 0.2, -0.035).scale.set(1.04, 0.9, 1.05);
+  if (rei) {
+    for (let i = 0; i < 9; i++) {   // 뒤로 넘긴 뾰족 머리
+      const a = (i / 8 - 0.5) * 2.6, up = Math.cos(a);
+      cone(head, 0.065, 0.34 + up * 0.1, M('hair'), Math.sin(a) * 0.13, 0.23 + up * 0.05, -0.1 - up * 0.05, -1.95 + up * 0.5, 0, -a * 0.5);
+    }
+    for (const [x, rz] of [[-0.07, 0.5], [0.03, -0.2], [0.11, -0.6]]) cone(head, 0.05, 0.2, M('hair'), x, 0.26, 0.12, 2.5, 0, rz); // 앞머리
+    for (const s of [-1, 1]) cone(head, 0.045, 0.2, M('hair'), s * 0.14, 0.13, 0.02, Math.PI, 0, -s * 0.15);          // 옆머리
+    add(head, part(new THREE.TorusGeometry(0.16, 0.018, 6, 24), M('coat')), 0, 0.25, -0.01).rotation.set(Math.PI / 2 - 0.25, 0, 0); // 머리띠
+  } else {
+    for (let i = 0; i < 6; i++) cone(head, 0.04, 0.16, M('hair'), -0.11 + i * 0.044, 0.25, 0.12, 2.75, 0, 0);       // 일자 앞머리
+    for (const s of [-1, 1]) { const c = box(head, 0.05, 0.3, 0.14, M('hair'), s * 0.15, 0.1, -0.01); c.rotation.z = s * 0.08; } // 단발 옆머리
+    ball(head, 0.05, M('metal'), -0.155, 0.15, 0.0).scale.set(0.5, 1, 1);           // 이어피스
+  }
+  // 팔: 소매 · 커프스 · 장갑
   for (const [K, s] of [['F', -1], ['B', 1]]) {
     const sh = G(chest, s * 0.25, 0.2, 0);
     const ua = G(sh, 0, 0, 0, 'ua' + K); cap(ua, 0.075, 0.28, M('coat'));
-    const fa = G(ua, 0, -0.3, 0, 'fa' + K); cap(fa, 0.065, 0.25, M('coat2'));
-    const hand = G(fa, 0, -0.28, 0); ball(hand, 0.08, M('boot'), 0, 0, 0);
+    const fa = G(ua, 0, -0.3, 0, 'fa' + K); cap(fa, 0.066, 0.24, M('coat2'));
+    cyl(fa, 0.085, 0.08, 0.07, M('acc'), 0, -0.22, 0);
+    const hand = G(fa, 0, -0.29, 0); ball(hand, 0.075, M('boot'), 0, 0, 0).scale.set(1, 1.1, 1.15);
+    box(hand, 0.11, 0.06, 0.09, M('boot'), 0, -0.04, 0.02);
     if (K === 'F') {
-      const w = G(hand, 0, 0, 0); w.rotation.x = -1.35; j.handF = hand; j.weapon = w;
+      const w = G(hand, 0, 0, 0); w.rotation.x = GRIP; j.handF = hand; j.weapon = w;
       const broad = ch.weapon === 'broad';
-      box(w, 0.05, 0.22, 0.05, M('boot'), 0, 0.06, 0);
-      box(w, broad ? 0.12 : 0.16, 0.04, broad ? 0.22 : 0.12, M('acc'), 0, -0.06, 0);
-      add(w, part(new THREE.BoxGeometry(0.03, broad ? 0.95 : 1.05, broad ? 0.17 : 0.07), toon(pal.blade, { emissive: pal.blade, emissiveIntensity: 0.25 }), true), 0, broad ? -0.55 : -0.6, 0);
+      box(w, 0.05, 0.24, 0.05, M('sole'), 0, 0.07, 0);
+      box(w, broad ? 0.12 : 0.16, 0.035, broad ? 0.24 : 0.12, M('acc'), 0, -0.06, 0);
+      add(w, part(new THREE.BoxGeometry(0.03, broad ? 0.95 : 1.05, broad ? 0.17 : 0.07), toon(pal.blade, { emissive: pal.blade, emissiveIntensity: 0.3 }, true), true), 0, broad ? -0.55 : -0.6, 0);
+      if (broad) box(w, 0.035, 0.7, 0.04, M('acc'), 0, -0.5, 0);   // 칼날 가운데 빛줄기
     }
   }
+  // 다리: 바지 · 부츠
   for (const [K, s] of [['F', -1], ['B', 1]]) {
-    const th = G(hips, s * 0.11, -0.04, 0, 'th' + K); cap(th, 0.095, 0.44, M('pants'));
-    const sn = G(th, 0, -0.48, 0, 'sh' + K); cap(sn, 0.08, 0.42, M('pants'));
+    const th = G(hips, s * 0.105, -0.04, 0, 'th' + K); cap(th, 0.097, 0.42, M('pants'));
+    const sn = G(th, 0, -0.48, 0, 'sh' + K); cap(sn, 0.078, 0.4, M('pants'));
+    if (!rei) ball(sn, 0.075, M('coat2'), 0, 0, 0.05).scale.set(1, 1, 0.6);       // 무릎 보호대
+    cyl(sn, 0.095, 0.085, 0.26, M('boot'), 0, -0.33, 0);                         // 부츠 목
+    cyl(sn, 0.1, 0.1, 0.03, M('acc'), 0, -0.2, 0);
     const ft = G(sn, 0, -0.48, 0); j['ft' + K] = ft;
-    box(ft, 0.15, 0.13, 0.28, M('boot'), 0, 0, 0.06);
+    box(ft, 0.14, 0.12, 0.26, M('boot'), 0, 0.0, 0.05);
+    box(ft, 0.15, 0.04, 0.29, M('sole'), 0, -0.06, 0.055);
   }
-  // 코트 자락
-  const coat = G(hips, 0, 0.02, -0.12, 'coat');
-  box(coat, 0.34, 0.6, 0.03, M('coat'), 0, -0.3, 0);
+  // 코트 자락: 뒤 두 갈래 (+ 레이는 앞자락)
+  const coat = G(hips, 0, 0.04, -0.12, 'coat');
+  for (const s of [-1, 1]) { const f = box(coat, 0.17, 0.75, 0.025, M('coat'), s * 0.09, -0.37, 0); f.rotation.z = s * 0.07; box(f, 0.17, 0.05, 0.03, M('acc'), 0, -0.35, 0); }
+  if (rei) for (const s of [-1, 1]) { const f = box(hips, 0.12, 0.42, 0.025, M('coat'), s * 0.12, -0.2, 0.15); f.rotation.set(-0.12, 0, s * 0.12); }
   // 머플러 / 포니테일 (스텝으로 흔들림)
-  const tail = []; let tp = ch.tail === 'acc' ? G(chest, 0, 0.28, -0.14) : G(head, 0, 0.28, -0.14);
-  for (let i = 0; i < 4; i++) { const g = G(tp, 0, i ? -0.22 : 0, 0); box(g, ch.tail === 'acc' ? 0.14 : 0.1, 0.24, 0.03, M(ch.tail), 0, -0.11, 0); tail.push(g); tp = g; }
+  if (rei) add(chest, part(new THREE.TorusGeometry(0.12, 0.045, 8, 18), M('acc')), 0, 0.3, 0).rotation.x = Math.PI / 2;
+  const tail = []; let tp = rei ? G(chest, 0.04, 0.3, -0.14) : G(head, 0, 0.27, -0.15);
+  if (!rei) ball(tp, 0.04, M('acc'), 0, 0, 0);
+  for (let i = 0; i < 4; i++) { const g = G(tp, 0, i ? -0.22 : 0, 0); box(g, rei ? 0.17 - i * 0.01 : 0.12 - i * 0.02, 0.25, rei ? 0.03 : 0.07, M(ch.tail), 0, -0.11, 0); tail.push(g); tp = g; }
   j.tail = tail;
   const proxy = [], inWeapon = new Set(); j.weapon.traverse(o => inWeapon.add(o));
   body.traverse(o => { if (o.isMesh && o.parent && !inWeapon.has(o) && !isOutline(o.material)) proxy.push(o); });
@@ -341,8 +399,8 @@ const glowTex = tex((g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 
 /* ---------- 스테이지 ---------- */
 scene.background = tex((g, s) => { const gr = g.createLinearGradient(0, 0, 0, s); gr.addColorStop(0, '#24184f'); gr.addColorStop(0.5, '#7a3a7e'); gr.addColorStop(0.78, '#ff7b5c'); gr.addColorStop(1, '#ffc46b'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }, 256);
 scene.fog = new THREE.Fog(0x9a4a78, 26, 95);
-scene.add(new THREE.AmbientLight(0xffffff, 1.25));
-const sunL = new THREE.DirectionalLight(0xfff1dd, 2.4); sunL.position.set(-4, 7, 9); scene.add(sunL);
+scene.add(new THREE.AmbientLight(0xc4b4ff, 1.35));  // 그림자를 보랏빛으로
+const sunL = new THREE.DirectionalLight(0xffe7cc, 2.3); sunL.position.set(-4, 7, 9); scene.add(sunL);
 const sun = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: 0xffd88a, fog: false })); sun.position.set(6, 5, -90); scene.add(sun);
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const cityA = toon(0x4a2f73), cityB = toon(0x6a3f86), win = new THREE.MeshBasicMaterial({ color: 0xffd27a });
@@ -669,7 +727,7 @@ for (const [K, s, w] of [['F', 'r', 'right'], ['B', 'l', 'left']]) Object.assign
 });
 const CHAIN = { hips: 'spine', spine: 'chest', chest: 'head', uaF: 'faF', faF: 'hdF', uaB: 'faB', faB: 'hdB', thF: 'shF', shF: 'ftF', thB: 'shB', shB: 'ftB' };
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
-const m4 = new THREE.Matrix4(), invB = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), qW = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.35, 0, 0));
+const m4 = new THREE.Matrix4(), invB = new THREE.Matrix4(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), qW = new THREE.Quaternion().setFromEuler(new THREE.Euler(GRIP, 0, 0));
 const norm = n => n.toLowerCase().replace(/^mixamorig\d*[:_]?/, '').replace(/[^a-z0-9]/g, '');
 const bodyQ = (o, out) => { m4.multiplyMatrices(invB, o.matrixWorld).decompose(v2, out, v1); return out; };
 const bodyP = (o, out) => o.getWorldPosition(out).applyMatrix4(invB);
@@ -825,7 +883,7 @@ function render() {
       r.body.position.y = 0.07 - mn;
     }
     if (game.stop > 0 && f.st === 'hit') r.root.position.x += (game.F % 2 ? 0.04 : -0.04);
-    const fl = f.flash > 0 ? 0.9 : f.inv > 0 && f.st === 'wake' && game.F % 4 < 2 ? 0.4 : 0;
+    const fl = f.flash > 0 ? 0.5 : f.inv > 0 && f.st === 'wake' && game.F % 4 < 2 ? 0.4 : 0;
     for (const m of r.mats) m.emissive.setScalar(fl);
     for (const m of r.modelMats) m.emissive.setScalar(fl);
     f.shadow.position.x = f.x; f.shadow.scale.setScalar(Math.max(0.5, 1 - f.y * 0.2)); f.shadow.scale.y *= 0.45;
@@ -842,6 +900,7 @@ function render() {
   camPos.lerp(new THREE.Vector3(view, 2.1 + hy * 0.35, z), 0.15);
   camLook.lerp(new THREE.Vector3(view, 1.35 + hy * 0.3, 0), 0.15);
   camera.position.copy(camPos); camera.lookAt(camLook);
+  if (window.__cam) { camera.position.set(...window.__cam[0]); camera.lookAt(...window.__cam[1]); }
   if (game.shake > 0) { camera.position.x += (Math.random() - 0.5) * game.shake; camera.position.y += (Math.random() - 0.5) * game.shake; game.shake = Math.max(0, game.shake - 0.012); }
   renderer.render(scene, camera);
   // HUD
