@@ -738,7 +738,7 @@ function loadBuf(i, buf, label) {
 }
 function loadUrl(i, url, label, quiet) { fetch(url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => loadBuf(i, b, label)).catch(() => { if (!quiet) setMs(label + ' 파일을 찾지 못했습니다'); }); }
 for (const i of [0, 1]) $('f' + (i + 1)).onchange = e => { const file = e.target.files[0]; if (file) file.arrayBuffer().then(b => loadBuf(i, b, file.name)); e.target.value = ''; };
-$('ms1').onclick = () => { loadUrl(0, 'afterimage-duel/models/sample.glb', '샘플 모델'); };
+$('ms1').onclick = () => { const e = window.__sampleGlb; if (e) loadBuf(0, Uint8Array.from(atob(e), c => c.charCodeAt(0)).buffer, '샘플 모델'); else loadUrl(0, 'afterimage-duel/models/sample.glb', '샘플 모델'); };
 $('mr').onclick = () => { for (const f of fs) detachModel(f); setMs('기본 모델로 돌아왔습니다'); };
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) file.arrayBuffer().then(b => loadBuf(e.clientX < innerWidth / 2 ? 0 : 1, b, file.name)); });
