@@ -462,7 +462,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
           <div class="sw"><button class="btn ghost" type="button" data-alltour="0">모두 끄기</button><button class="btn" type="button" id="admTourSave">저장</button></div>
         </div>
         <div data-ap="roster" hidden style="display:flex;flex-direction:column;gap:8px">
-          <span style="font-size:13px;color:var(--dim);line-height:1.6">학생 명단 엑셀(.xlsx · .xls) 또는 CSV 파일을 올리면, <b style="color:var(--ink)">명단에 있는 학번·이름과 똑같이 적은 학생만</b> 랭킹과 토너먼트에 등록할 수 있어요.<br>파일에는 <b style="color:var(--ink)">학번(5자리)·이름</b> 칸이나 <b style="color:var(--ink)">학년·반·번호·이름</b> 칸이 있으면 돼요. (예: 1학년 7반 15번 → 10715) 이름은 그대로 저장하지 않고 알아볼 수 없는 확인 값으로만 저장해요.</span>
+          <span style="font-size:13px;color:var(--dim);line-height:1.6">학생 명단 엑셀(.xlsx · .xls) 또는 CSV 파일을 올리면, <b style="color:var(--ink)">명단에 있는 학번·이름과 똑같이 적은 학생만</b> 랭킹과 토너먼트에 등록할 수 있어요.<br>파일에는 <b style="color:var(--ink)">학번(5자리)·이름</b> 칸이나 <b style="color:var(--ink)">학년·반·번호·이름</b> 칸이 있으면 돼요. (예: 1학년 7반 15번 → 10715)<br><b style="color:var(--ink)">선생님</b>은 학번 칸에 <b style="color:var(--ink)">선생님</b>이라고 적어 주세요 → 랭킹에는 '선생님 홍길동'으로 등록해요. <b style="color:var(--ink)">러브 랩</b>은 명단과 상관없이 학번·이름을 자유롭게 적을 수 있어요.<br>이름은 그대로 저장하지 않고 알아볼 수 없는 확인 값으로만 저장해요.</span>
           <div id="rosNow" class="rosnow">명단을 불러오는 중…</div>
           <label class="btn ghost" style="justify-content:center;cursor:pointer"><input id="rosFile" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>📄 명단 파일 고르기</label>
           <div id="rosPrev" class="rosprev" hidden></div>
@@ -784,7 +784,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     L.innerHTML='<div class="rempty">불러오는 중…</div>';
     try{const rows=await BioRank.all(id);
       if(!rows.length){L.innerHTML='<div class="rempty">이 게임에는 기록이 없어요</div>';admMsg('기록 0개');return;}
-      const ros=await BioRank.curRoster().catch(()=>null),bad=ros?rows.filter(r=>!BioRank.rosterHas(ros,String(r.sid),String(r.name))):[];admBad=bad.map(r=>r._id);
+      const ros=BioRank.isFree(id)?null:await BioRank.curRoster().catch(()=>null),bad=ros?rows.filter(r=>!BioRank.rosterHas(ros,String(r.sid),String(r.name))):[];admBad=bad.map(r=>r._id);
       const db=document.getElementById('admDelBad');db.hidden=!bad.length;db.textContent=`명단에 없는 이름 기록 지우기 (${bad.length})`;
       L.innerHTML=rows.map((r,i)=>`<div class="ar"><b>${i+1}</b><span><b>${esc(r.sid)} ${esc(r.name)}</b>${ros&&admBad.includes(r._id)?' <span class="bad">명단 없음</span>':''} <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${day(r.t)}</small></span><small>${r.ok?'목표 달성':''}</small><button type="button" data-del="${esc(r._id)}">삭제</button></div>`).join('');
       admMsg(`기록 ${rows.length}개 · 같은 학생의 여러 기록도 모두 보여요`+(bad.length?` · 명단에 없는 이름 ${bad.length}개`:''));
@@ -826,7 +826,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   function csvRows(tx){return tx.replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>{const o=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}else if(ch==='"')q=true;else if(ch===','||ch==='\t'){o.push(cur);cur='';}else cur+=ch;}o.push(cur);return o;});}
   // 표(줄 × 칸)에서 학번·이름 찾기
   function rosParse(rows){
-    const T=v=>String(v==null?'':v).trim(),KN=v=>T(v).replace(/\s+/g,''),pad=v=>('0'+(+v)).slice(-2);
+    const T=v=>String(v==null?'':v).trim(),KN=v=>T(v).replace(/\s+/g,''),pad=v=>('0'+(+v)).slice(-2),TCH=/^(선생님|교사|교원|교직원|교감|교장|교감선생님|교장선생님)$/;
     let H=null;
     for(let i=0;i<Math.min(rows.length,10)&&!H;i++){const r=rows[i].map(KN),f=re=>r.findIndex(c=>re.test(c));
       const h={sid:f(/^학번$/),g:f(/^학년$/),c:f(/^(반|학급)$/),n:f(/^(번호|번)$/),name:f(/^(이름|성명|학생명|학생이름)$/)};
@@ -836,11 +836,12 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(H&&i<=H.row)return;const cells=row.map(T);if(!cells.some(Boolean))return;
       let sid='',name='';
       if(H){name=KN(cells[H.name]);
-        if(H.sid>=0&&/^\d{5}$/.test(KN(cells[H.sid])))sid=KN(cells[H.sid]);
+        if(H.sid>=0&&/^(\d{5}|선생님)$/.test(KN(cells[H.sid])))sid=KN(cells[H.sid]);
+        else if(cells.some(c=>TCH.test(KN(c))))sid='선생님';
         else if(H.g>=0&&/^\d$/.test(KN(cells[H.g]))&&/^\d{1,2}$/.test(KN(cells[H.c]))&&/^\d{1,2}$/.test(KN(cells[H.n])))sid=KN(cells[H.g])+pad(KN(cells[H.c]))+pad(KN(cells[H.n]));}
       if(!sid||!/^[가-힣]{2,5}$/.test(name)){sid='';name='';
-        for(const c of cells){const m=/^(\d{5})\s*([가-힣]{2,5})$/.exec(c.replace(/\s+/g,' '));if(m){sid=m[1];name=m[2];break;}}
-        if(!sid){const s=cells.map(KN).find(c=>/^\d{5}$/.test(c)),n=cells.map(KN).find(c=>/^[가-힣]{2,5}$/.test(c)&&!/^(이름|성명|학번|학년|번호|남|여|남자|여자)$/.test(c));if(s&&n){sid=s;name=n;}}}
+        for(const c of cells){const m=/^(\d{5}|선생님)\s*([가-힣]{2,5})$/.exec(c.replace(/\s+/g,' '))||/^([가-힣]{2,5})\s*(선생님)$/.exec(c.replace(/\s+/g,' '));if(m){if(m[2]==='선생님'){sid=m[2];name=m[1];}else{sid=m[1];name=m[2];}break;}}
+        if(!sid){const s=cells.map(KN).find(c=>/^\d{5}$/.test(c))||(cells.some(c=>TCH.test(KN(c)))?'선생님':''),n=cells.map(KN).find(c=>/^[가-힣]{2,5}$/.test(c)&&!TCH.test(c)&&!/^(이름|성명|학번|학년|번호|남|여|남자|여자|담임|부장|교과)$/.test(c));if(s&&n){sid=s;name=n;}}}
       if(sid&&/^[가-힣]{2,5}$/.test(name)){const k=sid+' '+name;if(!seen[k]){seen[k]=1;out.push({sid,name});}}else skip++;
     });
     return {list:out,skip};}
@@ -851,7 +852,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(/\.csv$/i.test(f.name)||f.type==='text/csv'){let tx=new TextDecoder('utf-8').decode(buf);if(tx.includes('\uFFFD'))try{tx=new TextDecoder('euc-kr').decode(buf);}catch(_){}rows=csvRows(tx);}
       else{const X=await loadXLSX(),wb=X.read(new Uint8Array(buf),{type:'array'});wb.SheetNames.forEach(n=>{rows=rows.concat(X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}));});}
       const {list,skip}=rosParse(rows);
-      if(!list.length){P.innerHTML='학번과 이름을 찾지 못했어요. <b>학번(5자리)·이름</b> 칸이나 <b>학년·반·번호·이름</b> 칸이 있는지 확인해 주세요.';return;}
+      if(!list.length){P.innerHTML='학번과 이름을 찾지 못했어요. <b>학번(5자리 또는 선생님)·이름</b> 칸이나 <b>학년·반·번호·이름</b> 칸이 있는지 확인해 주세요.';return;}
       if(list.length>3500){P.innerHTML=`학생이 ${list.length}명이에요. 한 번에 3,500명까지 올릴 수 있어요.`;return;}
       rosNew=list;save.disabled=false;
       P.innerHTML=`<b>${esc(f.name)}</b>에서 학생 <b>${list.length}명</b>을 찾았어요${skip?` (학번·이름이 없는 ${skip}줄은 건너뜀)`:''}.<br>${list.slice(0,12).map(x=>esc(x.sid+' '+x.name)).join(', ')}${list.length>12?` 외 ${list.length-12}명`:''}<br><small style="color:var(--dim)">맞으면 [이 명단으로 저장]을 누르세요.</small>`;
@@ -870,7 +871,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     try{await rosStore(null);rosMsg('명단을 해제했어요.');toast('학생 명단을 해제했어요');}catch(e){rosMsg('해제하지 못했어요: '+BioRank.errMsg(e));}rosShow();});
   document.getElementById('rosTestBtn').addEventListener('click',()=>{
     const w=BioRank.parseName(document.getElementById('rosTest').value),r=(BioGoal.config()||{})._roster;
-    if(!w)return rosMsg("'20800 홍길동' 처럼 학번 5자리와 이름을 띄어 적어 주세요");
+    if(!w)return rosMsg(BioRank.nameHint(''));
     if(!(r&&r.h))return rosMsg('지금은 명단이 없어서 누구나 등록할 수 있어요');
     rosMsg(BioRank.rosterHas(r,w.sid,w.name)?`✅ ${w.sid} ${w.name}: 명단에 있어요 (등록 가능)`:`❌ ${w.sid} ${w.name}: 명단에 없어요 (등록 안 됨)`);});
   document.getElementById('rosTest').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('rosTestBtn').click();});
@@ -940,7 +941,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   btnRank.addEventListener('click',()=>{tone('tap');rTabs();rLoad();rModal.hidden=false;try{document.getElementById('rWho').value=localStorage.getItem('bioRankWho')||'';}catch(e){}});
   // 게임에서 '랭킹' 버튼으로 왔을 때 (index.html?rank=게임): 그 게임 랭킹을 바로 열기
   {const q=new URLSearchParams(location.search).get('rank');if(q&&!btnRank.hidden&&rIds().includes(q)){rCur=q;const sp=BioRank.SPEC[q];rCat=sp&&sp.cats?sp.cats[0]:'';btnRank.click();history.replaceState(null,'',location.pathname);}}
-  document.getElementById('rFind').addEventListener('click',()=>{const w=document.getElementById('rWho').value.trim();if(!BioRank.parseName(w)){toast("'20800 홍길동' 형식으로 적어 주세요");return;}rLoad(w);});
+  document.getElementById('rFind').addEventListener('click',()=>{const w=document.getElementById('rWho').value.trim();if(!BioRank.parseName(w,rCur)){toast(BioRank.isFree&&BioRank.isFree(rCur)?"학번과 이름을 띄어 적어 주세요":"'20800 홍길동' 형식으로 적어 주세요 (선생님은 '선생님 홍길동')");return;}rLoad(w);});
   rModal.querySelectorAll('[data-rclose]').forEach(b=>b.addEventListener('click',()=>{rModal.hidden=true;}));
   rModal.addEventListener('click',e=>{if(e.target===rModal)rModal.hidden=true;});
 
@@ -1034,7 +1035,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     }
     document.getElementById('tJoinBtn').addEventListener('click',async()=>{
       const w=who(),msg=document.getElementById('tMsg'),b=document.getElementById('tJoinBtn');
-      if(!BioRank.parseName(w)){msg.className='tmsg err';msg.textContent="학번 5자리와 이름을 띄어 써 주세요 (예: 20800 홍길동)";return;}
+      if(!BioRank.parseName(w)){msg.className='tmsg err';msg.textContent=BioRank.nameHint('');return;}
       b.disabled=true;msg.className='tmsg';msg.textContent='참여하는 중…';
       try{const s=await T.join(cur,w);st=s;hist[0]=s;(window.__tourC=window.__tourC||{})[cur]=s;tabs();renderTags();msg.className='tmsg good';msg.textContent=s.joins.length===1?`참여했어요! ${T.clock(s.start)}에 시작해요. 그때까지 다른 친구가 1명 이상 참여해야 열려요`:`참여했어요! ${T.clock(s.start)}에 시작해요 (참가 ${s.joins.length}명)`;draw();refresh(true);}
       catch(e){b.disabled=false;msg.className='tmsg err';msg.textContent=/^\d{3} /.test(e.message||'')?BioRank.errMsg(e):(e.message||String(e));}

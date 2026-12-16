@@ -144,7 +144,7 @@
       send.onclick = function () {
         if (rk.hidden) { rk.hidden = false; send.textContent = '보내기'; resEl.querySelector('.bg-ok').textContent = '닫기'; inp.focus(); return; }
         var who = inp.value.trim().replace(/\s+/g, ' ');
-        if (!BioRank.parseName(who)) { msg.textContent = "학번 5자리와 이름을 띄어 써 주세요 (예: 20800 홍길동)"; msg.className = 'bg-msg err'; return; }
+        if (!BioRank.parseName(who, id)) { msg.textContent = BioRank.nameHint ? BioRank.nameHint(id) : "학번 5자리와 이름을 띄어 써 주세요 (예: 20800 홍길동)"; msg.className = 'bg-msg err'; return; }
         send.disabled = true; msg.className = 'bg-msg'; msg.textContent = '보내는 중…';
         BioRank.submit(id, {who: who, value: typeof value === 'number' ? value : 0, text: String(shown).replace(/<[^>]*>/g, ''), ok: ok && !ro, rank: o.rank}).then(function () {
           try { localStorage.setItem('bioRankWho', who); } catch (e) {}

@@ -31,7 +31,7 @@ function run_(p) {
 function handle_(p) {
   switch (p.a) {
     case 'top':     return top_(game_(p.game));
-    case 'mine':    return mine_(game_(p.game), sid_(p.sid), name_(p.name));
+    case 'mine':    var g = game_(p.game); return mine_(g, fsid_(g, p.sid), fname_(g, p.name));
     case 'add':     return add_(p);
     case 'cfg':     return cfg_();
     case 'tour':    return tour_(String(p.keys || '').split(',').filter(Boolean).slice(0, 12).map(key_));
@@ -76,8 +76,12 @@ function byValue_(a, b) { return b.value - a.value; }
 // ---------- 확인
 function game_(g) { g = String(g || ''); if (!/^[a-z0-9-]{2,30}$/.test(g)) throw new Error('게임 이름이 이상해요'); return g; }
 function key_(k) { k = String(k || ''); if (!/^tour-[a-z0-9-]{2,30}-\d{8}-\d{2}$/.test(k)) throw new Error('토너먼트 회차가 이상해요'); return k; }
-function sid_(s) { s = String(s || ''); if (!/^\d{5}$/.test(s)) throw new Error('학번은 숫자 5자리예요'); return s; }
+function sid_(s) { s = String(s || ''); if (!/^(\d{5}|선생님)$/.test(s)) throw new Error("학번은 숫자 5자리예요 (선생님은 '선생님')"); return s; }
 function name_(s) { s = String(s || ''); if (!/^[가-힣]{2,5}$/.test(s)) throw new Error('이름은 한글 2~5자예요'); return s; }
+// 러브랩만 학번·이름 자유 (학번 1~10자, 이름 1~12자, 명단 검사 안 함)
+var FREE_ = {'love-lab': 1};
+function fsid_(game, s) { if (!FREE_[game]) return sid_(s); s = String(s || ''); if (!/^\S{1,10}$/.test(s)) throw new Error('학번은 1~10자예요'); return s; }
+function fname_(game, s) { if (!FREE_[game]) return name_(s); s = String(s || '').trim(); if (!/^[^<>]{1,12}$/.test(s)) throw new Error('이름은 1~12자예요'); return s; }
 function num_(v) { v = Number(v); if (!isFinite(v)) throw new Error('기록 숫자가 이상해요'); return v; }
 function f_(f) { var s = JSON.stringify(f && typeof f === 'object' ? f : {}); if (s.length > 1500) throw new Error('세부 기록이 너무 길어요'); return s; }
 function pwOk_(pw) { var want = PropertiesService.getScriptProperties().getProperty('ADMIN_PW') || '1211'; return String(pw || '') === want; }
@@ -101,8 +105,9 @@ function mine_(game, sid, name) {
 }
 function add_(p) {
   var d = p.doc || {}, game = game_(p.game);
-  rosterCheck_(sid_(d.sid), name_(d.name));
-  var o = {id: Utilities.getUuid(), game: game, sid: txt_(sid_(d.sid)), name: txt_(name_(d.name)), value: num_(d.value),
+  var sid = fsid_(game, d.sid), name = fname_(game, d.name);
+  if (!FREE_[game]) rosterCheck_(sid, name);
+  var o = {id: Utilities.getUuid(), game: game, sid: txt_(sid), name: txt_(name), value: num_(d.value),
     text: txt_(String(d.text || '').slice(0, 200)), ok: !!d.ok, t: Date.now(), cat: txt_(String(d.cat || '').slice(0, 40)), f: txt_(f_(d.f)), dev: txt_(String(d.dev || '').slice(0, 80))};
   append_('scores', o);
   CacheService.getScriptCache().remove('top:' + game);

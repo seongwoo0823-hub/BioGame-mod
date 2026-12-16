@@ -80,7 +80,7 @@
   }
   function join(game, who) {
     var w = BioRank.parseName(who);
-    if (!w) return Promise.reject(new Error("'20800 홍길동' 처럼 학번 5자리와 이름을 띄어 써 주세요"));
+    if (!w) return Promise.reject(new Error(BioRank.nameHint ? BioRank.nameHint('') : "'20800 홍길동' 처럼 학번 5자리와 이름을 띄어 써 주세요"));
     return state(game).then(function (st) {
       if (st.phase !== 'open' && st.phase !== 'reg') throw new Error(st.phase === 'closed' ? '이번 회차는 참가 신청이 끝났어요. 다음 회차를 기다려 주세요' : '이미 시작했거나 끝난 토너먼트예요');
       var mine = st.joins.some(function (j) { return j.sid === w.sid && j.name === w.name; });
