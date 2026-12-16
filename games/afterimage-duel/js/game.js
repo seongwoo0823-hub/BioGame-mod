@@ -514,7 +514,11 @@ function attachModel(f, gltf, ownWeapon) {
   map.spine ||= map.chest; map.chest ||= map.spine;
   detachModel(f);
   model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model), size = box.getSize(v1), s = 1.85 / size.y;
+  // 키는 몸만으로 잼 (무기 · 장비 메쉬 '*gear*' 는 빼야 긴 창을 든 캐릭터가 작아지지 않음)
+  const box = new THREE.Box3(); let bodyN = 0;
+  model.traverse(o => { if (o.isMesh && !/gear/i.test(o.name || '') && !/gear/i.test(o.parent?.name || '')) { box.expandByObject(o); bodyN++; } });
+  if (!bodyN) box.setFromObject(model);
+  const size = box.getSize(v1), s = 1.85 / size.y;
   model.scale.setScalar(s); model.position.set(-(box.min.x + box.max.x) / 2 * s, -box.min.y * s, -(box.min.z + box.max.z) / 2 * s);
   const mats = [], meshes = [], cache = new Map(); let hasWeapon = !!ownWeapon;
   model.traverse(o => { if (o.isMesh) meshes.push(o); if (/weapon|sword|katana|blade/i.test(o.name || '')) hasWeapon = true; });

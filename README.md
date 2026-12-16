@@ -24,7 +24,7 @@
 | 생명 유전 BIO WELL | 땅속 미생물이 만든 배양액·바이오가스를 탐지견·두더지·스캐너로 찾고 관으로 뽑아 두 회사 중 비싼 쪽에 파는 도트 시추 경영 게임 (땅 경매 · 연구 · 밸브·가스·지열관 · 화석 수집 · 지분 내림 경매로 조합장 겨루기) | `games/bio-well.html` |
 | 큐브 갤럭시 CUBE GALAXY | 블록 3D 미니 행성 정복 (끝없는 행성 · 환경 20종 · 채집 도구 20종 · 펫 30종 · 수트 12종 · 위험 15종 · 유다이 잔해 회수 · 우주선 룰렛·무제한 강화 · 2시간 자동 채집 · 환경별 배경음악) | `games/cube-galaxy.html` |
 | 바이오 알 도둑 BIO EGG THIEF | 카툰 3D 알 훔치기 (알 7종 · 생물 28종 · 돌연변이 5종 · 경비 세포 · 봇 연구원 습격·잠금 · 융합·러닝 벨트·트레일·환생 · 이벤트 4종 · 자동 저장) | `games/bio-egg.html` |
-| 잔상 결투 · 세포 전쟁 AFTERIMAGE DUEL | 면역 세포 10명 vs 병원균 10명 셀 셰이딩 2.5D 1:1 격투 (캐릭터마다 고유 필살기 3개·초필살기 · 몸속 맵 5곳 · CPU·2인 대전 · 튜토리얼·기술 연습 모드 · 모델은 `tools/blender/cell_fighters.py`로 생성) | `games/afterimage-duel.html`
+| 잔상 결투 · 세포 전쟁 AFTERIMAGE DUEL | 면역 세포 10명 vs 병원균 10명 셀 셰이딩 2.5D 1:1 격투 (캐릭터마다 고유 필살기 3개·초필살기 · 몸속 맵 5곳 · CPU·2인 대전 · 튜토리얼·기술 연습 모드 · 면역 세포 모델은 VRM 아바타를 `tools/blender/vrm_cells.py`로 변환 · 기본 모델 AvatarSample_X © pixiv VRoid Project, 개조) | `games/afterimage-duel.html`
 | 면역 방어선 IMMUNE LINE | 면역세포를 배치해 병원체를 막는 복셀 레인 디펜스 (면역세포 16 · 병원체 14 · 보스 5 · 5월드 25스테이지 · 무한 모드 · 설계서 docs/immune-line-prompt.md) | `games/immune-line.html` |
 | 생물의 번제 BIO OFFERING | 방 탐험 로그라이크 슈터 (6구역 · 병원체 40 · 보스 21 · 아이템 138) | `games/cell-raid.html` |
 
