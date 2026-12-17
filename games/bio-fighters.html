@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="bf-assets" content="bio-fighters/img/">
+<title>바이오 파이터즈 시험장</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#12040f; --panel:rgba(30,8,26,.92); --line:#6b2453; --ink:#fff; --sub:#ffc2d4; --gold:#ffd23f; --nk:#5ee0ff; --cv:#ff4d6d;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){ --bg:#12040f; } }
+:root[data-theme="light"]{ --bg:#12040f; }
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:'Jua','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none!important}
+.hf{font-family:'Black Han Sans','Jua',sans-serif;letter-spacing:.5px}
+#stageWrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#07020a}
+#game{display:block;image-rendering:auto}
+
+.screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 50% 40%,#5a1137 0%,#2a0820 50%,#0c020a 100%);overflow:auto}
+.screen.overlay{background:rgba(6,1,8,.78);backdrop-filter:blur(3px);z-index:30}
+#sc-play{background:none;pointer-events:none}
+
+/* 제목 */
+.logo{font-family:'Black Han Sans',sans-serif;font-size:clamp(34px,7vw,72px);line-height:1;margin:0;text-align:center;
+  background:linear-gradient(180deg,#fff 0%,#ffd23f 45%,#ff5b3d 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 4px 0 #3b0018) drop-shadow(0 0 18px rgba(255,80,120,.45))}
+.logo small{display:block;font-size:.36em;color:var(--sub);-webkit-text-fill-color:var(--sub);margin-top:8px;letter-spacing:3px}
+#titleArt canvas{width:min(640px,92vw);height:auto;display:block;margin:4px auto 0}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(150px,230px));gap:10px;margin-top:6px}
+.mbtn{padding:14px 12px;border-radius:14px;background:linear-gradient(180deg,#7a1e4f,#41102c);border:2px solid #b8487f;font-size:19px;
+  box-shadow:0 4px 0 #1f0616;text-align:center;transition:transform .08s}
+.mbtn small{display:block;font-size:12px;color:var(--sub);margin-top:3px}
+.mbtn:active{transform:translateY(3px);box-shadow:0 1px 0 #1f0616}
+.mbtn.gold{background:linear-gradient(180deg,#ffcf3f,#e48a12);color:#3a1600;border-color:#fff2a8}
+.mbtn.gold small{color:#5a2800}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.chip{padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);font-size:14px}
+.note{font-size:12.5px;color:#d9a7bd;margin-top:12px;text-align:center;max-width:560px;line-height:1.5}
+
+/* 선택 */
+.selWrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(860px,100%)}
+.selCol{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:12px}
+.selCol h2{margin:0 0 8px;font-family:'Black Han Sans';font-size:22px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick{position:relative;border-radius:12px;background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.12);padding:6px 6px 8px;text-align:center}
+.pick .pf canvas{width:100%;max-width:150px;height:auto;display:block;margin:0 auto}
+.pick b{display:block;font-size:17px}
+.pick small{display:block;font-size:11px;color:#cfa3b9;letter-spacing:1px}
+.pick.on{border-color:var(--cc);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.02));box-shadow:0 0 0 2px var(--cc) inset,0 0 18px var(--cc)}
+.info{font-size:13px;color:#f3cddd;margin-top:8px;min-height:36px;line-height:1.45}
+.lvRow{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px}
+.lvRow button{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2)}
+.lvRow button.on{background:var(--gold);color:#3a1600;border-color:#fff3a6}
+.selTop{display:flex;align-items:center;gap:10px;margin-bottom:10px;width:min(860px,100%)}
+.selTop h1{margin:0;font-family:'Black Han Sans';font-size:26px;flex:1}
+
+/* 배너·콤보 */
+#banner{position:fixed;left:0;right:0;top:36%;z-index:20;text-align:center;pointer-events:none}
+#banner b{display:block;font-family:'Black Han Sans';font-size:clamp(44px,9vw,96px);line-height:1;color:#fff;
+  -webkit-text-stroke:3px #3b0018;text-shadow:0 6px 0 #3b0018,0 0 30px rgba(255,90,120,.8)}
+#banner small{display:block;font-size:clamp(16px,2.6vw,24px);color:var(--gold);margin-top:6px;text-shadow:0 2px 0 #3b0018}
+#banner.pop b{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(2.2);opacity:0}100%{transform:scale(1);opacity:1}}
+.combo{position:fixed;top:26%;z-index:19;pointer-events:none;font-family:'Black Han Sans';font-size:22px;color:#ffe46b;opacity:0;text-shadow:0 3px 0 #3b0018}
+.combo b{font-size:52px;display:inline-block;margin-right:4px}
+.combo small{display:block;font-size:15px;color:#fff;font-family:'Jua'}
+#combo1{left:max(18px,env(safe-area-inset-left))}
+#combo2{right:max(18px,env(safe-area-inset-right));text-align:right}
+.combo.show{animation:cshow 1.5s ease-out forwards}
+@keyframes cshow{0%{opacity:0;transform:translateX(-20px) scale(1.3)}10%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+
+/* 경기 중 버튼 */
+#playBar{position:fixed;z-index:22;bottom:max(6px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:6px}
+#playBar button{white-space:nowrap;background:rgba(20,5,18,.75);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:4px 9px;font-size:14px;min-width:34px}
+body.touch #playBar{bottom:auto;top:calc(var(--ctop,0px) + var(--cs,1) * 70px)}
+body.touch #playBar button{padding:3px 8px;font-size:13px}
+
+/* 연습 설정 */
+#trainBar{position:fixed;z-index:22;left:50%;transform:translateX(-50%);top:calc(var(--ctop,0px) + var(--cs,1) * 92px);
+  display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:center;max-width:min(760px,96vw);
+  background:rgba(20,5,18,.82);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:6px 10px;font-size:13px}
+#trainBar label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+#trainBar select{font-family:inherit;font-size:13px;background:#2a0b22;color:#fff;border:1px solid #7a2d5d;border-radius:8px;padding:3px 4px}
+#trainBar button{background:#5a1840;border:1px solid #a54a80;border-radius:8px;padding:4px 9px;font-size:13px}
+body.touch #trainBar{font-size:12px;padding:4px 8px;top:calc(var(--ctop,0px) + var(--cs,1) * 70px + 30px)}
+body:not(.tbOpen) #trainBar{display:none}
+body.portrait #playBar{top:calc(var(--ctop,0px) - 44px)}
+body.portrait #trainBar{top:calc(max(10px,env(safe-area-inset-top)) + 40px)}
+body.portrait[data-screen="play"] #rotHint{top:max(8px,env(safe-area-inset-top));margin-top:0}
+
+/* 터치 조작 */
+#touchPad{position:fixed;inset:0;z-index:21;pointer-events:none}
+#stick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:clamp(120px,22vmin,170px);aspect-ratio:1;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.1),rgba(255,255,255,.04));border:2px solid rgba(255,255,255,.28);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#c9a3ff 60%,#6b3fb0);box-shadow:0 3px 8px rgba(0,0,0,.5)}
+#tbtns{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,clamp(48px,9.5vmin,64px));gap:8px;pointer-events:auto}
+.tb{aspect-ratio:1;border-radius:50%;font-family:'Black Han Sans';font-size:clamp(18px,4vmin,24px);border:2px solid rgba(255,255,255,.5);box-shadow:0 3px 0 rgba(0,0,0,.5);touch-action:none}
+.tb.s{font-size:clamp(11px,2.6vmin,14px);font-family:'Jua'}
+.tb.down{transform:translateY(2px) scale(.94);filter:brightness(1.4)}
+.tA{background:#c22846}.tB{background:#c99300}.tC{background:#1f8fc2}.tD{background:#2f9e48}.tS{background:#7a3fc2}.tH{background:#c2402a}.tE{background:#555c78}
+.tbRow1{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+.tbRow1 .tb{width:clamp(48px,9.5vmin,64px)}
+
+/* 오버레이 카드 */
+.card{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:18px 20px;width:min(620px,100%);max-height:90vh;overflow:auto;text-align:center;-webkit-user-select:text;user-select:text}
+.card h2{margin:0 0 10px;font-family:'Black Han Sans';font-size:30px}
+.card table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+.card th{color:var(--sub);font-weight:normal;padding:5px 8px 5px 0;white-space:nowrap;vertical-align:top}
+.card td{padding:5px 0}
+.card tr+tr{border-top:1px solid rgba(255,255,255,.08)}
+.card h3{font-family:'Black Han Sans';font-size:22px;margin:4px 0 6px;text-align:left}
+.ml-sep{height:12px}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left;font-size:14px}
+.kgrid h4{margin:0 0 6px;color:var(--gold)}
+kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:5px;background:#3a1430;border:1px solid #8a3d6e;font-family:inherit;font-size:13px;text-align:center}
+
+/* 뷰어 */
+#sc-viewer{justify-content:flex-start;padding-top:max(10px,env(safe-area-inset-top))}
+.vTop{display:flex;align-items:center;gap:8px;width:min(1100px,100%);margin-bottom:8px;flex-wrap:wrap}
+.vTop h1{margin:0;font-family:'Black Han Sans';font-size:24px;flex:1;min-width:150px}
+.vTop .chip.on{background:var(--gold);color:#3a1600}
+.vBody{display:grid;grid-template-columns:260px 1fr;gap:10px;width:min(1100px,100%);flex:1;min-height:0}
+#vList{overflow:auto;display:flex;flex-direction:column;gap:5px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:8px}
+.vitem{text-align:left;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.vitem b{display:block;font-size:14px;font-weight:normal}
+.vitem small{color:#cfa3b9;font-size:11px}
+.vitem.on{background:linear-gradient(90deg,#7a1e4f,#41102c);border-color:#ff7fb0}
+.vMain{display:flex;flex-direction:column;gap:8px;min-height:0}
+#viewCanvas{width:100%;flex:1;min-height:220px;border-radius:14px;border:2px solid var(--line);background:#1b0a24}
+#vInfo{font-size:14px;color:var(--sub);text-align:center}
+.vCtl{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.vCtl button{background:#5a1840;border:1px solid #a54a80;border-radius:9px;padding:6px 12px;font-size:14px}
+#vStrip{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}
+.vf{position:relative;flex:0 0 auto;width:62px;height:62px;border-radius:8px;background:#26102e;border:2px solid transparent;padding:0}
+.vf canvas{width:100%;height:100%}
+.vf i{position:absolute;left:3px;top:1px;font-style:normal;font-size:10px;color:#cfa3b9}
+.vf.on{border-color:var(--gold)}
+
+#loading{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#12040f;gap:14px}
+.lbar{width:min(320px,80vw);height:12px;border-radius:8px;background:#3a1020;overflow:hidden}
+#loadBar{height:100%;width:0;background:linear-gradient(90deg,#ff4d6d,#ffd23f);transition:width .2s}
+#rotHint{display:none}
+body.portrait[data-screen="play"] #rotHint{display:block;position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:23;background:rgba(20,5,18,.85);border:1px solid #a54a80;border-radius:999px;padding:5px 12px;font-size:13px;margin-top:96px;white-space:nowrap}
+
+@media (max-width:720px){
+  .selWrap{grid-template-columns:1fr}
+  .vBody{grid-template-columns:1fr;grid-template-rows:150px 1fr}
+  .menu{grid-template-columns:1fr 1fr}
+  .kgrid{grid-template-columns:1fr}
+}
+@media (max-height:500px){
+  .logo{font-size:38px}
+  #titleArt canvas{width:min(420px,60vw)}
+  .mbtn{padding:9px 10px;font-size:16px}
+  .selCol{padding:8px}.pick .pf canvas{max-width:96px}
+  .vBody{grid-template-columns:220px 1fr;grid-template-rows:none}
+}
+</style>
+</head>
+<body>
+<div id="stageWrap"><canvas id="game" width="960" height="540" aria-label="격투 화면"></canvas></div>
+
+<div id="loading"><div class="logo">BIO FIGHTERS</div><div class="lbar"><div id="loadBar"></div></div><div id="loadTxt" style="font-size:14px;color:#d9a7bd">캐릭터 그림을 불러오는 중…</div></div>
+
+<!-- 제목 -->
+<section class="screen hidden" id="sc-title">
+  <h1 class="logo">BIO FIGHTERS<small>바이오 파이터즈 · 대전 격투 시험장</small></h1>
+  <div id="titleArt"></div>
+  <div class="menu">
+    <button class="mbtn gold" data-mode="train" type="button">🥊 연습 모드<small>허수아비·판정 상자·이득 프레임</small></button>
+    <button class="mbtn" data-mode="cpu" type="button">🤖 컴퓨터와 대전<small>3판 2선승</small></button>
+    <button class="mbtn" data-mode="versus" type="button">👥 2인 대전<small>한 키보드·게임패드 2개</small></button>
+    <button class="mbtn" id="goViewer" type="button">🎞️ 동작 보기<small>100프레임 하나씩 재생</small></button>
+  </div>
+  <div class="row">
+    <button class="chip" id="movesBtn2" type="button">📜 기술표</button>
+    <button class="chip" id="keysBtn" type="button">⌨️ 조작법</button>
+    <button class="chip" data-mode="watch" type="button">👀 컴퓨터끼리 관전</button>
+    <button class="chip" type="button" onclick="location.href='../index.html'">🏠 게임 목록</button>
+  </div>
+  <p class="note">시험판이에요. 두 캐릭터의 모든 동작(걷기·대시·가드·기본기·잡기·점프·필살기·초필살기)을 실제로 움직여 볼 수 있어요. 휴대폰은 가로로 돌려서 해 주세요.</p>
+</section>
+
+<!-- 캐릭터 선택 -->
+<section class="screen hidden" id="sc-select">
+  <div class="selTop"><button class="chip" id="selBack" type="button">← 뒤로</button><h1 id="modeName">연습 모드</h1></div>
+  <div class="selWrap">
+    <div class="selCol"><h2 style="color:var(--nk)">1P</h2><div class="picks" id="pick-p1"></div><div class="info" id="info-p1"></div></div>
+    <div class="selCol"><h2 style="color:var(--cv)" id="p2Title">2P</h2><div class="picks" id="pick-p2"></div><div class="info" id="info-p2"></div>
+      <div class="lvRow hidden" id="cpuRow">컴퓨터 실력 <button data-lv="1" type="button">쉬움</button><button data-lv="2" type="button">보통</button><button data-lv="3" type="button">어려움</button></div></div>
+  </div>
+  <div class="row"><button class="mbtn gold" id="selGo" type="button" style="min-width:220px">싸우기!</button></div>
+</section>
+
+<!-- 경기 -->
+<section class="screen hidden" id="sc-play"></section>
+<div id="banner" class="hidden"></div>
+<div class="combo" id="combo1"></div><div class="combo" id="combo2"></div>
+<div id="rotHint">📱 가로로 돌리면 더 크게 보여요</div>
+<div id="playBar" class="hidden">
+  <button id="pauseBtn" type="button" aria-label="일시정지" title="멈춤 (Esc)">⏸</button>
+  <button id="movesBtn" type="button" aria-label="기술표" title="기술표">📜</button>
+  <button id="tbBtn" type="button" aria-label="연습 설정" title="연습 설정">⚙️ 설정</button>
+  <button id="touchToggle" type="button" aria-label="터치 버튼 켜기/끄기" title="터치 버튼">🎮</button>
+  <button id="sndBtn" type="button" aria-label="소리 켜기/끄기">🔊</button>
+</div>
+<div id="trainBar" class="hidden">
+  <label>상대 <select data-opt="dummy"><option value="stand">서 있기</option><option value="crouch">앉기</option><option value="jump">점프 반복</option><option value="cpu">컴퓨터</option><option value="record">녹화 재생</option></select></label>
+  <label>가드 <select data-opt="guard"><option value="none">안 함</option><option value="all">모두 막기</option><option value="after">첫 타 후 막기</option></select></label>
+  <label><input type="checkbox" data-opt="boxes"> 판정 상자</label>
+  <label><input type="checkbox" data-opt="infPower"> 파워 무한</label>
+  <label><input type="checkbox" data-opt="regen"> 체력 회복</label>
+  <label><input type="checkbox" data-opt="frameInfo"> 정보</label>
+  <button id="tReset" type="button">↺ 위치 초기화</button>
+  <button id="tRec" type="button">● 녹화</button>
+  <button id="tPlay" type="button">▶ 재생</button>
+</div>
+<div id="touchPad" class="hidden">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="tbtns">
+    <div class="tbRow1"><button class="tb s tE" data-k="ev" type="button">회피</button><button class="tb s tS" data-k="sp" type="button">필살</button><button class="tb s tH" data-k="hy" type="button">초필</button></div>
+    <button class="tb tA" data-k="A" type="button">A</button><button class="tb tB" data-k="B" type="button">B</button><button class="tb tC" data-k="C" type="button">C</button><button class="tb tD" data-k="D" type="button">D</button>
+  </div>
+</div>
+
+<!-- 멈춤 -->
+<section class="screen overlay hidden" id="sc-pause">
+  <div class="card"><h2>잠깐 멈춤</h2>
+    <div class="row" style="flex-direction:column;align-items:center">
+      <button class="mbtn gold" id="resume" type="button" style="min-width:220px">계속하기</button>
+      <button class="mbtn" id="toSelect" type="button" style="min-width:220px">캐릭터 선택</button>
+      <button class="mbtn" id="toTitle" type="button" style="min-width:220px">처음 화면</button>
+    </div></div>
+</section>
+
+<!-- 결과 -->
+<section class="screen overlay hidden" id="sc-result">
+  <div class="card"><h2 id="resTitle">1P 승리!</h2><p id="resSub" style="color:var(--sub)"></p>
+    <div class="row"><button class="mbtn gold" id="resAgain" type="button">다시 하기</button><button class="mbtn" id="resSelect" type="button">캐릭터 선택</button><button class="mbtn" id="resTitle2" type="button">처음 화면</button></div></div>
+</section>
+
+<!-- 기술표 -->
+<section class="screen overlay hidden" id="sc-moves" style="z-index:40">
+  <div class="card"><h2>기술표</h2><div id="mlBody"></div><div class="row"><button class="mbtn gold" id="mlClose" type="button">닫기</button></div></div>
+</section>
+
+<!-- 조작법 -->
+<section class="screen overlay hidden" id="sc-keys" style="z-index:40">
+  <div class="card"><h2>조작법</h2>
+    <div class="kgrid">
+      <div><h4>1P 키보드</h4>
+        이동 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><br>
+        약펀치 A <kbd>J</kbd> · 약킥 B <kbd>K</kbd><br>
+        강펀치 C <kbd>U</kbd> · 강킥 D <kbd>I</kbd><br>
+        회피 <kbd>H</kbd> · 필살 <kbd>L</kbd> · 초필 <kbd>O</kbd></div>
+      <div><h4>2P 키보드</h4>
+        이동 <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><br>
+        A <kbd>,</kbd> 또는 <kbd>Num1</kbd> · B <kbd>.</kbd> 또는 <kbd>Num2</kbd><br>
+        C <kbd>;</kbd> 또는 <kbd>Num4</kbd> · D <kbd>/</kbd> 또는 <kbd>Num5</kbd><br>
+        회피 <kbd>'</kbd> · 필살 <kbd>]</kbd> · 초필 <kbd>[</kbd></div>
+      <div><h4>게임패드</h4>첫 번째 패드는 1P, 두 번째 패드는 2P예요.<br>□=A · ✕=B · △=C · ○=D<br>L1 회피 · R1 필살 · R2 초필</div>
+      <div><h4>그 밖에</h4><kbd>Esc</kbd>/<kbd>P</kbd> 멈춤 · 연습 모드에서 <kbd>F2</kbd> 위치 초기화<br>휴대폰·태블릿은 화면의 스틱과 버튼으로 해요.</div>
+    </div>
+    <div class="row"><button class="mbtn gold" id="keysClose" type="button">닫기</button></div></div>
+</section>
+
+<!-- 동작 보기 -->
+<section class="screen hidden" id="sc-viewer">
+  <div class="vTop"><button class="chip" id="vBack" type="button">← 뒤로</button><h1>동작 보기</h1>
+    <button class="chip" id="vc-nk" type="button">NK 세포</button><button class="chip" id="vc-cv" type="button">코로나 바이러스</button>
+    <button class="chip" id="vTry" type="button">🥊 이 캐릭터로 연습</button></div>
+  <div class="vBody">
+    <div id="vList"></div>
+    <div class="vMain">
+      <canvas id="viewCanvas"></canvas>
+      <div id="vInfo"></div>
+      <div class="vCtl"><button id="vPrev" type="button">◀ 이전</button><button id="vPlay" type="button">⏸ 멈춤</button><button id="vNext" type="button">다음 ▶</button>
+        <button id="vFlip" type="button">⇄ 좌우 반전</button><label style="display:flex;align-items:center;gap:6px;font-size:14px">속도 <input id="vFps" type="range" min="2" max="30" value="12"><span id="vFpsT">12 FPS</span></label></div>
+      <div id="vStrip"></div>
+    </div>
+  </div>
+</section>
+
+<script src="bio-fighters/data.js"></script>
+<script src="bio-fighters/game.js"></script>
+<script>if(matchMedia('(pointer: coarse)').matches||'ontouchstart' in window)document.body.classList.add('touch');</script>
+</body>
+</html>
