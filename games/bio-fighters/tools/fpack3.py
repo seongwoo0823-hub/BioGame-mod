@@ -1,4 +1,4 @@
-# 크기 고르게 맞춘 아틀라스 만들기
+# 크기 고르게 맞춘 아틀라스 만들기 (머리 크기 기준)
 # usage: python3 -I fpack3.py <src_root> <out_dir> [preview.png]
 import sys, os, json
 import numpy as np
@@ -8,8 +8,9 @@ prev = sys.argv[3] if len(sys.argv) > 3 else None
 CH = {'nk': ('nk_cell', 252), 'cv': ('coronavirus', 274)}
 DISP = 0.86            # 화면 배율(미리 곱해 둠)
 AX, AY = 192, 370      # 발바닥 중앙
-# 서 있는 자세(머리 꼭대기 높이로 크기를 맞출 프레임), 1부터
-UP = {0: list(range(1, 13)), 1: list(range(1, 13)), 2: [1, 4, 11, 12], 3: [1, 9, 12], 4: [1, 2, 4, 5, 8, 12], 5: [10, 12]}
+# 프레임마다 머리 크기(head_scale.json, headscale.py로 측정). 원본은 대부분 같은 크기로 그려져 있고
+# 일부 동작만 크게/작게 그려져 있어서, 머리 크기가 같아지도록 그 프레임만 보정한다.
+HEADS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'head_scale.json')))
 PAGE = 2048
 def top_h(a):
     w = (a > 40).sum(1); rows = np.where(w >= 34)[0]
@@ -17,16 +18,15 @@ def top_h(a):
 meta = {}; report = {}
 for key, (folder, target) in CH.items():
     root = f'{src}/{folder}/sprites'; sheets = sorted(os.listdir(root))
-    raw = []
+    raw = []; n = 0
     for si, d in enumerate(sheets):
         fs = sorted(os.listdir(f'{root}/{d}/frames'))
-        ims = [Image.open(f'{root}/{d}/frames/{f}').convert('RGBA') for f in fs]
-        hs = [top_h(np.array(im)[:, :, 3]) for im in ims]
-        ks_up = [target / hs[i - 1] for i in UP[si]]
-        kmed = float(np.median(ks_up))
-        for i, im in enumerate(ims):
-            k = target / hs[i] if (i + 1) in UP[si] else kmed
-            raw.append((im, k, si, i))
+        for i, f in enumerate(fs):
+            im = Image.open(f'{root}/{d}/frames/{f}').convert('RGBA')
+            raw.append([im, 1.0 / HEADS[key][n], si, i]); n += 1
+    # 대기 자세 머리 꼭대기 높이(중앙값)가 target이 되도록 전체 배율을 정함
+    g = target / float(np.median([top_h(np.array(r[0])[:, :, 3]) * r[1] for r in raw[:12]]))
+    for r in raw: r[1] *= g
     frames = []; rep = []
     for im, k, si, i in raw:
         s = k * DISP

@@ -71,7 +71,7 @@ const MV = {
 };
 for (const k in MV) { const m = MV[k]; m.id = k; m.st = []; let t = 0; for (const s of m.seq) { m.st.push(t); t += s[1]; } m.total = t; }
 const CMDS = { nk: ['nkHy', 'nkRush', 'nkDP', 'nkProj', 'nkKick'], cv: ['cvHy', 'cvRush', 'cvGrab', 'cvDP', 'cvProj', 'cvCharge'] };
-const CMD_TXT = { qcf: '↓↘→', dp: '→↓↘', qcb: '↓↙←', hcb: '←↙↓↘→', qcf2: '↓↘→↓↘→', qcb2: '↓↙←↓↙←' };
+const CMD_TXT = { qcf: '↓ →', dp: '→ ↓', qcb: '↓ ←', hcb: '↓ ↓', qcf2: '↓ → ↓ →', qcb2: '↓ ← ↓ ←' };
 const RUSH_SEQ = [[F(5, 1), 6, 'A'], [F(5, 2), 7, 'C'], [F(5, 5), 6, 'B'], [F(5, 7), 8, 'D'], [F(5, 1), 5, 'A'], [F(5, 2), 6, 'C'], [F(5, 3), 18, 'U']];
 
 const ANIM = {
@@ -233,15 +233,26 @@ function dirOf(f, i) {
   const h = (f.face > 0 ? i.r : i.l) ? 1 : (f.face > 0 ? i.l : i.r) ? -1 : 0;
   const v = i.u ? 1 : i.d ? -1 : 0; return 5 + h + v * 3;
 }
-// 방향 기록에서 커맨드 찾기 (사이에 다른 방향이 끼어도 순서만 맞으면 인정)
-function motion(hist, seq, win) { let k = seq.length - 1; for (let i = hist.length - 1; i >= Math.max(0, hist.length - win) && k >= 0; i--) if (hist[i] === seq[k]) k--; return k < 0; }
+// 방향 기록에서 커맨드 찾기: 방향 2개만 순서대로 누르면 됨 (사이에 대각선 등이 끼어도 괜찮음)
+// 각 칸은 허용 방향 목록. 찾으면 마지막 방향이 들어온 위치(클수록 최근)를, 못 찾으면 -1을 돌려줌
+function motionEnd(hist, seq, win) {
+  let k = seq.length - 1, end = -1;
+  for (let i = hist.length - 1; i >= Math.max(0, hist.length - win) && k >= 0; i--) if (seq[k].indexOf(hist[i]) >= 0) { if (end < 0) end = i; k--; }
+  return k < 0 ? end : -1;
+}
+function ddEnd(hist, win) { // ↓ 떼었다가 다시 ↓
+  let i = hist.length - 1; const lo = Math.max(0, hist.length - win);
+  while (i >= lo && hist[i] > 3) i--; if (i < lo) return -1; const end = i;
+  while (i >= lo && hist[i] <= 3) i--; if (i < lo) return -1;
+  while (i >= lo && hist[i] > 3) i--; return i >= lo ? end : -1;
+}
 const MOTION = {
-  qcf2: (h) => motion(h, [2, 3, 6, 2, 3, 6], 44) || motion(h, [2, 6, 2, 6], 34),
-  qcb2: (h) => motion(h, [2, 1, 4, 2, 1, 4], 44) || motion(h, [2, 4, 2, 4], 34),
-  hcb: (h) => motion(h, [4, 1, 2, 3, 6], 30) || motion(h, [4, 2, 6], 24),
-  dp: (h) => motion(h, [6, 2, 3], 18) || motion(h, [6, 3, 2, 3], 20),
-  qcf: (h) => motion(h, [2, 3, 6], 18),
-  qcb: (h) => motion(h, [2, 1, 4], 18)
+  qcf2: (h) => motionEnd(h, [[2, 1, 3], [6], [2, 1, 3], [6]], 40),
+  qcb2: (h) => motionEnd(h, [[2, 1, 3], [4], [2, 1, 3], [4]], 40),
+  hcb: (h) => ddEnd(h, 20),
+  dp: (h) => motionEnd(h, [[6], [2, 3]], 12),
+  qcf: (h) => motionEnd(h, [[2, 1, 3], [6]], 16),
+  qcb: (h) => motionEnd(h, [[2, 1, 3], [4]], 16)
 };
 
 function setState(f, st) { f.st = st; f.t = 0; }
@@ -282,15 +293,18 @@ function trySpecials(f) {
     }
   }
   if (!P && !K) return false;
+  // 가장 최근에 끝난 커맨드를 고름 (같으면 목록 앞쪽 = 초필살 우선)
+  let best = null, bestEnd = -1;
   for (const id of CMDS[f.c]) {
     const m = MV[id]; const btnOk = m.btn === 'P' ? P : K; if (!btnOk) continue;
     if (m.hyper && !powerOk(f)) continue;
-    if (!MOTION[m.cmd](f.hist)) continue;
-    const heavy = m.btn === 'P' ? pressed(f, 'C') : pressed(f, 'D');
-    consume(f, 'A', 'B', 'C', 'D'); f.hist.length = 0;
-    startMove(f, id, heavy); return true;
+    const e = MOTION[m.cmd](f.hist);
+    if (e > bestEnd) { bestEnd = e; best = id; }
   }
-  return false;
+  if (!best) return false;
+  const m = MV[best]; const heavy = m.btn === 'P' ? pressed(f, 'C') : pressed(f, 'D');
+  consume(f, 'A', 'B', 'C', 'D'); f.hist.length = 0;
+  startMove(f, best, heavy); return true;
 }
 function tryActions(f, o, d, inCancel) {
   const dist = Math.abs(o.x - f.x), down = d <= 3, fwd = d === 6 || d === 3 || d === 9, back = d === 4 || d === 1 || d === 7;
@@ -611,7 +625,7 @@ function updateFx() {
 
 /* ───────── 컴퓨터 ─────────
    컴퓨터도 사람처럼 방향 순서를 실제로 입력해서 필살기를 쓴다 */
-const CPU_MOT = { qcf: [2, 3, 6], dp: [6, 2, 3], qcb: [2, 1, 4], hcb: [4, 1, 2, 3, 6], qcf2: [2, 3, 6, 2, 3, 6], qcb2: [2, 1, 4, 2, 1, 4] };
+const CPU_MOT = { qcf: [2, 6], dp: [6, 2], qcb: [2, 4], hcb: [2, 5, 2], qcf2: [2, 6, 2, 6], qcb2: [2, 4, 2, 4] };
 function relDirInput(f, d) { const i = {}; const h = (d - 1) % 3 - 1, v = Math.floor((d - 1) / 3) - 1; if (v > 0) i.u = 1; if (v < 0) i.d = 1; if (h) { const right = h * f.face > 0; i[right ? 'r' : 'l'] = 1; } return i; }
 function cpuInput(f) {
   const o = opp(f); const lv = f.cpuLv || 2;
@@ -1167,7 +1181,7 @@ function setupTouch() {
   const setDir = (dx, dy) => {
     const r = Math.hypot(dx, dy), max = stick.offsetWidth * .42;
     const k = r > max ? max / r : 1; knob.style.transform = 'translate(' + (dx * k) + 'px,' + (dy * k) + 'px)';
-    // 8방향: 각도로 나눠 커맨드(↓↘→)가 잘 들어가게
+    // 8방향: 각도로 나눠 커맨드(↓ →)가 잘 들어가게
     touch.l = touch.r = touch.u = touch.d = 0;
     if (r < max * .28) return;
     const oct = Math.round(Math.atan2(dy, dx) / (Math.PI / 4));
