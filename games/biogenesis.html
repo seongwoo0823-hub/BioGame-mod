@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0714">
+<title>BIOGENESIS — 생명의 기원 : 잃어버린 세포</title>
+<style>
+:root{--bg:#0b0714;--panel:#171028;--panel2:#221838;--line:#3a2c5e;--ink:#efe8ff;--dim:#a89cc8;--cy:#4fc6e4;--pk:#ff4ab0;--yl:#ffe070;--gr:#9dff6a;--k:2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#game{image-rendering:pixelated;image-rendering:crisp-edges;display:block;background:#0b0714;cursor:none}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto}
+.screen.on{display:flex}
+.btn{font:inherit;font-weight:800;font-size:15px;color:#140a22;background:linear-gradient(#7ae8ff,#3aa8d0);border:0;border-bottom:3px solid #1c5a78;border-radius:10px;padding:10px 18px;cursor:pointer;box-shadow:0 0 0 2px #0b0714,0 4px 0 #0b0714;min-height:44px}
+.btn:active{transform:translateY(2px);border-bottom-width:1px}
+.btn:disabled{filter:grayscale(1) brightness(.6);cursor:default}
+.btn.ghost{background:var(--panel2);color:var(--ink);border-bottom-color:#120a20}
+.btn.danger{color:#ff8aa8}
+.btn.sm{font-size:13px;padding:6px 12px;min-height:36px}
+h2{margin:4px 0 6px;font-size:22px}
+.sub{color:var(--dim);margin:0 0 12px;font-size:14px;text-align:center}
+/* 타이틀 */
+#title .logo{font-weight:900;font-size:min(13vw,74px);letter-spacing:.06em;line-height:1;background:linear-gradient(#c6f8ff,#4fc6e4 50%,#7e6ae0);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #2a0a4a) drop-shadow(0 0 18px rgba(79,198,228,.35));text-align:center}
+#title .tag{color:#ffb0d8;font-weight:800;margin:6px 0 2px;font-size:min(4.4vw,18px);text-align:center}
+#title .ver{color:var(--dim);font-size:12px;margin-bottom:14px}
+#title .menu{display:grid;grid-template-columns:repeat(3,minmax(110px,1fr));gap:10px;width:min(520px,100%)}
+#title .menu .main{grid-column:1/-1;font-size:18px;min-height:52px}
+#title .genes{margin-top:12px;color:var(--gr);font-weight:700;font-size:14px}
+/* 공통 패널 */
+.panel{background:rgba(23,16,40,.94);border:2px solid var(--line);border-radius:14px;padding:16px;width:min(760px,100%);max-height:100%;overflow:auto;box-shadow:0 0 0 3px #0b0714,0 10px 30px rgba(0,0,0,.5)}
+.panel h2{display:flex;align-items:center;gap:10px}
+.panel h2 .back{margin-left:auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0;font-size:13px;color:var(--dim)}
+.stats span{background:var(--panel2);border-radius:8px;padding:6px 8px}
+.stats b{color:var(--ink);float:right}
+/* 캐릭터 선택 */
+#selList{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.ch{font:inherit;color:var(--ink);background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;min-height:100px}
+.ch img{width:52px;height:52px;image-rendering:pixelated}
+.ch b{font-size:13px}.ch small{font-size:10px;color:var(--dim);text-align:center}
+.ch.sel{border-color:var(--cy);box-shadow:0 0 0 2px rgba(79,198,228,.35)}
+.ch.locked{opacity:.6}
+.lockc{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:22px;color:var(--c);border:3px dashed var(--c);opacity:.7}
+#selInfo{margin-top:10px;background:var(--panel2);border-radius:10px;padding:10px 12px}
+#selInfo h3{margin:0 0 4px}#selInfo h3 small{color:var(--dim);font-size:13px}
+#selInfo p{margin:4px 0;font-size:14px}.skl{color:var(--yl)}.lockTxt{color:#ff9ac0}
+.row{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+/* 연구소·도감·업적 */
+.lab{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--panel2);border-radius:10px;padding:8px 12px;margin:6px 0}
+.lab p{margin:2px 0 0;color:var(--dim);font-size:13px}.pip{color:var(--gr);font-size:12px;letter-spacing:2px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tab{font:inherit;color:var(--dim);background:var(--panel2);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px}.tab.on{color:#140a22;background:var(--cy);font-weight:800}
+#cxList{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cx{display:flex;gap:10px;align-items:center;background:var(--panel2);border-radius:10px;padding:8px}
+.cx .pic{width:56px;height:56px;flex:none;display:grid;place-items:center;background:#0e0a1c;border-radius:8px;font-weight:900;color:var(--line);font-size:22px}
+.cx .pic img{max-width:52px;max-height:52px;image-rendering:pixelated}
+.cx.sm .pic{width:40px;height:40px}.cx.sm .pic img{width:32px;height:32px}
+.cx p{margin:2px 0;font-size:12px;color:var(--dim)}.cx i{font-style:normal;font-size:11px;color:var(--yl)}.cx small{font-size:11px;color:var(--gr)}
+.cx.unk b{color:var(--line)}.cx.boss{border:1px solid #6a1a3a}.cx.syn{grid-column:auto}
+.full{grid-column:1/-1;margin:10px 0 2px}
+.ach{display:flex;gap:10px;align-items:center;background:var(--panel2);border-radius:10px;padding:8px 12px;margin:5px 0;opacity:.55}.ach.got{opacity:1}
+.ach span{font-size:22px;color:var(--yl)}.ach p{margin:2px 0 0;font-size:13px;color:var(--dim)}
+#achList{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.helpGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}.helpGrid div{background:var(--panel2);border-radius:10px;padding:10px}.helpGrid h3{margin:0 0 6px;font-size:15px;color:var(--cy)}.helpGrid p{margin:3px 0;color:var(--dim)}.helpGrid b{color:var(--ink)}
+/* 게임 화면 위 */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}#hud.on{display:block}
+#pauseBtn{pointer-events:auto;position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font:inherit;font-weight:900;color:var(--ink);background:rgba(23,16,40,.75);border:2px solid var(--line);border-radius:10px;width:44px;height:36px;cursor:pointer;display:none}
+body.touch #pauseBtn{display:block}
+#banner{position:absolute;left:0;right:0;top:27%;text-align:center;opacity:0;transform:translateY(-8px);transition:.35s}
+#banner.on{opacity:1;transform:none}
+#banner .b1{font-size:13px;color:var(--dim);font-weight:700;letter-spacing:.08em;text-shadow:0 2px 0 #000}
+#banner .b2{font-size:30px;font-weight:900;text-shadow:0 3px 0 #0b0714,0 0 16px currentColor}
+#bossBanner{position:absolute;left:0;right:0;top:34%;text-align:center;opacity:0;transition:.4s;background:linear-gradient(90deg,transparent,rgba(60,0,30,.85),transparent);padding:10px 0}
+#bossBanner.on{opacity:1}#bossBanner .s{color:#ff9ac0;font-weight:700;font-size:14px;letter-spacing:.2em}#bossBanner .n{font-size:34px;font-weight:900;color:#fff;text-shadow:0 3px 0 #3a0010,0 0 20px #ff2a6a}
+#bossName{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(50% - 135px * var(--k) + 18px * var(--k));font-weight:900;font-size:14px;color:#ffd0e0;text-shadow:0 2px 0 #000;display:none;white-space:nowrap}
+#bossName.on{display:block}
+#toasts{position:absolute;left:50%;transform:translateX(-50%);top:11%;display:flex;flex-direction:column;align-items:center;gap:6px;width:min(560px,92vw)}
+.toast{background:rgba(23,16,40,.92);border:2px solid var(--line);border-radius:10px;padding:7px 14px;font-weight:700;font-size:14px;transition:.4s;text-align:center}
+.toast.out{opacity:0;transform:translateY(-6px)}.toast.syn{border-color:var(--yl);color:var(--yl)}.toast.ach{border-color:var(--gr);color:var(--gr)}.toast.warn{border-color:#ff5a7a;color:#ff9ab0}.toast.ok{border-color:var(--cy);color:#c6f8ff}.toast.wave{border-color:#b080ff;color:#d8c0ff}
+#prompt{pointer-events:auto;position:absolute;left:50%;bottom:calc(50% - 135px * var(--k) + 40px * var(--k));transform:translateX(-50%);background:rgba(23,16,40,.94);border:2px solid #ffb070;border-radius:12px;padding:8px 16px;text-align:center;display:none;cursor:pointer;max-width:90vw}
+#prompt.on{display:block}#prompt.portal{border-color:var(--cy);cursor:default}#prompt.no{border-color:#7a5a6a}
+#prompt b{display:block;font-size:15px}#prompt small{display:block;color:var(--dim);font-size:12px;margin-top:2px}#prompt i{display:block;font-style:normal;font-size:11px;color:#ffb070;margin-top:3px}
+/* 모달 */
+#modal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(6,2,14,.72);padding:12px}
+#modal.on{display:flex}
+.mbox{background:rgba(23,16,40,.97);border:2px solid var(--line);border-radius:16px;padding:16px 18px;width:min(760px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 0 0 3px #0b0714,0 12px 40px rgba(0,0,0,.6);animation:pop .22s ease-out}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+h2.lv{color:var(--gr);font-size:26px}h2.lv span{font-size:16px;color:var(--yl);margin-left:6px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{font:inherit;color:var(--ink);background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:10px 8px 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .12s;min-height:170px}
+.card:hover{transform:translateY(-3px);border-color:var(--cy)}
+.card img{width:56px;height:56px;image-rendering:pixelated;filter:drop-shadow(0 3px 0 #0b0714)}
+.card b{font-size:15px}.card p{margin:0;font-size:13px;color:var(--dim)}.card em{font-style:normal;font-size:12px;color:var(--yl);font-weight:700}
+.card .tag{font-size:11px;color:var(--dim);background:#0e0a1c;border-radius:6px;padding:2px 8px}
+.card.r2{border-color:#4a7ab0}.card.r2 .tag{color:#8ac8ff}.card.r3{border-color:#c0a030;box-shadow:0 0 12px rgba(255,224,112,.25)}.card.r3 .tag{color:var(--yl)}.card.sk{border-color:#7e6ae0}
+.mrow{display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.evIcon img{width:72px;height:72px;image-rendering:pixelated}.evText{color:var(--dim);font-size:15px;margin:4px 0 12px;line-height:1.55}
+.evOpts{display:flex;flex-direction:column;gap:8px;max-width:480px;margin:0 auto}.evOpts .btn{background:var(--panel2);color:var(--ink);border-bottom-color:#120a20}
+.mbox h3{margin:12px 0 6px;font-size:15px;color:var(--cy);text-align:left}
+.items{display:flex;flex-wrap:wrap;gap:6px}.items .it{display:flex;flex-direction:column;align-items:center;width:64px;font-size:10px;color:var(--dim)}.items img{width:32px;height:32px;image-rendering:pixelated}
+.syn{text-align:left;margin:0;padding-left:18px;font-size:13px;color:var(--dim)}.syn b{color:var(--yl)}.none{color:var(--dim);font-size:13px}
+.set{display:flex;flex-direction:column;gap:12px;text-align:left;max-width:460px;margin:0 auto}.set label{display:flex;align-items:center;gap:10px;justify-content:space-between;font-weight:700}.set input[type=range]{width:55%;accent-color:var(--cy)}.set .ck{justify-content:flex-start}.set .ck input{width:20px;height:20px;accent-color:var(--cy)}
+.note{font-size:12px;color:var(--dim);line-height:1.6;margin:0}
+/* 결과 */
+.rbox{background:rgba(23,16,40,.96);border:2px solid var(--line);border-radius:16px;padding:18px;width:min(640px,100%);text-align:center;box-shadow:0 0 0 3px #0b0714}
+.rbox.win{border-color:var(--yl)}.rbox.lose{border-color:#7a2a4a}
+.rt{font-weight:900;letter-spacing:.2em;font-size:13px;color:var(--dim)}.win .rt{color:var(--yl)}
+.rgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}.rgrid div{background:var(--panel2);border-radius:10px;padding:8px 4px}.rgrid small{display:block;color:var(--dim);font-size:11px}.rgrid b{font-size:16px}.rgrid .gene b{color:var(--gr)}
+.ritems{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}.ritems img{width:32px;height:32px;image-rendering:pixelated}
+.rsyn{color:var(--yl);font-size:13px;margin:8px 0 0}.seed{color:var(--dim);font-size:12px;margin:8px 0 0}
+/* 터치 조작 */
+#touch{position:fixed;inset:0;z-index:15;pointer-events:none;display:none}
+body.touch #hud.on ~ #touch{display:block}
+#tStick{position:absolute;left:0;top:0;bottom:0;width:42%;pointer-events:auto;touch-action:none}
+#tStick .base{position:absolute;width:118px;height:118px;margin:-59px 0 0 -59px;border-radius:50%;border:3px solid rgba(160,140,220,.45);background:rgba(23,16,40,.35);left:22%;top:68%;opacity:.55}
+#tStick .base.on{opacity:1}
+#tStick .knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#c6f8ff,#4fc6e4 55%,#1c5a78);box-shadow:0 0 0 3px #0b0714}
+.tb{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:3px solid #0b0714;color:#fff;font:inherit;font-weight:900;display:grid;place-items:center;box-shadow:0 4px 0 #0b0714;opacity:.88;overflow:hidden}
+.tb::after{content:"";position:absolute;left:0;right:0;top:0;height:calc(var(--cd,0) * 100%);background:rgba(8,2,20,.72)}
+.tb.down{transform:translateY(2px) scale(.96);opacity:1}
+.tb span{position:relative;z-index:1;font-size:12px;text-shadow:0 1px 0 #000;line-height:1.1;text-align:center}
+.tb.ready{box-shadow:0 0 0 3px #ffe070,0 4px 0 #0b0714}
+[data-act=attack]{width:96px;height:96px;right:max(26px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));background:radial-gradient(circle at 35% 30%,#ff9ac0,#d03a7a)}
+[data-act=attack] span{font-size:15px}
+[data-act=dash]{width:64px;height:64px;right:calc(max(26px,env(safe-area-inset-right)) + 110px);bottom:max(22px,env(safe-area-inset-bottom));background:radial-gradient(circle at 35% 30%,#c6f8ff,#3aa8d0)}
+[data-act=q]{width:56px;height:56px;right:calc(max(26px,env(safe-area-inset-right)) + 104px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 80px);background:radial-gradient(circle at 35% 30%,#7ae8ff,#2a7aa0)}
+[data-act=e]{width:56px;height:56px;right:calc(max(26px,env(safe-area-inset-right)) + 40px);bottom:calc(max(26px,env(safe-area-inset-bottom)) + 112px);background:radial-gradient(circle at 35% 30%,#c8ff7a,#4a9a20)}
+[data-act=r]{width:56px;height:56px;right:max(10px,env(safe-area-inset-right));bottom:calc(max(26px,env(safe-area-inset-bottom)) + 178px);background:radial-gradient(circle at 35% 30%,#ffb0d8,#9a3a6a)}
+@media (max-height:360px){[data-act=r]{right:calc(max(26px,env(safe-area-inset-right)) + 182px);bottom:calc(max(22px,env(safe-area-inset-bottom)) + 74px)}}
+#rotate{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:20px}
+#rotate .ph{width:44px;height:72px;border:4px solid var(--cy);border-radius:10px;animation:rot 2s infinite}
+@keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#rotate{display:flex}}
+@media (max-width:640px),(max-height:420px){
+  .stats{grid-template-columns:repeat(2,1fr)}#selList{grid-template-columns:repeat(3,1fr)}#cxList,#achList,.helpGrid{grid-template-columns:1fr}
+  .cards{gap:6px}.card{min-height:130px;padding:6px}.card img{width:40px;height:40px}.card p{font-size:12px}.card b{font-size:13px}
+  .rgrid{grid-template-columns:repeat(3,1fr)}h2{font-size:18px}.mbox{padding:10px 12px}
+  #title .menu{grid-template-columns:repeat(3,1fr)}#title .ver{margin-bottom:8px}.btn{font-size:14px;padding:8px 12px}
+  #banner{top:30%}#toasts{top:13%}.toast{font-size:12px;padding:5px 10px}
+  #banner .b2{font-size:22px}#bossBanner .n{font-size:24px}
+}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="480" height="270" aria-label="BIOGENESIS 게임 화면"></canvas></div>
+
+<div id="hud">
+  <button id="pauseBtn" aria-label="일시 정지">II</button>
+  <div id="banner"></div><div id="bossBanner"></div><div id="bossName"></div>
+  <div id="toasts"></div>
+  <div id="prompt"></div>
+</div>
+<div id="touch">
+  <div id="tStick"><div class="base"><div class="knob"></div></div></div>
+  <button class="tb" data-act="attack"><span>공격</span></button>
+  <button class="tb" data-act="dash"><span>대시</span></button>
+  <button class="tb" data-act="q"><span>Q<br>파동</span></button>
+  <button class="tb" data-act="e"><span>E<br>폭탄</span></button>
+  <button class="tb" data-act="r"><span>R<br>분열</span></button>
+</div>
+
+<section class="screen" id="title">
+  <div class="logo">BIOGENESIS</div>
+  <div class="tag">생명의 기원 : 잃어버린 세포</div>
+  <div class="ver">PHASE 1–2 · 챕터 1 「세포질」 플레이 가능</div>
+  <div class="menu">
+    <button class="btn main" id="tStart">탐험 시작</button>
+    <button class="btn ghost" id="tLab">🧬 연구소</button>
+    <button class="btn ghost" id="tCodex">도감</button>
+    <button class="btn ghost" id="tAch">업적</button>
+    <button class="btn ghost" id="tHelp">조작법</button>
+    <button class="btn ghost" id="tSet">설정</button>
+    <a class="btn ghost" href="../index.html" style="text-decoration:none;text-align:center;line-height:24px">허브로</a>
+  </div>
+  <div class="genes">보유 유전자 조각 🧬 <span id="tGenes">0</span></div>
+</section>
+
+<section class="screen" id="select"><div class="panel">
+  <h2>세포 선택 <button class="btn ghost sm back">뒤로</button></h2>
+  <div id="selList"></div><div id="selInfo"></div>
+  <div class="row"><button class="btn" id="selGo">이 세포로 깨어나기</button></div>
+</div></section>
+
+<section class="screen" id="lab"><div class="panel">
+  <h2>🧬 연구소 <button class="btn ghost sm back">뒤로</button></h2>
+  <p class="sub">탐험에서 모은 유전자 조각으로 세포를 영구 강화합니다. 보유: <b id="labGenes" style="color:var(--gr)">0</b></p>
+  <div id="labList"></div>
+</div></section>
+
+<section class="screen" id="codex"><div class="panel">
+  <h2>도감 <small id="cxCount" style="font-size:12px;color:var(--dim);font-weight:400"></small><button class="btn ghost sm back">뒤로</button></h2>
+  <div class="tabs"><button class="tab" data-t="e">몬스터</button><button class="tab" data-t="i">소기관 · 시너지</button></div>
+  <div id="cxList"></div>
+</div></section>
+
+<section class="screen" id="achs"><div class="panel">
+  <h2>업적 <button class="btn ghost sm back">뒤로</button></h2>
+  <p class="sub" id="achStats"></p><div id="achList"></div>
+</div></section>
+
+<section class="screen" id="help"><div class="panel">
+  <h2>조작법 · 규칙 <button class="btn ghost sm back">뒤로</button></h2>
+  <div class="helpGrid">
+    <div><h3>PC</h3><p><b>WASD</b> 8방향 이동</p><p><b>마우스</b> 조준 · <b>왼쪽 클릭</b> 공격(누르고 있기)</p><p><b>Space</b> 대시(잠깐 무적)</p><p><b>Q</b> 세포막 파동 · <b>E</b> 리소좀 폭탄 · <b>R</b> 유사 분열</p><p><b>F</b> 구매 · <b>ESC</b> 일시 정지</p></div>
+    <div><h3>휴대폰 · 태블릿 (가로)</h3><p><b>왼쪽 화면</b> 어디든 눌러 조이스틱</p><p><b>오른쪽 버튼</b> 공격 · 대시 · Q · E · R</p><p>자동 공격이 켜져 있으면 가까운 적을 알아서 쏩니다</p><p>게임패드도 지원합니다</p></div>
+    <div><h3>탐험 규칙</h3><p>구역 10곳을 지나 최종 보스를 쓰러뜨리면 챕터 클리어.</p><p>구역을 정화하면 다음 문이 열립니다. 두 문 중 하나를 골라 길을 정하세요.</p><p>쓰러지면 탐험은 처음부터 — 대신 유전자 조각이 남습니다.</p></div>
+    <div><h3>성장</h3><p><b>ATP(초록 결정)</b>를 모아 레벨업 → 세 가지 중 하나 선택</p><p><b>단백질(주황)</b>으로 상점에서 구매</p><p>특정 소기관 두 개를 모으면 <b>시너지</b>가 완성됩니다</p><p>적을 쓰러뜨리면 <b>R 게이지</b>가 차서 분신을 부를 수 있습니다</p></div>
+  </div>
+</div></section>
+
+<section class="screen" id="result"></section>
+<div id="modal"></div>
+<div id="rotate"><div class="ph"></div><b>기기를 가로로 돌려 주세요</b><span style="color:var(--dim);font-size:13px">BIOGENESIS는 가로 화면에서 플레이합니다</span></div>
+
+<script src="biogenesis/js/engine.js"></script>
+<script src="biogenesis/js/sprites.js"></script>
+<script src="biogenesis/js/data.js"></script>
+<script src="biogenesis/js/world.js"></script>
+<script src="biogenesis/js/game.js"></script>
+<script src="biogenesis/js/ui.js"></script>
+</body>
+</html>
