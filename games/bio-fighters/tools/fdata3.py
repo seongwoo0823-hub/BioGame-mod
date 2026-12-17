@@ -4,8 +4,17 @@ src, atl, out = sys.argv[1], sys.argv[2], sys.argv[3]
 atlas = json.load(open(atl))
 labels = {}
 import os
-for key, folder in (('nk', 'nk_cell'), ('cv', 'coronavirus'), ('tc', 'cytotoxic_t_cell'), ('fl', 'influenza'), ('ne', 'neutrophil'), ('hv', 'hiv')):
-    root = next(r for r in src.split(',') if os.path.exists(f'{r}/data/{folder}_pure_framedata.json'))
+KEYS = (('nk', 'nk_cell'), ('cv', 'coronavirus'), ('tc', 'cytotoxic_t_cell'), ('fl', 'influenza'), ('ne', 'neutrophil'), ('hv', 'hiv'), ('mp', 'macrophage'), ('ms', 'staphylococcus_mrsa'), ('bc', 'b_cell'), ('eb', 'ebola'), ('dc', 'dendritic_cell'), ('ec', 'ecoli_o157'), ('eo', 'eosinophil'), ('sa', 'salmonella'), ('mc', 'mast_cell'), ('pl', 'plasmodium'))
+OLD = {}
+import re
+if os.path.exists(out):
+    m = re.search(r'window\.BF_SUBS=(.*);\s*$', open(out).read(), re.S)
+    if m: OLD = json.loads(m.group(1))
+for key, folder in KEYS:
+    if key not in atlas: continue
+    hit = [r for r in src.split(',') if os.path.exists(f'{r}/data/{folder}_pure_framedata.json')]
+    if not hit and key in OLD: labels[key] = OLD[key]; continue
+    root = hit[0]
     d = json.load(open(f'{root}/data/{folder}_pure_framedata.json'))
     subs = []
     for k, s in enumerate(d['sheets']):

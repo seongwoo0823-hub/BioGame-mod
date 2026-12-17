@@ -1,11 +1,15 @@
 # 크기 고르게 맞춘 아틀라스 만들기 (머리 크기 기준)
-# usage: python3 -I fpack3.py <src_root[,src_root2,...]> <out_dir> [preview.png]
+# usage: python3 -I fpack3.py <src_root[,src_root2,...]> <out_dir> [preview.png] [키1,키2,... (일부만 다시 만들고 atlas.json에 합침)]
 import sys, os, json
 import numpy as np
 from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
-prev = sys.argv[3] if len(sys.argv) > 3 else None
-CH = {'nk': ('nk_cell', 252), 'cv': ('coronavirus', 274), 'tc': ('cytotoxic_t_cell', 256), 'fl': ('influenza', 240), 'ne': ('neutrophil', 262), 'hv': ('hiv', 250)}
+prev = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != '-' else None
+CH = {'nk': ('nk_cell', 252), 'cv': ('coronavirus', 274), 'tc': ('cytotoxic_t_cell', 256), 'fl': ('influenza', 240), 'ne': ('neutrophil', 262), 'hv': ('hiv', 250),
+      'mp': ('macrophage', 250), 'ms': ('staphylococcus_mrsa', 262), 'bc': ('b_cell', 254), 'eb': ('ebola', 260), 'dc': ('dendritic_cell', 246),
+      'ec': ('ecoli_o157', 252), 'eo': ('eosinophil', 254), 'sa': ('salmonella', 252), 'mc': ('mast_cell', 264), 'pl': ('plasmodium', 244)}
+ONLY = sys.argv[4].split(',') if len(sys.argv) > 4 else None
+if ONLY: CH = {k: v for k, v in CH.items() if k in ONLY}
 ROOTS = src.split(',')
 def find(folder):
     for r in ROOTS:
@@ -21,6 +25,9 @@ def top_h(a):
     w = (a > 40).sum(1); rows = np.where(w >= 34)[0]
     return AY - rows[0]
 meta = {}; report = {}
+if ONLY and os.path.exists(f'{out}/atlas.json'):
+    meta = json.load(open(f'{out}/atlas.json'))
+    if os.path.exists(f'{out}/scale_report.json'): report = json.load(open(f'{out}/scale_report.json'))
 for key, (folder, target) in CH.items():
     root = f'{find(folder)}/{folder}/sprites'; sheets = sorted(os.listdir(root))
     raw = []; n = 0
