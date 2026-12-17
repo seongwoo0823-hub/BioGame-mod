@@ -77,7 +77,9 @@ function byValue_(a, b) { return b.value - a.value; }
 function game_(g) { g = String(g || ''); if (!/^[a-z0-9-]{2,30}$/.test(g)) throw new Error('게임 이름이 이상해요'); return g; }
 function key_(k) { k = String(k || ''); if (!/^tour-[a-z0-9-]{2,30}-\d{8}-\d{2}$/.test(k)) throw new Error('토너먼트 회차가 이상해요'); return k; }
 function sid_(s) { s = String(s || ''); if (s === '선생님') s = '00000'; if (!/^\d{5}$/.test(s)) throw new Error("학번은 숫자 5자리예요 (선생님은 '선생님')"); return s; }
-function name_(s) { s = String(s || ''); if (!/^[가-힣]{2,5}$/.test(s)) throw new Error('이름은 한글 2~5자예요'); return s; }
+// 이름: 한글 2~10자 또는 영어 이름(대문자, 띄어쓰기·- . ' 허용) — rank.js의 normName/validName과 같음
+function name_(s) { s = String(s || '').trim().replace(/\s+/g, ' '); s = /[A-Za-z]/.test(s) ? s.toUpperCase() : s.replace(/\s/g, '');
+  if (!/^[가-힣]{2,10}$/.test(s) && !/^[A-Z][A-Z .'-]{1,29}$/.test(s)) throw new Error('이름은 한글 2~10자 또는 영어 이름이에요'); return s; }
 // 러브랩만 학번·이름 자유 (학번 1~10자, 이름 1~12자, 명단 검사 안 함)
 var FREE_ = {'love-lab': 1};
 function fsid_(game, s) { if (!FREE_[game]) return sid_(s); s = String(s || ''); if (!/^\S{1,10}$/.test(s)) throw new Error('학번은 1~10자예요'); return s; }

@@ -12,7 +12,10 @@
   };
   // 시험용: 관리자가 이 기기에서만 주소를 바꿔 볼 수 있음 (localStorage 'bioSheetUrl')
   try { var o = localStorage.getItem('bioSheetUrl'); if (o) SHEET.url = o; } catch (e) {}
-  var NAME_RE = /^(\d{5}|선생님)\s+([가-힣]{2,5})$/;   // 학생: 학번 5자리 · 선생님: 학번 자리에 '선생님'
+  var NAME_RE = /^(\d{5}|선생님)\s+(.+)$/;   // 학생: 학번 5자리 · 선생님: 학번 자리에 '선생님'
+  // 이름: 한글 2~10자(띄어쓰기 없앰) 또는 영어 이름(대문자로 맞춤, 띄어쓰기·- . ' 허용) — 외국인 학생 명단도 받음
+  function normName(n) { n = String(n == null ? '' : n).trim().replace(/\s+/g, ' '); return /[A-Za-z]/.test(n) ? n.toUpperCase() : n.replace(/\s/g, ''); }
+  function validName(n) { return /^[가-힣]{2,10}$/.test(n) || /^[A-Z][A-Z .'-]{1,29}$/.test(n); }
   // 러브랩만 학번·이름을 자유롭게 (첫 칸 = 학번 1~10자, 나머지 = 이름 1~12자)
   var FREE = {'love-lab': 1};
   var FREE_RE = /^(\S{1,10})\s+([^\s<>][^<>]{0,11})$/;
@@ -36,8 +39,8 @@
       if (!sid) return {err: "학번을 적어 주세요 (선생님은 '선생님')"};
       if (!/^(\d{5}|선생님)$/.test(sid)) return {err: /^\d+$/.test(sid) ? '학번은 숫자 5자리예요 (예: 20800)' : "학번 칸에는 숫자 5자리를 적어 주세요 (선생님은 '선생님')"};
       if (!name) return {err: '이름을 적어 주세요'};
-      if (!/^[가-힣]{2,5}$/.test(name.replace(/\s/g, ''))) return {err: '이름은 한글 2~5자로 적어 주세요 (예: 홍길동)'};
-      name = name.replace(/\s/g, '');
+      name = normName(name);
+      if (!validName(name)) return {err: '이름은 명단과 똑같이 한글(2~10자) 또는 영어로 적어 주세요 (예: 홍길동)'};
     }
     var who = sid + ' ' + name, w = parseName(who, game);
     return w ? {who: who, sid: w.sid, name: w.name} : {err: nameHint(game)};
@@ -146,7 +149,9 @@
   function parseName(s, game) {
     s = String(s || '').trim().replace(/\s+/g, ' ');
     var m = NAME_RE.exec(s) || (isFree(game) ? FREE_RE.exec(s) : null);
-    return m ? {sid: isFree(game) && m[1] !== '선생님' ? m[1] : normSid(m[1]), name: m[2].trim()} : null;
+    if (!m) return null;
+    if (isFree(game)) return {sid: m[1] !== '선생님' ? m[1] : normSid(m[1]), name: m[2].trim()};
+    var nm = normName(m[2]); return validName(nm) ? {sid: normSid(m[1]), name: nm} : null;
   }
   var NAME_HINT = "'20800 홍길동' 처럼 학번 5자리와 이름을 띄어 써 주세요 (선생님은 '선생님 홍길동')";
   function nameHint(game) { return isFree(game) ? "학번과 이름을 띄어 써 주세요 (예: 20800 홍길동)" : NAME_HINT; }
@@ -295,7 +300,7 @@
     return checkRoster(doc.sid, doc.name).then(function () { return send('tadd', {key: k, doc: doc}); }).then(function (r) { cdel('tour:' + k); return r; });
   }
 
-  window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, isFree: isFree, nameHint: nameHint, checkWho: checkWho, splitWho: splitWho, sidLabel: sidLabel, whoLabel: whoLabel, normSid: normSid, errMsg: errMsg, now: now,
+  window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, normName: normName, validName: validName, isFree: isFree, nameHint: nameHint, checkWho: checkWho, splitWho: splitWho, sidLabel: sidLabel, whoLabel: whoLabel, normSid: normSid, errMsg: errMsg, now: now,
     loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, auth: auth, setAdmin: setAdmin, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame,
     tourGet: tourGet, tourAdd: tourAdd, sha256hex: sha256hex, makeRoster: makeRoster, rosterHas: rosterHas, checkRoster: checkRoster, curRoster: curRoster};
   // 시작할 때 공용 설정을 받아 적용
