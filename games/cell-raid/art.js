@@ -10,6 +10,8 @@
          wallTop: '#f3d2b4', wallMid: '#d79b7c', wallDeep: '#a85d4c', wallDark: '#5a2621', hair: '#3a2418', vessel: '#c2333d' },
   };
   const P = st => PAL[st] || null;
+  // 다른 구역 그림(art2.js)이 끼워 넣는 자리
+  const A = CR.ART = { PAL, floor: {}, wallDecor: {}, decor: {}, rock: {}, block: {}, spike: {}, puddle: {}, overlay: {}, noise2: null, put: null, darken: null };
 
   /* ───────── 값 잡음 (부드러운 무작위 지형) ───────── */
   function noise2(seed, gw, gh) {
@@ -23,7 +25,16 @@
     if (a == null || a >= 1) { d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255; }
     else { d[i] = d[i] + (r - d[i]) * a; d[i + 1] = d[i + 1] + (g - d[i + 1]) * a; d[i + 2] = d[i + 2] + (b - d[i + 2]) * a; }
   }
+  function floorAO(img) {
+    const d = img.data, w = RW;
+    for (let y = T; y < RH - T; y++) for (let x = T; x < RW - T; x++) {
+      const dt = y - T, dl = x - T, dr = RW - T - 1 - x, db = RH - T - 1 - y;
+      let k = 1; if (dt < 10) k *= 0.62 + dt * 0.038; if (dl < 6) k *= 0.78 + dl * 0.037; if (dr < 4) k *= 0.88 + dr * 0.03; if (db < 3) k *= 0.92 + db * 0.027;
+      if (k < 1) darken(d, w, x, y, k);
+    }
+  }
   function darken(d, w, x, y, k) { const i = (y * w + x) * 4; if (i < 0 || i >= d.length) return; d[i] *= k; d[i + 1] *= k; d[i + 2] *= k * 1.02 + 0.0; }
+  A.noise2 = noise2; A.put = put; A.darken = darken;
 
   /* ───────── 바닥: 각질세포 모자이크 + 상처 ───────── */
   function drawFloor(img, room, st) {
@@ -91,6 +102,7 @@
       if (t < 0.08) col = sh(p.wallDark, -0.25);
       put(d, w, x, y, col);
     }
+    if (st === 1) {
     // 각질 비늘 (위쪽 벽 바깥)
     for (let x = 2; x < RW - 2; x += 3 + Math.floor(r() * 3)) { const y = 2 + Math.floor(r() * 3); for (let k = 0; k < 4; k++) put(d, w, x + k, y + (k > 1 ? 1 : 0), sh(p.wallTop, 0.25 - k * 0.05)); put(d, w, x, y + 2, sh(p.wallDeep, -0.1)); }
     for (let x = 3; x < RW - 3; x += 4 + Math.floor(r() * 3)) { const y = RH - T + 4 + Math.floor(r() * 8); put(d, w, x, y, sh(p.wallTop, 0.2)); put(d, w, x + 1, y, sh(p.wallTop, 0.12)); put(d, w, x + 2, y, sh(p.wallTop, 0.05)); put(d, w, x, y + 1, sh(p.wallDeep, 0.05)); }
@@ -103,6 +115,7 @@
     // 땀구멍 (벽)
     for (let k = 0; k < 7; k++) { const side = k % 3, x = side === 0 ? T + r() * (RW - 2 * T) : side === 1 ? 4 + r() * 6 : RW - 10 + r() * 6, y = side === 0 ? 4 + r() * 6 : T + r() * (RH - 2 * T);
       put(d, w, Math.round(x), Math.round(y), p.wallDark); put(d, w, Math.round(x) + 1, Math.round(y), p.wallDark); put(d, w, Math.round(x), Math.round(y) + 1, sh(p.wallDark, 0.2)); put(d, w, Math.round(x) - 1, Math.round(y) - 1, sh(p.wallTop, 0.2)); }
+    } else if (A.wallDecor[st]) A.wallDecor[st](d, w, r, p);
     // 입체 벽면: 위쪽 벽 안쪽은 세로로 선 면(아래로 갈수록 어둡게), 양옆은 좁은 옆면
     const face = (x, y, k, stripe) => { const col = mix(p.wallDeep, p.wallDark, k); put(d, w, x, y, stripe ? sh(col, -0.12) : col); };
     for (let x = 0; x < RW; x++) for (let y = T - 7; y < T; y++) { if (x < T - 4 || x >= RW - T + 4) continue; face(x, y, (y - (T - 7)) / 7 * 0.8, (x * 7 + Math.floor(y / 3)) % 9 === 0); }
@@ -177,22 +190,24 @@
     if (!P(st)) return baseBg(room, st);
     if (room.bg && !room.bgDirty) return room.bg;
     const cv = room.bg || document.createElement('canvas'); cv.width = RW; cv.height = RH;
-    const c = cv.getContext('2d');
-    if (!room.floorImg) { const img = c.createImageData(RW, RH); drawFloor(img, room, st); drawWalls(img, room, st); room.floorImg = img; }
+    const c = cv.getContext('2d'), p0 = P(st);
+    if (!room.floorImg) { const img = c.createImageData(RW, RH); (A.floor[st] || drawFloor)(img, room, st, p0); if (A.floor[st]) floorAO(img); drawWalls(img, room, st); room.floorImg = img; }
     c.putImageData(room.floorImg, 0, 0);
-    drawHairs(c, room, st);
+    (A.decor[st] || drawHairs)(c, room, st, p0);
     const r = CR.rng(CR.hashStr(room.key + 'o'));
     for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
       const v = room.tiles[y * COLS + x], px = x * T, py = y * T;
-      if (v === 2) { const spr = crustSpr(st, (x * 7 + y * 13) % 4); c.fillStyle = 'rgba(25,5,5,0.5)'; c.beginPath(); c.ellipse(px + 9.5, py + 14, 8, 3.2, 0, 0, 7); c.fill(); c.drawImage(darkOf(spr), px, py + 2); c.drawImage(spr, px, py - 1); }
-      else if (v === 3) { c.fillStyle = 'rgba(25,5,5,0.5)'; c.fillRect(px + 2, py + 13, 15, 4); c.drawImage(darkOf(stapleSpr(st)), px, py + 2); c.drawImage(stapleSpr(st), px, py - 1); }
-      else if (v === 4) c.drawImage(spikeSpr(st), px, py);
+      if (v === 2) { const spr = rockFor(st, x, y); c.fillStyle = 'rgba(25,5,5,0.5)'; c.beginPath(); c.ellipse(px + 9.5, py + 14, 8, 3.2, 0, 0, 7); c.fill(); c.drawImage(darkOf(spr), px, py + 2); c.drawImage(spr, px, py - 1); }
+      else if (v === 3) { const bs = A.block[st] ? A.block[st](st) : stapleSpr(st); c.fillStyle = 'rgba(25,5,5,0.5)'; c.fillRect(px + 2, py + 13, 15, 4); c.drawImage(darkOf(bs), px, py + 2); c.drawImage(bs, px, py - 1); }
+      else if (v === 4) c.drawImage(A.spike[st] ? A.spike[st](st, x, y) : spikeSpr(st), px, py);
+      else if (v === 7 && A.puddle[st]) A.puddle[st](c, px, py, p0, r);
       else if (v === 7) { const P1 = P(st); c.fillStyle = 'rgba(232,210,122,0.55)'; c.beginPath(); c.ellipse(px + 8, py + 9, 8, 5, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,245,200,0.6)'; c.fillRect(px + 4, py + 7, 3, 1); c.fillStyle = P1.pus; c.fillRect(px + 10, py + 10, 2, 1); }
-      else if (v === 0 && r() < 0.012) { /* 잔해 */ c.fillStyle = 'rgba(90,30,25,0.5)'; c.fillRect(px + 5 + Math.floor(r() * 6), py + 6 + Math.floor(r() * 6), 2, 1); }
+      else if (v === 0 && r() < 0.012) { /* 잔해 */ c.fillStyle = st === 1 ? 'rgba(90,30,25,0.5)' : 'rgba(0,0,0,0.22)'; c.fillRect(px + 5 + Math.floor(r() * 6), py + 6 + Math.floor(r() * 6), 2, 1); }
     }
     room.bg = cv; room.bgDirty = false; return cv;
   };
-  CR.rockSprFor = (st, tx, ty) => P(st) ? crustSpr(st, (tx * 7 + ty * 13) % 4) : CR.rockSpr(st);
+  function rockFor(st, x, y) { return A.rock[st] ? A.rock[st](st, (x * 7 + y * 13) % 4) : crustSpr(st, (x * 7 + y * 13) % 4); }
+  CR.rockSprFor = (st, tx, ty) => P(st) ? rockFor(st, tx, ty) : CR.rockSpr(st);
 
   /* ───────── 문: 모공 모양 살 고리 ───────── */
   const baseDoor = CR.drawDoor;
@@ -230,8 +245,8 @@
   CR.roomOverlay = function (c, t, st) {
     if (!P(st)) return;
     if (!motes.length) for (let i = 0; i < 26; i++) motes.push({ x: Math.random() * RW, y: Math.random() * RH, s: 0.3 + Math.random() * 0.7, p: Math.random() * 6 });
-    for (const m of motes) { const x = (m.x + t * 4 * m.s) % RW, y = (m.y + Math.sin(t * 0.8 + m.p) * 6 + RH) % RH; if (x < T || y < T || x > RW - T || y > RH - T) continue; c.fillStyle = 'rgba(255,236,220,' + (0.25 + 0.25 * Math.sin(t * 2 + m.p)) + ')'; c.fillRect(Math.round(x), Math.round(y), 1, 1); }
-    if (!CR._vig) { const v = document.createElement('canvas'); v.width = RW; v.height = RH; const vc = v.getContext('2d'); const g = vc.createRadialGradient(RW / 2, RH / 2, RH * 0.35, RW / 2, RH / 2, RW * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(30,6,10,0.45)'); vc.fillStyle = g; vc.fillRect(0, 0, RW, RH); CR._vig = v; }
-    c.drawImage(CR._vig, 0, 0);
+    if (A.overlay[st]) A.overlay[st](c, t, P(st)); else for (const m of motes) { const x = (m.x + t * 4 * m.s) % RW, y = (m.y + Math.sin(t * 0.8 + m.p) * 6 + RH) % RH; if (x < T || y < T || x > RW - T || y > RH - T) continue; c.fillStyle = 'rgba(255,236,220,' + (0.25 + 0.25 * Math.sin(t * 2 + m.p)) + ')'; c.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    const vk = '_vig' + st; if (!CR[vk]) { const v = document.createElement('canvas'); v.width = RW; v.height = RH; const vc = v.getContext('2d'); const g = vc.createRadialGradient(RW / 2, RH / 2, RH * 0.35, RW / 2, RH / 2, RW * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, (P(st).vig || 'rgba(30,6,10,0.45)')); vc.fillStyle = g; vc.fillRect(0, 0, RW, RH); CR[vk] = v; }
+    c.drawImage(CR[vk], 0, 0);
   };
 })();
