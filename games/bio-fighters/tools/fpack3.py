@@ -1,11 +1,16 @@
 # 크기 고르게 맞춘 아틀라스 만들기 (머리 크기 기준)
-# usage: python3 -I fpack3.py <src_root> <out_dir> [preview.png]
+# usage: python3 -I fpack3.py <src_root[,src_root2,...]> <out_dir> [preview.png]
 import sys, os, json
 import numpy as np
 from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
 prev = sys.argv[3] if len(sys.argv) > 3 else None
-CH = {'nk': ('nk_cell', 252), 'cv': ('coronavirus', 274)}
+CH = {'nk': ('nk_cell', 252), 'cv': ('coronavirus', 274), 'tc': ('cytotoxic_t_cell', 256), 'fl': ('influenza', 240)}
+ROOTS = src.split(',')
+def find(folder):
+    for r in ROOTS:
+        if os.path.isdir(f'{r}/{folder}'): return r
+    raise SystemExit('없음: ' + folder)
 DISP = 0.86            # 화면 배율(미리 곱해 둠)
 AX, AY = 192, 370      # 발바닥 중앙
 # 프레임마다 머리 크기(head_scale.json, headscale.py로 측정). 원본은 대부분 같은 크기로 그려져 있고
@@ -17,7 +22,7 @@ def top_h(a):
     return AY - rows[0]
 meta = {}; report = {}
 for key, (folder, target) in CH.items():
-    root = f'{src}/{folder}/sprites'; sheets = sorted(os.listdir(root))
+    root = f'{find(folder)}/{folder}/sprites'; sheets = sorted(os.listdir(root))
     raw = []; n = 0
     for si, d in enumerate(sheets):
         fs = sorted(os.listdir(f'{root}/{d}/frames'))

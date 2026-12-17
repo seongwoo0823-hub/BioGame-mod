@@ -1,10 +1,12 @@
-# usage: python3 -I fdata3.py <src_root> <atlas.json> <out data.js>
+# usage: python3 -I fdata3.py <src_root[,src_root2,...]> <atlas.json> <out data.js>
 import sys, json
 src, atl, out = sys.argv[1], sys.argv[2], sys.argv[3]
 atlas = json.load(open(atl))
 labels = {}
-for key, folder in (('nk', 'nk_cell'), ('cv', 'coronavirus')):
-    d = json.load(open(f'{src}/data/{folder}_pure_framedata.json'))
+import os
+for key, folder in (('nk', 'nk_cell'), ('cv', 'coronavirus'), ('tc', 'cytotoxic_t_cell'), ('fl', 'influenza')):
+    root = next(r for r in src.split(',') if os.path.exists(f'{r}/data/{folder}_pure_framedata.json'))
+    d = json.load(open(f'{root}/data/{folder}_pure_framedata.json'))
     subs = []
     for k, s in enumerate(d['sheets']):
         base = k * 12

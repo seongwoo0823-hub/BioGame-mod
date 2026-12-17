@@ -33,19 +33,31 @@ const CH = {
     key: 'cv', name: '코로나 바이러스', en: 'CORONAVIRUS', col: '#ff4d6d', col2: '#ffb3c1', hp: 1000, hw: 50,
     walk: 2.6, back: 2.2, run: 6.6, jv: 15.2, jx: 3.7, dmg: 1.12, weight: 1.15,
     blurb: '느리지만 한 방이 무거운 병원체. 커맨드 잡기와 돌진으로 압박해요.'
+  },
+  tc: {
+    key: 'tc', name: '세포독성 T세포', en: 'KILLER T CELL', col: '#8fb4ff', col2: '#e3ebff', hp: 1000, hw: 40, reachP: 1.45,
+    walk: 3.0, back: 2.5, run: 7.4, jv: 15.6, jx: 4.0, dmg: 1.05, weight: 1.0,
+    blurb: '검을 든 면역 세포. 펀치 버튼이 검 베기라 공격이 길게 닿는 밸런스형이에요.'
+  },
+  fl: {
+    key: 'fl', name: '인플루엔자', en: 'INFLUENZA', col: '#5dff8a', col2: '#c8ffd6', hp: 960, hw: 38,
+    walk: 3.7, back: 3.1, run: 9.2, jv: 16.6, jx: 4.6, dmg: 0.98, weight: 0.9,
+    blurb: '아주 빠른 닌자형 바이러스. 표창과 순간이동으로 상대 뒤로 돌아가요.'
   }
 };
+const CHARS = ['nk', 'cv', 'tc', 'fl'];
+const RIVAL = { nk: 'cv', cv: 'nk', tc: 'fl', fl: 'tc' };
 
 /* ───────── 기술 ─────────
    seq: [[프레임, 틱], ...]  act: 판정이 나오는 구간 번호들  box: [앞x0, 앞x1, 높이0, 높이1] */
 const MV = {
-  A:  { ko: '약 펀치', seq: [[F(5, 4), 3], [F(5, 1), 5], [F(5, 4), 6]], act: [1], box: [20, 128, 118, 172], dmg: 30, lv: 'high', hs: 15, bs: 11, push: 5, cancel: 1, chain: 1, sw: 1 },
-  C:  { ko: '강 펀치', seq: [[F(5, 4), 5], [F(5, 2), 7], [F(5, 4), 11]], act: [1], box: [20, 150, 112, 176], dmg: 72, lv: 'high', hs: 20, bs: 15, push: 7, cancel: 1, heavy: 1, sw: 1 },
-  dC: { ko: '어퍼컷 (대공)', seq: [[F(4, 10), 4], [F(5, 3), 9], [F(5, 4), 12]], act: [1], box: [0, 100, 50, 262], dmg: 80, lv: 'mid', hs: 22, bs: 15, push: 4, cancel: 1, heavy: 1, launch: [3, 13], sw: 2 },
+  A:  { ko: '약 펀치', reach: 'P', seq: [[F(5, 4), 3], [F(5, 1), 5], [F(5, 4), 6]], act: [1], box: [20, 128, 118, 172], dmg: 30, lv: 'high', hs: 15, bs: 11, push: 5, cancel: 1, chain: 1, sw: 1 },
+  C:  { ko: '강 펀치', reach: 'P', seq: [[F(5, 4), 5], [F(5, 2), 7], [F(5, 4), 11]], act: [1], box: [20, 150, 112, 176], dmg: 72, lv: 'high', hs: 20, bs: 15, push: 7, cancel: 1, heavy: 1, sw: 1 },
+  dC: { ko: '어퍼컷 (대공)', reach: 'P', seq: [[F(4, 10), 4], [F(5, 3), 9], [F(5, 4), 12]], act: [1], box: [0, 100, 50, 262], dmg: 80, lv: 'mid', hs: 22, bs: 15, push: 4, cancel: 1, heavy: 1, launch: [3, 13], sw: 2 },
   B:  { ko: '약 킥', seq: [[F(5, 8), 3], [F(5, 5), 6], [F(5, 8), 6]], act: [1], box: [20, 140, 55, 125], dmg: 34, lv: 'mid', hs: 15, bs: 11, push: 5, cancel: 1, chain: 1, sw: 1 },
   D:  { ko: '강 돌려차기', seq: [[F(5, 6), 5], [F(5, 7), 7], [F(5, 8), 12]], act: [1], box: [20, 168, 110, 196], dmg: 76, lv: 'high', hs: 20, bs: 15, push: 8, cancel: 1, heavy: 1, sw: 1 },
   dD: { ko: '하단 털기', seq: [[F(5, 9), 4], [F(5, 10), 4], [F(5, 11), 6], [F(5, 12), 13]], act: [1, 2], box: [20, 175, 0, 46], dmg: 66, lv: 'low', hs: 20, bs: 15, push: 6, cancel: 1, heavy: 1, launch: [2.5, 6], sweep: 1 },
-  fA: { ko: '특수기 내려치기 (중단)', seq: [[F(6, 9), 11], [F(6, 3), 6], [F(5, 4), 11]], act: [1], box: [20, 140, 40, 200], dmg: 62, lv: 'over', hs: 20, bs: 13, push: 6, cancel: 1, heavy: 1 },
+  fA: { ko: '특수기 내려치기 (중단)', reach: 'P', seq: [[F(6, 9), 11], [F(6, 3), 6], [F(5, 4), 11]], act: [1], box: [20, 140, 40, 200], dmg: 62, lv: 'over', hs: 20, bs: 13, push: 6, cancel: 1, heavy: 1 },
   jA: { ko: '점프 공격 (역가드)', seq: [[F(6, 6), 3], [F(6, 7), 999]], act: [1], box: [-34, 125, -10, 110], dmg: 58, lv: 'over', hs: 18, bs: 12, push: 4, air: 1, actMax: 18 },
   grab: { ko: '잡기', seq: [[F(6, 1), 6], [F(6, 1), 12]], lv: 'throw', grabAt: 4 },
   thF: { ko: '앞잡기', seq: [[F(6, 2), 10], [F(6, 3), 18]], dmg: 110, lv: 'throw' },
@@ -67,10 +79,24 @@ const MV = {
   cvGrab: { ko: '감염 잡기 (커맨드 잡기)', cmd: 'hcb', btn: 'P', seq: [[F(6, 1), 8], [F(6, 1), 16]], lv: 'throw', grabAt: 6, cmdGrab: 1, special: 1 },
   cvGrabHit: { ko: '감염 잡기', seq: [[F(6, 2), 14], [F(6, 9), 10], [F(6, 3), 22]], dmg: 170, lv: 'throw' },
   cvHy: { ko: '초필살 사이토카인 스톰', cmd: 'qcf2', btn: 'P', seq: [[F(4, 12), 12], [F(6, 11), 40], [F(6, 12), 16]], act: [1], box: [-210, 230, 0, 260], dmg: 34, hits: 7, every: 5, lv: 'mid', hs: 26, bs: 14, push: 2, launchLast: [5, 11], hyper: 1, fx: 'vortex', move: { segs: [1], vx: [3, 3] } },
+  // ── 세포독성 T세포 ──
+  tcProj: { ko: '그랜자임 검기', cmd: 'qcf', btn: 'P', seq: [[F(5, 4), 6], [F(5, 2), 16], [F(5, 4), 10]], proj: { at: 1, kind: 'wave', v: [7, 10], dmg: 70 }, special: 1 },
+  tcDP: { ko: '상승 베기', cmd: 'dp', btn: 'P', seq: [[F(4, 10), 3], [F(5, 3), 22], [F(6, 6), 999]], act: [1], box: [-10, 150, 20, 260], dmg: 98, lv: 'mid', hs: 24, bs: 18, push: 4, launch: [3, 14], inv: [0, 8], dp: { vy: [11.5, 14.5], vx: [2.5, 3.5] }, special: 1, fx: 'rise' },
+  tcThrust: { ko: '돌진 찌르기', cmd: 'qcb', btn: 'K', seq: [[F(4, 1), 7], [F(4, 3), 8], [F(6, 11), 14], [F(6, 12), 12]], act: [2], box: [10, 200, 90, 180], dmg: 86, lv: 'mid', hs: 22, bs: 16, push: 9, launch: [5, 7], move: { segs: [1, 2], vx: [9, 11.5] }, special: 1, fx: 'charge' },
+  tcOver: { ko: '낙인 내려베기 (중단)', cmd: 'hcb', btn: 'P', seq: [[F(6, 9), 14], [F(5, 2), 7], [F(5, 4), 14]], act: [1], box: [10, 190, 20, 250], dmg: 90, lv: 'over', hs: 24, bs: 15, push: 7, special: 1, move: { segs: [1], vx: [3, 4.5] }, sw: 1 },
+  tcHy: { ko: '초필살 아폽토시스 참격', cmd: 'qcf2', btn: 'P', seq: [[F(4, 12), 12], [F(4, 3), 10], [F(5, 2), 26], [F(5, 4), 16]], act: [1, 2], box: [0, 220, 30, 230], dmg: 30, hits: 8, every: 4, lv: 'mid', hs: 26, bs: 14, push: 1, launchLast: [5, 12], hyper: 1, fx: 'slash', move: { segs: [1, 2], vx: [8, 8] } },
+  tcRush: { ko: '초필살 킬러 T 러시', cmd: 'qcb2', btn: 'K', seq: [[F(4, 1), 12], [F(4, 3), 34], [F(5, 4), 14]], rush: 1, hyper: 1, dmg: 0, lv: 'mid', inv: [0, 14] },
+  // ── 인플루엔자 ──
+  flProj: { ko: '헤마글루티닌 표창', cmd: 'qcf', btn: 'P', seq: [[F(6, 1), 5], [F(6, 10), 12], [F(6, 12), 8]], proj: { at: 1, kind: 'star', v: [9, 12.5], dmg: 58 }, special: 1 },
+  flDP: { ko: '회오리 차기', cmd: 'dp', btn: 'P', seq: [[F(4, 10), 3], [F(6, 9), 22], [F(6, 6), 999]], act: [1], box: [-20, 120, 40, 260], dmg: 88, lv: 'mid', hs: 24, bs: 16, push: 4, launch: [3, 14], inv: [0, 7], dp: { vy: [12.5, 15.5], vx: [2.5, 3.5] }, special: 1, fx: 'rise' },
+  flKick: { ko: '질풍 날아차기', cmd: 'qcb', btn: 'K', seq: [[F(4, 1), 5], [F(4, 3), 5], [F(6, 7), 16], [F(6, 8), 11]], act: [2], box: [10, 150, 60, 190], dmg: 24, hits: 3, every: 5, lv: 'mid', hs: 20, bs: 12, push: 2, launchLast: [3.5, 9], move: { segs: [1, 2], vx: [9, 11] }, special: 1, fx: 'spin' },
+  flTele: { ko: '분신 순간이동', cmd: 'hcb', btn: 'P', seq: [[F(4, 5), 7], [F(4, 6), 9], [F(6, 7), 12], [F(6, 8), 12]], act: [2], box: [0, 130, 60, 200], dmg: 60, lv: 'over', hs: 22, bs: 14, push: 6, tele: 1, inv: [0, 17], special: 1 },
+  flHy: { ko: '초필살 판데믹 표창 난사', cmd: 'qcf2', btn: 'P', seq: [[F(4, 12), 12], [F(6, 10), 34], [F(6, 12), 14]], proj: { at: 1, kind: 'star', v: [11, 11], dmg: 42, count: 6, every: 5 }, hyper: 1 },
+  flRush: { ko: '초필살 바이럴 러시', cmd: 'qcb2', btn: 'K', seq: [[F(4, 1), 10], [F(4, 3), 34], [F(5, 4), 14]], rush: 1, hyper: 1, dmg: 0, lv: 'mid', inv: [0, 14] },
   cvRush: { ko: '초필살 팬데믹 러시', cmd: 'qcb2', btn: 'K', seq: [[F(4, 1), 12], [F(4, 3), 34], [F(5, 4), 14]], rush: 1, hyper: 1, dmg: 0, lv: 'mid', inv: [0, 14] }
 };
 for (const k in MV) { const m = MV[k]; m.id = k; m.st = []; let t = 0; for (const s of m.seq) { m.st.push(t); t += s[1]; } m.total = t; }
-const CMDS = { nk: ['nkHy', 'nkRush', 'nkDP', 'nkProj', 'nkKick'], cv: ['cvHy', 'cvRush', 'cvGrab', 'cvDP', 'cvProj', 'cvCharge'] };
+const CMDS = { nk: ['nkHy', 'nkRush', 'nkDP', 'nkProj', 'nkKick'], cv: ['cvHy', 'cvRush', 'cvGrab', 'cvDP', 'cvProj', 'cvCharge'], tc: ['tcHy', 'tcRush', 'tcOver', 'tcDP', 'tcProj', 'tcThrust'], fl: ['flHy', 'flRush', 'flTele', 'flDP', 'flProj', 'flKick'] };
 const CMD_TXT = { qcf: '↓ →', dp: '→ ↓', qcb: '↓ ←', hcb: '↓ ↓', qcf2: '↓ → ↓ →', qcb2: '↓ ← ↓ ←' };
 const RUSH_SEQ = [[F(5, 1), 6, 'A'], [F(5, 2), 7, 'C'], [F(5, 5), 6, 'B'], [F(5, 7), 8, 'D'], [F(5, 1), 5, 'A'], [F(5, 2), 6, 'C'], [F(5, 3), 18, 'U']];
 
@@ -84,9 +110,9 @@ const ANIM = {
 };
 
 /* ───────── 이미지 ───────── */
-const IMG = { cv: [], nk: [] }, ALT = { cv: [], nk: [] };
+const IMG = {}, ALT = {}; for (const c of ['nk', 'cv', 'tc', 'fl']) { IMG[c] = []; ALT[c] = []; }
 function loadImages(base, done, prog) {
-  const list = []; for (const c of ['cv', 'nk']) A[c].pages.forEach((p, i) => list.push([c, i, p[0]]));
+  const list = []; for (const c of Object.keys(A)) A[c].pages.forEach((p, i) => list.push([c, i, p[0]]));
   let n = 0;
   list.forEach(([c, i, fn]) => {
     const im = new Image(); im.decoding = 'async';
@@ -102,7 +128,7 @@ function makeAlt(c) {
     const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
     try {
       const d = x.getImageData(0, 0, cv.width, cv.height), p = d.data;
-      for (let j = 0; j < p.length; j += 4) { const r = p[j], g = p[j + 1], b = p[j + 2]; if (c === 'cv') { p[j] = g; p[j + 1] = b * .9; p[j + 2] = r; } else { p[j] = b; p[j + 1] = g * .82; p[j + 2] = r * .7; } }
+      for (let j = 0; j < p.length; j += 4) { const r = p[j], g = p[j + 1], b = p[j + 2]; if (c === 'cv') { p[j] = g; p[j + 1] = b * .9; p[j + 2] = r; } else if (c === 'nk') { p[j] = b; p[j + 1] = g * .82; p[j + 2] = r * .7; } else if (c === 'tc') { p[j] = b; p[j + 1] = r * .8; p[j + 2] = g * .7; } else { p[j] = b; p[j + 1] = r * .9; p[j + 2] = g; } }
       x.putImageData(d, 0, 0);
     } catch (e) { /* 파일로 직접 열면 픽셀을 못 읽음 → 원래 색 */ }
     ALT[c][i] = cv;
@@ -342,6 +368,7 @@ function updateFighter(f) {
   let dashF = false, dashB = false;
   if (d === 6 && f.lastDir !== 6) { if (game.tick - f.tapF < 13) dashF = true; f.tapF = game.tick; }
   if (d === 4 && f.lastDir !== 4) { if (game.tick - f.tapB < 13) dashB = true; f.tapB = game.tick; }
+  if (d <= 3) { f.tapF = f.tapB = -99; } // ↓를 거치면 대시가 아니라 커맨드 (↓→↓→ 등)
   f.lastDir = d;
 
   switch (f.st) {
@@ -413,8 +440,18 @@ function updateMove(f, o, d) {
   if (m.id === 'bstep' && f.y <= 0 && f.mt > 4) f.vx *= .6;
   if (m.move) { if (m.move.segs.indexOf(si) >= 0) f.vx = m.move.vx[f.heavyV] * f.face; else f.vx *= .6; }
   if (m.dp && si === 1 && f.mt === m.st[1]) { f.vy = m.dp.vy[f.heavyV]; f.vx = m.dp.vx[f.heavyV] * f.face; f.y = .1; }
-  if (m.proj && si === m.proj.at && !f.shot) { f.shot = 1; fireShot(f, m.proj); }
-  if (m.fx && si === 1) specialFx(f, m);
+  if (m.proj && si === m.proj.at) {
+    const pc = m.proj.count || 1, t = f.mt - m.st[si];
+    if (f.shot < pc && t >= f.shot * (m.proj.every || 1)) { f.shot++; fireShot(f, m.proj, pc > 1 ? (f.shot % 3 - 1) * 26 : 0); }
+  }
+  if (m.tele && si === 1 && f.mt === m.st[1]) {
+    // 상대 뒤로 순간이동 (자리 바뀜)
+    const side = o.x >= f.x ? 1 : -1; addFx('ring', f.x, 110, { col: f.ch.col, life: 16, r: 30 });
+    f.x = clamp(o.x + side * (f.ch.hw + o.ch.hw + 34), game.camL + 40, game.camR - 40);
+    if (Math.abs(f.x - o.x) < f.ch.hw + o.ch.hw) f.x = o.x - side * (f.ch.hw + o.ch.hw + 34);
+    f.face = o.x >= f.x ? 1 : -1; f.turnT = 0; f.y = 40; f.vy = 4; f.vx = 0; addFx('ring', f.x, 110, { col: f.ch.col, life: 16, r: 30 });
+  }
+  if (m.fx && (si === 1 || (m.fx === 'slash' && si === 2))) specialFx(f, m);
   if (m.sw && si === 1 && f.mt === m.st[1]) addFx('swipe', f.x, 0, { owner: f, life: 9, kind: m.sw, box: m.box });
   if (m.lv === 'throw' && m.grabAt && !f.grabTried && f.mt >= m.grabAt) {
     f.grabTried = 1;
@@ -487,9 +524,9 @@ function updateThrow(f, o, si) {
 }
 
 /* 발사체 */
-function fireShot(f, p) {
+function fireShot(f, p, dy) {
   sfx.shot();
-  shots.push({ owner: f, kind: p.kind, x: f.x + 95 * f.face, y: 140, vx: p.v[f.heavyV] * f.face, life: 220, r: p.kind === 'blade' ? 30 : 26, dmg: Math.round(p.dmg * f.ch.dmg), t: 0 });
+  shots.push({ owner: f, kind: p.kind, x: f.x + 95 * f.face, y: 140 + (dy || 0), vx: p.v[f.heavyV] * f.face, life: 220, r: p.kind === 'blade' ? 30 : p.kind === 'wave' ? 34 : p.kind === 'star' ? 18 : 26, dmg: Math.round(p.dmg * f.ch.dmg), t: 0 });
 }
 function updateShots() {
   for (let i = shots.length - 1; i >= 0; i--) {
@@ -511,6 +548,7 @@ function specialFx(f, m) {
   if (m.fx === 'rise' && t % 2 === 0) addFx('arc', f.x + 30 * f.face, f.y + 120, { life: 12, col: f.ch.col, face: f.face, up: 1 });
   if (m.fx === 'spin' && t % 3 === 0) addFx('arc', f.x + 50 * f.face, f.y + 140, { life: 10, col: f.ch.col, face: f.face });
   if (m.fx === 'crown' && t % 3 === 0) addFx('crown', f.x, 230, { life: 16, col: f.ch.col, owner: f });
+  if (m.fx === 'slash' && t % 3 === 0) addFx('arc', f.x + 90 * f.face, f.y + 100 + (t % 9) * 10, { life: 10, col: f.ch.col, face: f.face });
   if (m.fx === 'charge' && t % 2 === 0) addFx('trail', f.x + 40 * f.face, 120, { life: 14, col: f.ch.col, big: 1 });
 }
 
@@ -529,7 +567,8 @@ function moveHitbox(f) {
   const m = f.mv; if (!m || !m.box || !m.act) return null;
   const si = seg(f); if (m.act.indexOf(si) < 0) return null;
   if (m.actMax && f.mt - m.st[si] > m.actMax) return null;
-  let x0 = f.x + m.box[0] * f.face, x1 = f.x + m.box[1] * f.face; if (x0 > x1) { const t = x0; x0 = x1; x1 = t; }
+  const rx = m.reach === 'P' && f.ch.reachP ? f.ch.reachP : 1;
+  let x0 = f.x + m.box[0] * f.face, x1 = f.x + m.box[1] * rx * f.face; if (x0 > x1) { const t = x0; x0 = x1; x1 = t; }
   return [x0, x1, f.y + m.box[2], f.y + m.box[3]];
 }
 function checkHits(f) {
@@ -635,7 +674,7 @@ function cpuInput(f) {
   const dist = Math.abs(o.x - f.x), fw = o.x >= f.x ? 'r' : 'l', bk = fw === 'r' ? 'l' : 'r';
   const doCmd = (id) => { if (!id) return; const m = MV[id]; const seq = CPU_MOT[m.cmd]; const btn = m.btn === 'P' ? (rnd() < .5 ? 'C' : 'A') : (rnd() < .5 ? 'D' : 'B'); for (const d of seq) { ai.q.push(relDirInput(f, d)); ai.q.push(relDirInput(f, d)); } const last = relDirInput(f, seq[seq.length - 1]); last[btn] = 1; ai.q.push(last); ai.q.push({}); };
   const specials = CMDS[f.c].filter((id) => !MV[id].hyper);
-  const pick = (pred) => specials.find((id) => pred(MV[id]));
+  const pick = (pred) => { const c = specials.filter((id) => pred(MV[id])); return c.length ? c[rnd() * c.length | 0] : undefined; }; // 조건에 맞는 기술 중 무작위
   ai.t--;
   const threat = incoming(f, o) && !(o.st === 'move' && o.mv && o.mv.id === 'roll');
   if (threat && ai.react <= 0) ai.react = [0, 16, 9, 4][lv] + (rnd() * 6 | 0);
@@ -894,6 +933,7 @@ function drawFighter(g2, f) {
   for (let k = f.afterimg.length - 1; k >= 0; k--) { const a = f.afterimg[k]; a.t++; if (a.t > 12) { f.afterimg.splice(k, 1); continue; } drawFrame(g2, f.c, a.idx, a.x - game.camL, GROUND - a.y, a.face, { alt: f.alt, alpha: .35 * (1 - a.t / 12), tint: f.ch.col, tintA: .9, comp: 'lighter' }); }
   if (f.maxT > 0) { const p = .5 + .5 * Math.sin(game.tick * .3); g2.save(); g2.globalCompositeOperation = 'lighter'; const rg = g2.createRadialGradient(sx, sy - 100, 10, sx, sy - 100, 150); rg.addColorStop(0, hexA(f.ch.col, .45 * p + .3)); rg.addColorStop(.55, hexA(f.ch.col, .18)); rg.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = rg; g2.fillRect(sx - 160, sy - 260, 320, 280); g2.restore(); }
   if (f.st === 'wake' && f.inv > 0 && game.tick % 4 < 2) o.alpha = .65;
+  if (f.st === 'move' && f.mv && f.mv.tele && seg(f) <= 1) o.alpha = seg(f) === 0 ? 1 - f.mt / f.mv.st[1] * .8 : .35;
   drawFrame(g2, f.c, idx, sx + ox, sy, f.face, o);
   if (f.flash > 0) drawFrame(g2, f.c, idx, sx + ox, sy, f.face, Object.assign({}, o, { tint: '#ffffff', tintA: .7, alpha: f.flash / 8 }));
 }
@@ -910,6 +950,13 @@ function drawShots(g2) {
       // 초승달 모양 칼날
       g2.scale(dir, 1); g2.fillStyle = '#e8fdff'; g2.strokeStyle = s.owner.ch.col; g2.lineWidth = 3;
       g2.beginPath(); g2.moveTo(-6, -s.r * 1.3); g2.quadraticCurveTo(s.r * 1.4, 0, -6, s.r * 1.3); g2.quadraticCurveTo(s.r * .5, 0, -6, -s.r * 1.3); g2.fill(); g2.stroke();
+    } else if (s.kind === 'wave') {
+      // 세로로 긴 검기
+      g2.scale(dir, 1); g2.fillStyle = '#eef3ff'; g2.strokeStyle = s.owner.ch.col; g2.lineWidth = 3;
+      g2.beginPath(); g2.moveTo(-14, -s.r * 2); g2.quadraticCurveTo(s.r * 1.3, 0, -14, s.r * 2); g2.quadraticCurveTo(s.r * .4, 0, -14, -s.r * 2); g2.fill(); g2.stroke();
+    } else if (s.kind === 'star') {
+      g2.rotate(s.t * .5 * dir); g2.fillStyle = '#d8ffe2'; g2.strokeStyle = '#1d7a3c'; g2.lineWidth = 2;
+      g2.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, r = k % 2 ? s.r * .35 : s.r * 1.1; g2.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g2.closePath(); g2.fill(); g2.stroke();
     } else {
       g2.rotate(s.t * .25 * dir);
       g2.fillStyle = '#b3123c'; g2.beginPath(); g2.arc(0, 0, s.r * .62, 0, 7); g2.fill();
@@ -1089,7 +1136,7 @@ function portrait(c, el, flip) {
 function buildSelect() {
   for (const side of ['p1', 'p2']) {
     const box = $('#pick-' + side); box.innerHTML = '';
-    for (const c of ['nk', 'cv']) {
+    for (const c of CHARS) {
       const b = document.createElement('button'); b.className = 'pick' + (sel[side] === c ? ' on' : ''); b.type = 'button';
       b.innerHTML = '<span class="pf"></span><b>' + CH[c].name + '</b><small>' + CH[c].en + '</small>';
       b.style.setProperty('--cc', CH[c].col);
@@ -1134,7 +1181,7 @@ function viewerList() {
 }
 function buildViewer() {
   const list = $('#vList'); list.innerHTML = '';
-  for (const c of ['nk', 'cv']) $('#vc-' + c).classList.toggle('on', VW.c === c && !VW.cmp);
+  for (const c of CHARS) $('#vc-' + c).classList.toggle('on', VW.c === c && !VW.cmp);
   $('#vAll').classList.toggle('on', VW.mode === 'all'); $('#vCmp').classList.toggle('on', VW.cmp);
   viewerList().forEach((s, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'vitem' + (i === VW.sub ? ' on' : '');
@@ -1153,12 +1200,12 @@ function viewerTick(ts) {
   if (VW.playing) { VW.acc += dt; const per = 1000 / VW.fps; while (VW.acc >= per) { VW.acc -= per; VW.frame = (VW.frame + 1) % s.fr.length; } }
   const w = vc.width, h = vc.height; g2.setTransform(1, 0, 0, 1, 0, 0);
   g2.fillStyle = '#1b0a24'; g2.fillRect(0, 0, w, h);
-  const sc = Math.min(w / (VW.cmp ? 560 : 380), h / 300); const gy = h * .88;
+  const sc = Math.min(w / (VW.cmp ? 980 : 380), h / 300); const gy = h * .88;
   g2.strokeStyle = 'rgba(255,255,255,.07)'; g2.lineWidth = 1; for (let x = 0; x < w; x += 32 * sc) { g2.beginPath(); g2.moveTo(x, 0); g2.lineTo(x, h); g2.stroke(); } for (let y = gy % (32 * sc); y < h; y += 32 * sc) { g2.beginPath(); g2.moveTo(0, y); g2.lineTo(w, y); g2.stroke(); }
   g2.strokeStyle = 'rgba(255,180,200,.6)'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(0, gy); g2.lineTo(w, gy); g2.stroke();
   g2.imageSmoothingQuality = 'high';
   const idx = s.fr[VW.frame];
-  const chars = VW.cmp ? [['nk', w / 2 - 120 * sc, 1], ['cv', w / 2 + 120 * sc, -1]] : [[VW.c, w / 2, VW.flip ? -1 : 1]];
+  const chars = VW.cmp ? CHARS.map((c, k) => [c, w / 2 + (k - 1.5) * 230 * sc, k < 2 ? 1 : -1]) : [[VW.c, w / 2, VW.flip ? -1 : 1]];
   for (const [c, x, face] of chars) {
     g2.fillStyle = 'rgba(0,0,0,.35)'; g2.beginPath(); g2.ellipse(x, gy + 2, 60 * sc, 10 * sc, 0, 0, 7); g2.fill();
     drawFrame(g2, c, idx, x, gy, face, { scale: sc });
@@ -1204,6 +1251,8 @@ function setupTouch() {
 function titleArt() {
   const el = $('#titleArt'); if (!el) return; el.innerHTML = '';
   const cv = document.createElement('canvas'); cv.width = 760; cv.height = 300; const g2 = cv.getContext('2d'); g2.imageSmoothingQuality = 'high';
+  drawFrame(g2, 'tc', F(1, 1), 120, 280, 1, { scale: .86, alpha: .8 });
+  drawFrame(g2, 'fl', F(1, 1), 650, 280, -1, { scale: .86, alpha: .8 });
   drawFrame(g2, 'nk', F(5, 2), 270, 292, 1, { scale: 1.05 });
   drawFrame(g2, 'cv', F(5, 7), 500, 292, -1, { scale: 1.05 });
   g2.font = '64px "Black Han Sans", sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
@@ -1232,7 +1281,7 @@ function init() {
   $('#resAgain').onclick = () => newGame({ mode: game.mode, p1: game.p1.c, p2: game.p2.c, cpuLv: game.opt.cpuLv, easy: game.opt.easy });
   $('#resSelect').onclick = () => { showScreen('select'); buildSelect(); };
   $('#resTitle2').onclick = () => showScreen('title');
-  const openMoves = () => { const a = game ? game.p1.c : sel.p1; const b = a === 'nk' ? 'cv' : 'nk'; $('#mlBody').innerHTML = '<p class="ml-note">→는 <b>상대가 있는 쪽</b>, ←는 반대쪽이에요. 자리가 바뀌면 커맨드 방향도 거꾸로 돼요.</p>' + moveListHTML(a) + '<div class="ml-sep"></div>' + moveListHTML(b); $('#sc-moves').classList.remove('hidden'); };
+  const openMoves = () => { const a = game ? game.p1.c : sel.p1; let b = game ? game.p2.c : sel.p2; if (b === a) b = RIVAL[a]; $('#mlBody').innerHTML = '<p class="ml-note">→는 <b>상대가 있는 쪽</b>, ←는 반대쪽이에요. 자리가 바뀌면 커맨드 방향도 거꾸로 돼요.</p>' + moveListHTML(a) + '<div class="ml-sep"></div>' + moveListHTML(b); $('#sc-moves').classList.remove('hidden'); };
   $('#movesBtn').onclick = () => { if (game && game.running && !game.paused) togglePause(); openMoves(); };
   $('#movesBtn2').onclick = openMoves;
   $('#mlClose').onclick = () => $('#sc-moves').classList.add('hidden');
@@ -1247,8 +1296,7 @@ function init() {
   $('#tSwap').onclick = () => { game.swapped = !game.swapped; resetPositions(game.swapped); };
   $('#tRec').onclick = () => { const r = game.rec; if (!r.on) { r.on = true; r.play = false; r.data = []; $('#tRec').textContent = '■ 녹화 끝'; } else { r.on = false; $('#tRec').textContent = '● 녹화'; } };
   $('#tPlay').onclick = () => { const r = game.rec; if (!r.data.length) return; r.on = false; r.play = !r.play; r.i = 0; game.opt.dummy = r.play ? 'record' : 'stand'; $('#tRec').textContent = '● 녹화'; $('#tPlay').textContent = r.play ? '■ 재생 끝' : '▶ 재생'; updateTrainUI(); };
-  $('#vc-nk').onclick = () => { VW.c = 'nk'; VW.sub = 0; VW.frame = 0; VW.cmp = false; buildViewer(); };
-  $('#vc-cv').onclick = () => { VW.c = 'cv'; VW.sub = 0; VW.frame = 0; VW.cmp = false; buildViewer(); };
+  for (const c of CHARS) $('#vc-' + c).onclick = () => { VW.c = c; VW.sub = 0; VW.frame = 0; VW.cmp = false; buildViewer(); };
   $('#vAll').onclick = () => { VW.mode = VW.mode === 'all' ? 'sub' : 'all'; VW.sub = 0; VW.frame = 0; buildViewer(); };
   $('#vCmp').onclick = () => { VW.cmp = !VW.cmp; buildViewer(); };
   $('#vPlay').onclick = () => { VW.playing = !VW.playing; buildViewer(); };
@@ -1257,8 +1305,8 @@ function init() {
   $('#vFlip').onclick = () => { VW.flip = !VW.flip; };
   $('#vFps').oninput = (e) => { VW.fps = +e.target.value; $('#vFpsT').textContent = VW.fps + ' FPS'; };
   $('#vBack').onclick = () => showScreen('title');
-  $('#vTry').onclick = () => { sel.mode = 'train'; sel.p1 = VW.c; sel.p2 = VW.c === 'nk' ? 'cv' : 'nk'; newGame({ mode: 'train', p1: sel.p1, p2: sel.p2 }); };
+  $('#vTry').onclick = () => { sel.mode = 'train'; sel.p1 = VW.c; sel.p2 = RIVAL[VW.c]; newGame({ mode: 'train', p1: sel.p1, p2: sel.p2 }); };
 }
-window.BF = { get game() { return game; }, MV, CH, CMDS, newGame, step, render, showScreen, sel, resetPositions, F, MOTION, pushApart };
+window.BF = { get game() { return game; }, MV, CH, CHARS, CMDS, newGame, step, render, showScreen, sel, resetPositions, F, MOTION, pushApart };
 init();
 })();
