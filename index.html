@@ -836,7 +836,10 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(H&&i<=H.row)return;const cells=row.map(T);if(!cells.some(Boolean))return;
       let sid='',name='';
       if(H){name=KN(cells[H.name]);
-        if(H.sid>=0&&/^(\d{5}|선생님)$/.test(KN(cells[H.sid])))sid=KN(cells[H.sid]);
+        const rs=H.sid>=0?KN(cells[H.sid]):'';
+        // 학교 명단에서 선생님은 학번이 0이거나 담임 반 번호(20800처럼 끝이 00)로 나옴 → 선생님
+        if(/^(0+|\d00|\d{3}00)$/.test(rs)&&/^[가-힣]{2,5}$/.test(name))sid='선생님';
+        else if(H.sid>=0&&/^(\d{5}|선생님)$/.test(rs))sid=rs;
         else if(cells.some(c=>TCH.test(KN(c))))sid='선생님';
         else if(H.g>=0&&/^\d$/.test(KN(cells[H.g]))&&/^\d{1,2}$/.test(KN(cells[H.c]))&&/^\d{1,2}$/.test(KN(cells[H.n])))sid=KN(cells[H.g])+pad(KN(cells[H.c]))+pad(KN(cells[H.n]));}
       if(!sid||!/^[가-힣]{2,5}$/.test(name)){sid='';name='';
@@ -855,7 +858,8 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(!list.length){P.innerHTML='학번과 이름을 찾지 못했어요. <b>학번(5자리 또는 선생님)·이름</b> 칸이나 <b>학년·반·번호·이름</b> 칸이 있는지 확인해 주세요.';return;}
       if(list.length>3500){P.innerHTML=`학생이 ${list.length}명이에요. 한 번에 3,500명까지 올릴 수 있어요.`;return;}
       rosNew=list;save.disabled=false;
-      P.innerHTML=`<b>${esc(f.name)}</b>에서 학생 <b>${list.length}명</b>을 찾았어요${skip?` (학번·이름이 없는 ${skip}줄은 건너뜀)`:''}.<br>${list.slice(0,12).map(x=>esc(x.sid+' '+x.name)).join(', ')}${list.length>12?` 외 ${list.length-12}명`:''}<br><small style="color:var(--dim)">맞으면 [이 명단으로 저장]을 누르세요.</small>`;
+      const nT=list.filter(x=>x.sid==='선생님').length;
+      P.innerHTML=`<b>${esc(f.name)}</b>에서 학생 <b>${list.length-nT}명</b>${nT?`, 선생님 <b>${nT}명</b>`:''}을 찾았어요${skip?` (학번·이름이 없는 ${skip}줄은 건너뜀)`:''}.<br>${list.slice(0,12).map(x=>esc(x.sid+' '+x.name)).join(', ')}${list.length>12?` 외 ${list.length-12}명`:''}${nT?`<br>선생님: ${list.filter(x=>x.sid==='선생님').slice(0,8).map(x=>esc(x.name)).join(', ')}${nT>8?` 외 ${nT-8}명`:''} (학번 칸에 '선생님'으로 등록)`:''}<br><small style="color:var(--dim)">맞으면 [이 명단으로 저장]을 누르세요.</small>`;
     }catch(err){P.textContent='파일을 읽지 못했어요: '+(err&&err.message||err);}
   });
   async function rosStore(r){
@@ -864,7 +868,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     BioGoal.setConfig(cfg);if(window.BioRank&&BioRank.ready())await BioRank.saveGoalConfig(cfg);}
   document.getElementById('rosSave').addEventListener('click',async()=>{
     if(!rosNew)return;const b=document.getElementById('rosSave');b.disabled=true;rosMsg('저장하는 중…');
-    try{await rosStore(BioRank.makeRoster(rosNew));rosMsg(`저장했어요. 이제 명단에 있는 ${rosNew.length}명만 랭킹에 등록할 수 있어요 (다른 기기에는 몇 분 안에 적용).`);toast('학생 명단을 저장했어요');rosNew=null;document.getElementById('rosPrev').hidden=true;}
+    try{await rosStore(BioRank.makeRoster(rosNew));rosMsg(`저장했어요. 이제 명단에 있는 ${rosNew.length}명(선생님 포함)만 랭킹에 등록할 수 있어요 (다른 기기에는 몇 분 안에 적용).`);toast('학생 명단을 저장했어요');rosNew=null;document.getElementById('rosPrev').hidden=true;}
     catch(e){b.disabled=false;rosMsg('저장하지 못했어요: '+BioRank.errMsg(e));}rosShow();});
   document.getElementById('rosClear').addEventListener('click',async()=>{
     if(!confirm('학생 명단을 해제할까요? 다시 누구나 아무 이름으로 랭킹에 등록할 수 있게 돼요.'))return;
