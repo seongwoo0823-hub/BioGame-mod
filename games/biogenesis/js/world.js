@@ -6,7 +6,7 @@
   // 구역 크기(타일)
   const SIZE = {combat: [56, 34], elite: [48, 30], treasure: [30, 20], event: [30, 20], shop: [32, 20], heal: [30, 20], midboss: [40, 26], boss: [44, 28]};
 
-  function gen(type, seed) {
+  function gen(type, seed, deco) {
     const r = BG.rng(seed), [W, H] = SIZE[type] || SIZE.combat;
     let g = new Uint8Array(W * H); // 1 = 벽
     const open = type === 'combat' || type === 'elite';
@@ -50,7 +50,7 @@
       if (n > bestN) { bestN = n; best = id; } id++;
     }
     for (let i = 0; i < W * H; i++) if (!g[i] && lab[i] !== best) g[i] = 1;
-    if (open && bestN < W * H * .33) return gen(type, seed + 7919); // 너무 좁으면 다시
+    if (open && bestN < W * H * .33) return gen(type, seed + 7919, deco); // 너무 좁으면 다시
     const floors = []; for (let i = 0; i < W * H; i++) if (!g[i]) floors.push(i);
     // 시작 지점: 왼쪽에서 가장 가까운 넓은 바닥
     let start = floors[0], bs = -1e9;
@@ -59,7 +59,7 @@
     const map = {type, W, H, g, seed, floors, start: {x: (start % W) * T + T / 2, y: ((start / W) | 0) * T + T / 2}, deco: []};
     // 장식(소기관)
     const decoN = Math.floor(floors.length / 40);
-    for (let k = 0; k < decoN; k++) { const i = floors[(r() * floors.length) | 0]; map.deco.push({x: (i % W) * T + r() * T, y: ((i / W) | 0) * T + r() * T, id: BG.pick(['dMito', 'dRibo', 'dGolgi', 'dVes', 'dVes', 'dER', 'dRibo'], r), flip: r() < .5}); }
+    for (let k = 0; k < decoN; k++) { const i = floors[(r() * floors.length) | 0]; map.deco.push({x: (i % W) * T + r() * T, y: ((i / W) | 0) * T + r() * T, id: BG.pick(deco || ['dMito', 'dRibo', 'dGolgi', 'dVes', 'dVes', 'dER', 'dRibo'], r), flip: r() < .5}); }
     return map;
   }
 

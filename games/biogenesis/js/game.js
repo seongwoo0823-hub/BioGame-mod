@@ -8,8 +8,8 @@
   const SAVE_KEY = 'biogenesisSave';
   const Save = BG.Save = {
     data: null,
-    def: () => ({v: 1, genes: 0, lab: {}, codex: {e: {}, i: {}}, ach: {}, set: {music: .6, sfx: .8, auto: true, shake: true, nums: true}, stats: {runs: 0, clears: 0, kills: 0, best: 0, mid: 0}}),
-    load() { let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {} const b = Save.def(); Save.data = d && d.v === 1 ? {...b, ...d, set: {...b.set, ...(d.set || {})}, stats: {...b.stats, ...(d.stats || {})}, codex: {e: {}, i: {}, ...(d.codex || {})}} : b; return Save.data; },
+    def: () => ({v: 1, genes: 0, lab: {}, codex: {e: {}, i: {}}, ach: {}, unlock: {}, set: {music: .6, sfx: .8, auto: true, shake: true, nums: true}, stats: {runs: 0, clears: 0, kills: 0, best: 0, mid: 0}}),
+    load() { let d = null; try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {} const b = Save.def(); Save.data = d && d.v === 1 ? {...b, ...d, set: {...b.set, ...(d.set || {})}, stats: {...b.stats, ...(d.stats || {})}, codex: {e: {}, i: {}, ...(d.codex || {})}, unlock: {...(d.unlock || {})}} : b; return Save.data; },
     save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(Save.data)); } catch (e) {} },
   };
   Save.load();
@@ -42,7 +42,7 @@
       dashCd: Math.max(.5, s.dash * (1 + a('dash'))),
       magnet: 30 * (1 + a('magnet') + (lab.magnet || 0) * .25),
       skill: 1 + a('skill'), size: 1 + a('size'), knock: 1 + a('knock'),
-      xp: 1 + a('xp') + (lab.xp || 0) * .08, charge: 1 + a('charge'), dodge: a('dodge'),
+      xp: 1 + a('xp') + (lab.xp || 0) * .08, charge: 1 + a('charge'), dodge: a('dodge'), cdr: Math.min(.5, a('cdr')),
     };
     st.maxHp = Math.max(1, st.maxHp);
     R.st = st; R.flags = flags;
@@ -63,6 +63,7 @@
     const R = G.R, it = D.ITEM[id]; if (!it || R.items.includes(id)) return;
     R.items.push(id); Save.data.codex.i[id] = 1;
     if (it.m.hp) R.p.hp += it.m.hp;
+    if (it.f === 'reroll2') R.rerolls += 2;
     recalc(); checkSynergy(); recalc();
     if (R.items.length >= 8) ach('items8');
     AU.play('pick');
@@ -83,7 +84,7 @@
     seed = seed || ((Math.random() * 1e9) | 0);
     const char = D.CHARS.find(c => c.id === charId) || D.CHARS[0];
     const lab = Save.data.lab;
-    const R = G.R = {seed, rng: BG.rng(seed), char, ch: D.CHAPTERS[0], step: 0, zone: null, kills: 0, time: 0, coins: (lab.coin || 0) * 15, level: 1, xp: 0, xpNeed: 6,
+    const R = G.R = {seed, rng: BG.rng(seed), char, chi: 0, ch: D.CHAPTERS[0], step: 0, over: 0, flame: null, crReady: false, zone: null, kills: 0, time: 0, coins: (lab.coin || 0) * 15, level: 1, xp: 0, xpNeed: 6,
       items: [], syn: [], ups: [], sk: {q: 0, e: 0, r: 0}, cd: {q: 0, e: 0, dash: 0, fire: 0}, charge: 0, rerolls: 1 + (lab.reroll || 0), pendingLv: 0,
       dashes: 0, bosses: 0, hurtInBoss: false, eatCount: 0, ringT: 0, shieldT: 0, shield: false, revived: false, clone: null, events: [], genesBonus: 0, path: [],
       p: {x: 0, y: 0, vx: 0, vy: 0, r: 5, hp: 0, inv: 0, dash: 0, dx: 0, dy: 0, face: 0, aim: 0, anim: 'idle', af: 0, atkT: 0, hurtT: 0, orbA: 0}};
@@ -99,8 +100,8 @@
   function enterZone(type) {
     const R = G.R; clearWorld();
     R.path.push(type);
-    const seed = (R.seed + R.step * 1013) | 0;
-    const m = WD.gen(type, seed); WD.render(m, R.ch.theme); R.map = m;
+    const seed = (R.seed + R.step * 1013 + R.chi * 77777) | 0;
+    const m = WD.gen(type, seed, R.ch.deco); WD.render(m, R.ch.theme); R.map = m;
     mini = makeMini(m);
     const z = R.zone = {type, cleared: false, wave: 0, waves: [], waveT: 0, t: 0, boss: null, bossIntro: 0, used: false};
     R.p.x = m.start.x; R.p.y = m.start.y; R.p.vx = R.p.vy = 0;
@@ -112,15 +113,16 @@
         const list = [], cnt = Math.round((type === 'elite' ? 4 : 5) + s * 1.1 + w * 1.3);
         for (let i = 0; i < cnt; i++) list.push({id: BG.weighted(R.ch.pool, R.rng), elite: false});
         if (s >= 1 && (w === n - 1 || R.rng() < .4)) list.push({id: BG.weighted(R.ch.special, R.rng), elite: false});
-        if (type === 'elite') { const ne = 1 + (w === n - 1 ? 1 : 0) + (s >= 6 ? 1 : 0); for (let i = 0; i < ne; i++) list.push({id: BG.pick(['prot', 'slime', 'mbreak', 'mbac'], R.rng), elite: true}); }
+        if (type === 'elite') { const ne = 1 + (w === n - 1 ? 1 : 0) + (s >= 6 ? 1 : 0); for (let i = 0; i < ne; i++) list.push({id: BG.pick(R.ch.elites || ['prot', 'slime', 'mbreak', 'mbac'], R.rng), elite: true}); }
         z.waves.push(list);
       }
       z.waveT = 1.2;
+      if (R.ch.vents) { const nv = 4 + Math.floor(s / 2); for (let i = 0; i < nv; i++) { const pt = WD.spawnPoint(m, m.start.x, m.start.y, 70, R.rng); props.push({k: 'vent', x: pt.x, y: pt.y, t: 1 + R.rng() * 3, st: 'idle'}); } }
     } else if (type === 'treasure') { props.push({k: 'chest', x: c.x, y: c.y, open: false}); clearZone(true); }
     else if (type === 'event') { props.push({k: 'altar', x: c.x, y: c.y - 6, used: false}); clearZone(true); }
     else if (type === 'heal') { props.push({k: 'pool', x: c.x, y: c.y, used: false}); clearZone(true); }
     else if (type === 'shop') {
-      const owned = new Set(R.items), pool = D.ITEMS.filter(i => !owned.has(i.id) && i.id !== 'telo');
+      const owned = new Set(R.items), pool = availItems().filter(i => !owned.has(i.id) && i.id !== 'telo');
       const chosen = BG.shuffle(pool, R.rng).slice(0, 3);
       chosen.forEach((it, i) => props.push({k: 'ped', x: c.x + (i - 1.5) * 40, y: c.y, item: it.id, price: [0, 14, 24, 36][it.r]}));
       props.push({k: 'ped', x: c.x + 1.5 * 40, y: c.y, heal: true, price: 8});
@@ -170,13 +172,14 @@
 
   // ───────── 적 ─────────
   function spawnEnemy(id, x, y, elite, opt = {}) {
-    const R = G.R, d = D.ENEMIES[id], hm = 1 + R.step * .12;
+    const R = G.R, d = D.ENEMIES[id], hm = 1 + (R.step + (R.ch.diff || 0)) * .12;
     const e = {uid: eid++, id, d, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: d.r * (elite ? 1.4 : 1), hp: d.hp * hm * (elite ? 2.8 : 1), spd: d.spd * (elite ? .9 : 1), elite: !!elite,
       spr: elite ? SPR.scaled(d.spr, 1.4) : d.spr, t: rnd() * 1.5, st: 'move', st_t: 0, flash: 0, slow: 0, acid: 0, poison: 0, look: 0, af: rnd() * 4, orbCd: 0, cytCd: 0, appear: .25, ...opt};
     e.maxHp = e.hp; enemies.push(e);
     if (!Save.data.codex.e[id]) Save.data.codex.e[id] = 0.5; // 발견
     return e;
   }
+  function availItems() { const c = G.R.ch.id; return D.ITEMS.filter(i => !i.ch || i.ch <= c); }
   function queueSpawn(id, elite) {
     const R = G.R, pt = WD.spawnPoint(R.map, R.p.x, R.p.y, 90, R.rng);
     spawns.push({id, elite, x: pt.x, y: pt.y, t: .9});
@@ -222,14 +225,15 @@
       if (F.acid) e.acid = Math.max(e.acid, 2.5);
       if (F.poison && rnd() < .25) e.poison = 3.5;
       if (F.slow) e.slow = 1.2;
+      if (F.burn || F.syn_etc && o.zap) e.burn = Math.max(e.burn || 0, 2.5);
     }
     num(e.x + (rnd() - .5) * 6, e.y - e.r - 4, dmg, crit ? '#ffe04a' : (o.col || '#ffffff'), crit ? 2 : 1);
     AU.play(e.boss ? 'bossHit' : crit ? 'crit' : 'hit');
     if (crit) { burst(e.x, e.y, 6, ['#ffe04a', '#ffffff'], 70, .3); shake(2); }
     // 전류 연쇄
     if (o.chain !== false && F.chain) {
-      const ch = F.syn_action ? .5 : .2, n = F.syn_action ? 2 : 1;
-      if (rnd() < ch) { let from = e; const hitSet = [e]; for (let k = 0; k < n; k++) { const t = nearestEnemy(from.x, from.y, 75, hitSet); if (!t) break; hitSet.push(t); fx.push({k: 'zap', a: {x: from.x, y: from.y}, b: {x: t.x, y: t.y}, t: 0, life: .18}); hurtEnemy(t, st.dmg * .6, {chain: false, col: '#ffe04a', noCrit: true}); from = t; } }
+      const ch = (F.syn_action ? .5 : .2) + (F.chainUp ? .15 : 0), n = F.syn_etc ? 3 : F.syn_action ? 2 : 1, zd = F.chainUp ? .9 : .6;
+      if (rnd() < ch) { let from = e; const hitSet = [e]; for (let k = 0; k < n; k++) { const t = nearestEnemy(from.x, from.y, 75, hitSet); if (!t) break; hitSet.push(t); fx.push({k: 'zap', a: {x: from.x, y: from.y}, b: {x: t.x, y: t.y}, t: 0, life: .18}); hurtEnemy(t, st.dmg * zd, {chain: false, col: '#ffe04a', noCrit: true, zap: true}); from = t; } }
     }
     if (R.clone === null && !e.boss) R.charge = Math.min(1, R.charge + .004 * st.charge);
     if (e.boss) { R.charge = Math.min(1, R.charge + .002 * st.charge); checkBossPhase(e); }
@@ -262,7 +266,9 @@
     if (F.boom && (rnd() < .15 || (F.syn_digest && e.acid > 0))) explodeAt(e.x, e.y, 26, R.st.dmg * 1.5, '#c8ff7a');
     if (F.eat) { R.eatCount++; if (R.eatCount % 40 === 0) healP(1); }
     if (F.syn_energy && R.kills % 30 === 0) healP(1);
-    if (e.d.split) for (let i = 0; i < 2; i++) { const c = spawnEnemy(e.d.split, e.x + (i ? 5 : -5), e.y, false); c.appear = 0; c.kx = (i ? 60 : -60); }
+    if (e.d.split) { const sn = e.d.splitN || 2; for (let i = 0; i < sn; i++) { const a = i / sn * TAU, c = spawnEnemy(e.d.split, e.x + Math.cos(a) * 5, e.y + Math.sin(a) * 5, false); c.appear = 0; c.kx = Math.cos(a) * 60; c.ky = Math.sin(a) * 60; } }
+    if (e.stolen) { for (let i = 0; i < e.stolen * 2; i++) dropCoin(e.x, e.y); ach('thief'); BG.UI.toast('훔친 단백질을 두 배로 되찾았다!', 'ok'); }
+    if (F.krebs && (R.kills % 8 === 0 || (F.syn_tca && rnd() < .08))) { R.coins++; num(e.x, e.y - 10, 1, '#ffb070'); }
     if (e.id === 'vesi' && e.st === 'fuse') explodeEnemy(e);
     if (R.kills >= 100) ach('kill100');
     if (e.boss) bossDefeated(e);
@@ -278,6 +284,7 @@
   function explodeEnemy(e) {
     const R = G.R; ring(e.x, e.y, 2, 32, .35, '#ff6a3a', 3); burst(e.x, e.y, 22, ['#ff6a3a', '#ffe070', '#ffffff'], 110, .45); AU.play('boom'); shake(5);
     if (Math.hypot(R.p.x - e.x, R.p.y - e.y) < 30) hurtPlayer(1, e.x, e.y);
+    if (e.d.pool) fx.push({k: 'epool', x: e.x, y: e.y, r: 18, t: 0, life: 3.5, col: '#ff8a2a'});
     for (const o of enemies) if (o !== e && !o.dead && !o.boss && Math.hypot(o.x - e.x, o.y - e.y) < 30) hurtEnemy(o, 2, {noCrit: true, status: false, chain: false});
   }
   function hurtPlayer(n, sx, sy) {
@@ -301,11 +308,11 @@
   }
   function endRun(win) {
     const R = G.R; if (!R || R.ended) return; R.ended = true;
-    const genes = Math.floor(R.kills / 8) + R.step * 2 + R.bosses * 10 + R.genesBonus + (win ? 20 : 0);
+    const genes = Math.floor(R.kills / 8) + (R.step + R.chi * 10) * 2 + R.bosses * 10 + R.genesBonus + (win ? 20 : 0);
     Save.data.genes += genes; if (win) Save.data.stats.clears++;
     Save.save();
     G.state = win ? 'clear' : 'over'; BG.paused = true; AU.music(win ? 'calm' : null); if (!win) AU.track = null;
-    BG.UI.result(win, {genes, kills: R.kills, time: R.time, level: R.level, step: R.step, items: R.items.slice(), syn: R.syn.slice(), seed: R.seed});
+    BG.UI.result(win, {ch: R.ch.id, chName: R.ch.name, genes, kills: R.kills, time: R.time, level: R.level, step: R.step, items: R.items.slice(), syn: R.syn.slice(), seed: R.seed});
   }
 
   // ───────── 보스 ─────────
@@ -324,16 +331,44 @@
     burst(e.x, e.y, 80, ['#ff4ab0', '#ffe04a', '#ffffff', '#9ff3ff'], 160, 1, 2);
     if (!R.hurtInBoss) ach('nohit');
     BG.UI.bossOut();
-    if (R.zone.type === 'midboss') { Save.data.stats.mid++; ach('mid'); const c = nearFloor(e.x, e.y, 0, 20); props.push({k: 'chest', x: c.x, y: c.y, open: false, rare: true}); healP(1); clearZone(); }
-    else { ach('ch1'); R.zone.cleared = true; setTimeout(() => { if (G.R === R && G.state === 'play') endRun(true); }, 2600); BG.UI.toast('세포질이 정화되었다!', 'ok'); }
+    if (R.zone.type === 'midboss') { Save.data.stats.mid++; ach(R.chi ? 'mid2' : 'mid'); const c = nearFloor(e.x, e.y, 0, 20); props.push({k: 'chest', x: c.x, y: c.y, open: false, rare: true}); healP(1); clearZone(); }
+    else {
+      ach(R.chi ? 'ch2' : 'ch1'); if (!R.chi && R.char.id === 'mito') ach('mitoWin'); R.zone.cleared = true;
+      const nxt = D.CHAPTERS[R.chi + 1];
+      BG.UI.toast(R.ch.name + ' 정화 완료!', 'ok');
+      const finish = () => { if (G.R !== R || R.ended || G.state === 'dying' || G.state === 'over') return; if (G.state !== 'play') { setTimeout(finish, 300); return; } if (nxt && nxt.ready) BG.UI.chapterClear(R, nextChapter); else endRun(true); };
+      setTimeout(finish, 2600);
+    }
     Save.save();
   }
-  function eshot(x, y, a, spd, o = {}) { ebul.get({x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: o.r || 3, life: o.life || 5, big: !!o.big, acc: o.acc || 0}); }
+  function nextChapter() {
+    const R = G.R; R.chi++; R.ch = D.CHAPTERS[R.chi]; R.step = 0; R.path = []; R.p.hp = R.st.maxHp; R.clone = null; R.over = 0;
+    if (R.chi === 1) { ach('ch2in'); if (!Save.data.unlock.mito) { Save.data.unlock.mito = true; BG.UI.toast('새 세포 해금: MITO', 'syn'); } }
+    Save.save(); enterZone(R.ch.path[0][0]); G.resume(); AU.music(R.ch.music);
+  }
+  G.nextChapter = nextChapter;
+  function chaseDir(e) { const R = G.R, p = R.p, m = R.map, dx = p.x - e.x, dy = p.y - e.y, dP = Math.hypot(dx, dy) || 1; if (dP < 40 || WD.los(m, e.x, e.y, p.x, p.y)) return [dx / dP, dy / dP]; const f = WD.flowDir(m, e.x, e.y); return f ? [f.x, f.y] : [0, 0]; }
+  // 챕터 확장 파일(ch2.js 등)이 쓰는 도구 묶음
+  function mkK(e) {
+    const R = G.R, p = R.p, dx = p.x - e.x, dy = p.y - e.y, dP = Math.hypot(dx, dy) || .01;
+    return {R, p, dx, dy, dP, toP: Math.atan2(dy, dx), time: G.time,
+      chase: o => chaseDir(o), los: o => WD.los(R.map, o.x, o.y, p.x, p.y), eshot, play: AU.play, shake, burst, ring, toast: (m, k) => BG.UI.toast(m, k),
+      epool: (x, y, r, life, col) => fx.push({k: 'epool', x, y, r, t: 0, life, col}),
+      tele: (x, y, a, len, w, life, beam) => fx.push({k: 'tele', x, y, a, len, w, t: 0, life, beam}),
+      beam: (x, y, a, len, w, life) => fx.push({k: 'beam', x, y, a, len, w, t: 0, life}),
+      teleSeg: (x1, y1, x2, y2, w, life) => fx.push({k: 'tele', x: x1, y: y1, a: Math.atan2(y2 - y1, x2 - x1), len: Math.hypot(x2 - x1, y2 - y1), w, t: 0, life, beam: true}),
+      beamSeg: (x1, y1, x2, y2, w, life) => fx.push({k: 'beam', x: x1, y: y1, a: Math.atan2(y2 - y1, x2 - x1), len: Math.hypot(x2 - x1, y2 - y1), w, t: 0, life}),
+      warn: (x, y, r, life, strike) => fx.push({k: 'warn', x, y, r, t: 0, life, strike}),
+      spawn: (id, x, y, t) => spawns.push({id, elite: false, x, y, t, safe: true}),
+      endPat, count: () => enemies.length, nearFloor: (x, y) => nearFloor(x, y, 0, 30)};
+  }
+  function eshot(x, y, a, spd, o = {}) { ebul.get({x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: o.r || 3, life: o.life || 5, big: !!o.big, acc: o.acc || 0, ghost: !!o.ghost, fuse: o.fuse || 0, fuseN: o.fuseN || 0, ft: 0}); }
   function bossUpdate(e, dt) {
     const R = G.R, p = R.p, P2 = e.phase === 2, toP = Math.atan2(p.y - e.y, p.x - e.x), dP = Math.hypot(p.x - e.x, p.y - e.y);
     e.look = toP; if (e.inv > 0) e.inv -= dt;
     e.t -= dt;
-    if (e.id === 'boss1') {
+    if (BG.BOSSAI && BG.BOSSAI[e.id]) { const v = BG.BOSSAI[e.id](e, dt, mkK(e)); e.vx = v[0]; e.vy = v[1]; }
+    else if (e.id === 'boss1') {
       if (!e.pat && e.t <= 0) { e.pat = BG.pick(P2 ? ['burst', 'charge', 'spiral', 'summon', 'burst', 'charge'] : ['burst', 'charge', 'summon', 'burst', 'charge']); e.pt = 0; e.n = 0; if (e.pat === 'summon' && enemies.length > 12) e.pat = 'burst'; }
       if (!e.pat) { const sp = P2 ? 34 : 24; e.vx = Math.cos(toP) * sp; e.vy = Math.sin(toP) * sp; }
       else {
@@ -382,7 +417,7 @@
       case 'charger':
         if (e.st === 'move') { chase(); if (dP < 95 && e.t <= 0 && WD.los(m, e.x, e.y, p.x, p.y)) { e.st = 'aim'; e.st_t = 0; e.ca = toP; fx.push({k: 'tele', x: e.x, y: e.y, a: e.ca, len: 110, w: e.r * 1.2, t: 0, life: .55, follow: e}); AU.play('charge'); } }
         else if (e.st === 'aim') { e.ca = toP; if (e.st_t > .55) { e.st = 'dash'; e.st_t = 0; } }
-        else if (e.st === 'dash') { mx = Math.cos(e.ca) * 4.6; my = Math.sin(e.ca) * 4.6; if (e.st_t > .45 || e.wallHit) { e.st = 'rest'; e.st_t = 0; } }
+        else if (e.st === 'dash') { const cs = e.d.chargeSpd || 4.6; mx = Math.cos(e.ca) * cs; my = Math.sin(e.ca) * cs; if (e.st_t > .45 || e.wallHit) { e.st = 'rest'; e.st_t = 0; } }
         else if (e.st === 'rest') { if (e.st_t > .8) { e.st = 'move'; e.t = 1 + rnd(); } }
         break;
       case 'exploder':
@@ -400,20 +435,22 @@
         break;
       case 'summoner':
         if (dP < 90) { mx = -dx / dP; my = -dy / dP; } else if (dP > 150) chase(); else { mx = Math.cos(G.time + e.uid); my = Math.sin(G.time * .8 + e.uid); }
-        if (e.t <= 0) { e.t = 4.2; e.atkT = .4; if (enemies.length < 22) { AU.play('charge'); for (let i = 0; i < 2; i++) { const a = rnd() * TAU; spawns.push({id: 'mbac', elite: false, x: e.x + Math.cos(a) * 16, y: e.y + Math.sin(a) * 16, t: .5, safe: true}); } } }
+        if (e.t <= 0) { e.t = 4.2; e.atkT = .4; if (enemies.length < 22) { AU.play('charge'); for (let i = 0; i < 2; i++) { const a = rnd() * TAU; spawns.push({id: e.d.spawn || 'mbac', elite: false, x: e.x + Math.cos(a) * 16, y: e.y + Math.sin(a) * 16, t: .5, safe: true}); } } }
         break;
+      default: { const f = BG.ENEMYAI && BG.ENEMYAI[e.d.ai]; if (f) { const v = f(e, dt, mkK(e)); mx = v[0]; my = v[1]; } }
     }
     const l = Math.hypot(mx, my); if (l > 1.2 && e.st !== 'dash') { mx /= l; my /= l; }
     if (e.st === 'fuse' || e.st === 'aim' || e.st === 'guard' && e.d.ai === 'ranged') { mx *= 0; my *= 0; }
     e.vx = BG.lerp(e.vx, mx * sp, .2); e.vy = BG.lerp(e.vy, my * sp, .2);
     if (e.atkT > 0) e.atkT -= dt;
-    if (dP < e.r + p.r - 1 && e.st !== 'fuse') hurtPlayer(e.d.dmg, e.x, e.y);
+    if (e.d.dmg > 0 && dP < e.r + p.r - 1 && e.st !== 'fuse' && e.st !== 'fade') hurtPlayer(e.d.dmg, e.x, e.y);
   }
   function animOf(e) {
     if (e.boss) return e.pat ? 'atk' : 'walk';
     const id = e.spr.split('@')[0];
     if (e.st === 'fuse' && SPR.has(id, 'fuse')) return 'fuse';
     if ((e.st === 'aim' || e.st === 'dash') && SPR.has(id, 'charge')) return 'charge';
+    if (e.st === 'appear' && SPR.has(id, 'atk')) return 'atk';
     if (e.st === 'guard' && SPR.has(id, 'guard')) return 'guard';
     if (e.atkT > 0 && SPR.has(id, 'atk')) return 'atk';
     return 'walk';
@@ -438,30 +475,36 @@
   }
   function fire(a, src = 'p', ox, oy, dmgMul = 1) {
     const R = G.R, st = R.st, p = R.p, n = st.shots, spread = .16;
+    let pierceAdd = 0; if (src === 'p' && R.crReady) { R.crReady = false; dmgMul *= 3; burst(p.x, p.y, 8, '#ffe070', 50, .3); }
+    if (R.over > 0 && (src === 'p' || src === 'clone')) pierceAdd = 1 + R.sk.r;
     const x = ox !== undefined ? ox : p.x, y = oy !== undefined ? oy : p.y - 2;
     for (let i = 0; i < n; i++) {
       const aa = a + (i - (n - 1) / 2) * spread;
-      pbul.get({x: x + Math.cos(aa) * 6, y: y + Math.sin(aa) * 6, vx: Math.cos(aa) * st.shotSpd, vy: Math.sin(aa) * st.shotSpd, r: 2.5 * st.size, dmg: st.dmg * dmgMul, pierce: st.pierce, life: st.range / st.shotSpd, src, hit: []});
+      pbul.get({x: x + Math.cos(aa) * 6, y: y + Math.sin(aa) * 6, vx: Math.cos(aa) * st.shotSpd, vy: Math.sin(aa) * st.shotSpd, r: 2.5 * st.size, dmg: st.dmg * dmgMul, pierce: st.pierce + pierceAdd, life: st.range / st.shotSpd, src, hit: [], col: R.over > 0 ? 1 : 0});
     }
     if (src === 'p') { AU.play('shot'); p.atkT = .14; part(x + Math.cos(a) * 8, y + Math.sin(a) * 8, Math.cos(a) * 30, Math.sin(a) * 30, '#c6f8ff', .12, 2); }
   }
   function useQ() {
     const R = G.R, p = R.p, lv = R.sk.q; if (R.cd.q > 0) return AU.play('deny');
-    R.cd.q = 6; const r = 52 * (1 + lv * .2), dmg = 2.6 * R.st.skill * (1 + lv * .4) * Math.max(1, R.st.dmg * .7);
+    R.cd.q = 6 * (1 - R.st.cdr);
+    if (R.char.id === 'mito') { const N = 12 + lv * 4, dm = R.st.dmg * 1.2 * R.st.skill * (1 + lv * .3); for (let i = 0; i < N; i++) { const a = i / N * TAU; pbul.get({x: p.x, y: p.y - 2, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: dm, pierce: 1, life: .6, src: 'p', hit: [], col: 2}); } AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, 40, .3, '#ffb040', 3); burst(p.x, p.y, 20, ['#ffb040', '#fff0a0'], 90); return; } const r = 52 * (1 + lv * .2), dmg = 2.6 * R.st.skill * (1 + lv * .4) * Math.max(1, R.st.dmg * .7);
     AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, r, .35, '#9ff3ff', 3); ring(p.x, p.y, 2, r * .7, .3, '#4fc6e4', 2);
     for (const e of enemies) if (!e.dead && e.appear <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r) { const a = Math.atan2(e.y - p.y, e.x - p.x); hurtEnemy(e, dmg, {kx: Math.cos(a), ky: Math.sin(a), knock: 220, status: false}); }
     for (const b of ebul.live) if (Math.hypot(b.x - p.x, b.y - p.y) < r) { b.dead = true; burst(b.x, b.y, 2, '#9ff3ff', 20, .2); }
   }
   function useE(a) {
     const R = G.R, p = R.p, lv = R.sk.e; if (R.cd.e > 0) return AU.play('deny');
-    R.cd.e = 9; const t = nearestEnemy(p.x, p.y, 130, null, true);
+    R.cd.e = 9 * (1 - R.st.cdr);
+    if (R.char.id === 'mito') { R.cd.e = 8 * (1 - R.st.cdr); R.flame = {t: .9, lv, tick: 0}; AU.play('skillE'); return; }
+    const t = nearestEnemy(p.x, p.y, 130, null, true);
     let tx, ty; if (t) { tx = t.x; ty = t.y; } else { tx = p.x + Math.cos(a) * 80; ty = p.y + Math.sin(a) * 80; }
     fx.push({k: 'bomb', sx: p.x, sy: p.y, x: tx, y: ty, t: 0, life: .45, lv});
     AU.play('skillE');
   }
   function useR() {
-    const R = G.R, p = R.p; if (R.charge < 1 || R.clone) return AU.play('deny');
-    R.charge = 0; R.clone = {x: p.x + 12, y: p.y, t: 9 + R.sk.r * 3, ft: 0, af: 0};
+    const R = G.R, p = R.p; if (R.charge < 1 || R.clone || R.over > 0) return AU.play('deny');
+    if (R.char.id === 'mito') { if (R.over > 0) return AU.play('deny'); R.charge = 0; R.over = 7 + R.sk.r * 2; AU.play('skillR'); ring(p.x, p.y, 4, 46, .5, '#ffe070', 3); burst(p.x, p.y, 24, ['#ffe070', '#ffb040', '#ffffff'], 80); ach('clone'); return; }
+    R.charge = 0; R.clone = {x: p.x + 12, y: p.y, t: 9 + R.sk.r * 3 + (R.flags.cloneUp ? 4 : 0), ft: 0, af: 0, twin: !!R.flags.syn_network};
     AU.play('skillR'); ring(p.x, p.y, 4, 40, .5, '#de6e9e', 3); burst(p.x, p.y, 24, ['#de6e9e', '#9ff3ff', '#ffffff'], 80);
     ach('clone');
   }
@@ -469,7 +512,7 @@
     const R = G.R, p = R.p; if (R.cd.dash > 0 || p.dash > 0) return;
     let dx = IN.move.x, dy = IN.move.y; if (!dx && !dy) { dx = Math.cos(p.face); dy = Math.sin(p.face); }
     const l = Math.hypot(dx, dy); p.dx = dx / l; p.dy = dy / l; p.dash = .17; p.inv = Math.max(p.inv, .3); R.cd.dash = R.st.dashCd; R.dashes++;
-    AU.play('dash'); burst(p.x, p.y, 8, '#9ff3ff', 40, .3);
+    AU.play('dash'); burst(p.x, p.y, 8, '#9ff3ff', 40, .3); if (R.flags.creatine) R.crReady = true;
     if (R.dashes >= 50) ach('dash50');
   }
   function playerUpdate(dt) {
@@ -495,7 +538,7 @@
     if (moving) p.face = Math.atan2(IN.move.y, IN.move.x);
     p.aim = ai.fire || ai.manual || ai.target ? ai.a : p.face;
     // 공격
-    if (ai.fire && R.cd.fire <= 0 && p.dash <= 0) { fire(ai.a); R.cd.fire = 1 / st.rate; }
+    if (ai.fire && R.cd.fire <= 0 && p.dash <= 0) { fire(ai.a); R.cd.fire = 1 / (st.rate * (R.over > 0 ? 2 : 1)); }
     // 애니메이션
     p.anim = p.dash > 0 ? 'dash' : p.hurtT > 0 ? 'hit' : p.atkT > 0 ? 'atk' : moving ? 'walk' : 'idle';
     p.af += dt * (p.anim === 'walk' ? 9 : 5);
@@ -505,11 +548,19 @@
     if (F.ring) { R.ringT -= dt; if (R.ringT <= 0) { R.ringT = F.syn_inflame ? 2.5 : 4; const rr = F.syn_target ? 60 : 42; ring(p.x, p.y, 4, rr, .4, '#ff6a3a', 2); for (const e of enemies) if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) < rr + e.r) hurtEnemy(e, 1.4 * st.skill * Math.max(1, st.dmg * .8), {noCrit: true, chain: false, col: '#ff9a6a'}); } }
     if (F.orbit) { p.orbA += dt * 3.2; const n = F.syn_spindle ? 4 : 2; for (let i = 0; i < n; i++) { const a = p.orbA + i * TAU / n, ox = p.x + Math.cos(a) * 24, oy = p.y + Math.sin(a) * 24; for (const e of enemies) if (!e.dead && e.appear <= 0 && e.orbCd <= 0 && Math.hypot(e.x - ox, e.y - oy) < e.r + 4) { e.orbCd = .35; hurtEnemy(e, st.dmg * .7, {noCrit: true, chain: false, col: '#9ff0c0', kx: Math.cos(a), ky: Math.sin(a), knock: 40}); } for (const b of ebul.live) if (!b.big && Math.hypot(b.x - ox, b.y - oy) < 5) b.dead = true; } }
     if (F.pet) { R.pets = R.pets || []; const n = F.syn_lysogen ? 2 : 1; while (R.pets.length < n) R.pets.push({x: p.x, y: p.y, ft: 0, af: 0}); R.pets.forEach((pt, i) => { const a = G.time * 1.3 + i * Math.PI, tx = p.x + Math.cos(a) * 18, ty = p.y - 10 + Math.sin(a) * 6; pt.x = BG.lerp(pt.x, tx, .08); pt.y = BG.lerp(pt.y, ty, .08); pt.af += dt * 6; pt.ft -= dt; if (pt.ft <= 0) { const t = nearestEnemy(pt.x, pt.y, 110, null, true); if (t) { pt.ft = 1.1; const a2 = Math.atan2(t.y - pt.y, t.x - pt.x); pbul.get({x: pt.x, y: pt.y, vx: Math.cos(a2) * 170, vy: Math.sin(a2) * 170, r: 2, dmg: st.dmg * .6, pierce: 0, life: .8, src: 'pet', hit: []}); } } }); }
+    if (R.over > 0) { R.over -= dt; if (rnd() < .3) part(p.x + (rnd() - .5) * 14, p.y, 0, -30, '#ffe070', .4); }
+    if (R.flame) {
+      const fl = R.flame; fl.t -= dt; fl.tick -= dt; const rng = 58 * (1 + fl.lv * .2), a0 = p.aim;
+      for (let i = 0; i < 3; i++) { const a = a0 + (rnd() - .5) * .9, s = 90 + rnd() * 80; part(p.x + Math.cos(a) * 8, p.y - 2 + Math.sin(a) * 8, Math.cos(a) * s, Math.sin(a) * s, BG.pick(['#ff6a2a', '#ffb040', '#fff0a0']), .35, 2, 0, .9); }
+      if (fl.tick <= 0) { fl.tick = .09; for (const e of enemies) { if (e.dead || e.appear > 0) continue; const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < rng + e.r && Math.abs(BG.angDiff(a0, Math.atan2(e.y - p.y, e.x - p.x))) < .55) { e.burn = Math.max(e.burn || 0, 2.5 + fl.lv); hurtEnemy(e, .5 * st.skill * Math.max(1, st.dmg * .6), {noCrit: true, chain: false, status: false, col: '#ffb040'}); } } for (const b of ebul.live) if (!b.big && Math.hypot(b.x - p.x, b.y - p.y) < rng && Math.abs(BG.angDiff(a0, Math.atan2(b.y - p.y, b.x - p.x))) < .55) b.dead = true; }
+      if (fl.t <= 0) R.flame = null;
+    }
+    if (F.aura) { R.auraT = (R.auraT || 0) - dt; if (R.auraT <= 0) { R.auraT = .5; const ar = F.syn_heat ? 46 : 32; for (const e of enemies) if (!e.dead && e.appear <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < ar + e.r) { e.burn = Math.max(e.burn || 0, 1.5); } if (rnd() < .5) ring(p.x, p.y, ar * .6, ar, .4, '#ff6a2a', 1); } }
     // 분신
     const C = R.clone;
     if (C) {
       C.t -= dt; C.af += dt * 8; const ta = G.time * 2; C.x = BG.lerp(C.x, p.x + Math.cos(ta) * 16, .1); C.y = BG.lerp(C.y, p.y + Math.sin(ta) * 10, .1);
-      C.ft -= dt; if (C.ft <= 0) { const t = nearestEnemy(C.x, C.y, st.range, null, true); if (t) { C.ft = 1 / (st.rate * 1.1); fire(Math.atan2(t.y - C.y, t.x - C.x), 'clone', C.x, C.y, .7 + R.sk.r * .15); } }
+      C.ft -= dt; if (C.ft <= 0) { const t = nearestEnemy(C.x, C.y, st.range, null, true); if (t) { C.ft = 1 / (st.rate * 1.1); fire(Math.atan2(t.y - C.y, t.x - C.x), 'clone', C.x, C.y, .7 + R.sk.r * .15); if (C.twin) fire(Math.atan2(t.y - (2 * p.y - C.y), t.x - (2 * p.x - C.x)), 'clone', 2 * p.x - C.x, 2 * p.y - C.y, .7 + R.sk.r * .15); } }
       if (C.t <= 0) { burst(C.x, C.y, 16, ['#de6e9e', '#9ff3ff'], 50); R.clone = null; }
     }
   }
@@ -546,8 +597,10 @@
       if (e.flash > 0) e.flash -= dt; if (e.slow > 0) e.slow -= dt; if (e.orbCd > 0) e.orbCd -= dt;
       if (e.acid > 0) { e.acid -= dt; e.dotT = (e.dotT || 0) + dt; }
       if (e.poison > 0) { e.poison -= dt; e.dotT = (e.dotT || 0) + dt; }
-      if ((e.acid > 0 || e.poison > 0) && e.dotT >= .5) { e.dotT = 0; const dd = (e.acid > 0 ? .35 : 0) + (e.poison > 0 ? .3 : 0); hurtEnemy(e, dd * Math.max(1, R.st.dmg), {noCrit: true, status: false, chain: false, col: '#9dff6a'}); if (e.dead) continue; }
+      if (e.burn > 0) { e.burn -= dt; e.dotT = (e.dotT || 0) + dt; }
+      if ((e.acid > 0 || e.poison > 0 || e.burn > 0) && e.dotT >= .5) { e.dotT = 0; const dd = (e.acid > 0 ? .35 : 0) + (e.poison > 0 ? .3 : 0) + (e.burn > 0 ? (R.flags.syn_heat ? .8 : .4) : 0); hurtEnemy(e, dd * Math.max(1, R.st.dmg), {noCrit: true, status: false, chain: false, col: '#9dff6a'}); if (e.dead) continue; }
       if (e.boss) bossUpdate(e, dt); else enemyUpdate(e, dt);
+      if (e.d.spd === 0 && !e.boss) { e.vx = e.vy = 0; e.kx = e.ky = 0; }
       e.af += dt * 7;
     }
     // 서로 밀어내기
@@ -581,7 +634,8 @@
     // 적 탄
     for (const b of ebul.live) {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-      if (b.life <= 0 || WD.solidAt(m, b.x, b.y)) { b.dead = true; burst(b.x, b.y, 2, '#ff8ac0', 20, .15); continue; }
+      if (b.fuse) { b.ft += dt; if (b.ft >= b.fuse) { b.dead = true; for (let i = 0; i < b.fuseN; i++) eshot(b.x, b.y, i / b.fuseN * TAU, 70); burst(b.x, b.y, 10, '#ff8ac0', 60, .3); AU.play('enemyShot'); continue; } }
+      if (b.life <= 0 || (!b.ghost && WD.solidAt(m, b.x, b.y))) { b.dead = true; burst(b.x, b.y, 2, '#ff8ac0', 20, .15); continue; }
       if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.r - 1.5) { if (p.inv <= 0) { b.dead = true; hurtPlayer(1, b.x - b.vx, b.y - b.vy); } }
     }
     ebul.sweep();
@@ -591,6 +645,8 @@
       if (f.k === 'tele' && f.follow) { f.x = f.follow.x; f.y = f.follow.y; f.a = f.follow.ca; if (f.follow.dead) f.t = f.life; }
       if (f.k === 'beam') { const ca = Math.cos(f.a), sa = Math.sin(f.a), px = p.x - f.x, py = p.y - f.y, along = px * ca + py * sa, perp = Math.abs(-px * sa + py * ca); if (along > 0 && along < f.len && perp < f.w / 2 + p.r - 1) hurtPlayer(1, p.x - ca * 5, p.y - sa * 5); }
       if (f.k === 'bomb' && f.t >= f.life && !f.done) { f.done = true; const lv = f.lv, r = 30 * (1 + lv * .2); explodeAt(f.x, f.y, r, 3.2 * R.st.skill * (1 + lv * .35) * Math.max(1, R.st.dmg * .7), '#9dff6a'); fx.push({k: 'pool', x: f.x, y: f.y, r: r * .8, t: 0, life: 3 + lv, dps: 1.2 * R.st.skill * (1 + lv * .5), col: '#9dff6a'}); }
+      if (f.k === 'warn' && f.strike && !f.done && f.t >= f.life) { f.done = true; ring(f.x, f.y, 2, f.r, .3, '#ffb040', 2); burst(f.x, f.y, 10, ['#ffb040', '#ffffff'], 70, .3); AU.play('hit'); if (Math.hypot(p.x - f.x, p.y - f.y) < f.r + p.r) hurtPlayer(1, f.x, f.y); }
+      if (f.k === 'epool' && !R.flags.sod && E2(p.x - f.x, p.y - f.y, f.r, f.r * .6) < 1) hurtPlayer(1);
       if (f.k === 'pool') { f.tick = (f.tick || 0) + dt; if (f.tick > .4) { f.tick = 0; for (const e of enemies) if (!e.dead && e.appear <= 0 && Math.hypot(e.x - f.x, e.y - f.y) < f.r + e.r) hurtEnemy(e, f.dps * .4, {noCrit: true, chain: false, status: false, col: '#9dff6a'}); } }
     }
     fx = fx.filter(f => f.t < f.life);
@@ -612,6 +668,12 @@
     G.promptAct = null; let prompt = null;
     for (const o of props) {
       const d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (o.k === 'vent') {
+        o.t -= dt;
+        if (o.t <= 0) { if (o.st === 'idle') { o.st = 'warn'; o.t = .8; } else if (o.st === 'warn') { o.st = 'fire'; o.t = .5; o.hitP = false; AU.play('boom'); ring(o.x, o.y, 2, 16, .3, '#ff9a2a', 2); for (const e of enemies) if (!e.dead && !e.boss && Math.hypot(e.x - o.x, e.y - o.y) < 16 + e.r) hurtEnemy(e, 2, {noCrit: true, chain: false, status: false, col: '#ff9a2a'}); } else { o.st = 'idle'; o.t = 2.4 + rnd() * 2; } }
+        if (o.st === 'fire') { for (let i = 0; i < 2; i++) part(o.x + (rnd() - .5) * 10, o.y, (rnd() - .5) * 20, -60 - rnd() * 60, BG.pick(['#ff6a2a', '#ffb040', '#fff0a0']), .5, 2); if (!o.hitP && !R.flags.sod && d < 14 + p.r) { o.hitP = true; hurtPlayer(1, o.x, o.y); } }
+        continue;
+      }
       if (o.k === 'chest' && !o.open && d < 14) { o.open = true; AU.play('pick'); burst(o.x, o.y, 20, ['#ffe070', '#9ff3ff'], 60); BG.UI.chooseItems(rollItems(3, o.rare), '보물 상자', '세 가지 중 하나를 고르세요'); }
       if (o.k === 'altar' && !o.used && d < 20) { o.used = true; BG.UI.event(pickEvent()); }
       if (o.k === 'pool' && !o.used && d < 18) { o.used = true; const before = p.hp; p.hp = R.st.maxHp; AU.play('level'); ring(o.x, o.y, 4, 40, .6, '#ff8ab8', 3); burst(p.x, p.y, 30, ['#ff8ab8', '#ffffff'], 60); BG.UI.toast(before < p.hp ? '체력이 모두 회복되었다' : '이미 건강하다 — 막이 단단해졌다 (최대 체력 +1)', 'ok'); if (before >= R.st.maxHp) { R.ups.push({m: {hp: 1}}); recalc(); p.hp = R.st.maxHp; } }
@@ -639,20 +701,21 @@
     if (R.pendingLv > 0 && G.state === 'play') { R.pendingLv--; BG.UI.levelUp(rollCards()); }
     IN.clearPressed();
   }
+  function E2(x, y, rx, ry) { return (x * x) / (rx * rx) + (y * y) / (ry * ry); }
   function gainXP(v) {
     const R = G.R; R.xp += v * R.st.xp;
     while (R.xp >= R.xpNeed) { R.xp -= R.xpNeed; R.level++; R.xpNeed = Math.round(6 + R.level * 3.6 + R.level * R.level * .25); R.pendingLv++; AU.play('level'); ring(R.p.x, R.p.y, 4, 34, .5, '#e8ff8a', 2); if (R.level >= 10) ach('lv10'); }
   }
   function rollItems(n, rare) {
-    const R = G.R, owned = new Set(R.items), pool = D.ITEMS.filter(i => !owned.has(i.id));
+    const R = G.R, owned = new Set(R.items), pool = availItems().filter(i => !owned.has(i.id));
     const w = pool.map(i => [i, rare ? [0, 3, 4, 3][i.r] : [0, 6, 3, 1][i.r]]);
     const out = []; while (out.length < n && w.length) { const it = BG.weighted(w); out.push({type: 'item', it}); w.splice(w.findIndex(x => x[0] === it), 1); }
     return out;
   }
   function rollCards() {
     const R = G.R, owned = new Set(R.items), out = [];
-    const items = D.ITEMS.filter(i => !owned.has(i.id)).map(i => [i, [0, 6, 3, 1][i.r]]);
-    const ups = D.UPGRADES.filter(u => !(u.skill && R.sk[u.skill] >= 3) && !(u.id === 'u_heal' && R.p.hp >= R.st.maxHp)).map(u => [u, u.skill ? 3 : 4]);
+    const items = availItems().filter(i => !owned.has(i.id)).map(i => [i, [0, 6, 3, 1][i.r]]);
+    const ups = D.UPGRADES.filter(u => !(u.only && u.only !== R.char.id) && !(u.skill && R.sk[u.skill] >= 3) && !(u.id === 'u_heal' && R.p.hp >= R.st.maxHp)).map(u => [u, u.skill ? 3 : 4]);
     while (out.length < 3) {
       const useItem = items.length && (rnd() < .5 || !ups.length);
       if (useItem) { const it = BG.weighted(items); items.splice(items.findIndex(x => x[0] === it), 1); out.push({type: 'item', it}); }
@@ -662,7 +725,7 @@
     return out;
   }
   function pickEvent() {
-    const R = G.R, left = D.EVENTS.filter(e => !R.events.includes(e.id)); const ev = BG.pick(left.length ? left : D.EVENTS); R.events.push(ev.id); return ev;
+    const R = G.R, left = D.EVENTS.filter(e => !R.events.includes(e.id) && (!e.ch || e.ch === R.ch.id)); const ev = BG.pick(left.length ? left : D.EVENTS); R.events.push(ev.id); return ev;
   }
   function eventChoice(k) {
     const R = G.R, p = R.p;
@@ -670,7 +733,10 @@
     if (k === 'pay') { if (R.coins < 15) { BG.UI.toast('단백질이 부족하다', 'warn'); return false; } R.coins -= 15; const it = rollItems(1)[0]; if (it) { giveItem(it.it.id); BG.UI.toast('「' + it.it.name + '」을(를) 얻었다', 'ok'); } }
     if (k === 'atk') { R.ups.push({mul: {dmg: .2}, m: {hp: -1}}); recalc(); BG.UI.toast('공격 가닥을 받아들였다', 'ok'); }
     if (k === 'def') { R.ups.push({m: {hp: 2, spd: -.05}}); p.hp += 2; recalc(); BG.UI.toast('방어 가닥을 받아들였다', 'ok'); }
-    if (k === 'xp') { dropXP(p.x, p.y - 20, 18 + R.step * 3); }
+    if (k === 'leak') { R.ups.push({m: {rate: .2, hp: -1}}); recalc(); BG.UI.toast('양성자 흐름이 몸을 달군다', 'ok'); }
+    if (k === 'seal') { R.ups.push({m: {hp: 1}}); p.hp += 1; recalc(); BG.UI.toast('막이 단단해졌다', 'ok'); }
+    if (k === 'apop') { if (p.hp <= 1) { BG.UI.toast('체력이 너무 낮다', 'warn'); return false; } p.hp -= 1; let id = null; for (const sy of D.SYNERGIES) { if (R.syn.includes(sy.id)) continue; const miss = sy.need.filter(n => !R.items.includes(n)); if (miss.length === 1 && D.ITEM[miss[0]] && (!D.ITEM[miss[0]].ch || D.ITEM[miss[0]].ch <= R.ch.id)) { id = miss[0]; break; } } if (!id) { const c = rollItems(1, true)[0]; id = c && c.it.id; } if (id) { giveItem(id); BG.UI.toast('「' + D.ITEM[id].name + '」을(를) 얻었다', 'ok'); } }
+    if (k === 'xp') { dropXP(p.x, p.y - 20, 18 + (R.step + (R.ch.diff || 0)) * 3); }
     if (k === 'gene') { R.genesBonus += 8; BG.UI.toast('유전자 조각 +8 (탐험 종료 시 지급)', 'ok'); }
     if (k === 'fight') { R.zone.cleared = false; portals = []; R.zone.waves = [[{id: 'mbac', elite: true}, {id: 'prot', elite: true}, {id: 'vesi'}, {id: 'vesi'}, {id: 'mbac'}, {id: 'mbac'}]]; R.zone.wave = 0; R.zone.waveT = .5; R.zone.type = 'elite'; }
     return true;
@@ -708,6 +774,7 @@
     // 바닥 효과
     for (const f of fx) {
       const k = f.t / f.life;
+      if (f.k === 'epool') { const fl = .3 + .1 * Math.sin(t * 12 + f.x); ctx.globalAlpha = fl * Math.min(1, (1 - k) * 3); ctx.fillStyle = f.col; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * .6, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; if (rnd() < .15) part(f.x + (rnd() - .5) * f.r * 1.4, f.y + (rnd() - .5) * f.r * .7, 0, -25, '#ffb040', .4); }
       if (f.k === 'pool') { ctx.globalAlpha = .35 * (1 - k * .6); ctx.fillStyle = f.col; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * .6, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; if (rnd() < .2) part(f.x + (rnd() - .5) * f.r * 1.4, f.y + (rnd() - .5) * f.r * .8, 0, -12, f.col, .5); }
       if (f.k === 'tele') { const blink = ((t * 14) | 0) % 2; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.globalAlpha = .18 + k * .3; ctx.fillStyle = f.beam ? '#ff2a6a' : '#ff6a3a'; ctx.fillRect(0, -f.w / 2, f.len, f.w); ctx.globalAlpha = blink ? .9 : .5; ctx.fillRect(0, -.5, f.len * Math.min(1, k * 1.4), 1); ctx.restore(); ctx.globalAlpha = 1; }
       if (f.k === 'warn') { ctx.globalAlpha = .2 + .25 * k; ctx.fillStyle = '#ff2a6a'; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * k, f.r * k * .6, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = .7; ctx.strokeStyle = '#ff6a9a'; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * .6, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
@@ -724,6 +791,7 @@
     }
     // 구조물
     for (const o of props) {
+      if (o.k === 'vent') { drawSpr(SPR.get('vent', o.st, Math.floor(t * 12)), o.x, o.y, false); if (o.st === 'warn') { ctx.globalAlpha = .35 + .3 * Math.sin(t * 30); ctx.strokeStyle = '#ff6a2a'; ctx.beginPath(); ctx.ellipse(o.x, o.y, 14, 8, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; } }
       if (o.k === 'chest') { shadow(o.x, o.y + 6, 9); drawSpr(SPR.get('chest', o.open ? 'open' : 'shut', 0), o.x, o.y - (o.open ? 0 : Math.abs(Math.sin(t * 3)) * 2), false); if (o.rare && !o.open) { ctx.globalAlpha = .5 + .3 * Math.sin(t * 5); ctx.strokeStyle = '#ffe070'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 6, 13, 5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; } }
       if (o.k === 'altar') { shadow(o.x, o.y + 10, 10); drawSpr(SPR.get('altar', 'i', Math.floor(t * 4)), o.x, o.y, false); if (!o.used && rnd() < .3) part(o.x + (rnd() - .5) * 6, o.y - 10, (rnd() - .5) * 10, -25, '#ff4ab0', .7); }
       if (o.k === 'pool') { drawSpr(SPR.get('pool', 'i', 0), o.x, o.y, false); if (!o.used && rnd() < .4) part(o.x + (rnd() - .5) * 30, o.y + (rnd() - .5) * 12, 0, -20, '#ff8ab8', .7); }
@@ -742,14 +810,14 @@
     ctx.globalAlpha = 1;
     for (const o of list) {
       if (o.isP) { drawPlayer(); continue; }
-      if (o.isC) { const C = R.clone; shadow(C.x, C.y + 7, 7); ctx.globalAlpha = .75 + .2 * Math.sin(t * 10); drawSpr(SPR.get(R.char.spr, 'walk', Math.floor(C.af)), C.x, C.y - 3, false); ctx.globalAlpha = 1; BG.drawEyes(ctx, SPR.DEF[R.char.spr].eyes, Math.round(C.x), Math.round(C.y - 3), p.aim, false, false, false, '#ffd0e8'); continue; }
+      if (o.isC) { const C = R.clone; shadow(C.x, C.y + 7, 7); ctx.globalAlpha = .75 + .2 * Math.sin(t * 10); drawSpr(SPR.get(R.char.spr, 'walk', Math.floor(C.af)), C.x, C.y - 3, false); ctx.globalAlpha = 1; BG.drawEyes(ctx, SPR.DEF[R.char.spr].eyes, Math.round(C.x), Math.round(C.y - 3), p.aim, false, false, false, '#ffd0e8'); if (C.twin) { const tx = 2 * p.x - C.x, ty = 2 * p.y - C.y; ctx.globalAlpha = .7; drawSpr(SPR.get(R.char.spr, 'walk', Math.floor(C.af) + 2), tx, ty - 3, false); ctx.globalAlpha = 1; } continue; }
       if (o.isPet) { const pt = o.o; shadow(pt.x, pt.y + 12, 4); const ic = SPR.icon('phage', '#b0a0e0'); ctx.drawImage(ic, Math.round(pt.x - 8), Math.round(pt.y - 8 + Math.sin(pt.af) * 1.5)); continue; }
       drawEnemy(o);
     }
     // 위성
     if (R.flags.orbit) { const n = R.flags.syn_spindle ? 4 : 2; for (let i = 0; i < n; i++) { const a = p.orbA + i * TAU / n; drawSpr(SPR.get('orbG', 'i', Math.floor(t * 8)), p.x + Math.cos(a) * 24, p.y + Math.sin(a) * 24, false); } }
     // 탄
-    for (const b of pbul.live) { const img = SPR.get(b.src === 'clone' ? 'orbE' : b.src === 'pet' ? 'orbG' : 'orbP', 'i', Math.floor(t * 12)); if (b.r > 3) { ctx.drawImage(img, Math.round(b.x - b.r - 1), Math.round(b.y - b.r - 1), Math.round(b.r * 2 + 2), Math.round(b.r * 2 + 2)); } else drawSpr(img, b.x, b.y, false); }
+    for (const b of pbul.live) { const img = SPR.get(b.src === 'clone' ? 'orbE' : b.src === 'pet' ? 'orbG' : b.col ? 'orbF' : 'orbP', 'i', Math.floor(t * 12)); if (b.r > 3) { ctx.drawImage(img, Math.round(b.x - b.r - 1), Math.round(b.y - b.r - 1), Math.round(b.r * 2 + 2), Math.round(b.r * 2 + 2)); } else drawSpr(img, b.x, b.y, false); }
     for (const b of ebul.live) drawSpr(SPR.get(b.big ? 'orbBig' : 'orbE', 'i', Math.floor(t * 10)), b.x, b.y, false);
     // 공중 효과
     for (const f of fx) {
@@ -786,6 +854,7 @@
   function drawEnemy(e) {
     const t = G.time;
     if (e.appear > 0) { ctx.globalAlpha = 1 - e.appear * 3; }
+    if (e.st === 'fade') ctx.globalAlpha = Math.max(.1, 1 - e.st_t * 1.8);
     const sid = e.spr, def = SPR.DEF[sid], anim = animOf(e), f = Math.floor(e.af);
     const img = e.flash > 0 ? SPR.white(sid, anim, f) : SPR.get(sid, anim, f);
     const shake2 = (e.st === 'aim' || e.st === 'fuse') ? (rnd() - .5) * 2 : 0;
@@ -795,10 +864,11 @@
     const yy = e.y - 2;
     drawSpr(img, e.x + shake2, yy, flip);
     if (e.acid > 0 && rnd() < .2) part(e.x + (rnd() - .5) * e.r, e.y - e.r, 0, -15, '#9dff6a', .4);
+    if (e.burn > 0 && rnd() < .25) part(e.x + (rnd() - .5) * e.r, e.y - e.r * .5, 0, -22, BG.pick(['#ff6a2a', '#ffb040']), .4);
     if (e.poison > 0 && rnd() < .2) part(e.x + (rnd() - .5) * e.r, e.y - e.r, 0, -15, '#b050ff', .4);
     if (e.slow > 0 && rnd() < .1) part(e.x + (rnd() - .5) * e.r, e.y, 0, -8, '#a8d0ff', .4);
     if (e.flash <= 0 && def.eyes) BG.drawEyes(ctx, def.eyes, Math.round(e.x + shake2), Math.round(yy), e.look, flip, ((t + e.uid * .7) % 3) < .1, def.eyes.angry || e.elite, e.elite ? '#ffd080' : '#ffffff');
-    if (e.boss && e.id === 'boss2' && e.flash <= 0) { // 가운데 큰 눈
+    if (e.boss && def.bigEye && e.flash <= 0) { // 가운데 큰 눈
       const ex = Math.round(e.x), ey = Math.round(yy + 0), lx = Math.round(Math.cos(e.look) * 4), ly = Math.round(Math.sin(e.look) * 3);
       ctx.fillStyle = e.phase === 2 ? '#ffe04a' : '#ff4ab0'; ctx.fillRect(ex - 6, ey - 4, 13, 9); ctx.fillStyle = '#0b0714'; ctx.fillRect(ex - 2 + lx, ey - 3 + ly, 5, 7); ctx.fillStyle = '#ffffff'; ctx.fillRect(ex - 1 + lx, ey - 2 + ly, 1, 1);
     }
@@ -819,12 +889,12 @@
     // 단백질
     const ci = SPR.get('coin', 'i', 0); ctx.drawImage(ci, 40, by + 4); BG.pixText(ctx, String(R.coins), 52, by + 6, '#ffb070');
     // 유사분열 게이지
-    const gx = 76, gy = by + 6; ctx.fillStyle = '#0b0714'; ctx.fillRect(gx - 1, gy - 1, 42, 7); ctx.fillStyle = '#2a1030'; ctx.fillRect(gx, gy, 40, 5); ctx.fillStyle = R.charge >= 1 ? (((t * 6) | 0) % 2 ? '#ff8ac0' : '#ffffff') : '#de6e9e'; ctx.fillRect(gx, gy, Math.round(40 * (R.clone ? R.clone.t / (9 + R.sk.r * 3) : R.charge)), 5);
+    const gx = 76, gy = by + 6; ctx.fillStyle = '#0b0714'; ctx.fillRect(gx - 1, gy - 1, 42, 7); ctx.fillStyle = '#2a1030'; ctx.fillRect(gx, gy, 40, 5); ctx.fillStyle = R.charge >= 1 ? (((t * 6) | 0) % 2 ? '#ff8ac0' : '#ffffff') : '#de6e9e'; ctx.fillRect(gx, gy, Math.round(40 * clamp(R.clone ? R.clone.t / (9 + R.sk.r * 3) : R.over > 0 ? R.over / (7 + R.sk.r * 2) : R.charge, 0, 1)), 5);
     BG.pixText(ctx, 'R', gx + 43, gy, R.charge >= 1 ? '#ffffff' : '#9a6a8a');
     // 오른쪽 위: 경로 진행도 + 미니맵
     const path = R.ch.path, px0 = VW - 8 - path.length * 9;
     for (let i = 0; i < path.length; i++) {
-      const x = px0 + i * 9, y = 8, done = i < R.step, cur = i === R.step, type = i <= R.step ? R.path[i] : path[i][0];
+      const x = px0 + i * 9, y = 8, done = i < R.step, cur = i === R.step, type = (i <= R.step && R.path[i]) || path[i][0];
       ctx.fillStyle = '#0b0714'; ctx.fillRect(x - 1, y - 1, 8, 8);
       ctx.fillStyle = cur ? D.ZONE[type].color : done ? '#5a4a7a' : (path[i].length > 1 ? '#2a2044' : (type === 'boss' || type === 'midboss' ? '#5a1a2a' : '#2a2044'));
       ctx.fillRect(x, y, 6, 6);
@@ -842,8 +912,8 @@
     const B = R.zone.boss;
     if (B && !B.dead) { const w = 200, x = (VW - w) / 2, y = VH - 16; ctx.fillStyle = '#0b0714'; ctx.fillRect(x - 2, y - 2, w + 4, 8); ctx.fillStyle = '#3a0a1a'; ctx.fillRect(x, y, w, 4); ctx.fillStyle = B.phase === 2 ? '#ff4a6a' : '#ff4ab0'; ctx.fillRect(x, y, Math.round(w * Math.max(0, B.hp) / B.maxHp), 4); ctx.fillStyle = '#ffd0e0'; ctx.fillRect(x, y, Math.round(w * Math.max(0, B.hp) / B.maxHp), 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + w / 2, y - 1, 1, 6); }
     // 기술 (PC에서만 캔버스에 표시)
-    if (!IN.usingTouch) {
-      const sk = [['q', 'ring', '#4fc6e4', R.cd.q / 6], ['e', 'drop', '#9dff6a', R.cd.e / 9], ['r', 'split', '#de6e9e', R.clone ? 1 : 1 - R.charge], ['dash', 'tail', '#9ff3ff', R.cd.dash / st.dashCd]];
+    if (!IN.usingTouch && !document.body.classList.contains('touch')) {
+      const MI = R.char.id === 'mito', sk = [['q', MI ? 'burst' : 'ring', MI ? '#ffb040' : '#4fc6e4', R.cd.q / 6], ['e', MI ? 'spike' : 'drop', MI ? '#ff6a2a' : '#9dff6a', R.cd.e / (MI ? 8 : 9)], ['r', MI ? 'pump' : 'split', MI ? '#ffe070' : '#de6e9e', R.clone || R.over > 0 ? 1 : 1 - R.charge], ['dash', 'tail', '#9ff3ff', R.cd.dash / st.dashCd]];
       sk.forEach(([k, sh, col, cd], i) => {
         const x = VW - 6 - (4 - i) * 22, y = VH - 26;
         ctx.fillStyle = '#0b0714'; ctx.fillRect(x - 1, y - 1, 22, 22); ctx.fillStyle = '#1e1636'; ctx.fillRect(x, y, 20, 20);
@@ -915,7 +985,7 @@
     clearWaves: () => { const z = G.R.zone; z.wave = z.waves.length; spawns = []; window.BGT.killAll(); },
     god: (v = true) => { G.god = v; },
     give: id => giveItem(id), portals: () => portals.map(p => ({x: p.x, y: p.y, type: p.type})),
-    enter: type => nextZone(type), step: () => G.R.step, state: () => G.state,
+    enter: type => nextZone(type), nextChapter: () => nextChapter(), startAs: (id, seed) => newRun(id, seed), step: () => G.R.step, state: () => G.state,
     player: () => G.R.p, enemiesN: () => enemies.length, boss: () => G.R.zone.boss,
     tp: (x, y) => { G.R.p.x = x; G.R.p.y = y; },
   };

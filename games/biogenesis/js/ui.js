@@ -32,7 +32,7 @@
   };
   UI.zoneBanner = (step, type) => {
     const z = D.ZONE[type], b = $('#banner');
-    b.innerHTML = `<div class="b1">CHAPTER 1 · 세포질 — ${step + 1}/10</div><div class="b2" style="color:${z.color}">${z.name}</div>`;
+    const C = G.R.ch; b.innerHTML = `<div class="b1">CHAPTER ${C.id} · ${C.name} — ${step + 1}/10</div><div class="b2" style="color:${z.color}">${z.name}</div>`;
     b.className = 'on'; clearTimeout(UI._bt); UI._bt = setTimeout(() => b.className = '', 1900);
   };
   UI.bossIntro = B => {
@@ -75,6 +75,15 @@
     m.querySelectorAll('.card').forEach(b => click(b, () => { const c = list[+b.dataset.i]; closeModal(); G.giveItem(c.it.id); UI.toast('「' + c.it.name + '」 흡수', 'ok'); }));
     click(m.querySelector('#skip'), closeModal);
   };
+  UI.chapterClear = (R, next) => {
+    const n = D.CHAPTERS[R.chi + 1];
+    const m = openModal(`<div class="rt" style="color:var(--yl);font-weight:900;letter-spacing:.2em">CHAPTER ${R.ch.id} CLEAR</div><h2>${esc(R.ch.name)} 정화 완료!</h2>
+      <p class="evText">세포막 아래 깊은 곳에서 거대한 에너지의 맥박이 느껴진다…<br>다음 목적지: <b style="color:#ffb040">CHAPTER ${n.id} 「${esc(n.name)}」</b></p>
+      <p class="sub">체력이 모두 회복되고, 지금 가진 소기관과 레벨은 그대로 이어집니다.</p>
+      <div class="mrow"><button class="btn" id="ccGo">더 깊이 내려간다</button></div>`, 'event');
+    AU.play('clear');
+    click(m.querySelector('#ccGo'), () => { closeModal(); next(); });
+  };
   UI.event = ev => {
     const m = openModal(`<div class="evIcon"><img src="${sprURL('altar', 'i', 0)}" alt=""></div><h2>${esc(ev.title)}</h2><p class="evText">${esc(ev.text)}</p><div class="evOpts">${ev.opts.map((o, i) => `<button class="btn opt" data-i="${i}">${esc(o.t)}</button>`).join('')}</div>`, 'event');
     m.querySelectorAll('.opt').forEach(b => click(b, () => {
@@ -106,9 +115,9 @@
     $('#bossName').classList.remove('on'); UI.prompt(null);
     const items = s.items.map(id => `<img title="${esc(D.ITEM[id].name)}" src="${iconURL(D.ITEM[id].shape, D.ITEM[id].color)}" alt="">`).join('');
     const z = $('#result');
-    z.innerHTML = `<div class="rbox ${win ? 'win' : 'lose'}"><div class="rt">${win ? 'CHAPTER 1 CLEAR' : 'CELL LOST'}</div><h2>${win ? '세포질 정화 완료!' : '세포가 소멸했다…'}</h2>
-      <p class="sub">${win ? '비정상 분열 세포를 쓰러뜨렸다. 미토콘드리아(챕터 2)는 다음 개발 단계에서 열립니다.' : '연구소에서 유전자 조각으로 세포를 강화해 다시 도전하세요.'}</p>
-      <div class="rgrid"><div><small>도달</small><b>${s.step + 1}/10 구역</b></div><div><small>처치</small><b>${s.kills}</b></div><div><small>레벨</small><b>${s.level}</b></div><div><small>시간</small><b>${fmtT(s.time)}</b></div><div class="gene"><small>유전자 조각</small><b>+${s.genes}</b></div></div>
+    z.innerHTML = `<div class="rbox ${win ? 'win' : 'lose'}"><div class="rt">${win ? 'CHAPTER ' + s.ch + ' CLEAR' : 'CELL LOST'}</div><h2>${win ? s.chName + ' 정화 완료!' : '세포가 소멸했다…'}</h2>
+      <p class="sub">${win ? '지금 만들어진 마지막 챕터까지 정화했다. 챕터 ' + (s.ch + 1) + '은(는) 다음 개발 단계에서 열립니다.' : '챕터 ' + s.ch + ' 「' + s.chName + '」에서 쓰러졌다. 연구소에서 세포를 강화해 다시 도전하세요.'}</p>
+      <div class="rgrid"><div><small>도달</small><b>${s.ch}-${s.step + 1}</b></div><div><small>처치</small><b>${s.kills}</b></div><div><small>레벨</small><b>${s.level}</b></div><div><small>시간</small><b>${fmtT(s.time)}</b></div><div class="gene"><small>유전자 조각</small><b>+${s.genes}</b></div></div>
       <div class="ritems">${items || '<span class="none">소기관 없음</span>'}</div>${s.syn.length ? `<p class="rsyn">시너지: ${esc(s.syn.map(x => D.SYNERGIES.find(y => y.id === x).name).join(' · '))}</p>` : ''}
       <p class="seed">씨앗 번호 ${s.seed}</p>
       <div class="mrow"><button class="btn" id="rAgain">다시 탐험</button><button class="btn ghost" id="rLab">연구소</button><button class="btn ghost" id="rTitle">타이틀로</button></div></div>`;
@@ -125,25 +134,28 @@
     $('#tGenes').textContent = Save.data.genes;
     show('title');
   }
+  let chosen = 'cell01';
   function startRun() {
     hideScreens(); $('#hud').classList.add('on');
-    G.newRun('cell01');
+    G.newRun(chosen);
+    const MI = chosen === 'mito'; $('#lbQ').innerHTML = MI ? 'Q<br>폭발' : 'Q<br>파동'; $('#lbE').innerHTML = MI ? 'E<br>열기' : 'E<br>폭탄'; $('#lbR').innerHTML = MI ? 'R<br>과부하' : 'R<br>분열';
     document.body.classList.toggle('touch', BG.Input.usingTouch || matchMedia('(pointer:coarse)').matches);
   }
   UI.startRun = startRun; UI.titleScreen = titleScreen;
 
   function selectScreen() {
     const z = $('#selList');
+    const ok = c => c.playable || (c.unlockKey && Save.data.unlock[c.unlockKey]);
     z.innerHTML = D.CHARS.map((c, i) => {
-      const s = c.stat; const img = c.playable ? `<img src="${sprURL(c.spr, 'idle', 0)}" alt="">` : `<div class="lockc" style="--c:${c.color}">?</div>`;
-      return `<button class="ch ${c.playable ? '' : 'locked'} ${i === 0 ? 'sel' : ''}" data-i="${i}">${img}<b>${c.name}</b><small>${esc(c.title)}</small></button>`;
+      const s = c.stat; const img = ok(c) ? `<img src="${sprURL(c.spr, 'idle', 0)}" alt="">` : `<div class="lockc" style="--c:${c.color}">?</div>`;
+      return `<button class="ch ${ok(c) ? '' : 'locked'} ${i === 0 ? 'sel' : ''}" data-i="${i}">${img}<b>${c.name}</b><small>${esc(c.title)}</small></button>`;
     }).join('');
     const showInfo = i => {
       const c = D.CHARS[i], s = c.stat;
       $('#selInfo').innerHTML = `<h3 style="color:${c.color}">${c.name} <small>${esc(c.title)}</small></h3><p>${esc(c.desc)}</p>
         <div class="stats"><span>체력 <b>${s.hp}</b></span><span>속도 <b>${s.spd}</b></span><span>공격력 <b>${s.dmg}</b></span><span>공격 간격 <b>${s.interval}초</b></span><span>사거리 <b>${s.range}</b></span><span>대시 <b>${s.dash}초</b></span></div>
-        ${c.playable ? `<p class="skl">Q ${esc(c.skills.q)} · E ${esc(c.skills.e)} · R ${esc(c.skills.r)}</p>` : `<p class="lockTxt">🔒 ${esc(c.unlock)}</p>`}`;
-      $('#selGo').disabled = !c.playable;
+        ${ok(c) ? `<p class="skl">Q ${esc(c.skills.q)} · E ${esc(c.skills.e)} · R ${esc(c.skills.r)}</p>` : `<p class="lockTxt">🔒 ${esc(c.unlock)}</p>`}`;
+      $('#selGo').disabled = !ok(c); if (ok(c)) chosen = c.id;
       z.querySelectorAll('.ch').forEach(b => b.classList.toggle('sel', +b.dataset.i === i));
     };
     z.querySelectorAll('.ch').forEach(b => click(b, () => showInfo(+b.dataset.i)));

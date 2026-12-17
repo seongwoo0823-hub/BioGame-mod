@@ -193,7 +193,7 @@
     if (y > 12) for (let i = -3; i <= 3; i++) { const tx = i * 6.5 + Math.sin(y * .35 + ph + i) * 2; if (Math.abs(x - tx) < 1.8 - (y - 12) * .05 && y < 31 - Math.abs(i) * 2) return 'f'; }
     return 0;
   };
-  DEF.boss2 = {w: 80, h: 72, cy: 34, anims: {walk: 4, atk: 2}, eyes: null, shadow: 30, pal: boss2pal, fn: boss2fn};
+  DEF.boss2 = {w: 80, h: 72, cy: 34, anims: {walk: 4, atk: 2}, eyes: null, bigEye: true, shadow: 30, pal: boss2pal, fn: boss2fn};
   DEF.boss2r = {w: 80, h: 72, cy: 34, anims: {walk: 4, atk: 2}, eyes: null, shadow: 30, pal: {...boss2pal, b: ['#2a0610', '#5a1022', '#a02a44', '#ff8aa0'], v: '#ffe04a'}, fn: boss2fn};
 
   // 작은 물체
@@ -201,6 +201,7 @@
   DEF.orbP = {w: 7, h: 7, r: 3, ...orb(['#1a6a8a', '#3ac8e8', '#a8f4ff', '#ffffff'])}; DEF.orbP.fn = function (x, y, a, f) { return Math.hypot(x, y) <= 2.8 - f * .3 ? 'b' : 0; };
   DEF.orbE = {w: 7, h: 7, anims: {i: 2}, pal: {b: ['#6a1240', '#d0306e', '#ff8ac0', '#ffffff']}, fn: (x, y, a, f) => Math.hypot(x, y) <= 2.8 - f * .3 ? 'b' : 0};
   DEF.orbG = {w: 7, h: 7, anims: {i: 2}, pal: {b: ['#2a5a10', '#6ac030', '#c8ff7a', '#ffffff']}, fn: (x, y, a, f) => Math.hypot(x, y) <= 2.8 - f * .3 ? 'b' : 0};
+  DEF.orbF = {w: 7, h: 7, anims: {i: 2}, pal: {b: ['#7a2a08', '#e06a1a', '#ffc060', '#ffffff']}, fn: (x, y, a, f) => Math.hypot(x, y) <= 2.8 - f * .3 ? 'b' : 0};
   DEF.orbBig = {w: 11, h: 11, anims: {i: 2}, pal: {b: ['#4a0e3a', '#a02a70', '#f070b0', '#ffe0f0']}, fn: (x, y, a, f) => Math.hypot(x, y) <= 4.6 - f * .4 ? 'b' : 0};
   DEF.xp = {w: 7, h: 7, anims: {i: 4}, pal: {b: ['#4a6a10', '#9ad030', '#e8ff8a', '#ffffff']}, fn: (x, y, a, f) => (Math.abs(x) + Math.abs(y) <= 2.6 + (f === 1 ? .5 : 0)) ? 'b' : 0};
   DEF.xpBig = {w: 9, h: 9, anims: {i: 4}, pal: {b: ['#6a4a10', '#d0a030', '#ffe88a', '#ffffff']}, fn: (x, y, a, f) => (Math.abs(x) + Math.abs(y) <= 3.6 + (f === 1 ? .5 : 0)) ? 'b' : 0};
