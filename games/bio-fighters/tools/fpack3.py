@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image
 src, out = sys.argv[1], sys.argv[2]
 prev = sys.argv[3] if len(sys.argv) > 3 else None
-CH = {'nk': ('nk_cell', 252), 'cv': ('coronavirus', 274), 'tc': ('cytotoxic_t_cell', 256), 'fl': ('influenza', 240)}
+CH = {'nk': ('nk_cell', 252), 'cv': ('coronavirus', 274), 'tc': ('cytotoxic_t_cell', 256), 'fl': ('influenza', 240), 'ne': ('neutrophil', 262), 'hv': ('hiv', 250)}
 ROOTS = src.split(',')
 def find(folder):
     for r in ROOTS:

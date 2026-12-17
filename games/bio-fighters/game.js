@@ -43,10 +43,20 @@ const CH = {
     key: 'fl', name: '인플루엔자', en: 'INFLUENZA', col: '#5dff8a', col2: '#c8ffd6', hp: 960, hw: 38,
     walk: 3.7, back: 3.1, run: 9.2, jv: 16.6, jx: 4.6, dmg: 0.98, weight: 0.9,
     blurb: '아주 빠른 닌자형 바이러스. 표창과 순간이동으로 상대 뒤로 돌아가요.'
+  },
+  ne: {
+    key: 'ne', name: '호중구', en: 'NEUTROPHIL', col: '#7fc8ff', col2: '#e6f3ff', hp: 1080, hw: 46,
+    walk: 2.8, back: 2.3, run: 7.0, jv: 15.0, jx: 3.8, dmg: 1.06, weight: 1.12,
+    blurb: '방패를 든 선봉대 면역 세포. 그물(NET)로 묶고 탐식 잡기로 삼켜요.'
+  },
+  hv: {
+    key: 'hv', name: 'HIV', en: 'HIV RETROVIRUS', col: '#ff3d6e', col2: '#ffc2d2', hp: 940, hw: 38, reachP: 1.2,
+    walk: 3.6, back: 3.0, run: 9.0, jv: 16.4, jx: 4.5, dmg: 1.0, weight: 0.92,
+    blurb: '쌍단검 암살자형 바이러스. 숨었다가 하단 찌르기와 난도질로 파고들어요.'
   }
 };
-const CHARS = ['nk', 'cv', 'tc', 'fl'];
-const RIVAL = { nk: 'cv', cv: 'nk', tc: 'fl', fl: 'tc' };
+const CHARS = ['nk', 'cv', 'tc', 'fl', 'ne', 'hv'];
+const RIVAL = { nk: 'cv', cv: 'nk', tc: 'fl', fl: 'tc', ne: 'hv', hv: 'ne' };
 
 /* ───────── 기술 ─────────
    seq: [[프레임, 틱], ...]  act: 판정이 나오는 구간 번호들  box: [앞x0, 앞x1, 높이0, 높이1] */
@@ -76,8 +86,8 @@ const MV = {
   cvProj: { ko: '스파이크 샷', cmd: 'qcf', btn: 'P', seq: [[F(4, 12), 8], [F(6, 10), 16], [F(6, 12), 10]], proj: { at: 1, kind: 'spike', v: [5.5, 8.5], dmg: 80 }, special: 1 },
   cvDP: { ko: '크라운 버스트', cmd: 'dp', btn: 'P', seq: [[F(4, 10), 4], [F(6, 9), 18], [F(6, 12), 14]], act: [1], box: [-60, 110, 120, 290], dmg: 92, lv: 'mid', hs: 24, bs: 16, push: 3, launch: [2.5, 13], inv: [0, 10], special: 1, fx: 'crown' },
   cvCharge: { ko: '숄더 차지', cmd: 'qcb', btn: 'K', seq: [[F(4, 1), 8], [F(4, 3), 6], [F(4, 4), 16], [F(4, 1), 12]], act: [2], box: [10, 120, 40, 200], dmg: 88, lv: 'mid', hs: 22, bs: 16, push: 9, launch: [5, 8], move: { segs: [1, 2], vx: [8, 10.5] }, special: 1, fx: 'charge' },
-  cvGrab: { ko: '감염 잡기 (커맨드 잡기)', cmd: 'hcb', btn: 'P', seq: [[F(6, 1), 8], [F(6, 1), 16]], lv: 'throw', grabAt: 6, cmdGrab: 1, special: 1 },
-  cvGrabHit: { ko: '감염 잡기', seq: [[F(6, 2), 14], [F(6, 9), 10], [F(6, 3), 22]], dmg: 170, lv: 'throw' },
+  cvGrab: { ko: '감염 잡기 (커맨드 잡기)', cmd: 'hcb', btn: 'P', seq: [[F(6, 1), 8], [F(6, 1), 16]], lv: 'throw', grabAt: 6, cmdGrab: 1, grabHit: 'cvGrabHit', special: 1 },
+  cvGrabHit: { ko: '감염 잡기', seq: [[F(6, 2), 14], [F(6, 9), 10], [F(6, 3), 22]], dmg: 170, lv: 'throw', cg: 1 },
   cvHy: { ko: '초필살 사이토카인 스톰', cmd: 'qcf2', btn: 'P', seq: [[F(4, 12), 12], [F(6, 11), 40], [F(6, 12), 16]], act: [1], box: [-210, 230, 0, 260], dmg: 34, hits: 7, every: 5, lv: 'mid', hs: 26, bs: 14, push: 2, launchLast: [5, 11], hyper: 1, fx: 'vortex', move: { segs: [1], vx: [3, 3] } },
   // ── 세포독성 T세포 ──
   tcProj: { ko: '그랜자임 검기', cmd: 'qcf', btn: 'P', seq: [[F(5, 4), 6], [F(5, 2), 16], [F(5, 4), 10]], proj: { at: 1, kind: 'wave', v: [7, 10], dmg: 70 }, special: 1 },
@@ -93,10 +103,25 @@ const MV = {
   flTele: { ko: '분신 순간이동', cmd: 'hcb', btn: 'P', seq: [[F(4, 5), 7], [F(4, 6), 9], [F(6, 7), 12], [F(6, 8), 12]], act: [2], box: [0, 130, 60, 200], dmg: 60, lv: 'over', hs: 22, bs: 14, push: 6, tele: 1, inv: [0, 17], special: 1 },
   flHy: { ko: '초필살 판데믹 표창 난사', cmd: 'qcf2', btn: 'P', seq: [[F(4, 12), 12], [F(6, 10), 34], [F(6, 12), 14]], proj: { at: 1, kind: 'star', v: [11, 11], dmg: 42, count: 6, every: 5 }, hyper: 1 },
   flRush: { ko: '초필살 바이럴 러시', cmd: 'qcb2', btn: 'K', seq: [[F(4, 1), 10], [F(4, 3), 34], [F(5, 4), 14]], rush: 1, hyper: 1, dmg: 0, lv: 'mid', inv: [0, 14] },
+  // ── 호중구 ──
+  neProj: { ko: '호중구 그물 (NET)', cmd: 'qcf', btn: 'P', seq: [[F(6, 11), 8], [F(6, 10), 16], [F(6, 12), 10]], proj: { at: 1, kind: 'net', v: [4.5, 7], dmg: 76 }, special: 1 },
+  neDP: { ko: '방패 올려치기', cmd: 'dp', btn: 'P', seq: [[F(4, 10), 3], [F(6, 9), 20], [F(6, 12), 14]], act: [1], box: [-30, 130, 60, 285], dmg: 92, lv: 'mid', hs: 24, bs: 16, push: 3, launch: [2.5, 13], inv: [0, 9], special: 1, fx: 'rise' },
+  neBash: { ko: '방패 돌격', cmd: 'qcb', btn: 'K', seq: [[F(4, 1), 8], [F(4, 3), 6], [F(6, 10), 16], [F(6, 12), 12]], act: [2], box: [10, 135, 40, 240], dmg: 90, lv: 'mid', hs: 22, bs: 16, push: 10, launch: [5, 8], move: { segs: [1, 2], vx: [8.5, 11] }, special: 1, fx: 'charge' },
+  neGrab: { ko: '탐식 잡기 (커맨드 잡기)', cmd: 'hcb', btn: 'P', seq: [[F(6, 1), 8], [F(6, 1), 16]], lv: 'throw', grabAt: 6, cmdGrab: 1, grabHit: 'neGrabHit', special: 1 },
+  neGrabHit: { ko: '식세포 작용', seq: [[F(6, 2), 14], [F(6, 11), 10], [F(6, 3), 22]], dmg: 160, lv: 'throw', cg: 1 },
+  neHy: { ko: '초필살 산화 폭발', cmd: 'qcf2', btn: 'P', seq: [[F(4, 12), 12], [F(6, 11), 40], [F(6, 12), 16]], act: [1], box: [-150, 230, 0, 280], dmg: 32, hits: 7, every: 5, lv: 'mid', hs: 26, bs: 14, push: 2, launchLast: [5, 11], hyper: 1, fx: 'vortex' },
+  neRush: { ko: '초필살 방패 러시', cmd: 'qcb2', btn: 'K', seq: [[F(4, 1), 12], [F(4, 3), 34], [F(5, 4), 14]], rush: 1, hyper: 1, dmg: 0, lv: 'mid', inv: [0, 14] },
+  // ── HIV ──
+  hvProj: { ko: '역전사 단검', cmd: 'qcf', btn: 'P', seq: [[F(6, 9), 5], [F(6, 10), 12], [F(6, 12), 8]], proj: { at: 1, kind: 'dagger', v: [8.5, 12], dmg: 62 }, special: 1 },
+  hvDP: { ko: '쌍검 회오리', cmd: 'dp', btn: 'P', seq: [[F(4, 10), 3], [F(6, 11), 22], [F(6, 6), 999]], act: [1], box: [-30, 120, 40, 260], dmg: 86, lv: 'mid', hs: 24, bs: 16, push: 4, launch: [3, 14], inv: [0, 7], dp: { vy: [12, 15], vx: [2.5, 3.5] }, special: 1, fx: 'rise' },
+  hvDash: { ko: '그림자 질주 베기', cmd: 'qcb', btn: 'K', seq: [[F(4, 1), 5], [F(4, 3), 5], [F(6, 10), 16], [F(6, 12), 11]], act: [2], box: [10, 160, 60, 200], dmg: 26, hits: 3, every: 5, lv: 'mid', hs: 20, bs: 12, push: 2, launchLast: [3.5, 9], move: { segs: [1, 2], vx: [10, 12.5] }, special: 1, fx: 'charge' },
+  hvLow: { ko: '잠복 하단 찌르기 (하단)', cmd: 'hcb', btn: 'P', seq: [[F(4, 10), 8], [F(5, 11), 8], [F(5, 12), 14]], act: [1], box: [20, 190, 0, 60], dmg: 80, lv: 'low', hs: 22, bs: 15, push: 6, launch: [2.5, 6], sweep: 1, move: { segs: [0, 1], vx: [7, 9] }, inv: [0, 6], stealth: 1, special: 1 },
+  hvHy: { ko: '초필살 역전사 난도질', cmd: 'qcf2', btn: 'P', seq: [[F(4, 12), 12], [F(4, 3), 10], [F(6, 10), 26], [F(6, 11), 16]], act: [1, 2], box: [0, 180, 30, 230], dmg: 28, hits: 9, every: 4, lv: 'mid', hs: 26, bs: 14, push: 1, launchLast: [5, 12], hyper: 1, fx: 'slash', move: { segs: [1, 2], vx: [8.5, 8.5] } },
+  hvRush: { ko: '초필살 잠복기 러시', cmd: 'qcb2', btn: 'K', seq: [[F(4, 1), 10], [F(4, 3), 34], [F(5, 4), 14]], rush: 1, hyper: 1, dmg: 0, lv: 'mid', inv: [0, 14] },
   cvRush: { ko: '초필살 팬데믹 러시', cmd: 'qcb2', btn: 'K', seq: [[F(4, 1), 12], [F(4, 3), 34], [F(5, 4), 14]], rush: 1, hyper: 1, dmg: 0, lv: 'mid', inv: [0, 14] }
 };
 for (const k in MV) { const m = MV[k]; m.id = k; m.st = []; let t = 0; for (const s of m.seq) { m.st.push(t); t += s[1]; } m.total = t; }
-const CMDS = { nk: ['nkHy', 'nkRush', 'nkDP', 'nkProj', 'nkKick'], cv: ['cvHy', 'cvRush', 'cvGrab', 'cvDP', 'cvProj', 'cvCharge'], tc: ['tcHy', 'tcRush', 'tcOver', 'tcDP', 'tcProj', 'tcThrust'], fl: ['flHy', 'flRush', 'flTele', 'flDP', 'flProj', 'flKick'] };
+const CMDS = { nk: ['nkHy', 'nkRush', 'nkDP', 'nkProj', 'nkKick'], cv: ['cvHy', 'cvRush', 'cvGrab', 'cvDP', 'cvProj', 'cvCharge'], tc: ['tcHy', 'tcRush', 'tcOver', 'tcDP', 'tcProj', 'tcThrust'], fl: ['flHy', 'flRush', 'flTele', 'flDP', 'flProj', 'flKick'], ne: ['neHy', 'neRush', 'neGrab', 'neDP', 'neProj', 'neBash'], hv: ['hvHy', 'hvRush', 'hvLow', 'hvDP', 'hvProj', 'hvDash'] };
 const CMD_TXT = { qcf: '↓ →', dp: '→ ↓', qcb: '↓ ←', hcb: '↓ ↓', qcf2: '↓ → ↓ →', qcb2: '↓ ← ↓ ←' };
 const RUSH_SEQ = [[F(5, 1), 6, 'A'], [F(5, 2), 7, 'C'], [F(5, 5), 6, 'B'], [F(5, 7), 8, 'D'], [F(5, 1), 5, 'A'], [F(5, 2), 6, 'C'], [F(5, 3), 18, 'U']];
 
@@ -110,7 +135,7 @@ const ANIM = {
 };
 
 /* ───────── 이미지 ───────── */
-const IMG = {}, ALT = {}; for (const c of ['nk', 'cv', 'tc', 'fl']) { IMG[c] = []; ALT[c] = []; }
+const IMG = {}, ALT = {}; for (const c of ['nk', 'cv', 'tc', 'fl', 'ne', 'hv']) { IMG[c] = []; ALT[c] = []; }
 function loadImages(base, done, prog) {
   const list = []; for (const c of Object.keys(A)) A[c].pages.forEach((p, i) => list.push([c, i, p[0]]));
   let n = 0;
@@ -128,7 +153,7 @@ function makeAlt(c) {
     const x = cv.getContext('2d'); x.drawImage(im, 0, 0);
     try {
       const d = x.getImageData(0, 0, cv.width, cv.height), p = d.data;
-      for (let j = 0; j < p.length; j += 4) { const r = p[j], g = p[j + 1], b = p[j + 2]; if (c === 'cv') { p[j] = g; p[j + 1] = b * .9; p[j + 2] = r; } else if (c === 'nk') { p[j] = b; p[j + 1] = g * .82; p[j + 2] = r * .7; } else if (c === 'tc') { p[j] = b; p[j + 1] = r * .8; p[j + 2] = g * .7; } else { p[j] = b; p[j + 1] = r * .9; p[j + 2] = g; } }
+      for (let j = 0; j < p.length; j += 4) { const r = p[j], g = p[j + 1], b = p[j + 2]; if (c === 'cv') { p[j] = g; p[j + 1] = b * .9; p[j + 2] = r; } else if (c === 'nk') { p[j] = b; p[j + 1] = g * .82; p[j + 2] = r * .7; } else if (c === 'tc') { p[j] = b; p[j + 1] = r * .8; p[j + 2] = g * .7; } else if (c === 'ne') { p[j] = g; p[j + 1] = g * .82; p[j + 2] = b * .45; } else if (c === 'hv') { p[j] = b; p[j + 1] = g; p[j + 2] = r; } else { p[j] = b; p[j + 1] = r * .9; p[j + 2] = g; } }
       x.putImageData(d, 0, 0);
     } catch (e) { /* 파일로 직접 열면 픽셀을 못 읽음 → 원래 색 */ }
     ALT[c][i] = cv;
@@ -458,7 +483,7 @@ function updateMove(f, o, d) {
     const range = m.cmdGrab ? thrRange(f, o) + 22 : thrRange(f, o) + 6;
     if (Math.abs(o.x - f.x) < range && (m.cmdGrab ? (o.y <= 0 && o.inv <= 0 && o.st !== 'down' && o.st !== 'wake' && o.st !== 'bounce' && o.st !== 'ko') : throwable(o))) { doThrow(f, o, m.cmdGrab ? 'cmd' : f.grabBack); return; }
   }
-  if (m.id === 'thF' || m.id === 'thB' || m.id === 'cvGrabHit') updateThrow(f, o, si);
+  if (m.id === 'thF' || m.id === 'thB' || m.cg) updateThrow(f, o, si);
   if (m.rush) { if (updateRush(f, o, si)) return; }
   if (m.cancel && f.cancelOk && f.mt < m.total - 1) { if (tryActions(f, o, d, true)) return; }
   if (m.air) return; // 착지할 때 끝남
@@ -501,7 +526,7 @@ function updateRush(f, o, si) {
 
 /* 잡기 */
 function doThrow(f, o, kind) {
-  const id = kind === 'cmd' ? 'cvGrabHit' : kind ? 'thB' : 'thF';
+  const id = kind === 'cmd' ? (f.mv && f.mv.grabHit || 'cvGrabHit') : kind ? 'thB' : 'thF';
   startMove(f, id); o.st = 'held'; o.holder = f; o.t = 0; o.vx = o.vy = 0; o.mv = null; f.grabbed = o; sfx.throw();
   resetCombo(f);
 }
@@ -517,7 +542,7 @@ function updateThrow(f, o, si) {
     o.st = 'hit'; o.holder = null; f.grabbed = null; o.y = Math.max(o.y, 1);
     let dir = f.face;
     if (id === 'thB') { o.x = f.x - reach * f.face; dir = -f.face; }
-    applyDamage(f, o, dmg, { launch: [id === 'thB' ? 4 : 2.5, id === 'cvGrabHit' ? 9 : 7], heavy: 1 }, o.x, 40, dir);
+    applyDamage(f, o, dmg, { launch: [id === 'thB' ? 4 : 2.5, f.mv.cg ? 9 : 7], heavy: 1 }, o.x, 40, dir);
     f.combo = 1; f.comboDmg = dmg;
     game.shake = 12; addFx('spark', o.x, 40, { big: 1, col: '#fff' });
   }
@@ -526,7 +551,7 @@ function updateThrow(f, o, si) {
 /* 발사체 */
 function fireShot(f, p, dy) {
   sfx.shot();
-  shots.push({ owner: f, kind: p.kind, x: f.x + 95 * f.face, y: 140 + (dy || 0), vx: p.v[f.heavyV] * f.face, life: 220, r: p.kind === 'blade' ? 30 : p.kind === 'wave' ? 34 : p.kind === 'star' ? 18 : 26, dmg: Math.round(p.dmg * f.ch.dmg), t: 0 });
+  shots.push({ owner: f, kind: p.kind, x: f.x + 95 * f.face, y: 140 + (dy || 0), vx: p.v[f.heavyV] * f.face, life: 220, r: p.kind === 'blade' ? 30 : p.kind === 'wave' ? 34 : p.kind === 'star' ? 18 : p.kind === 'net' ? 36 : p.kind === 'dagger' ? 20 : 26, dmg: Math.round(p.dmg * f.ch.dmg), t: 0 });
 }
 function updateShots() {
   for (let i = shots.length - 1; i >= 0; i--) {
@@ -934,6 +959,7 @@ function drawFighter(g2, f) {
   if (f.maxT > 0) { const p = .5 + .5 * Math.sin(game.tick * .3); g2.save(); g2.globalCompositeOperation = 'lighter'; const rg = g2.createRadialGradient(sx, sy - 100, 10, sx, sy - 100, 150); rg.addColorStop(0, hexA(f.ch.col, .45 * p + .3)); rg.addColorStop(.55, hexA(f.ch.col, .18)); rg.addColorStop(1, 'rgba(0,0,0,0)'); g2.fillStyle = rg; g2.fillRect(sx - 160, sy - 260, 320, 280); g2.restore(); }
   if (f.st === 'wake' && f.inv > 0 && game.tick % 4 < 2) o.alpha = .65;
   if (f.st === 'move' && f.mv && f.mv.tele && seg(f) <= 1) o.alpha = seg(f) === 0 ? 1 - f.mt / f.mv.st[1] * .8 : .35;
+  if (f.st === 'move' && f.mv && f.mv.stealth && seg(f) === 0) o.alpha = .3; // 잠복: 거의 안 보임
   drawFrame(g2, f.c, idx, sx + ox, sy, f.face, o);
   if (f.flash > 0) drawFrame(g2, f.c, idx, sx + ox, sy, f.face, Object.assign({}, o, { tint: '#ffffff', tintA: .7, alpha: f.flash / 8 }));
 }
@@ -954,6 +980,15 @@ function drawShots(g2) {
       // 세로로 긴 검기
       g2.scale(dir, 1); g2.fillStyle = '#eef3ff'; g2.strokeStyle = s.owner.ch.col; g2.lineWidth = 3;
       g2.beginPath(); g2.moveTo(-14, -s.r * 2); g2.quadraticCurveTo(s.r * 1.3, 0, -14, s.r * 2); g2.quadraticCurveTo(s.r * .4, 0, -14, -s.r * 2); g2.fill(); g2.stroke();
+    } else if (s.kind === 'net') {
+      // 그물(NET): 실이 엮인 원
+      g2.rotate(s.t * .05 * dir); g2.strokeStyle = '#eaf6ff'; g2.lineWidth = 2;
+      g2.beginPath(); g2.arc(0, 0, s.r, 0, 7); g2.stroke();
+      for (let k = -2; k <= 2; k++) { const q = k / 2.5 * s.r, h = Math.sqrt(Math.max(0, s.r * s.r - q * q)); g2.beginPath(); g2.moveTo(q, -h); g2.lineTo(q, h); g2.moveTo(-h, q); g2.lineTo(h, q); g2.stroke(); }
+    } else if (s.kind === 'dagger') {
+      g2.scale(dir, 1); g2.rotate(Math.sin(s.t * .4) * .08); g2.fillStyle = '#ffd0dc'; g2.strokeStyle = '#7a0f2c'; g2.lineWidth = 2;
+      g2.beginPath(); g2.moveTo(s.r * 1.5, 0); g2.lineTo(-s.r * .3, -6); g2.lineTo(-s.r * .3, 6); g2.closePath(); g2.fill(); g2.stroke();
+      g2.fillStyle = '#3a0a18'; g2.fillRect(-s.r * 1.1, -3, s.r * .8, 6);
     } else if (s.kind === 'star') {
       g2.rotate(s.t * .5 * dir); g2.fillStyle = '#d8ffe2'; g2.strokeStyle = '#1d7a3c'; g2.lineWidth = 2;
       g2.beginPath(); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, r = k % 2 ? s.r * .35 : s.r * 1.1; g2.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g2.closePath(); g2.fill(); g2.stroke();
@@ -1200,12 +1235,12 @@ function viewerTick(ts) {
   if (VW.playing) { VW.acc += dt; const per = 1000 / VW.fps; while (VW.acc >= per) { VW.acc -= per; VW.frame = (VW.frame + 1) % s.fr.length; } }
   const w = vc.width, h = vc.height; g2.setTransform(1, 0, 0, 1, 0, 0);
   g2.fillStyle = '#1b0a24'; g2.fillRect(0, 0, w, h);
-  const sc = Math.min(w / (VW.cmp ? 980 : 380), h / 300); const gy = h * .88;
+  const sc = Math.min(w / (VW.cmp ? 230 * CHARS.length + 60 : 380), h / 300); const gy = h * .88;
   g2.strokeStyle = 'rgba(255,255,255,.07)'; g2.lineWidth = 1; for (let x = 0; x < w; x += 32 * sc) { g2.beginPath(); g2.moveTo(x, 0); g2.lineTo(x, h); g2.stroke(); } for (let y = gy % (32 * sc); y < h; y += 32 * sc) { g2.beginPath(); g2.moveTo(0, y); g2.lineTo(w, y); g2.stroke(); }
   g2.strokeStyle = 'rgba(255,180,200,.6)'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(0, gy); g2.lineTo(w, gy); g2.stroke();
   g2.imageSmoothingQuality = 'high';
   const idx = s.fr[VW.frame];
-  const chars = VW.cmp ? CHARS.map((c, k) => [c, w / 2 + (k - 1.5) * 230 * sc, k < 2 ? 1 : -1]) : [[VW.c, w / 2, VW.flip ? -1 : 1]];
+  const chars = VW.cmp ? CHARS.map((c, k) => [c, w / 2 + (k - (CHARS.length - 1) / 2) * 230 * sc, k < CHARS.length / 2 ? 1 : -1]) : [[VW.c, w / 2, VW.flip ? -1 : 1]];
   for (const [c, x, face] of chars) {
     g2.fillStyle = 'rgba(0,0,0,.35)'; g2.beginPath(); g2.ellipse(x, gy + 2, 60 * sc, 10 * sc, 0, 0, 7); g2.fill();
     drawFrame(g2, c, idx, x, gy, face, { scale: sc });
@@ -1251,8 +1286,10 @@ function setupTouch() {
 function titleArt() {
   const el = $('#titleArt'); if (!el) return; el.innerHTML = '';
   const cv = document.createElement('canvas'); cv.width = 760; cv.height = 300; const g2 = cv.getContext('2d'); g2.imageSmoothingQuality = 'high';
-  drawFrame(g2, 'tc', F(1, 1), 120, 280, 1, { scale: .86, alpha: .8 });
-  drawFrame(g2, 'fl', F(1, 1), 650, 280, -1, { scale: .86, alpha: .8 });
+  drawFrame(g2, 'ne', F(1, 1), 60, 268, 1, { scale: .74, alpha: .65 });
+  drawFrame(g2, 'hv', F(1, 1), 710, 268, -1, { scale: .74, alpha: .65 });
+  drawFrame(g2, 'tc', F(1, 1), 150, 280, 1, { scale: .86, alpha: .8 });
+  drawFrame(g2, 'fl', F(1, 1), 620, 280, -1, { scale: .86, alpha: .8 });
   drawFrame(g2, 'nk', F(5, 2), 270, 292, 1, { scale: 1.05 });
   drawFrame(g2, 'cv', F(5, 7), 500, 292, -1, { scale: 1.05 });
   g2.font = '64px "Black Han Sans", sans-serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle';

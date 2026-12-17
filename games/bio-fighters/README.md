@@ -1,15 +1,15 @@
 # 바이오 파이터즈 (대전 격투 시험장)
 
 - 페이지: `games/bio-fighters.html`, 엔진: `game.js`, 아틀라스 좌표·동작 이름: `data.js`(자동 생성)
-- 캐릭터 그림: v3 순수 동작 에셋(NK 세포·코로나 바이러스·세포독성 T세포(검)·인플루엔자(닌자), 각 6시트 × 12프레임, 384×384, 발바닥 y=370, 이펙트 없음)
+- 캐릭터 그림: v3 순수 동작 에셋(NK 세포·코로나 바이러스·세포독성 T세포(검)·인플루엔자(닌자)·호중구(방패)·HIV(쌍단검), 각 6시트 × 12프레임, 384×384, 발바닥 y=370, 이펙트 없음)
   - 원본은 대부분 같은 크기로 그려져 있고 일부 동작(예: 코로나 대시)만 크게 그려져 있어서, `tools/headscale.py`로 프레임마다 머리 크기를 재어 `tools/head_scale.json`에 적고, `tools/fpack3.py`가 머리 크기가 같아지도록 그 프레임만 보정함(키를 억지로 맞추지 않으므로 숨쉬기·웅크리기 같은 자연스러운 높낮이는 그대로)
   - 아틀라스 한 칸: `[쪽, sx, sy, w, h, dx, dy]` (dx, dy = 발바닥 기준 왼쪽 위, 이미 배율 적용됨)
-- 다시 만들기 (두 원본 zip을 각각 `srcA/`, `srcB/`에 풀어 `nk_cell`, `coronavirus`, `cytotoxic_t_cell`, `influenza` 폴더가 있을 때, 여러 곳은 쉼표로):
-  - `python3 -I tools/fpack3.py srcA,srcB img [미리보기.png]`
-  - `python3 -I tools/fdata3.py srcA,srcB img/atlas.json data.js`
+- 다시 만들기 (원본 zip을 각각 `srcA/`, `srcB/`, `srcC/`에 풀어 `nk_cell`, `coronavirus`, `cytotoxic_t_cell`, `influenza`, `neutrophil`, `hiv` 폴더가 있을 때, 여러 곳은 쉼표로):
+  - `python3 -I tools/fpack3.py srcA,srcB,srcC img [미리보기.png]`
+  - `python3 -I tools/fdata3.py srcA,srcB,srcC img/atlas.json data.js`
   - 새 캐릭터를 넣으면 `python3 -I tools/headscale.py <원본> 결과.json 미리보기.png <키>`로 머리 크기를 재어 `tools/head_scale.json`에 합침
 - 조작: 필살기·초필살기는 쉬운 커맨드(↓→, →↓, ↓←, ↓↓, ↓→↓→, ↓←↓← + 펀치/킥, 대각선은 거쳐도 되고 안 거쳐도 됨). 방향은 보고 있는 쪽이 →
   - "쉬운 조작"을 켜면 필살(L)·초필(O) 버튼으로도 쓸 수 있음(방향에 따라 다른 필살기)
-- 맞상대: NK↔코로나, T세포↔인플루엔자(동작 보기의 '이 캐릭터로 연습' 상대). 인플루엔자의 ↓↓ 순간이동도 자리를 바꿈
+- 맞상대: NK↔코로나, T세포↔인플루엔자, 호중구↔HIV(동작 보기의 '이 캐릭터로 연습' 상대). 인플루엔자의 ↓↓ 순간이동도 자리를 바꿈. 커맨드 잡기는 `cmdGrab` + `grabHit`(잡은 뒤 동작, `cg: 1`)로 캐릭터마다 지정
 - 좌우 반전: 서 있을 때 상대 쪽으로 6틱 동안 돌아섬. 점프로 넘어가기·긴급 회피·뒤잡기로 자리가 바뀜(공중에서는 착지 후 돌아섬)
 - 모드: 연습(허수아비·판정 상자·이득 프레임·녹화 재생·자리 바꾸기), 컴퓨터 대전, 2인 대전, 컴퓨터끼리 관전, 동작 보기(크기 비교)

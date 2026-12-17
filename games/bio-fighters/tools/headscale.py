@@ -4,7 +4,7 @@ import numpy as np, cv2
 from PIL import Image, ImageDraw
 # usage: python3 -I headscale.py <src_root> <out.json> <preview.png> <key>
 src, outj, prev, only = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
-HEAD = {'nk': ('nk_cell', (160, 104, 230, 160)), 'cv': ('coronavirus', (184, 108, 266, 166)), 'tc': ('cytotoxic_t_cell', (142, 104, 200, 158)), 'fl': ('influenza', (166, 113, 222, 160))}
+HEAD = {'nk': ('nk_cell', (160, 104, 230, 160)), 'cv': ('coronavirus', (184, 108, 266, 166)), 'tc': ('cytotoxic_t_cell', (142, 104, 200, 158)), 'fl': ('influenza', (166, 113, 222, 160)), 'ne': ('neutrophil', (170, 105, 228, 166)), 'hv': ('hiv', (170, 110, 223, 164))}
 HEAD = {only: HEAD[only]}
 def load(p):
     im = np.array(Image.open(p).convert('RGBA')).astype(np.float32)

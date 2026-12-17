@@ -4,7 +4,7 @@ src, atl, out = sys.argv[1], sys.argv[2], sys.argv[3]
 atlas = json.load(open(atl))
 labels = {}
 import os
-for key, folder in (('nk', 'nk_cell'), ('cv', 'coronavirus'), ('tc', 'cytotoxic_t_cell'), ('fl', 'influenza')):
+for key, folder in (('nk', 'nk_cell'), ('cv', 'coronavirus'), ('tc', 'cytotoxic_t_cell'), ('fl', 'influenza'), ('ne', 'neutrophil'), ('hv', 'hiv')):
     root = next(r for r in src.split(',') if os.path.exists(f'{r}/data/{folder}_pure_framedata.json'))
     d = json.load(open(f'{root}/data/{folder}_pure_framedata.json'))
     subs = []
