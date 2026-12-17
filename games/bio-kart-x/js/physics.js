@@ -35,10 +35,10 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   gripScrub: 0.05,            // 그립 주행 중 미끄러짐 손실
 
   // 드리프트
-  driftMinEntrySpeed: 12,
-  driftKick: 0.16,            // 진입 순간 몸통 꺾임 (rad)
-  driftYawIn: 1.75,           // 드리프트 + 같은 방향키: 몸통 회전 (rad/s)
-  driftYawNeutral: 1.05,      // 방향키 뗌
+  driftMinEntrySpeed: 10,
+  driftKick: 0.21,            // 진입 순간 몸통 꺾임 (rad) — 조금 더 민감하게 (0.16→0.21)
+  driftYawIn: 2.0,            // 드리프트 + 같은 방향키: 몸통 회전 (rad/s)
+  driftYawNeutral: 1.2,       // 방향키 뗌
   driftYawCounter: -0.7,      // 반대 방향키 (몸통을 되돌려 얕게)
   driftLateralGrip: 2.6,      // 드리프트 중 속도가 몸통을 따라오는 빠르기 → 미끄럼 각 ≈ 몸통회전/이 값
   driftMaxAngle: 0.85,        // 최대 미끄럼 각 (rad ≈ 49°)
