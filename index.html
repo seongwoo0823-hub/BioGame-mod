@@ -490,7 +490,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         <div class="rk-head"><img id="rImg" alt="" width="96" height="54"><div><h3 id="rName"></h3><p id="rHow"></p><p id="rGoal"></p></div></div>
         <div class="rcats" id="rCats"></div>
         <div class="rlist" id="rList"></div>
-        <div class="rme"><input class="fld wsid" id="rWSid" maxlength="10" placeholder="학번" aria-label="학번 (선생님은 선생님)" autocomplete="off"><input class="fld wnm" id="rWName" maxlength="12" placeholder="이름" aria-label="이름" autocomplete="off"><button class="btn ghost" id="rFind" type="button">내 기록</button></div>
+        <div class="rme"><input class="fld wsid" id="rWSid" maxlength="10" placeholder="학번" aria-label="학번 (선생님은 선생님)" autocomplete="off"><input class="fld wnm" id="rWName" maxlength="30" placeholder="이름" aria-label="이름" autocomplete="off"><button class="btn ghost" id="rFind" type="button">내 기록</button></div>
       </section>
     </div>
   </div>
@@ -502,7 +502,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     <div class="bd">
       <div class="tgames" id="tGames" role="tablist" aria-label="토너먼트 게임"></div>
       <div class="tnow" id="tNow"></div>
-      <div class="tjoin" id="tJoin" hidden><input class="fld wsid" id="tSid" maxlength="10" placeholder="학번" aria-label="학번 (선생님은 선생님)" autocomplete="off"><input class="fld wnm" id="tName" maxlength="12" placeholder="이름" aria-label="이름" autocomplete="off"><button class="btn" id="tJoinBtn" type="button">참여하기</button></div>
+      <div class="tjoin" id="tJoin" hidden><input class="fld wsid" id="tSid" maxlength="10" placeholder="학번" aria-label="학번 (선생님은 선생님)" autocomplete="off"><input class="fld wnm" id="tName" maxlength="30" placeholder="이름" aria-label="이름" autocomplete="off"><button class="btn" id="tJoinBtn" type="button">참여하기</button></div>
       <div class="tmsg" id="tMsg"></div>
       <h4 class="th4"><i data-ic="clock"></i>시간별 토너먼트 랭킹</h4>
       <div class="seg tslots" id="tSlots"></div>
@@ -826,7 +826,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   function csvRows(tx){return tx.replace(/^\uFEFF/,'').split(/\r?\n/).map(l=>{const o=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}else if(ch==='"')q=true;else if(ch===','||ch==='\t'){o.push(cur);cur='';}else cur+=ch;}o.push(cur);return o;});}
   // 표(줄 × 칸)에서 학번·이름 찾기
   function rosParse(rows){
-    const T=v=>String(v==null?'':v).trim(),KN=v=>T(v).replace(/\s+/g,''),pad=v=>('0'+(+v)).slice(-2),TCH=/^(선생님|교사|교원|교직원|교감|교장|교감선생님|교장선생님)$/;
+    const T=v=>String(v==null?'':v).trim(),KN=v=>T(v).replace(/\s+/g,''),NN=v=>BioRank.normName(v),VN=v=>BioRank.validName(v),pad=v=>('0'+(+v)).slice(-2),TCH=/^(선생님|교사|교원|교직원|교감|교장|교감선생님|교장선생님)$/;
     let H=null;
     for(let i=0;i<Math.min(rows.length,10)&&!H;i++){const r=rows[i].map(KN),f=re=>r.findIndex(c=>re.test(c));
       const h={sid:f(/^학번$/),g:f(/^학년$/),c:f(/^(반|학급)$/),n:f(/^(번호|번)$/),name:f(/^(이름|성명|학생명|학생이름)$/)};
@@ -835,17 +835,17 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     rows.forEach((row,i)=>{
       if(H&&i<=H.row)return;const cells=row.map(T);if(!cells.some(Boolean))return;
       let sid='',name='';
-      if(H){name=KN(cells[H.name]);
+      if(H){name=NN(cells[H.name]);
         const rs=H.sid>=0?KN(cells[H.sid]):'';
         // 학교 명단에서 선생님은 학번이 0이거나 담임 반 번호(20800처럼 끝이 00)로 나옴 → 선생님
-        if(/^(0+|\d00|\d{3}00)$/.test(rs)&&/^[가-힣]{2,5}$/.test(name))sid='선생님';
+        if(/^(0+|\d00|\d{3}00)$/.test(rs)&&VN(name))sid='선생님';
         else if(H.sid>=0&&/^(\d{5}|선생님)$/.test(rs))sid=rs;
         else if(cells.some(c=>TCH.test(KN(c))))sid='선생님';
         else if(H.g>=0&&/^\d$/.test(KN(cells[H.g]))&&/^\d{1,2}$/.test(KN(cells[H.c]))&&/^\d{1,2}$/.test(KN(cells[H.n])))sid=KN(cells[H.g])+pad(KN(cells[H.c]))+pad(KN(cells[H.n]));}
-      if(!sid||!/^[가-힣]{2,5}$/.test(name)){sid='';name='';
+      if(!sid||!VN(name)){sid='';name='';
         for(const c of cells){const m=/^(\d{5}|선생님)\s*([가-힣]{2,5})$/.exec(c.replace(/\s+/g,' '))||/^([가-힣]{2,5})\s*(선생님)$/.exec(c.replace(/\s+/g,' '));if(m){if(m[2]==='선생님'){sid=m[2];name=m[1];}else{sid=m[1];name=m[2];}break;}}
         if(!sid){const s=cells.map(KN).find(c=>/^\d{5}$/.test(c))||(cells.some(c=>TCH.test(KN(c)))?'선생님':''),n=cells.map(KN).find(c=>/^[가-힣]{2,5}$/.test(c)&&!TCH.test(c)&&!/^(이름|성명|학번|학년|번호|남|여|남자|여자|담임|부장|교과)$/.test(c));if(s&&n){sid=s;name=n;}}}
-      if(sid&&/^[가-힣]{2,5}$/.test(name)){const k=sid+' '+name;if(!seen[k]){seen[k]=1;out.push({sid,name});}}else skip++;
+      if(sid&&VN(name)){const k=sid+' '+name;if(!seen[k]){seen[k]=1;out.push({sid,name});}}else skip++;
     });
     return {list:out,skip};}
   document.getElementById('rosFile').addEventListener('change',async e=>{

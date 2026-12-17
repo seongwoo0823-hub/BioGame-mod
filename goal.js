@@ -128,7 +128,7 @@
       '<div class="v">내 기록 <b>' + shown + '</b>' + (!ro && o.ok == null && g.t > 1 ? ' / 목표 ' + fmtV(g, g.t) : '') + '</div>' +
       (gift ? '<div class="bg-gift">🎁 사은품 대상이에요! 선생님께 이 화면을 보여 주세요<small>' + new Date().toLocaleString('ko-KR') + ' · 확인 코드 ' + (Date.now() % 9973 + 1000) + '</small></div>' : '') +
       (canRank ? '<div class="bg-rk" hidden><div class="bg-two"><label><span>학번</span><input class="bg-in bg-sid" maxlength="10" placeholder="' + (free ? '학번' : '20800') + '" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
-        '<label><span>이름</span><input class="bg-in bg-nm" maxlength="12" placeholder="홍길동" autocomplete="off" spellcheck="false"></label></div>' +
+        '<label><span>이름</span><input class="bg-in bg-nm" maxlength="30" placeholder="홍길동" autocomplete="off" spellcheck="false"></label></div>' +
         (free ? '<div class="bg-hint">러브 랩은 학번·이름을 자유롭게 적을 수 있어요</div>' : '<label class="bg-tc"><input type="checkbox"> 선생님이에요 (학번 칸에 \'선생님\')</label>') +
         '<div class="bg-msg"></div></div>' : '') +
       '<div class="bg-btns">' + (canRank ? '<button type="button" class="bg-send">랭킹에 보내기</button>' : '') + '<button type="button" class="bg-ok">' + (canRank ? '안 보내기' : '확인') + '</button></div></div>';
