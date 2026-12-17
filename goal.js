@@ -83,6 +83,9 @@
       '.bg-card .g{font-size:13px;color:rgba(255,255,255,.75)}.bg-card .v{font-size:16px;margin:8px 0 12px}.bg-card .v b{font-size:20px}',
       '.bg-card button{border:0;border-radius:999px;padding:8px 18px;font:700 14px "Noto Sans KR",sans-serif;color:#0b1220;background:#fff;cursor:pointer}',
       '.bg-card .bg-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.bg-card .bg-send{background:#38bdf8}.bg-card button:disabled{opacity:.5}',
+      '.bg-card .bg-two{display:flex;gap:8px}.bg-card .bg-two label{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left}.bg-card .bg-two label span{font:700 12px "Noto Sans KR",sans-serif;opacity:.75;padding-left:4px}' +
+      '.bg-card .bg-two label:first-child{flex:.8}.bg-card .bg-in:disabled{opacity:.7}.bg-card .bg-tc{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;font:600 13px "Noto Sans KR",sans-serif;cursor:pointer}.bg-card .bg-tc input{width:18px;height:18px;margin:0}' +
+      '.bg-card .bg-hint{margin:6px 0 0;font-size:12px;opacity:.7}' +
       '.bg-card .bg-rk{margin:0 0 12px}.bg-card .bg-in{width:100%;box-sizing:border-box;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;font:600 16px "Noto Sans KR",sans-serif;text-align:center;outline:0}',
       '.bg-gift{margin:0 0 12px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#ffe07a,#ff9fc8);color:#3a1020;font-weight:900;font-size:14px;line-height:1.4}.bg-gift small{display:block;font-weight:700;font-size:11.5px;opacity:.8;margin-top:3px}' +
       '.bg-card .bg-msg{font-size:12.5px;margin-top:6px;min-height:16px;color:rgba(255,255,255,.75)}.bg-card .bg-msg.err{color:#fca5a5}.bg-card .bg-msg.good{color:#86efac}'
@@ -119,11 +122,15 @@
     var shown = o.text != null ? o.text : fmtV(g, value);
     var canRank = !!(window.BioRank && BioRank.ready()) && o.rank !== false && rankOn(id);
     var gift = ok && !ro && giftOn(id);
+    var free = !!(window.BioRank && BioRank.isFree && BioRank.isFree(id));
     resEl.innerHTML = '<div class="bg-card ' + (ro ? 'ok' : ok ? 'ok' : 'no') + '"><div class="g">' + (ro ? (o.title || '기록') : '목표 · ' + g.goal) + '</div>' +
       '<div class="big">' + (ro ? '기록' : ok ? '성공!' : '실패') + '</div>' +
       '<div class="v">내 기록 <b>' + shown + '</b>' + (!ro && o.ok == null && g.t > 1 ? ' / 목표 ' + fmtV(g, g.t) : '') + '</div>' +
       (gift ? '<div class="bg-gift">🎁 사은품 대상이에요! 선생님께 이 화면을 보여 주세요<small>' + new Date().toLocaleString('ko-KR') + ' · 확인 코드 ' + (Date.now() % 9973 + 1000) + '</small></div>' : '') +
-      (canRank ? '<div class="bg-rk" hidden><input class="bg-in" maxlength="20" placeholder="20800 홍길동" autocomplete="off"><div class="bg-msg"></div></div>' : '') +
+      (canRank ? '<div class="bg-rk" hidden><div class="bg-two"><label><span>학번</span><input class="bg-in bg-sid" maxlength="10" placeholder="' + (free ? '학번' : '20800') + '" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+        '<label><span>이름</span><input class="bg-in bg-nm" maxlength="12" placeholder="홍길동" autocomplete="off" spellcheck="false"></label></div>' +
+        (free ? '<div class="bg-hint">러브 랩은 학번·이름을 자유롭게 적을 수 있어요</div>' : '<label class="bg-tc"><input type="checkbox"> 선생님이에요 (학번 칸에 \'선생님\')</label>') +
+        '<div class="bg-msg"></div></div>' : '') +
       '<div class="bg-btns">' + (canRank ? '<button type="button" class="bg-send">랭킹에 보내기</button>' : '') + '<button type="button" class="bg-ok">' + (canRank ? '안 보내기' : '확인') + '</button></div></div>';
     document.body.appendChild(resEl);
     var close = function () { if (resEl) { resEl.remove(); resEl = null; } };
@@ -138,19 +145,23 @@
     clearTimeout(resT);
     if (!canRank && !gift) resT = setTimeout(close, 7000);
     else {
-      var rk = resEl.querySelector('.bg-rk'), inp = resEl.querySelector('.bg-in'), msg = resEl.querySelector('.bg-msg'), send = resEl.querySelector('.bg-send');
-      try { inp.value = localStorage.getItem('bioRankWho') || ''; } catch (e) {}
-      ['keydown', 'keyup', 'keypress'].forEach(function (k) { inp.addEventListener(k, function (e) { e.stopPropagation(); if (k === 'keydown' && e.key === 'Enter') send.click(); }); });
+      var rk = resEl.querySelector('.bg-rk'), sidIn = resEl.querySelector('.bg-sid'), nmIn = resEl.querySelector('.bg-nm'), tc = resEl.querySelector('.bg-tc input'), msg = resEl.querySelector('.bg-msg'), send = resEl.querySelector('.bg-send');
+      var setT = function (on) { if (!tc) return; tc.checked = on; sidIn.disabled = on; if (on) sidIn.value = '선생님'; else if (sidIn.value === '선생님') sidIn.value = ''; };
+      try { var sw = BioRank.splitWho(localStorage.getItem('bioRankWho') || ''); sidIn.value = BioRank.sidLabel(sw.sid); nmIn.value = sw.name; } catch (e) {}
+      if (tc) { tc.onchange = function () { setT(tc.checked); (tc.checked ? nmIn : sidIn).focus(); }; if (sidIn.value === '선생님') setT(true); }
+      [sidIn, nmIn].forEach(function (inp) { ['keydown', 'keyup', 'keypress'].forEach(function (k) { inp.addEventListener(k, function (e) { e.stopPropagation(); if (k === 'keydown' && e.key === 'Enter') { if (inp === sidIn && !nmIn.value.trim()) nmIn.focus(); else send.click(); } }); }); });
+      sidIn.addEventListener('input', function () { if (tc && sidIn.value.trim() === '선생님') setT(true); });
       send.onclick = function () {
-        if (rk.hidden) { rk.hidden = false; send.textContent = '보내기'; resEl.querySelector('.bg-ok').textContent = '닫기'; inp.focus(); return; }
-        var who = inp.value.trim().replace(/\s+/g, ' ');
-        if (!BioRank.parseName(who, id)) { msg.textContent = BioRank.nameHint ? BioRank.nameHint(id) : "학번 5자리와 이름을 띄어 써 주세요 (예: 20800 홍길동)"; msg.className = 'bg-msg err'; return; }
+        if (rk.hidden) { rk.hidden = false; send.textContent = '보내기'; resEl.querySelector('.bg-ok').textContent = '닫기'; (sidIn.value ? nmIn : sidIn).focus(); return; }
+        var cw = BioRank.checkWho(sidIn.value, nmIn.value, id);
+        if (cw.err) { msg.textContent = cw.err; msg.className = 'bg-msg err'; return; }
+        var who = cw.who;
         send.disabled = true; msg.className = 'bg-msg'; msg.textContent = '보내는 중…';
         BioRank.submit(id, {who: who, value: typeof value === 'number' ? value : 0, text: String(shown).replace(/<[^>]*>/g, ''), ok: ok && !ro, rank: o.rank}).then(function () {
           try { localStorage.setItem('bioRankWho', who); } catch (e) {}
           msg.textContent = '랭킹에 올렸어요! 메인 화면 → 랭킹에서 볼 수 있어요.'; msg.className = 'bg-msg good';
-          rk.querySelector('.bg-in').disabled = true; send.hidden = true; resEl.querySelector('.bg-ok').textContent = '확인';
-        }).catch(function (e) { send.disabled = false; msg.className = 'bg-msg err'; msg.textContent = '보내지 못했어요: ' + (BioRank.errMsg ? BioRank.errMsg(e) : (e && e.message || e)); });
+          sidIn.disabled = nmIn.disabled = true; if (tc) tc.disabled = true; send.hidden = true; resEl.querySelector('.bg-ok').textContent = '확인';
+        }).catch(function (e) { send.disabled = false; msg.className = 'bg-msg err'; var em = BioRank.errMsg ? BioRank.errMsg(e) : String(e && e.message || e); if (free && /숫자 5자리|한글 2~5자/.test(em)) em = "랭킹 서버가 아직 예전 버전이라 자유 이름을 못 받아요. 지금은 '20800 / 홍길동'처럼 적어 주세요 (선생님께 서버 다시 배포를 부탁해 주세요)"; msg.textContent = '보내지 못했어요: ' + em; });
       };
     }
     return ok;

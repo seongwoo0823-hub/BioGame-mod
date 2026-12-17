@@ -76,7 +76,7 @@ function byValue_(a, b) { return b.value - a.value; }
 // ---------- 확인
 function game_(g) { g = String(g || ''); if (!/^[a-z0-9-]{2,30}$/.test(g)) throw new Error('게임 이름이 이상해요'); return g; }
 function key_(k) { k = String(k || ''); if (!/^tour-[a-z0-9-]{2,30}-\d{8}-\d{2}$/.test(k)) throw new Error('토너먼트 회차가 이상해요'); return k; }
-function sid_(s) { s = String(s || ''); if (!/^(\d{5}|선생님)$/.test(s)) throw new Error("학번은 숫자 5자리예요 (선생님은 '선생님')"); return s; }
+function sid_(s) { s = String(s || ''); if (s === '선생님') s = '00000'; if (!/^\d{5}$/.test(s)) throw new Error("학번은 숫자 5자리예요 (선생님은 '선생님')"); return s; }
 function name_(s) { s = String(s || ''); if (!/^[가-힣]{2,5}$/.test(s)) throw new Error('이름은 한글 2~5자예요'); return s; }
 // 러브랩만 학번·이름 자유 (학번 1~10자, 이름 1~12자, 명단 검사 안 함)
 var FREE_ = {'love-lab': 1};
@@ -128,9 +128,12 @@ function del_(match) {
 //  명단은 '소금|학번 이름'의 SHA-256 앞 10글자만 저장 (이름 그대로는 저장하지 않음)
 function rosterCheck_(sid, name) {
   var r = cfg_()._roster; if (!r || !r.h) return;
-  var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(r.s || '') + '|' + sid + ' ' + name, Utilities.Charset.UTF_8), hex = '';
-  for (var i = 0; i < 5; i++) { var v = (b[i] + 256) % 256; hex += (v < 16 ? '0' : '') + v.toString(16); }
-  for (var j = 0; j < r.h.length; j += 10) if (r.h.substr(j, 10) === hex) return;
+  var t = (sid === '00000' || sid === '선생님'), ks = t ? ['00000', '선생님'] : [sid];   // 선생님은 '00000'으로 저장
+  for (var q = 0; q < ks.length; q++) {
+    var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(r.s || '') + '|' + ks[q] + ' ' + name, Utilities.Charset.UTF_8), hex = '';
+    for (var i = 0; i < 5; i++) { var v = (b[i] + 256) % 256; hex += (v < 16 ? '0' : '') + v.toString(16); }
+    for (var j = 0; j < r.h.length; j += 10) if (r.h.substr(j, 10) === hex) return;
+  }
   throw new Error('학생 명단에 없는 이름이에요. 선생님이 올린 명단과 똑같이 학번과 이름을 적어 주세요');
 }
 function cfg_() {

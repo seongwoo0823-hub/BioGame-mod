@@ -330,7 +330,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
 .tfix{font-size:13px;display:flex;align-items:center;gap:6px}.tfix b{color:var(--ink)}
 .tppl{display:flex;flex-wrap:wrap;gap:5px}.tppl span{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--soft2);color:var(--ink)}
 .tplay{align-self:flex-start;display:inline-flex;align-items:center;text-decoration:none;margin-top:2px}
-.tjoin{display:flex;gap:8px}.tjoin .btn:disabled{opacity:.6}
+.tjoin{display:flex;gap:8px}.tjoin .fld,.rme .fld{min-width:0}.fld.wsid{flex:0 1 92px}.fld.wnm{flex:1 1 90px}.tjoin .btn:disabled{opacity:.6}
 .tmsg{font-size:12.5px;min-height:0}.tmsg.err{color:#fca5a5}.tmsg.good{color:var(--ok)}
 .th4{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink);margin:4px 0 0}
 .tslots{flex:none}.tslots button{flex-direction:column;height:auto;padding:5px 10px;gap:0;line-height:1.2}.tslots button b{font-size:10.5px}
@@ -490,7 +490,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         <div class="rk-head"><img id="rImg" alt="" width="96" height="54"><div><h3 id="rName"></h3><p id="rHow"></p><p id="rGoal"></p></div></div>
         <div class="rcats" id="rCats"></div>
         <div class="rlist" id="rList"></div>
-        <div class="rme"><input class="fld" id="rWho" placeholder="내 기록 찾기: 20800 홍길동" autocomplete="off"><button class="btn ghost" id="rFind" type="button">내 기록</button></div>
+        <div class="rme"><input class="fld wsid" id="rWSid" maxlength="10" placeholder="학번" aria-label="학번 (선생님은 선생님)" autocomplete="off"><input class="fld wnm" id="rWName" maxlength="12" placeholder="이름" aria-label="이름" autocomplete="off"><button class="btn ghost" id="rFind" type="button">내 기록</button></div>
       </section>
     </div>
   </div>
@@ -502,7 +502,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     <div class="bd">
       <div class="tgames" id="tGames" role="tablist" aria-label="토너먼트 게임"></div>
       <div class="tnow" id="tNow"></div>
-      <div class="tjoin" id="tJoin" hidden><input class="fld" id="tWho" maxlength="20" placeholder="20800 홍길동" autocomplete="off"><button class="btn" id="tJoinBtn" type="button">참여하기</button></div>
+      <div class="tjoin" id="tJoin" hidden><input class="fld wsid" id="tSid" maxlength="10" placeholder="학번" aria-label="학번 (선생님은 선생님)" autocomplete="off"><input class="fld wnm" id="tName" maxlength="12" placeholder="이름" aria-label="이름" autocomplete="off"><button class="btn" id="tJoinBtn" type="button">참여하기</button></div>
       <div class="tmsg" id="tMsg"></div>
       <h4 class="th4"><i data-ic="clock"></i>시간별 토너먼트 랭킹</h4>
       <div class="seg tslots" id="tSlots"></div>
@@ -786,7 +786,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(!rows.length){L.innerHTML='<div class="rempty">이 게임에는 기록이 없어요</div>';admMsg('기록 0개');return;}
       const ros=BioRank.isFree(id)?null:await BioRank.curRoster().catch(()=>null),bad=ros?rows.filter(r=>!BioRank.rosterHas(ros,String(r.sid),String(r.name))):[];admBad=bad.map(r=>r._id);
       const db=document.getElementById('admDelBad');db.hidden=!bad.length;db.textContent=`명단에 없는 이름 기록 지우기 (${bad.length})`;
-      L.innerHTML=rows.map((r,i)=>`<div class="ar"><b>${i+1}</b><span><b>${esc(r.sid)} ${esc(r.name)}</b>${ros&&admBad.includes(r._id)?' <span class="bad">명단 없음</span>':''} <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${day(r.t)}</small></span><small>${r.ok?'목표 달성':''}</small><button type="button" data-del="${esc(r._id)}">삭제</button></div>`).join('');
+      L.innerHTML=rows.map((r,i)=>`<div class="ar"><b>${i+1}</b><span><b>${esc(BioRank.sidLabel(r.sid))} ${esc(r.name)}</b>${ros&&admBad.includes(r._id)?' <span class="bad">명단 없음</span>':''} <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${day(r.t)}</small></span><small>${r.ok?'목표 달성':''}</small><button type="button" data-del="${esc(r._id)}">삭제</button></div>`).join('');
       admMsg(`기록 ${rows.length}개 · 같은 학생의 여러 기록도 모두 보여요`+(bad.length?` · 명단에 없는 이름 ${bad.length}개`:''));
       L.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async()=>{if(!confirm('이 기록을 지울까요?'))return;b.disabled=true;try{await BioRank.remove(b.dataset.del);b.closest('.ar').remove();admMsg('지웠어요');}catch(e){b.disabled=false;admMsg('지우지 못했어요: '+BioRank.errMsg(e));}}));
     }catch(e){L.innerHTML='<div class="rempty">불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
@@ -873,7 +873,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     const w=BioRank.parseName(document.getElementById('rosTest').value),r=(BioGoal.config()||{})._roster;
     if(!w)return rosMsg(BioRank.nameHint(''));
     if(!(r&&r.h))return rosMsg('지금은 명단이 없어서 누구나 등록할 수 있어요');
-    rosMsg(BioRank.rosterHas(r,w.sid,w.name)?`✅ ${w.sid} ${w.name}: 명단에 있어요 (등록 가능)`:`❌ ${w.sid} ${w.name}: 명단에 없어요 (등록 안 됨)`);});
+    const L=BioRank.whoLabel(w);rosMsg(BioRank.rosterHas(r,w.sid,w.name)?`✅ ${L}: 명단에 있어요 (등록 가능)`:`❌ ${L}: 명단에 없어요 (등록 안 됨)`);});
   document.getElementById('rosTest').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('rosTestBtn').click();});
 
   function tourChecks(){
@@ -930,7 +930,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       const showCat=SP.cat&&(!rCat||who),cols=SP.cols||[];
       const main=r=>cols[0]?esc(BioRank.fmtCol(r.f[cols[0][0]],cols[0][2])):esc(r.text||'');
       const rest=r=>cols.slice(1).map(c=>`${esc(c[1])} ${esc(BioRank.fmtCol(r.f[c[0]],c[2]))}`).concat(showCat&&r.cat?[esc(r.cat)]:[]).join(' · ');
-      const nm=r=>`${esc(r.sid)} ${esc(r.name)}`;
+      const nm=r=>`${esc(BioRank.sidLabel(r.sid))} ${esc(r.name)}`;
       let h='';
       const top=who?[]:rows.slice(0,3);
       if(top.length)h+=`<div class="podium">${top.map((r,i)=>`<div class="pod p${i+1}">${r.ok?'<em>목표 달성</em>':''}<span class="md">${i+1}</span><b>${nm(r)}</b><strong>${main(r)}</strong><small>${rest(r)||(cols[0]?esc(cols[0][1]):'')}</small></div>`).join('')}</div>`;
@@ -938,10 +938,14 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       L.innerHTML=h;
     }catch(e){L.innerHTML='<div class="rempty">랭킹을 불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
   }
-  btnRank.addEventListener('click',()=>{tone('tap');rTabs();rLoad();rModal.hidden=false;try{document.getElementById('rWho').value=localStorage.getItem('bioRankWho')||'';}catch(e){}});
+  // 학번 칸·이름 칸 (선생님은 학번 칸에 '선생님')
+  function fillWho(a,b){try{const w=BioRank.splitWho(localStorage.getItem('bioRankWho')||'');document.getElementById(a).value=BioRank.sidLabel(w.sid);document.getElementById(b).value=w.name;}catch(e){}}
+  function readWho(a,b,game){return BioRank.checkWho(document.getElementById(a).value,document.getElementById(b).value,game);}
+  btnRank.addEventListener('click',()=>{tone('tap');rTabs();rLoad();rModal.hidden=false;fillWho('rWSid','rWName');});
   // 게임에서 '랭킹' 버튼으로 왔을 때 (index.html?rank=게임): 그 게임 랭킹을 바로 열기
   {const q=new URLSearchParams(location.search).get('rank');if(q&&!btnRank.hidden&&rIds().includes(q)){rCur=q;const sp=BioRank.SPEC[q];rCat=sp&&sp.cats?sp.cats[0]:'';btnRank.click();history.replaceState(null,'',location.pathname);}}
-  document.getElementById('rFind').addEventListener('click',()=>{const w=document.getElementById('rWho').value.trim();if(!BioRank.parseName(w,rCur)){toast(BioRank.isFree&&BioRank.isFree(rCur)?"학번과 이름을 띄어 적어 주세요":"'20800 홍길동' 형식으로 적어 주세요 (선생님은 '선생님 홍길동')");return;}rLoad(w);});
+  document.getElementById('rFind').addEventListener('click',()=>{const c=readWho('rWSid','rWName',rCur);if(c.err){toast(c.err);return;}rLoad(c.who);});
+  ['rWSid','rWName'].forEach(i=>document.getElementById(i).addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('rFind').click();}));
   rModal.querySelectorAll('[data-rclose]').forEach(b=>b.addEventListener('click',()=>{rModal.hidden=true;}));
   rModal.addEventListener('click',e=>{if(e.target===rModal)rModal.hidden=true;});
 
@@ -980,7 +984,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       const g=list();if(!g.length)return;
       cur=id&&g.includes(id)?id:(cur&&g.includes(cur)?cur:g.slice().sort((a,b)=>rankPh(b)-rankPh(a))[0]);
       curSlot=null;M.hidden=false;
-      try{document.getElementById('tWho').value=localStorage.getItem('bioRankWho')||'';}catch(e){}
+      fillWho('tSid','tName');
       notiUi();load();
       clearInterval(poll);poll=setInterval(()=>load(true),30000);
     }
@@ -1000,7 +1004,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         draw();
       }catch(e){now.innerHTML='<div class="rempty">토너먼트를 불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}
     }
-    function who(){return document.getElementById('tWho').value.trim().replace(/\s+/g,' ');}
+    function who(){const c=readWho('tSid','tName','');return c.err?'':c.who;}
     function isMine(s){const w=BioRank.parseName(who());return !!(w&&s&&s.joins.some(j=>j.sid===w.sid&&j.name===w.name));}
     function draw(){
       if(!st)return;
@@ -1014,7 +1018,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       const mine=isMine(s);
       document.getElementById('tNow').innerHTML=`<div class="tcard ${s.phase}"><div class="tt"><span class="tph">${P[0]}</span><b>${esc(NAME[cur])}</b><small>${s.label} 회차</small></div>
         <div class="tcd">${cd}</div><p>${sub}</p>${fix}
-        ${s.joins.length?`<div class="tppl">${s.joins.map(j=>`<span>${esc(j.sid)} ${esc(j.name)}</span>`).join('')}</div>`:''}
+        ${s.joins.length?`<div class="tppl">${s.joins.map(j=>`<span>${esc(BioRank.sidLabel(j.sid))} ${esc(j.name)}</span>`).join('')}</div>`:''}
         ${mine&&(s.phase==='live'||s.phase==='reg')?`<a class="btn tplay" href="games/${cur}.html">${s.phase==='live'?'게임 하러 가기':'미리 연습하기'}</a>`:''}</div>`;
       const canJoin=(s.phase==='open'||s.phase==='reg');
       document.getElementById('tJoin').hidden=!canJoin;
@@ -1030,17 +1034,17 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       const main=r=>cols[0]&&r.f&&r.f[cols[0][0]]!=null?esc(BioRank.fmtCol(r.f[cols[0][0]],cols[0][2])):esc(r.text||'');
       if(h.phase==='cancel')L.innerHTML=`<div class="rempty">${h.label} 회차는 참가자가 1명뿐이라 취소됐어요</div>`;
       else if(!h.results.length)L.innerHTML=`<div class="rempty">${h.phase==='live'?'아직 올라온 기록이 없어요':h.first?'기록이 없어요':'열리지 않은 회차예요'}</div>`;
-      else L.innerHTML=h.results.map((r,i)=>`<div class="rrow ${i<3?'top'+(i+1):''}"><span class="n">${i+1}</span><span class="w"><b>${esc(r.sid)} ${esc(r.name)}</b><small>${esc((r.text||'').slice(0,60))}</small></span><span class="v"><strong>${main(r)}</strong><small>${cols[0]?esc(cols[0][1]):''}</small></span></div>`).join('');
+      else L.innerHTML=h.results.map((r,i)=>`<div class="rrow ${i<3?'top'+(i+1):''}"><span class="n">${i+1}</span><span class="w"><b>${esc(BioRank.sidLabel(r.sid))} ${esc(r.name)}</b><small>${esc((r.text||'').slice(0,60))}</small></span><span class="v"><strong>${main(r)}</strong><small>${cols[0]?esc(cols[0][1]):''}</small></span></div>`).join('');
       clearInterval(tick);tick=setInterval(()=>{let need=false;document.querySelectorAll('[data-cd]').forEach(b=>{const ms=+b.dataset.cd-T.now();b.textContent=T.left(ms);if(ms<=0)need=true;});if(need){clearInterval(tick);setTimeout(()=>load(true),1500);}},1000);
     }
     document.getElementById('tJoinBtn').addEventListener('click',async()=>{
-      const w=who(),msg=document.getElementById('tMsg'),b=document.getElementById('tJoinBtn');
-      if(!BioRank.parseName(w)){msg.className='tmsg err';msg.textContent=BioRank.nameHint('');return;}
+      const c=readWho('tSid','tName',''),w=c.who,msg=document.getElementById('tMsg'),b=document.getElementById('tJoinBtn');
+      if(c.err){msg.className='tmsg err';msg.textContent=c.err;return;}
       b.disabled=true;msg.className='tmsg';msg.textContent='참여하는 중…';
       try{const s=await T.join(cur,w);st=s;hist[0]=s;(window.__tourC=window.__tourC||{})[cur]=s;tabs();renderTags();msg.className='tmsg good';msg.textContent=s.joins.length===1?`참여했어요! ${T.clock(s.start)}에 시작해요. 그때까지 다른 친구가 1명 이상 참여해야 열려요`:`참여했어요! ${T.clock(s.start)}에 시작해요 (참가 ${s.joins.length}명)`;draw();refresh(true);}
       catch(e){b.disabled=false;msg.className='tmsg err';msg.textContent=/^\d{3} /.test(e.message||'')?BioRank.errMsg(e):(e.message||String(e));}
     });
-    document.getElementById('tWho').addEventListener('input',()=>draw());
+    ['tSid','tName'].forEach(i=>document.getElementById(i).addEventListener('input',()=>draw()));
     // 알림 켜기/끄기
     function notiUi(){
       const sp=T.support(),c=document.getElementById('tNoti'),t=document.getElementById('tNotiTxt');

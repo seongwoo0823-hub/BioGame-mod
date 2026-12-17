@@ -466,7 +466,7 @@
             <div class="space-y-3 mb-5">
                 <div>
                     <label class="block text-xs font-extrabold text-slate-700 mb-1">학번 (숫자 5자리)</label>
-                    <input id="input-student-class" type="text" inputmode="numeric" maxlength="5" value="" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="예: 2학년 G1반">
+                    <input id="input-student-class" type="text" maxlength="5" value="" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="예: 2학년 G1반">
                 </div>
                 <div>
                     <label class="block text-xs font-extrabold text-slate-700 mb-1">이름 (한글 2~5자)</label>
@@ -1325,7 +1325,7 @@
         })();
         // 학번·이름: 사이트 랭킹에 쓰는 '20800 홍길동' 형식과 같이 씀
         try {
-            const who = (localStorage.getItem('bioRankWho') || '').match(/^(\d{5})\s+(\S+)$/);
+            const who = (localStorage.getItem('bioRankWho') || '').match(/^(\d{5}|선생님)\s+(\S+)$/);
             if (who) { gameState.studentClass = who[1]; gameState.studentName = who[2]; }
         } catch (e) {}
         setInterval(saveGame, 5000);
@@ -2568,7 +2568,7 @@
 
         // ---- BIO ARCADE 공용 랭킹 연결 ----
         const RANK_ID = 'bio-pyramid';
-        function myWho() { return /^\d{5}$/.test(gameState.studentClass) && /^[가-힣]{2,5}$/.test(gameState.studentName) ? gameState.studentClass + ' ' + gameState.studentName : ''; }
+        function myWho() { return /^(\d{5}|선생님)$/.test(gameState.studentClass) && /^[가-힣]{2,5}$/.test(gameState.studentName) ? gameState.studentClass + ' ' + gameState.studentName : ''; }
         // 랭킹 기준: ① 불사의 우주물곰을 얻었는가 → ② 얻은 사람끼리는 더 낮은 총점에서 얻을수록 위 → ③ 못 얻은 사람은 총점이 높은 순
         const TARDI_UNKNOWN = 9e15;   // 예전 버전에서 엔딩을 봐서 획득 당시 점수를 모르는 경우
         function myTardiScore() {   // 우주물곰을 얻었을 때의 총점 (가장 낮았던 값), 못 얻었으면 0
@@ -2593,7 +2593,7 @@
         function fetchCloudRanking() {
             if (!window.BioRank || !BioRank.ready()) return;
             BioRank.top(RANK_ID).then(r => {
-                cloudRankings = (r.list || []).map(x => ({ uid: x.sid + x.name, studentClass: x.sid, studentName: x.name,
+                cloudRankings = (r.list || []).map(x => ({ uid: x.sid + x.name, studentClass: BioRank.sidLabel ? BioRank.sidLabel(x.sid) : x.sid, studentName: x.name,
                     pyramidStage: (x.f && x.f.stage) || 1, skinTier: +(String((x.f && x.f.skin) || 'T1').replace(/\D/g, '')) || 1, totalScore: (x.f && +x.f.score) || 0, got: !!(x.f && +x.f.got) }));
                 renderLeaderboards();
             }).catch(() => {});
@@ -2711,7 +2711,7 @@
         function saveStudentProfile() {
             const sid = document.getElementById('input-student-class').value.trim(), nm = document.getElementById('input-student-name').value.trim();
             const msg = document.getElementById('profile-msg');
-            if (!/^\d{5}$/.test(sid) || !/^[가-힣]{2,5}$/.test(nm)) { if (msg) msg.textContent = '학번은 숫자 5자리, 이름은 한글 2~5자로 적어 주세요 (예: 20800 / 홍길동)'; return; }
+            if (!/^(\d{5}|선생님)$/.test(sid) || !/^[가-힣]{2,5}$/.test(nm)) { if (msg) msg.textContent = '학번은 숫자 5자리, 이름은 한글 2~5자로 적어 주세요 (예: 20800 / 홍길동, 선생님은 학번 칸에 선생님)'; return; }
             if (msg) msg.textContent = '';
             gameState.studentClass = sid; gameState.studentName = nm;
             try { localStorage.setItem('bioRankWho', sid + ' ' + nm); } catch (e) {}
@@ -2763,7 +2763,7 @@
                         ${statBox('물곰 얻은 점수', korNum(gameState.tardiScore || score))}${statBox('모은 펫', pets + '마리')}
                     </div>
                     <div id="end-who" style="display:${who ? 'none' : 'grid'};grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;text-align:left">
-                        <label style="font-size:11px;font-weight:800;color:#c7d2fe">학번 5자리<input id="end-sid" inputmode="numeric" maxlength="5" placeholder="20800" style="${inp}"></label>
+                        <label style="font-size:11px;font-weight:800;color:#c7d2fe">학번 (선생님은 선생님)<input id="end-sid" maxlength="5" placeholder="20800" style="${inp}"></label>
                         <label style="font-size:11px;font-weight:800;color:#c7d2fe">이름<input id="end-name" maxlength="5" placeholder="홍길동" style="${inp}"></label>
                     </div>
                     <div id="end-msg" style="min-height:18px;font-size:12px;font-weight:800;color:#a5b4fc;margin-bottom:8px">${who ? who + ' 이름으로 최종 기록을 남겨요' : '학번과 이름을 적으면 최종 기록이 랭킹에 남아요'}</div>
@@ -2785,7 +2785,7 @@
                 let w = myWho();
                 if (!w) {
                     const sid = ov.querySelector('#end-sid').value.trim(), nm = ov.querySelector('#end-name').value.trim();
-                    if (!/^\d{5}$/.test(sid) || !/^[가-힣]{2,5}$/.test(nm)) { msg.style.color = '#fca5a5'; msg.textContent = '학번 5자리와 한글 이름(2~5자)을 적어 주세요'; return; }
+                    if (!/^(\d{5}|선생님)$/.test(sid) || !/^[가-힣]{2,5}$/.test(nm)) { msg.style.color = '#fca5a5'; msg.textContent = '학번 5자리(선생님은 선생님)와 한글 이름(2~5자)을 적어 주세요'; return; }
                     gameState.studentClass = sid; gameState.studentName = nm; w = sid + ' ' + nm;
                     try { localStorage.setItem('bioRankWho', w); } catch (e) {}
                 }
@@ -2809,7 +2809,7 @@
             if (id === 'pyramid-modal') renderPyramidThemeModal();
             if (id === 'upgrade-modal') renderUpgradeModal();
             if (id === 'ranking-modal') { renderLeaderboards(); fetchCloudRanking(); }
-            if (id === 'profile-modal') { document.getElementById('input-student-class').value = /^\d{5}$/.test(gameState.studentClass) ? gameState.studentClass : ''; document.getElementById('input-student-name').value = gameState.studentName === '신입연구원' ? '' : gameState.studentName; }
+            if (id === 'profile-modal') { document.getElementById('input-student-class').value = /^(\d{5}|선생님)$/.test(gameState.studentClass) ? gameState.studentClass : ''; document.getElementById('input-student-name').value = gameState.studentName === '신입연구원' ? '' : gameState.studentName; }
             const m = document.getElementById(id);
             m.classList.remove('hidden');
             m.classList.add('flex');

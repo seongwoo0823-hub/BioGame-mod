@@ -17,6 +17,31 @@
   var FREE = {'love-lab': 1};
   var FREE_RE = /^(\S{1,10})\s+([^\s<>][^<>]{0,11})$/;
   function isFree(game) { return !!FREE[game]; }
+  // 선생님은 서버에 학번 '00000'으로 저장 (예전 서버도 받아 줌), 화면에는 '선생님'으로 보여 줌
+  var TSID = '00000';
+  function normSid(s) { s = String(s == null ? '' : s).trim(); return (s === '선생님' || s === TSID) ? TSID : s; }
+  function sidLabel(s) { s = String(s == null ? '' : s); return (s === TSID || s === '선생님') ? '선생님' : s; }
+  function whoLabel(x) { return x ? sidLabel(x.sid) + ' ' + (x.name || '') : ''; }
+  // 'bioRankWho'처럼 한 줄로 저장된 이름을 학번 칸·이름 칸으로 나눔
+  function splitWho(s) { s = String(s || '').trim().replace(/\s+/g, ' '); var i = s.indexOf(' '); return i < 0 ? {sid: s, name: ''} : {sid: s.slice(0, i), name: s.slice(i + 1)}; }
+  // 학번 칸·이름 칸 검사 → {who, sid, name} 또는 {err}
+  function checkWho(sid, name, game) {
+    sid = String(sid || '').replace(/\s+/g, ''); name = String(name || '').trim().replace(/\s+/g, ' ');
+    if (isFree(game)) {
+      if (!sid) return {err: '학번을 적어 주세요'};
+      if (!name) return {err: '이름을 적어 주세요'};
+      if (sid.length > 10) return {err: '학번은 10자까지 적을 수 있어요'};
+      if (name.length > 12 || /[<>]/.test(name)) return {err: '이름은 12자까지 적을 수 있어요 (< > 빼고)'};
+    } else {
+      if (!sid) return {err: "학번을 적어 주세요 (선생님은 '선생님')"};
+      if (!/^(\d{5}|선생님)$/.test(sid)) return {err: /^\d+$/.test(sid) ? '학번은 숫자 5자리예요 (예: 20800)' : "학번 칸에는 숫자 5자리를 적어 주세요 (선생님은 '선생님')"};
+      if (!name) return {err: '이름을 적어 주세요'};
+      if (!/^[가-힣]{2,5}$/.test(name.replace(/\s/g, ''))) return {err: '이름은 한글 2~5자로 적어 주세요 (예: 홍길동)'};
+      name = name.replace(/\s/g, '');
+    }
+    var who = sid + ' ' + name, w = parseName(who, game);
+    return w ? {who: who, sid: w.sid, name: w.name} : {err: nameHint(game)};
+  }
   function ready() { return /^https?:\/\//.test(SHEET.url || ''); }
 
   // ---------- 서버 요청 (GET: 읽기 · POST: 쓰기. 글자(text/plain)로 보내 브라우저 사전 확인 없이 바로 감)
@@ -97,11 +122,12 @@
     var out = ''; for (i = 0; i < 8; i++) out += ('00000000' + (H[i] >>> 0).toString(16)).slice(-8); return out;
   }
   var HL = 10;
-  function rosterKey(salt, sid, name) { return sha256hex(salt + '|' + sid + ' ' + name).slice(0, HL); }
+  function rosterKey(salt, sid, name) { return sha256hex(salt + '|' + normSid(sid) + ' ' + name).slice(0, HL); }
   function rosterHas(r, sid, name) {
     if (!r || !r.h) return true;   // 명단이 없으면 누구나
-    var k = rosterKey(r.s || '', sid, name);
-    for (var i = 0; i < r.h.length; i += HL) if (r.h.substr(i, HL) === k) return true;
+    var ks = [rosterKey(r.s || '', sid, name)];
+    if (normSid(sid) === TSID) ks.push(sha256hex((r.s || '') + '|선생님 ' + name).slice(0, HL));   // 예전에 '선생님'으로 저장한 명단
+    for (var i = 0; i < r.h.length; i += HL) if (ks.indexOf(r.h.substr(i, HL)) >= 0) return true;
     return false;
   }
   function makeRoster(list) {   // list: [{sid, name}] → cfg._roster
@@ -120,7 +146,7 @@
   function parseName(s, game) {
     s = String(s || '').trim().replace(/\s+/g, ' ');
     var m = NAME_RE.exec(s) || (isFree(game) ? FREE_RE.exec(s) : null);
-    return m ? {sid: m[1], name: m[2].trim()} : null;
+    return m ? {sid: isFree(game) && m[1] !== '선생님' ? m[1] : normSid(m[1]), name: m[2].trim()} : null;
   }
   var NAME_HINT = "'20800 홍길동' 처럼 학번 5자리와 이름을 띄어 써 주세요 (선생님은 '선생님 홍길동')";
   function nameHint(game) { return isFree(game) ? "학번과 이름을 띄어 써 주세요 (예: 20800 홍길동)" : NAME_HINT; }
@@ -269,7 +295,7 @@
     return checkRoster(doc.sid, doc.name).then(function () { return send('tadd', {key: k, doc: doc}); }).then(function (r) { cdel('tour:' + k); return r; });
   }
 
-  window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, isFree: isFree, nameHint: nameHint, errMsg: errMsg, now: now,
+  window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, isFree: isFree, nameHint: nameHint, checkWho: checkWho, splitWho: splitWho, sidLabel: sidLabel, whoLabel: whoLabel, normSid: normSid, errMsg: errMsg, now: now,
     loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, auth: auth, setAdmin: setAdmin, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame,
     tourGet: tourGet, tourAdd: tourAdd, sha256hex: sha256hex, makeRoster: makeRoster, rosterHas: rosterHas, checkRoster: checkRoster, curRoster: curRoster};
   // 시작할 때 공용 설정을 받아 적용
