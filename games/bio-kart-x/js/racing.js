@@ -10,6 +10,7 @@ import { input } from './input.js';
 import { pictoSvg } from './icons.js';
 
 const $ = id => document.getElementById(id);
+const wrapA = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 const V3 = () => new THREE.Vector3();
 const fmt = t => { if (!(t > 0)) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return String(m).padStart(2, '0') + ':' + s.toFixed(2).padStart(5, '0'); };
 export { fmt };
@@ -249,7 +250,7 @@ export class RaceView {
     const ph = pl.phys, dr = ph.drift.active && !pl.isRemote;
     const h = dr ? ph.moveHeading + ph.slip * 0.3 : pl.heading;
     if (!C.init) { C.h = h; }
-    C.h += (h - C.h) * Math.min(1, dt * (dr ? 4 : 5));
+    C.h = wrapA(C.h + wrapA(h - C.h) * Math.min(1, dt * (dr ? 4 : 5)));   // 가까운 쪽으로 돎 (한 바퀴 휙 도는 화면 방지)
     const Fc = T.clone().multiplyScalar(Math.cos(C.h)).addScaledVector(R, Math.sin(C.h)).normalize();
     const dist = [5.2, 6.4, 8][this.camDist] ?? 6.4, ht = [1.9, 2.4, 3.1][this.camDist] ?? 2.4;
     const v = Math.max(0, pl.speed), boost = pl.phys.boost.nitroActive || pl.phys.boost.exceedActive;
@@ -276,7 +277,7 @@ export class RaceView {
     const race = this.race, pl = race.player;
     for (const [type, r, v] of race.events) {
       switch (type) {
-        case 'count': this.msg(String(v), v <= 2 ? (input.touchUsed && input.autoAccel ? 'GO 순간 드리프트 버튼을 톡! = 스타트 부스터' : 'GO 순간 ↑ 키를 눌러 스타트 부스터') : '', 'pop'); audio.beep(520, 0.18, 'square', 0.2); break;
+        case 'count': this.msg(String(v), v <= 2 ? (input.touchUsed && input.autoAccel ? 'GO 순간 드리프트 버튼을 톡! = 스타트 부스터' : `GO 순간 ${input.keyLabel('accel')} 키를 눌러 스타트 부스터`) : '', 'pop'); audio.beep(520, 0.18, 'square', 0.2); break;
         case 'go': this.msg('GO!', '', 'go pop'); audio.beep(1040, 0.4, 'square', 0.22); audio.bgm(true); setTimeout(() => this.msg(''), 900); break;
         case 'startboost': if (r === pl) { if (v === 'perfect') { this.msg('PERFECT', '스타트 부스터!', 'go pop'); setTimeout(() => this.msg(''), 900); } else this.note('스타트 부스터!'); audio.play('nitro'); this.flash(); } break;
         case 'startfail': if (r === pl) this.note('너무 빨리 눌렀어요! (GO 순간에 누르세요)'); break;
@@ -303,7 +304,7 @@ export class RaceView {
           case 'nitro': audio.play('nitro'); this.flash(); break;
           case 'pad': audio.play('atp'); this.flash(); break;
           case 'gauge': audio.play('chime', { rate: 1.3 }); this.note('부스터 +1'); break;
-          case 'exready': audio.play('chime', { rate: 1.6 }); this.note(input.touchUsed ? '익시드 준비! 보라 버튼을 누르세요' : '익시드 준비! E 키를 누르세요'); break;
+          case 'exready': audio.play('chime', { rate: 1.6 }); this.note(input.touchUsed ? '익시드 준비! 보라 버튼을 누르세요' : `익시드 준비! ${input.keyLabel('exceed')} 키를 누르세요`); break;
           case 'exceed': audio.play('nitro', { rate: 0.8 }); audio.play('atp', { rate: 1.3 }); this.flash('#c084fc'); this.exceedCue(); this.shake = Math.max(this.shake, 0.4); break;
           case 'getitem': audio.play('chime'); break;
           case 'draft': this.note('드래프트!'); audio.beep(660, 0.25, 'sine', 0.15, 1.6); break;

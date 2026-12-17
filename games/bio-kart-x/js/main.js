@@ -8,7 +8,7 @@ import { preloadMapProps } from './track.js';
 import { buildRacer } from './rider.js';
 import { RaceView, fmt, esc, drawTrackPath } from './racing.js';
 import { audio } from './audio.js';
-import { input } from './input.js';
+import { input, ACTIONS, keyName } from './input.js';
 import { NET } from './online.js';
 
 const $ = id => document.getElementById(id);
@@ -568,11 +568,36 @@ function openSettings() {
   cUpd = cUpd || segBind('stCam', () => S.cam, v => { S.cam = +v; save(); if (view) view.camDist = S.cam; });
   qUpd(); aUpd(); cUpd();
   $('stSfx').value = audio.vol.sfx; $('stBgm').value = audio.vol.bgm;
+  drawKeys(); keyHelp();
   modal('settings', true);
 }
 $('stSfx').oninput = e => audio.setVol('sfx', +e.target.value);
 $('stBgm').oninput = e => audio.setVol('bgm', +e.target.value);
-$('stClose').onclick = () => { audio.ui(); modal('settings', false); };
+$('stClose').onclick = () => { audio.ui(); input.capture = null; modal('settings', false); };
+// 키 설정
+function keyHelp() {
+  const L = a => input.keyLabel(a);
+  $('hlpPC').innerHTML = `<b>PC</b> ${L('accel')} 가속 · ${L('brake')} 브레이크 · ${L('left')} / ${L('right')} 조향 · ${L('drift')} 드리프트 · ${L('item')} 아이템·부스터 · ${L('item2')} 두 번째 아이템 · ${L('exceed')} 익시드 · ${L('rescue')} 복귀 · ${L('pause')} 일시정지`;
+  $('tfKeys').textContent = `PC: ${L('left')}${L('right')} 조향 · ${L('drift')} 드리프트 · ${L('item')} 아이템`;
+}
+function drawKeys() {
+  const box = $('stKeys'); box.innerHTML = '';
+  for (const [a, label] of ACTIONS) {
+    const sp = document.createElement('span'); sp.textContent = label; box.appendChild(sp);
+    for (let i = 0; i < 2; i++) {
+      const code = input.keys[a][i], b = document.createElement('button'); b.type = 'button';
+      b.textContent = code ? keyName(code) : '+ 추가'; b.className = code ? '' : 'empty';
+      b.onclick = () => {
+        audio.ui(); drawKeys(); const nb = box.querySelectorAll('button')[ACTIONS.findIndex(x => x[0] === a) * 2 + i];
+        nb.textContent = '키를 누르세요…'; nb.classList.add('wait');
+        input.capture = code2 => { if (code2) { input.bind(a, i, code2); audio.ui(); } drawKeys(); keyHelp(); };
+      };
+      b.oncontextmenu = e => { e.preventDefault(); if (!code) return; const k = {}; for (const [x] of ACTIONS) k[x] = [...input.keys[x]]; k[a][i] = ''; input.setKeys(k); drawKeys(); keyHelp(); };
+      box.appendChild(b);
+    }
+  }
+}
+$('stKeyReset').onclick = () => { audio.ui(); input.capture = null; input.resetKeys(); drawKeys(); keyHelp(); toast('기본 키로 되돌렸어요'); };
 
 // ---------------------------------------------------------------- 반복
 let last = performance.now(), fpsAcc = 0, fpsN = 0, slowT = 0;
@@ -592,7 +617,7 @@ function frame(now) {
 // ---------------------------------------------------------------- 시작
 async function boot() {
   resize();
-  input.init($('tc'));
+  input.init($('tc')); keyHelp();
   $('loadBar').style.width = '30%';
   try { await refreshShowRacer(); } catch (e) { console.warn(e); }
   $('loadBar').style.width = '100%';

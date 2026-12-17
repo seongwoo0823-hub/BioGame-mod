@@ -6,6 +6,8 @@ import { combinedStats, physicsConfig, gaugeRate, rollItem, KARTS } from './data
 
 export const FIXED = 1 / 120;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// 각도를 -π~π로 (한 바퀴 돈 뒤 방향 계산이 반대로 되던 문제 방지)
+const wrapA = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 const HALF_W = 0.95;            // 카트 반폭
 const KART_LEN = 2.3;
 
@@ -163,7 +165,13 @@ export class Race {
     this.stepProjectiles(dt);
   }
 
-  finishedDrive(r) { const t = this.track.frame(r.s); const err = -r.d * 0.08 - r.heading; r.input = { throttle: r.speed < 22, brake: false, left: err < -0.04, right: err > 0.04, drift: false }; void t; }
+  // 결승선 통과 뒤 자동 운전: 길 가운데로, 커브를 따라 천천히
+  finishedDrive(r) {
+    const la = 14, tr = this.track; let k = 0; for (let x = 2; x <= la; x += 3) k += tr.frame(r.s + x).k; k /= 5;
+    const desired = Math.atan2(-r.d, la) + k * la * 0.5, p = r.phys;
+    const err = wrapA(desired - (p.drift.active ? p.moveHeading : p.heading));
+    r.input = { throttle: r.speed < 22, brake: false, left: err < -0.04, right: err > 0.04, drift: false };
+  }
 
   stepRacer(r, dt, tr) {
     const p = r.phys, fx = r.fx;
@@ -193,6 +201,7 @@ export class Race {
     const k = f.k, denom = clamp(1 - k * p.position.x, 0.35, 1.8);
     const dsC = dz / denom;
     const rot = -k * dsC;
+    p.heading = wrapA(p.heading);
     if (rot) {
       p.heading += rot;
       const c = Math.cos(rot), s = Math.sin(rot), vx = p.velocity.x, vz = p.velocity.z;
@@ -257,9 +266,9 @@ export class Race {
     // ---- 스피드전 게이지
     if (this.mode === 'speed' && p.drift.active && !r.finished) {
       const lat = Math.abs(p.lateralSpeed);
-      r.gauge += (lat * 1.25 + 4) * gaugeRate(r.stats) * dt;
+      r.gauge += (lat * 1.25 + 4) * 1.4 * gaugeRate(r.stats) * dt;   // 게이지 1.4배 빠르게
     }
-    if (this.mode === 'speed' && evs.includes('mini-boost')) r.gauge += p.boost.lastInstant === 'perfect' ? 9 : 5;
+    if (this.mode === 'speed' && evs.includes('mini-boost')) r.gauge += p.boost.lastInstant === 'perfect' ? 12 : 7;
     if (r.gauge >= 100) { r.gauge -= 100; if (r.nitro < 2) { r.nitro++; r.events.push(['gauge']); } else r.gauge = 99; }
     // ---- 익시드 게이지: 드리프트 · 순간 부스터 · 부스터 쓰기로 참 (켜져 있는 동안은 안 참)
     if (!r.finished && !p.boost.exceedActive) {
@@ -522,7 +531,7 @@ export class Race {
     if (p.position.x > w0 - 2.2) desired = Math.min(desired, -0.08);
     if (p.position.x < -w0 + 2.2) desired = Math.max(desired, 0.08);
     // 드리프트 중에는 "진행 방향" 으로 판단 (몸통은 미끄럼 각만큼 앞서 있음)
-    const err = desired - (drifting ? p.moveHeading : p.heading);
+    const err = wrapA(desired - (drifting ? p.moveHeading : p.heading));
     const dead = drifting ? 0.06 : 0.025;
     r.input.left = err < -dead; r.input.right = err > dead;
     // 속도
@@ -593,7 +602,7 @@ export class Race {
     if (Math.abs(ds) > 25) r.s = sTarget; else r.s = this.track.wrap(r.s + ds * Math.min(1, dt * 10));
     r.phys.position.x += (m.d - r.phys.position.x) * Math.min(1, dt * 10);
     r.phys.position.y += (m.y - r.phys.position.y) * Math.min(1, dt * 12);
-    let dh = m.h - r.phys.heading; r.phys.heading += dh * Math.min(1, dt * 10);
+    let dh = wrapA(m.h - r.phys.heading); r.phys.heading += dh * Math.min(1, dt * 10);
     r.phys.velocity.z = m.v; r.phys.velocity.x = 0;
     r.phys.drift.active = !!m.dr; r.phys.drift.direction = m.dr || 0;
     r.phys.boost.nitroActive = !!m.b;
