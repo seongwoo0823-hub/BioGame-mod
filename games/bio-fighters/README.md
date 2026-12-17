@@ -1,8 +1,13 @@
 # 바이오 파이터즈 (대전 격투 시험장)
 
 - 페이지: `games/bio-fighters.html`, 엔진: `game.js`, 아틀라스 좌표·동작 이름: `data.js`(자동 생성)
-- 캐릭터 그림: 코로나바이러스·NK 세포 각 100프레임(384×384, 발바닥 중앙 기준)을 잘라 붙인 WebP 아틀라스 `img/*.webp`
-- 다시 만들기 (원본 zip을 `src/cv`, `src/nk`에 풀었을 때):
-  - `python3 tools/fpack.py src img 1` → `img/*.webp`, `img/atlas.json`
-  - `python3 tools/fdata.py src ..` → `bio-fighters/data.js` (fdata.py는 `<out>/bio-fighters/img/atlas.json`을 읽음)
-- 모드: 연습(허수아비·판정 상자·이득 프레임·녹화 재생), 컴퓨터 대전, 2인 대전, 컴퓨터끼리 관전, 동작 보기
+- 캐릭터 그림: v3 순수 동작 에셋(NK 세포·코로나 바이러스, 각 6시트 × 12프레임, 384×384, 발바닥 y=370, 이펙트 없음)
+  - `tools/fpack3.py`가 프레임마다 머리 꼭대기 높이를 재서 크기를 맞춘 뒤(서 있는 프레임 기준, NK 252·CV 274 → 화면 배율 0.86 적용) WebP 아틀라스 `img/*.webp`로 붙임
+  - 아틀라스 한 칸: `[쪽, sx, sy, w, h, dx, dy]` (dx, dy = 발바닥 기준 왼쪽 위, 이미 배율 적용됨)
+- 다시 만들기 (원본 zip을 `src/`에 풀어 `src/nk_cell`, `src/coronavirus`가 있을 때):
+  - `python3 -I tools/fpack3.py src img [미리보기.png]`
+  - `python3 -I tools/fdata3.py src img/atlas.json data.js`
+- 조작: 필살기·초필살기는 커맨드 입력(↓↘→, →↓↘, ↓↙←, ←↙↓↘→, ↓↘→↓↘→, ↓↙←↓↙← + 펀치/킥). 방향은 보고 있는 쪽이 →
+  - "쉬운 조작"을 켜면 필살(L)·초필(O) 버튼으로도 쓸 수 있음(방향에 따라 다른 필살기)
+- 좌우 반전: 서 있을 때 상대 쪽으로 6틱 동안 돌아섬. 점프로 넘어가기·긴급 회피·뒤잡기로 자리가 바뀜(공중에서는 착지 후 돌아섬)
+- 모드: 연습(허수아비·판정 상자·이득 프레임·녹화 재생·자리 바꾸기), 컴퓨터 대전, 2인 대전, 컴퓨터끼리 관전, 동작 보기(크기 비교)

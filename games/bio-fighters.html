@@ -111,6 +111,11 @@ body.portrait[data-screen="play"] #rotHint{top:max(8px,env(safe-area-inset-top))
 .tb.down{transform:translateY(2px) scale(.94);filter:brightness(1.4)}
 .tA{background:#c22846}.tB{background:#c99300}.tC{background:#1f8fc2}.tD{background:#2f9e48}.tS{background:#7a3fc2}.tH{background:#c2402a}.tE{background:#555c78}
 .tbRow1{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end}
+body:not(.easy) .tS,body:not(.easy) .tH{display:none}
+.easyRow{display:flex;gap:8px;align-items:center;justify-content:center;font-size:14px;color:var(--sub,#d9a7bd);margin:6px 0}
+.easyRow input{width:18px;height:18px}
+.ml-note{font-size:14px;color:#ffd23f;margin:4px 0 8px}
+#mlBody b.cmd{color:#ffd23f;font-size:1.1em;letter-spacing:1px}
 .tbRow1 .tb{width:clamp(48px,9.5vmin,64px)}
 
 /* 오버레이 카드 */
@@ -190,7 +195,7 @@ body.portrait[data-screen="play"] #rotHint{display:block;position:fixed;top:max(
     <button class="chip" data-mode="watch" type="button">👀 컴퓨터끼리 관전</button>
     <button class="chip" type="button" onclick="location.href='../index.html'">🏠 게임 목록</button>
   </div>
-  <p class="note">시험판이에요. 두 캐릭터의 모든 동작(걷기·대시·가드·기본기·잡기·점프·필살기·초필살기)을 실제로 움직여 볼 수 있어요. 휴대폰은 가로로 돌려서 해 주세요.</p>
+  <p class="note">시험판이에요. 필살기는 <b>↓↘→ + 펀치</b> 같은 <b>커맨드 입력</b>으로 나가요. 상대를 뛰어넘거나 구르기·뒤잡기로 <b>자리가 바뀌면 캐릭터가 좌우로 돌아서고</b> 커맨드 방향도 거꾸로 돼요. 휴대폰은 가로로 돌려서 해 주세요.</p>
 </section>
 
 <!-- 캐릭터 선택 -->
@@ -201,6 +206,7 @@ body.portrait[data-screen="play"] #rotHint{display:block;position:fixed;top:max(
     <div class="selCol"><h2 style="color:var(--cv)" id="p2Title">2P</h2><div class="picks" id="pick-p2"></div><div class="info" id="info-p2"></div>
       <div class="lvRow hidden" id="cpuRow">컴퓨터 실력 <button data-lv="1" type="button">쉬움</button><button data-lv="2" type="button">보통</button><button data-lv="3" type="button">어려움</button></div></div>
   </div>
+  <label class="easyRow"><input type="checkbox" id="easyChk"> 쉬운 조작 (커맨드 없이 필살·초필 버튼으로 기술 쓰기)</label>
   <div class="row"><button class="mbtn gold" id="selGo" type="button" style="min-width:220px">싸우기!</button></div>
 </section>
 
@@ -223,6 +229,8 @@ body.portrait[data-screen="play"] #rotHint{display:block;position:fixed;top:max(
   <label><input type="checkbox" data-opt="infPower"> 파워 무한</label>
   <label><input type="checkbox" data-opt="regen"> 체력 회복</label>
   <label><input type="checkbox" data-opt="frameInfo"> 정보</label>
+  <label><input type="checkbox" data-opt="easy"> 쉬운 조작</label>
+  <button id="tSwap" type="button">⇄ 자리 바꾸기</button>
   <button id="tReset" type="button">↺ 위치 초기화</button>
   <button id="tRec" type="button">● 녹화</button>
   <button id="tPlay" type="button">▶ 재생</button>
@@ -264,13 +272,14 @@ body.portrait[data-screen="play"] #rotHint{display:block;position:fixed;top:max(
         이동 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><br>
         약펀치 A <kbd>J</kbd> · 약킥 B <kbd>K</kbd><br>
         강펀치 C <kbd>U</kbd> · 강킥 D <kbd>I</kbd><br>
-        회피 <kbd>H</kbd> · 필살 <kbd>L</kbd> · 초필 <kbd>O</kbd></div>
+        회피 <kbd>H</kbd> (또는 A+B)<br>쉬운 조작일 때만: 필살 <kbd>L</kbd> · 초필 <kbd>O</kbd></div>
       <div><h4>2P 키보드</h4>
         이동 <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><br>
         A <kbd>,</kbd> 또는 <kbd>Num1</kbd> · B <kbd>.</kbd> 또는 <kbd>Num2</kbd><br>
         C <kbd>;</kbd> 또는 <kbd>Num4</kbd> · D <kbd>/</kbd> 또는 <kbd>Num5</kbd><br>
-        회피 <kbd>'</kbd> · 필살 <kbd>]</kbd> · 초필 <kbd>[</kbd></div>
+        회피 <kbd>'</kbd> · (쉬운 조작) 필살 <kbd>]</kbd> 초필 <kbd>[</kbd></div>
       <div><h4>게임패드</h4>첫 번째 패드는 1P, 두 번째 패드는 2P예요.<br>□=A · ✕=B · △=C · ○=D<br>L1 회피 · R1 필살 · R2 초필</div>
+      <div><h4>커맨드 입력</h4>방향은 <b>보고 있는 쪽이 →</b>예요. 예) 오른쪽을 볼 때 ↓↘→ = <kbd>S</kbd>→<kbd>S</kbd>+<kbd>D</kbd>→<kbd>D</kbd> 뒤에 펀치. 왼쪽을 보면 <kbd>A</kbd> 쪽으로 돌리면 돼요.</div>
       <div><h4>그 밖에</h4><kbd>Esc</kbd>/<kbd>P</kbd> 멈춤 · 연습 모드에서 <kbd>F2</kbd> 위치 초기화<br>휴대폰·태블릿은 화면의 스틱과 버튼으로 해요.</div>
     </div>
     <div class="row"><button class="mbtn gold" id="keysClose" type="button">닫기</button></div></div>
@@ -280,6 +289,7 @@ body.portrait[data-screen="play"] #rotHint{display:block;position:fixed;top:max(
 <section class="screen hidden" id="sc-viewer">
   <div class="vTop"><button class="chip" id="vBack" type="button">← 뒤로</button><h1>동작 보기</h1>
     <button class="chip" id="vc-nk" type="button">NK 세포</button><button class="chip" id="vc-cv" type="button">코로나 바이러스</button>
+    <button class="chip" id="vCmp" type="button">📏 크기 비교</button><button class="chip" id="vAll" type="button">72프레임 전체</button>
     <button class="chip" id="vTry" type="button">🥊 이 캐릭터로 연습</button></div>
   <div class="vBody">
     <div id="vList"></div>
