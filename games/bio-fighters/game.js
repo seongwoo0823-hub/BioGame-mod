@@ -293,6 +293,48 @@ function loadChar(c, prog) {
   if (charLoad[c]) return charLoad[c];
   return (charLoad[c] = Promise.all(A[c].pages.map((p, i) => loadImg(ASSET + p[0]).then((im) => { IMG[c][i] = im; if (prog) prog(); }))).catch((e) => { delete charLoad[c]; throw e; }));
 }
+/* VFX 마스터 팩 (그림 이펙트) */
+const VFX = window.BF_VFX || null, VIMG = []; let vfxP = null;
+function loadVfx() { if (!VFX) return Promise.resolve(); return vfxP || (vfxP = Promise.all(VFX.pages.map((fn, i) => loadImg(ROOT + 'vfx/' + fn).then((im) => { VIMG[i] = im; }))).catch(() => { vfxP = null; })); }
+function vfxOk() { return !!VFX && VIMG.length === VFX.pages.length && VIMG.every(Boolean); }
+const vfxs = [];
+// 캐릭터별 이펙트: ch 기 모으기, pj 날아가는 기술, ht 기술 적중, [시트, 묶음(0~2)]
+const CVFX = {
+  nk: { ch: ['07', 0], pj: ['07', 1], ht: ['07', 2] }, tc: { ch: ['07', 0], pj: ['11', 1], ht: ['07', 2] },
+  ne: { ch: ['03', 0], pj: ['08', 1], ht: ['08', 2] }, mp: { ch: ['08', 0], pj: ['08', 0], ht: ['04', 0] },
+  bc: { ch: ['09', 2], pj: ['09', 0], ht: ['09', 1] }, dc: { ch: ['10', 0], pj: ['10', 0], ht: ['10', 2] },
+  eo: { ch: ['05', 0], pj: ['10', 1], ht: ['10', 2] }, mc: { ch: ['11', 0], pj: ['11', 0], ht: ['11', 2] },
+  cv: { ch: ['12', 0], pj: ['12', 0], ht: ['12', 2] }, fl: { ch: ['12', 1], pj: ['12', 1], ht: ['12', 2] },
+  hv: { ch: ['13', 1], pj: ['13', 1], ht: ['13', 2] }, ms: { ch: ['13', 0], pj: ['13', 0], ht: ['04', 0] },
+  eb: { ch: ['14', 0], pj: ['14', 0], ht: ['14', 2] }, ec: { ch: ['15', 0], pj: ['15', 0], ht: ['15', 2] },
+  sa: { ch: ['15', 1], pj: ['15', 1], ht: ['15', 2] }, pl: { ch: ['16', 0], pj: ['16', 0], ht: ['16', 1] }
+};
+function vfx(sheet, sub, x, y, o) {
+  if (!vfxOk()) return false; o = o || {};
+  const S = VFX.sheets[sheet]; if (!S) return false;
+  const fr = Array.isArray(sub) ? sub : [sub * 4, sub * 4 + 1, sub * 4 + 2, sub * 4 + 3];
+  vfxs.push({ S, fr, x, y, t: 0, per: o.per || Math.max(3, Math.round(60 / S.fps)), sc: o.sc || 1, sy: o.sy || 1, face: o.face || 1, rot: o.rot || 0, add: S.blend === 'additive', owner: o.owner, ox: o.ox || 0, oy: o.oy || 0, alpha: o.alpha || 1 });
+  return true;
+}
+function cfx(c, key, x, y, o) { const v = CVFX[c] && CVFX[c][key]; return v ? vfx(v[0], v[1], x, y, o) : false; }
+function hitVfx(f, cx, cy, big, special) {
+  if (!vfxOk()) return false;
+  if (special) { cfx(f.c, 'ht', cx, cy, { sc: big ? .85 : .7 }); vfx('02', 0, cx, cy, { sc: .45 }); }
+  else if (big) { vfx('02', [4, 5, 6, 7, 8, 9], cx, cy, { sc: .6, per: 3 }); }
+  else vfx('02', 0, cx, cy, { sc: .42 });
+  return true;
+}
+function updateVfx() { for (let i = vfxs.length - 1; i >= 0; i--) { const e = vfxs[i]; if (++e.t >= e.fr.length * e.per) vfxs.splice(i, 1); } }
+function drawVfx(g2) {
+  for (const e of vfxs) {
+    const f = e.S.f[e.fr[Math.min(e.fr.length - 1, Math.floor(e.t / e.per))]]; const im = VIMG[f[0]]; if (!im) continue;
+    const ow = e.owner, x = (ow ? ow.x + e.ox * ow.face : e.x) - game.camL, y = GROUND - (ow ? ow.y + e.oy : e.y);
+    const fade = e.t > (e.fr.length - 1) * e.per ? 1 - (e.t - (e.fr.length - 1) * e.per) / e.per : 1;
+    g2.save(); g2.translate(x, y); if (e.rot) g2.rotate(e.rot * e.face); g2.scale(e.face * e.sc, e.sc * e.sy);
+    g2.globalAlpha = e.alpha * Math.max(0, fade); if (e.add) g2.globalCompositeOperation = 'lighter';
+    g2.drawImage(im, f[1], f[2], f[3], f[4], f[5], f[6], f[3], f[4]); g2.restore();
+  }
+}
 const STG = { i: -1, fr: [] };
 function loadStage(i) {
   if (STG.i === i && STG.fr[0]) return Promise.resolve();
@@ -518,11 +560,17 @@ function startMove(f, id, heavy) {
   if (id === 'bstep') { f.vx = -5.2 * f.face; f.vy = 4; f.y = .1; }
   if (m.hyper) { f.power -= 100; gain(f, 0); game.superT = 34; game.superBy = f; sfx.flash(); game.superName = m.ko.replace('초필살 ', ''); }
   else if (m.special) { sfx.special(); gain(f, 4); }
-  else if (id === 'max') { f.power -= 100; gain(f, 0); f.maxT = 600; sfx.max(); addFx('ring', f.x, 110, { col: f.ch.col, life: 30, r: 40 }); }
+  else if (id === 'max') { f.power -= 100; gain(f, 0); f.maxT = 600; sfx.max(); if (!vfxOk()) addFx('ring', f.x, 110, { col: f.ch.col, life: 30, r: 40 }); }
   else if (id === 'gc') { f.power -= 100; gain(f, 0); sfx.max(); }
   else if (m.box) sfx.whiff();
   if (m.cmd && game.mode === 'train' && f.side === 'p1') game.cmdShow = { txt: CMD_TXT[m.cmd] + ' + ' + (m.btn === 'P' ? 'A/C' : 'B/D'), name: m.ko, t: 90 };
   if (m.special || m.hyper) sfx.cmd();
+  if (vfxOk()) {
+    if (m.hyper) { vfx('05', [4, 5, 6, 7, 8, 9], 0, 0, { owner: f, oy: 120, sc: 1.1, per: 5 }); cfx(f.c, 'ch', 0, 0, { owner: f, ox: 60, oy: 140, sc: .9 }); }
+    else if (m.special) cfx(f.c, 'ch', 0, 0, { owner: f, ox: 64, oy: 140, sc: .6, face: f.face });
+    else if (id === 'max') { vfx('05', [4, 5, 6, 7, 8, 9, 10, 11], 0, 0, { owner: f, oy: 120, sc: 1.2, per: 5 }); vfx('05', 0, 0, 0, { owner: f, oy: 30, sc: 1 }); }
+    else if (id === 'gc') vfx('03', 1, 0, 0, { owner: f, ox: 40, oy: 110, sc: .7 });
+  }
 }
 function actionable(f) { return f.st === 'idle' || f.st === 'walk' || f.st === 'crouch' || f.st === 'run' || f.st === 'guardIdle' || (f.st === 'land' && f.t > 3); }
 function pressed(f, b) { return f.buf[b] > 0; }
@@ -603,7 +651,7 @@ function updateFighter(f) {
       if (d >= 7) { const run = f.st === 'run'; setState(f, 'jumpSq'); f.jdir = d === 9 ? (run ? 1.4 : 1) : d === 7 ? -1 : 0; break; }
       if (dashB && f.st !== 'run') { startMove(f, 'bstep'); break; }
       if (f.st === 'run') { if ((d === 6 || d === 3) && (o.x - f.x) * f.face > 0) { f.vx = f.ch.run * f.face; break; } setState(f, 'idle'); f.vx = 0; break; }
-      if (dashF) { setState(f, 'run'); f.vx = f.ch.run * f.face; addFx('dust', f.x - 30 * f.face, 0, { life: 14 }); break; }
+      if (dashF) { setState(f, 'run'); f.vx = f.ch.run * f.face; if (!vfx('01', 0, f.x - 20 * f.face, 34, { sc: .6, face: f.face })) addFx('dust', f.x - 30 * f.face, 0, { life: 14 }); break; }
       if (d <= 3) { f.cg = d === 1 && incoming(f, o) ? 1 : 0; if (f.st !== 'crouch') setState(f, 'crouch'); f.vx = 0; break; }
       if (d === 6) { if (f.st !== 'walk') setState(f, 'walk'); f.vx = f.ch.walk * f.face; f.walkDir = 1; break; }
       if (d === 4) {
@@ -633,7 +681,7 @@ function updateFighter(f) {
       if (f.stun <= 0) { setState(f, d <= 3 ? 'crouch' : 'idle'); f.slide = 0; faceOpp(f, o); }
       break;
     case 'fall':
-      if (f.y <= 0 && f.vy <= 0 && f.t > 2) { f.y = 0; f.vy = 0; f.vx *= .3; setState(f, 'bounce'); sfx.land(); addFx('dust', f.x, 0, { life: 18, big: 1 }); game.shake = Math.max(game.shake, 6); }
+      if (f.y <= 0 && f.vy <= 0 && f.t > 2) { f.y = 0; f.vy = 0; f.vx *= .3; setState(f, 'bounce'); sfx.land(); if (!vfx('04', [0, 1, 2, 3, 4, 5, 6, 7], f.x, 46, { sc: .85, per: 4 })) addFx('dust', f.x, 0, { life: 18, big: 1 }); game.shake = Math.max(game.shake, 6); }
       break;
     case 'bounce': f.vx *= .8; if (f.t >= 8) { f.vx = 0; setState(f, f.hp <= 0 ? 'ko' : 'down'); } break;
     case 'down': if (f.t >= 30) { setState(f, 'wake'); f.inv = 30; } break;
@@ -646,7 +694,7 @@ function updateFighter(f) {
     f.vy -= f.st === 'fall' ? .62 : .72; f.y += f.vy; f.x += f.vx;
     if (f.y <= 0) {
       f.y = 0;
-      if (f.st === 'air' || (f.st === 'move' && f.mv && (f.mv.air || f.mv.id === 'bstep' || f.mv.dp))) { setState(f, 'land'); f.mv = null; f.vx = 0; f.vy = 0; sfx.land(); }
+      if (f.st === 'air' || (f.st === 'move' && f.mv && (f.mv.air || f.mv.id === 'bstep' || f.mv.dp))) { setState(f, 'land'); f.mv = null; f.vx = 0; f.vy = 0; sfx.land(); vfx('01', 1, f.x, 18, { sc: .55 }); }
       else if (f.st === 'hit') { f.vy = 0; f.vx = 0; }
     }
   } else if (f.st !== 'held') f.x += f.vx;
@@ -672,12 +720,13 @@ function updateMove(f, o, d) {
   }
   if (m.tele && si === 1 && f.mt === m.st[1]) {
     // 상대 뒤로 순간이동 (자리 바뀜)
-    const side = o.x >= f.x ? 1 : -1; addFx('ring', f.x, 110, { col: f.ch.col, life: 16, r: 30 });
+    const side = o.x >= f.x ? 1 : -1; if (!cfx(f.c, 'ch', f.x, 110, { sc: .8 })) addFx('ring', f.x, 110, { col: f.ch.col, life: 16, r: 30 });
     f.x = clamp(o.x + side * (f.ch.hw + o.ch.hw + 34), game.camL + 40, game.camR - 40);
     if (Math.abs(f.x - o.x) < f.ch.hw + o.ch.hw) f.x = o.x - side * (f.ch.hw + o.ch.hw + 34);
-    f.face = o.x >= f.x ? 1 : -1; f.turnT = 0; f.y = 40; f.vy = 4; f.vx = 0; addFx('ring', f.x, 110, { col: f.ch.col, life: 16, r: 30 });
+    f.face = o.x >= f.x ? 1 : -1; f.turnT = 0; f.y = 40; f.vy = 4; f.vx = 0; if (!cfx(f.c, 'ht', f.x, 130, { sc: .8 })) addFx('ring', f.x, 110, { col: f.ch.col, life: 16, r: 30 });
   }
-  if (m.fx && (si === 1 || (m.fx === 'slash' && si === 2))) specialFx(f, m);
+  if (m.fx && (si === 1 || (m.fx === 'slash' && si === 2))) { if (vfxOk()) specialVfx(f, m); else specialFx(f, m); }
+  else if (vfxOk() && m.box && si === (m.act ? m.act[0] : 1) && f.mt === m.st[si] && !m.proj) normalVfx(f, m);
   if (m.sw && si === 1 && f.mt === m.st[1]) addFx('swipe', f.x, 0, { owner: f, life: 9, kind: m.sw, box: m.box });
   if (m.lv === 'throw' && m.grabAt && !f.grabTried && f.mt >= m.grabAt) {
     f.grabTried = 1;
@@ -717,7 +766,7 @@ function updateRush(f, o, si) {
     const dmg = Math.round((last ? 90 : 38) * f.ch.dmg * (f.maxT > 0 ? 1.25 : 1));
     f.combo++; f.comboDmg += dmg;
     if (last) { o.stun = 0; applyDamage(f, o, dmg, { launch: [4.5, 14], heavy: 1 }, o.x - 20 * f.face, 150, f.face); f.freeze = o.freeze = 10; game.shake = 12; }
-    else { o.hp = Math.max(1, o.hp - dmg); o.flash = 6; addFx('spark', o.x - 20 * f.face, cur[2] === 'B' ? 90 : 150, { big: cur[2] === 'D' || cur[2] === 'C', col: f.ch.col }); floatTxt.push({ x: o.x, y: 230, txt: String(dmg), t: 0, col: f.ch.col2 }); (cur[2] === 'C' || cur[2] === 'D') ? sfx.hitH() : sfx.hitL(); f.freeze = o.freeze = 4; game.shake = 4; }
+    else { o.hp = Math.max(1, o.hp - dmg); o.flash = 6; if (!hitVfx(f, o.x - 20 * f.face, cur[2] === 'B' ? 90 : 150, cur[2] === 'D' || cur[2] === 'C', cur[2] === 'D')) addFx('spark', o.x - 20 * f.face, cur[2] === 'B' ? 90 : 150, { big: cur[2] === 'D' || cur[2] === 'C', col: f.ch.col }); floatTxt.push({ x: o.x, y: 230, txt: String(dmg), t: 0, col: f.ch.col2 }); (cur[2] === 'C' || cur[2] === 'D') ? sfx.hitH() : sfx.hitL(); f.freeze = o.freeze = 4; game.shake = 4; }
   }
   if (f.rushT >= cur[1]) {
     f.rushI++; f.rushT = 0;
@@ -746,7 +795,7 @@ function updateThrow(f, o, si) {
     if (id === 'thB') { o.x = f.x - reach * f.face; dir = -f.face; }
     applyDamage(f, o, dmg, { launch: [id === 'thB' ? 4 : 2.5, f.mv.cg ? 9 : 7], heavy: 1 }, o.x, 40, dir);
     f.combo = 1; f.comboDmg = dmg;
-    game.shake = 12; addFx('spark', o.x, 40, { big: 1, col: '#fff' });
+    game.shake = 12; if (!vfx('04', [0, 1, 2, 3, 4, 5, 6, 7], o.x, 46, { sc: .9, per: 4 })) addFx('spark', o.x, 40, { big: 1, col: '#fff' });
   }
 }
 
@@ -759,8 +808,8 @@ function fireShot(f, p, dy) {
 function updateShots() {
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i]; if (!s) continue; s.t++; s.x += s.vx; s.life--;
-    if (s.t % 2 === 0) addFx(s.kind === 'quake' ? 'dust' : 'trail', s.x - s.vx * 2, s.kind === 'quake' ? 0 : s.y, { life: 12, col: s.owner.ch.col });
-    for (let j = shots.length - 1; j >= 0; j--) { const q = shots[j]; if (q !== s && q.owner !== s.owner && q.life > 0 && Math.abs(q.x - s.x) < 40) { addFx('spark', (q.x + s.x) / 2, s.y, { big: 1 }); s.life = 0; q.life = 0; } }
+    if (s.t % (vfxOk() ? 5 : 2) === 0) addFx(s.kind === 'quake' ? 'dust' : 'trail', s.x - s.vx * 2, s.kind === 'quake' ? 0 : s.y, { life: 12, col: s.owner.ch.col });
+    for (let j = shots.length - 1; j >= 0; j--) { const q = shots[j]; if (q !== s && q.owner !== s.owner && q.life > 0 && Math.abs(q.x - s.x) < 40) { if (!vfx('02', [4, 5, 6, 7, 8, 9], (q.x + s.x) / 2, s.y, { sc: .7, per: 3 })) addFx('spark', (q.x + s.x) / 2, s.y, { big: 1 }); s.life = 0; q.life = 0; } }
     const o = opp(s.owner);
     if (s.life > 0 && hurtTest(o, s.x - s.r, s.x + s.r, s.y - s.r * 1.2, s.y + s.r * 1.2)) {
       resolveHit(s.owner, o, { dmg: s.dmg, lv: s.lv, hs: 22, bs: 16, push: 6, special: 1, heavy: 1, launch: s.lv === 'low' ? [2.5, 6] : null }, s.x, s.y, true, s.vx > 0 ? 1 : -1);
@@ -768,6 +817,25 @@ function updateShots() {
     }
   }
   for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i]; if (s.life <= 0 || s.x < game.camL - 120 || s.x > game.camR + 120) shots.splice(i, 1); }
+}
+function specialVfx(f, m) {
+  const t = f.mt - m.st[1], C = CVFX[f.c]; if (!C) return;
+  const fx = m.fx, mid = m.box ? (m.box[2] + m.box[3]) / 2 : 130, reach = m.box ? m.box[1] : 120;
+  if (fx === 'whip' || fx === 'pseudo' || fx === 'whipLow') { if (t === 0) cfx(f.c, 'pj', 0, 0, { owner: f, ox: reach * .55, oy: fx === 'whipLow' ? 30 : mid, sc: reach / 190, sy: .8, face: f.face }); return; }
+  if (fx === 'rise') { if (t === 0) { vfx('06', 1, 0, 0, { owner: f, ox: 40, oy: 150, sc: .9, rot: -1.3, face: f.face }); cfx(f.c, 'ch', 0, 0, { owner: f, ox: 40, oy: 120, sc: .6 }); } return; }
+  if (fx === 'vortex' || fx === 'grapes' || fx === 'burst' || fx === 'crown' || fx === 'toxinTrail') { if (t % 10 === 0) cfx(f.c, 'pj', 0, 0, { owner: f, oy: fx === 'toxinTrail' ? 40 : 120, sc: fx === 'toxinTrail' ? .6 : .95 }); return; }
+  if (fx === 'spin' || fx === 'whirl') { if (t % 6 === 0) vfx('06', 1, 0, 0, { owner: f, ox: 30, oy: 140, sc: .8, rot: t * .7, face: f.face }); if (t === 0) cfx(f.c, 'ht', 0, 0, { owner: f, oy: 120, sc: .7 }); return; }
+  if (fx === 'slash' || fx === 'claw' || fx === 'cells') { if (t % 5 === 0) vfx('06', t % 10 ? 0 : 1, 0, 0, { owner: f, ox: 90, oy: 100 + (t % 15) * 5, sc: .75, face: f.face, rot: (t % 10 ? .3 : -.3) }); if (t % 10 === 0) cfx(f.c, 'ht', 0, 0, { owner: f, ox: 120, oy: 130, sc: .55 }); return; }
+  // beam·charge·spears·flagella 등 앞으로 뻗는 기술
+  if (t % 7 === 0) cfx(f.c, 'pj', 0, 0, { owner: f, ox: Math.min(reach, 160) * .6, oy: mid, sc: .8, face: f.face });
+}
+function normalVfx(f, m) {
+  const reach = m.box[1], mid = (m.box[2] + m.box[3]) / 2, low = m.lv === 'low' || m.box[3] < 70;
+  const heavy = m.heavy || m.dmg >= 60;
+  if (m.special || m.hyper) { cfx(f.c, 'pj', 0, 0, { owner: f, ox: Math.min(reach, 170) * .6, oy: low ? 40 : mid, sc: .75, face: f.face }); return; }
+  if (low) vfx('06', 2, 0, 0, { owner: f, ox: reach * .6, oy: 30, sc: .55, face: f.face });
+  else if (heavy) vfx('06', 1, 0, 0, { owner: f, ox: reach * .55, oy: mid, sc: .6, face: f.face });
+  else vfx('06', 0, 0, 0, { owner: f, ox: reach * .55, oy: mid, sc: .42, face: f.face });
 }
 function specialFx(f, m) {
   const t = f.mt - m.st[1];
@@ -852,7 +920,7 @@ function resolveHit(f, o, spec, cx, cy, isShot, fromDir) {
     const chip = spec.special || spec.chip || spec.hyper ? Math.max(1, Math.round(spec.dmg * .12 * mult)) : 0;
     if (chip) o.hp = Math.max(1, o.hp - chip);
     f.freeze = o.freeze = isShot ? 4 : 7; sfx.block();
-    addFx('guard', cx, cy, { col: '#9fe8ff', life: 12, face: -fromDir });
+    if (!vfx('03', 0, cx - 10 * fromDir, cy, { sc: .55, face: -fromDir })) addFx('guard', cx, cy, { col: '#9fe8ff', life: 12, face: -fromDir });
     gain(f, 1); gain(o, 2);
     if (!isShot && (o.x <= game.camL + 50 || o.x >= game.camR - 50)) f.x -= 3 * fromDir;
     game.lastHit = { side: f.side, blocked: true, dmg: chip, label: f.label };
@@ -881,7 +949,7 @@ function applyDamage(f, o, dmg, spec, cx, cy, fromDir) {
   const air = o.y > 0 || o.st === 'fall';
   const heavy = spec.heavy || dmg >= 60;
   heavy ? sfx.hitH() : sfx.hitL();
-  if (cx != null) addFx('spark', cx, cy, { big: heavy, col: f.ch.col });
+  if (cx != null && !hitVfx(f, cx, cy, heavy, spec.special || spec.hyper)) addFx('spark', cx, cy, { big: heavy, col: f.ch.col });
   if (heavy) game.shake = Math.max(game.shake, 7);
   floatTxt.push({ x: o.x, y: o.y + 225, txt: String(dmg), t: 0, col: f.ch.col2 });
   o.mv = null; o.grabTried = 0; o.face = fromDir > 0 ? -1 : 1; o.turnT = 0;
@@ -900,6 +968,7 @@ function applyDamage(f, o, dmg, spec, cx, cy, fromDir) {
 /* 이펙트 */
 function addFx(type, x, y, o) { fx.push(Object.assign({ type, x, y, t: 0, life: 16 }, o || {})); }
 function updateFx() {
+  updateVfx();
   for (let i = fx.length - 1; i >= 0; i--) { const e = fx[i]; e.t++; if (e.t >= e.life) fx.splice(i, 1); }
   for (let i = floatTxt.length - 1; i >= 0; i--) { const e = floatTxt[i]; e.t++; e.y += 1.2; if (e.t > 40) floatTxt.splice(i, 1); }
 }
@@ -982,7 +1051,7 @@ function newGame(opt) {
   game.p2.cpuLv = game.p1.cpuLv = game.opt.cpuLv;
   game.p2.dummy = opt.mode === 'train';
   if (opt.mode === 'train') { game.phase = 'fight'; game.p1.power = game.p2.power = 300; }
-  fx.length = 0; shots.length = 0; floatTxt.length = 0;
+  fx.length = 0; shots.length = 0; floatTxt.length = 0; vfxs.length = 0;
   resetPositions();
   document.body.classList.toggle('tbOpen', opt.mode === 'train' && !isTouch);
   document.body.classList.toggle('easy', !!game.opt.easy);
@@ -1170,7 +1239,7 @@ function startMatch(opt) {
   const my = ++loadSeq;
   if (opt.stage == null || opt.stage < 0) opt.stage = Math.floor(rnd() * STAGES.length);
   const need = [opt.p1, opt.p2].filter((c, k, a) => a.indexOf(c) === k);
-  const ready = need.every(charReady) && STG.i === opt.stage && STG.fr[0];
+  const ready = need.every(charReady) && STG.i === opt.stage && STG.fr[0] && (vfxOk() || !VFX);
   if (ready && opt.quick) { newGame(opt); return; }
   const st = STAGES[opt.stage] || {};
   for (const k of [1, 2]) { const c = k === 1 ? opt.p1 : opt.p2; const el = $('#vsC' + k); el.removeAttribute('style'); spr(el, 'card_' + c); $('#vsN' + k).textContent = CH[c].name; $('#vsE' + k).textContent = CH[c].en; $('#vsS' + k).textContent = CH[c].side === 'pathogen' ? '병원체' : '면역'; $('#vsS' + k).className = 'vsBadge ' + CH[c].side; }
@@ -1184,7 +1253,7 @@ function startMatch(opt) {
   bar.style.width = '0%'; txt.textContent = '선수 입장 중…';
   for (const c of need) if (charReady(c)) done += A[c].pages.length;
   const t0 = performance.now();
-  Promise.all(need.map((c) => charReady(c) ? null : loadChar(c, tick)).concat([loadStage(opt.stage).then(tick)])).then(() => {
+  Promise.all(need.map((c) => charReady(c) ? null : loadChar(c, tick)).concat([loadStage(opt.stage).then(tick), loadVfx()])).then(() => {
     if (my !== loadSeq) return;
     bar.style.width = '100%'; txt.textContent = '준비 완료!';
     setTimeout(() => { if (my === loadSeq && screen === 'vs') newGame(opt); }, Math.max(250, 1500 - (performance.now() - t0)));
@@ -1281,6 +1350,12 @@ function drawFighter(g2, f) {
 function hexA(h, a) { const n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
 function drawShots(g2) {
   for (const s of shots) {
+    const C = vfxOk() && CVFX[s.owner.c];
+    if (C) {
+      const v = C.pj, S = VFX.sheets[v[0]], f = S.f[v[1] * 4 + (Math.floor(s.t / 4) % 4)], im = VIMG[f[0]], dir = Math.sign(s.vx) || 1, sc = clamp(s.r / 34, .55, 1.1) * .8;
+      g2.save(); g2.translate(s.x - game.camL, GROUND - s.y); g2.scale(dir * sc, sc); if (S.blend === 'additive') g2.globalCompositeOperation = 'lighter';
+      g2.drawImage(im, f[1], f[2], f[3], f[4], f[5], f[6], f[3], f[4]); g2.restore(); continue;
+    }
     const x = s.x - game.camL, y = GROUND - s.y, dir = Math.sign(s.vx) || 1;
     g2.save(); g2.translate(x, y);
     g2.globalCompositeOperation = 'lighter';
@@ -1527,7 +1602,7 @@ function drawBanners(g2) {
     const u = UI['banner_' + e.name]; if (!u) continue;
     const a = Math.min(1, e.t / 4, (e.life - e.t) / 10), sc = .42 * (e.t < 6 ? 1.5 - e.t / 12 : 1), w = u[3] * sc, h = u[4] * sc;
     const cx = e.side === 'p1' ? 200 : W - 200;
-    g2.save(); g2.globalAlpha = Math.max(0, a); drawUI(g2, 'banner_' + e.name, cx - w / 2, (e.name === 'counter' ? 205 : 150) - h / 2 - Math.min(e.t, 20), w, h); g2.restore();
+    g2.save(); g2.globalAlpha = Math.max(0, a); drawUI(g2, 'banner_' + e.name, cx - w / 2, (e.name === 'counter' ? 225 : 170) - h / 2 - Math.min(e.t, 20), w, h); g2.restore();
   }
 }
 function drawHUDOld(g2) {
@@ -1609,7 +1684,7 @@ function render() {
   const front = (f) => f.st === 'move' ? 2 : f.st === 'hit' || f.st === 'fall' || f.st === 'down' ? 0 : 1;
   const order = front(g.p1) >= front(g.p2) ? [g.p2, g.p1] : [g.p1, g.p2];
   for (const f of order) drawFighter(ctx, f);
-  drawShots(ctx); drawFx(ctx);
+  drawShots(ctx); drawFx(ctx); drawVfx(ctx);
   if (g.opt.boxes && g.mode === 'train') drawBoxes(ctx);
   for (const e of floatTxt) { ctx.globalAlpha = 1 - e.t / 40; ctx.font = '22px "Black Han Sans", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = '#1a0610'; ctx.strokeText(e.txt, e.x - g.camL, GROUND - e.y); ctx.fillStyle = e.col; ctx.fillText(e.txt, e.x - g.camL, GROUND - e.y); ctx.globalAlpha = 1; }
   ctx.restore();
@@ -1621,7 +1696,6 @@ function render() {
 let acc = 0, lastT = 0;
 function loop(ts) {
   requestAnimationFrame(loop);
-  if (screen === 'viewer') { viewerTick(ts); return; }
   if (screen === 'select') { selectTick(ts); return; }
   if (!game || screen !== 'play') return;
   if (!lastT) lastT = ts; const dt = Math.min(100, ts - lastT); lastT = ts;
@@ -1643,7 +1717,7 @@ function showScreen(s) {
   $('#tbBtn').classList.toggle('hidden', !(game && game.mode === 'train'));
   if (s !== 'play' && !(s === 'result' && game && game.opt.arcade)) bgmStop();
   if (s !== 'play') { $('#banner').classList.add('hidden'); bannerT = 0; for (const c of ['#combo1', '#combo2']) $(c).classList.remove('show'); }
-  if (s === 'play' || s === 'viewer') { lastT = 0; acc = 0; resize(); }
+  if (s === 'play') { lastT = 0; acc = 0; resize(); }
 }
 function togglePause() { if (!game) return; game.paused = !game.paused; $('#sc-pause').classList.toggle('hidden', !game.paused); }
 const sel = { mode: 'train', p1: 'nk', p2: 'cv', cpuLv: 2, easy: false, stage: -1, side: 'p1' };
@@ -1727,57 +1801,6 @@ function moveListHTML(c) {
   return '<h3 style="color:' + ch.col + '">' + ch.name + '</h3><table>' + rows.map((r) => '<tr><th>' + r[0] + '</th><td>' + r[1] + '</td></tr>').join('') + '</table>';
 }
 
-/* ───────── 동작 보기 ───────── */
-const VW = { c: 'nk', sub: 0, playing: true, fps: 12, flip: false, frame: 0, last: 0, acc: 0, mode: 'sub', cmp: false };
-function viewerList() {
-  if (VW.mode === 'all') return [{ ko: '72프레임 전체', fr: Array.from({ length: 72 }, (_, i) => i) }];
-  return SUBS[VW.c].subs;
-}
-function buildViewer() {
-  const list = $('#vList'); list.innerHTML = '';
-  const chips = $('#vChips');
-  if (!chips.children.length) for (const c of CHARS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip vchip ' + CH[c].side; b.id = 'vc-' + c; b.textContent = CH[c].name; b.onclick = () => { VW.c = c; VW.sub = 0; VW.frame = 0; VW.cmp = false; loadChar(c).catch(() => {}); buildViewer(); }; chips.appendChild(b); }
-  for (const c of CHARS) $('#vc-' + c).classList.toggle('on', VW.c === c && !VW.cmp);
-  if (VW.cmp) CHARS.forEach((c) => loadChar(c).catch(() => {})); else loadChar(VW.c).catch(() => {});
-  $('#vAll').classList.toggle('on', VW.mode === 'all'); $('#vCmp').classList.toggle('on', VW.cmp);
-  viewerList().forEach((s, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'vitem' + (i === VW.sub ? ' on' : '');
-    b.innerHTML = '<b>' + s.ko + '</b><small>' + s.fr.length + '프레임</small>';
-    b.onclick = () => { VW.sub = i; VW.frame = 0; buildViewer(); };
-    list.appendChild(b);
-  });
-  $('#vFps').value = VW.fps; $('#vFpsT').textContent = VW.fps + ' FPS';
-  $('#vPlay').textContent = VW.playing ? '⏸ 멈춤' : '▶ 재생';
-}
-function viewerTick(ts) {
-  const vc = $('#viewCanvas'); const g2 = vc.getContext('2d');
-  if (!VW.last) VW.last = ts; const dt = Math.min(200, ts - VW.last); VW.last = ts;
-  const L = viewerList(); if (VW.sub >= L.length) VW.sub = 0; const s = L[VW.sub];
-  if (VW.frame >= s.fr.length) VW.frame = 0;
-  if (VW.playing) { VW.acc += dt; const per = 1000 / VW.fps; while (VW.acc >= per) { VW.acc -= per; VW.frame = (VW.frame + 1) % s.fr.length; } }
-  const w = vc.width, h = vc.height; g2.setTransform(1, 0, 0, 1, 0, 0);
-  g2.fillStyle = '#1b0a24'; g2.fillRect(0, 0, w, h);
-  const sc = Math.min(w / (VW.cmp ? 230 * CHARS.length + 60 : 380), h / 300); const gy = h * .88;
-  g2.strokeStyle = 'rgba(255,255,255,.07)'; g2.lineWidth = 1; for (let x = 0; x < w; x += 32 * sc) { g2.beginPath(); g2.moveTo(x, 0); g2.lineTo(x, h); g2.stroke(); } for (let y = gy % (32 * sc); y < h; y += 32 * sc) { g2.beginPath(); g2.moveTo(0, y); g2.lineTo(w, y); g2.stroke(); }
-  g2.strokeStyle = 'rgba(255,180,200,.6)'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(0, gy); g2.lineTo(w, gy); g2.stroke();
-  g2.imageSmoothingQuality = 'high';
-  const idx = s.fr[VW.frame];
-  const chars = VW.cmp ? CHARS.map((c, k) => [c, w / 2 + (k - (CHARS.length - 1) / 2) * 230 * sc, k < CHARS.length / 2 ? 1 : -1]) : [[VW.c, w / 2, VW.flip ? -1 : 1]];
-  for (const [c, x, face] of chars) {
-    g2.fillStyle = 'rgba(0,0,0,.35)'; g2.beginPath(); g2.ellipse(x, gy + 2, 60 * sc, 10 * sc, 0, 0, 7); g2.fill();
-    drawFrame(g2, c, idx, x, gy, face, { scale: sc });
-    g2.strokeStyle = '#ffd23f'; g2.lineWidth = 2; g2.beginPath(); g2.moveTo(x - 8, gy); g2.lineTo(x + 8, gy); g2.moveTo(x, gy - 8); g2.lineTo(x, gy + 8); g2.stroke();
-  }
-  const strip = $('#vStrip'); const key = VW.c + VW.sub + VW.mode + charReady(VW.c);
-  if (strip.dataset.key !== key) {
-    strip.dataset.key = key; strip.innerHTML = '';
-    s.fr.forEach((fi, k) => { const cvv = document.createElement('canvas'); cvv.width = 96; cvv.height = 96; const gg = cvv.getContext('2d'); gg.imageSmoothingQuality = 'high'; drawFrame(gg, VW.c, fi, 48, 94, 1, { scale: .34 }); const b = document.createElement('button'); b.type = 'button'; b.className = 'vf'; b.appendChild(cvv); const n = document.createElement('i'); n.textContent = k + 1; b.appendChild(n); b.onclick = () => { VW.frame = k; VW.playing = false; buildViewer(); }; strip.appendChild(b); });
-  }
-  [...strip.children].forEach((b, k) => b.classList.toggle('on', k === VW.frame));
-  const nLoaded = CHARS.filter(charReady).length;
-  $('#vInfo').textContent = (VW.cmp ? (nLoaded < CHARS.length ? '불러오는 중 ' + nLoaded + ' / ' + CHARS.length + ' · ' : '') + '16명 크기 비교' : SUBS[VW.c].name) + ' · ' + (FRAME_KO[idx] || '') + ' · ' + (VW.frame + 1) + ' / ' + s.fr.length;
-}
-
 /* ───────── 터치 ───────── */
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 let touchForced = false;
@@ -1819,13 +1842,12 @@ function titleArt() {
 function init() {
   resize(); setupTouch();
   loadUI((p) => { $('#loadBar').style.width = (p * 100) + '%'; }).then(() => {
-    $('#loading').classList.add('hidden'); showScreen('title'); buildSelect(); titleArt();
+    $('#loading').classList.add('hidden'); showScreen('title'); buildSelect(); titleArt(); loadVfx();
   }).catch((fn) => { $('#loadTxt').textContent = '그림을 불러오지 못했어요: ' + fn; });
   requestAnimationFrame(loop);
   document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { sel.mode = b.dataset.mode; sfx.ok(); actx(); showScreen('select'); buildSelect(); });
   document.querySelectorAll('[data-lv]').forEach((b) => b.onclick = () => { sel.cpuLv = +b.dataset.lv; sfx.sel(); buildSelect(); });
   $('#easyChk').onchange = (e) => { sel.easy = e.target.checked; };
-  $('#goViewer').onclick = () => { sfx.ok(); actx(); showScreen('viewer'); buildViewer(); };
   $('#selBack').onclick = () => showScreen('title');
   $('#selGo').onclick = () => { sfx.ok(); actx(); if (sel.mode === 'arcade') return arcadeStart(sel.p1); startMatch({ mode: sel.mode, p1: sel.p1, p2: sel.p2, cpuLv: sel.cpuLv, easy: sel.easy, stage: sel.stage }); };
   $('#tab-p1').onclick = () => { sel.side = 'p1'; sfx.sel(); buildSelect(); };
@@ -1846,7 +1868,7 @@ function init() {
   $('#keysClose').onclick = () => $('#sc-keys').classList.add('hidden');
   $('#tbBtn').onclick = () => document.body.classList.toggle('tbOpen');
   $('#touchToggle').onclick = () => { touchForced = !touchForced; showScreen(screen); };
-  $('#sndBtn').onclick = () => { SND.on = !SND.on; $('#sndBtn').textContent = SND.on ? '🔊' : '🔇'; if (!SND.on) bgmStop(); else if (screen === 'play') bgmStart(STG.i); };
+  $('#sndBtn').onclick = () => { SND.on = !SND.on; $('#sndBtn').classList.toggle('off', !SND.on); if (!SND.on) bgmStop(); else if (screen === 'play') bgmStart(STG.i); };
   $('#bgmBtn').onclick = () => { BGM.on = !BGM.on; $('#bgmBtn').classList.toggle('off', !BGM.on); if (!BGM.on) bgmStop(); else if (screen === 'play') bgmStart(STG.i); };
   document.querySelectorAll('#trainBar select').forEach((s) => s.onchange = () => { game.opt[s.dataset.opt] = s.value; if (s.dataset.opt === 'dummy') game.p2.ai = null; s.blur(); });
   document.querySelectorAll('#trainBar input[type=checkbox]').forEach((c) => c.onchange = () => { game.opt[c.dataset.opt] = c.checked; if (c.dataset.opt === 'easy') document.body.classList.toggle('easy', c.checked); c.blur(); });
@@ -1854,16 +1876,7 @@ function init() {
   $('#tSwap').onclick = () => { game.swapped = !game.swapped; resetPositions(game.swapped); };
   $('#tRec').onclick = () => { const r = game.rec; if (!r.on) { r.on = true; r.play = false; r.data = []; $('#tRec').textContent = '■ 녹화 끝'; } else { r.on = false; $('#tRec').textContent = '● 녹화'; } };
   $('#tPlay').onclick = () => { const r = game.rec; if (!r.data.length) return; r.on = false; r.play = !r.play; r.i = 0; game.opt.dummy = r.play ? 'record' : 'stand'; $('#tRec').textContent = '● 녹화'; $('#tPlay').textContent = r.play ? '■ 재생 끝' : '▶ 재생'; updateTrainUI(); };
-  $('#vAll').onclick = () => { VW.mode = VW.mode === 'all' ? 'sub' : 'all'; VW.sub = 0; VW.frame = 0; buildViewer(); };
-  $('#vCmp').onclick = () => { VW.cmp = !VW.cmp; buildViewer(); };
-  $('#vPlay').onclick = () => { VW.playing = !VW.playing; buildViewer(); };
-  $('#vPrev').onclick = () => { const s = viewerList()[VW.sub]; VW.playing = false; VW.frame = (VW.frame + s.fr.length - 1) % s.fr.length; buildViewer(); };
-  $('#vNext').onclick = () => { const s = viewerList()[VW.sub]; VW.playing = false; VW.frame = (VW.frame + 1) % s.fr.length; buildViewer(); };
-  $('#vFlip').onclick = () => { VW.flip = !VW.flip; };
-  $('#vFps').oninput = (e) => { VW.fps = +e.target.value; $('#vFpsT').textContent = VW.fps + ' FPS'; };
-  $('#vBack').onclick = () => showScreen('title');
-  $('#vTry').onclick = () => { sel.mode = 'train'; sel.p1 = VW.c; sel.p2 = RIVAL[VW.c]; startMatch({ mode: 'train', p1: sel.p1, p2: sel.p2, stage: stageFor(VW.c) }); };
 }
-window.BF = { get game() { return game; }, get ARC() { return ARC; }, startMatch, arcadeStart, loadChar, loadStage, charReady, STG, bigBanner, BGM, MV, CH, CHARS, CMDS, newGame, step, render, showScreen, sel, resetPositions, F, MOTION, pushApart };
+window.BF = { get game() { return game; }, vfx, vfxs, vfxOk, loadVfx, get ARC() { return ARC; }, startMatch, arcadeStart, loadChar, loadStage, charReady, STG, bigBanner, BGM, MV, CH, CHARS, CMDS, newGame, step, render, showScreen, sel, resetPositions, F, MOTION, pushApart };
 init();
 })();
