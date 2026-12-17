@@ -914,6 +914,19 @@
     c.save(); c.translate(Math.round(x), Math.round(y)); if (o.flip) c.scale(-1, 1); if (o.alpha != null) c.globalAlpha = o.alpha;
     c.drawImage(o.white ? whiteOf(img) : img, Math.round(-w / 2), Math.round(-h / 2), Math.round(w), Math.round(h)); c.restore();
   }
+  // 탄환: 바닥 그림자 · 구슬 명암 · 반짝임 (적 탄은 붉은 테두리 빛)
+  const orbCache = new Map();
+  function orbSpr(col, r, enemy) {
+    const key = col + r + (enemy ? 'e' : 'p'); if (orbCache.has(key)) return orbCache.get(key);
+    const S = r * 2 + 7, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const x = cv.getContext('2d'), m = r + 3;
+    if (enemy) { const g = x.createRadialGradient(m + 0.5, m + 0.5, r * 0.6, m + 0.5, m + 0.5, r + 3); g.addColorStop(0, hexA(col, 0.55)); g.addColorStop(1, hexA(col, 0)); x.fillStyle = g; x.fillRect(0, 0, S, S); }
+    else { x.fillStyle = 'rgba(0,0,0,0.22)'; x.beginPath(); x.ellipse(m + 0.5, m + r + 1.5, r * 0.9, r * 0.35 + 0.3, 0, 0, TAU); x.fill(); }
+    x.fillStyle = enemy ? '#2a0a14' : CR.shade(col, -0.5); x.beginPath(); x.arc(m + 0.5, m + 0.5, r + 0.9, 0, TAU); x.fill();
+    const g2 = x.createRadialGradient(m + 0.5 - r * 0.35, m + 0.5 - r * 0.4, 0.3, m + 0.5, m + 0.5, r + 0.2); g2.addColorStop(0, CR.shade(col, 0.55)); g2.addColorStop(0.45, col); g2.addColorStop(1, CR.shade(col, -0.3));
+    x.fillStyle = g2; x.beginPath(); x.arc(m + 0.5, m + 0.5, r, 0, TAU); x.fill();
+    x.fillStyle = '#ffffff'; x.fillRect(Math.round(m - r * 0.45), Math.round(m - r * 0.5), r >= 3 ? 2 : 1, 1); if (r >= 3) x.fillRect(Math.round(m - r * 0.45), Math.round(m - r * 0.5) + 1, 1, 1);
+    orbCache.set(key, cv); return cv;
+  }
   function shadow(c, x, y, r) { c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(y), r, r * 0.45, 0, 0, TAU); c.fill(); }
   function drawCostume(c, k, x, y, dir, t) {
     const side = dir === 'left' ? -1 : 1;
@@ -958,9 +971,26 @@
     if (e.ally) { c.strokeStyle = '#9fffe0'; c.beginPath(); c.arc(ox + e.x, oy + e.y, 7, 0, TAU); c.stroke(); }
     if (e.mate && !e.mate.dead && e.def.tether) { c.strokeStyle = 'rgba(200,230,255,0.75)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(ox + e.x, oy + e.y); c.lineTo(ox + e.mate.x, oy + e.mate.y); c.stroke(); c.lineWidth = 1; }
   }
+  // 타이틀 배경: 6구역이 차례로 바뀌며 그 구역 병원체가 지나간다
+  const tsRooms = {}, tsMobs = [];
+  function titleScene(c) {
+    const t = performance.now() / 1000, per = 7, k = Math.floor(t / per), st = (k % 6) + 1, f = (t % per) / per;
+    const room = tsRooms[st] || (tsRooms[st] = (() => { const r = { key: 'title' + st, type: 'start', doors: {} }; CR.layoutRoom(r, st, CR.rng(st * 101)); return r; })());
+    c.drawImage(CR.roomBg(room, st), RX, RY);
+    c.save(); c.translate(RX, RY);
+    if (tsMobs.st !== st) { tsMobs.length = 0; tsMobs.st = st; const pool = CR.ENEMIES.filter(e => e.st === st); for (let i = 0; i < 9; i++) { const d = pool[i % pool.length]; tsMobs.push({ d, y: 34 + (i % 5) * 26 + Math.random() * 8, x: -20 - i * 38, v: 18 + Math.random() * 14 }); } }
+    c.save(); c.beginPath(); c.rect(T, T, RW - 2 * T, RH - 2 * T); c.clip();
+    for (const m of tsMobs) { const x = ((m.x + t * m.v) % (RW + 80) + RW + 80) % (RW + 80) - 30, fr = Math.floor(t * 5 + m.y) % 2, img = CR.mob(m.d.shape, m.d.S || 16, m.d.col, { c2: m.d.c2 }, fr); shadow(c, x, m.y + 5, 5); c.drawImage(img, Math.round(x - img.width / 2), Math.round(m.y - img.height / 2)); }
+    const ch = CR.CHARS[k % CR.CHARS.length], px = RW / 2 + Math.sin(t * 0.7) * 30, py = RH / 2 + 30;
+    shadow(c, px, py + 4, 6); drawSpr(c, CR.charBody(ch, 'down', Math.floor(t * 6) % 2), px, py + 2); drawSpr(c, CR.charHead(ch, 'down', false), px, py - 5);
+    c.restore();
+    if (CR.roomOverlay) CR.roomOverlay(c, t, st);
+    c.restore();
+    const fade = f < 0.08 ? 1 - f / 0.08 : f > 0.92 ? (f - 0.92) / 0.08 : 0; if (fade > 0) { c.fillStyle = 'rgba(11,7,20,' + fade + ')'; c.fillRect(0, 0, W, H); }
+  }
   function render() {
     const c = ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0b0714'; c.fillRect(0, 0, W, H);
-    if (!G.room || !G.P) return;
+    if (G.mode === 'title' || !G.room || !G.P) { titleScene(c); return; }
     const st = G.stage, sx = G.shake > 0 ? Math.round(rand(-G.shake, G.shake) / 3) : 0, sy = G.shake > 0 ? Math.round(rand(-G.shake, G.shake) / 3) : 0, ox = RX + sx, oy = RY + sy, t = G.time;
     c.drawImage(CR.roomBg(G.room, st), ox, oy);
     c.save(); c.translate(ox, oy);
@@ -1001,8 +1031,8 @@
     // 플라스미드 고리
     if (G.fams.some(f => f.kind === 'ring')) { c.strokeStyle = 'rgba(255,125,240,0.7)'; c.setLineDash([3, 3]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(G.P.x, G.P.y - 2, 26, 0, TAU); c.stroke(); c.setLineDash([]); }
     // 탄환
-    for (const b of G.pb) { c.fillStyle = CR.shade(b.col, -0.45); c.beginPath(); c.arc(b.x, b.y + 1, b.r + 0.8, 0, TAU); c.fill(); c.fillStyle = b.col; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(Math.round(b.x - b.r * 0.4), Math.round(b.y - b.r * 0.5), 1, 1); if (b.card) { c.fillStyle = '#fffbe0'; c.fillRect(b.x - 3, b.y - 4, 6, 8); } }
-    for (const b of G.eb) { c.fillStyle = '#2a0a14'; c.beginPath(); c.arc(b.x, b.y, b.r + 1, 0, TAU); c.fill(); c.fillStyle = b.col; c.beginPath(); c.arc(b.x, b.y, b.r, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fillRect(Math.round(b.x - 1), Math.round(b.y - 1), 1, 1); }
+    for (const b of G.pb) { if (b.card) { c.fillStyle = '#fffbe0'; c.fillRect(b.x - 3, b.y - 4, 6, 8); continue; } c.drawImage(orbSpr(b.col, Math.max(1, Math.round(b.r)), false), Math.round(b.x - b.r - 3), Math.round(b.y - b.r - 3)); }
+    for (const b of G.eb) c.drawImage(orbSpr(b.col, Math.max(1, Math.round(b.r)), true), Math.round(b.x - b.r - 3), Math.round(b.y - b.r - 3));
     // 광선
     for (const L of G.lasers) {
       const x2 = L.x + Math.cos(L.a) * L.len, y2 = L.y + Math.sin(L.a) * L.len;

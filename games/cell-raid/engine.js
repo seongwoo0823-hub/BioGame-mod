@@ -75,6 +75,38 @@
       add.forEach(([x, y, c]) => this.set(x, y, c));
       return this;
     }
+    // 입체 음영: 실루엣 전체를 하나의 덩어리로 보고 왼쪽 위 빛을 받는 명암을 얹는다 (눈 흰자·눈동자는 그대로)
+    volume(str) {
+      const w = this.w, h = this.h, N = w * h, d = new Float32Array(N), INF = 1e6; str = str == null ? 1 : str;
+      for (let i = 0; i < N; i++) d[i] = this.c[i] ? INF : 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!d[i]) continue;
+        const a = x > 0 ? d[i - 1] : 0, b = y > 0 ? d[i - w] : 0, c = x > 0 && y > 0 ? d[i - w - 1] : 0, e = x < w - 1 && y > 0 ? d[i - w + 1] : 0;
+        d[i] = Math.min(d[i], a + 1, b + 1, c + 1.41, e + 1.41); }
+      for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (!d[i]) continue;
+        const a = x < w - 1 ? d[i + 1] : 0, b = y < h - 1 ? d[i + w] : 0, c = x < w - 1 && y < h - 1 ? d[i + w + 1] : 0, e = x > 0 && y < h - 1 ? d[i + w - 1] : 0;
+        d[i] = Math.min(d[i], a + 1, b + 1, c + 1.41, e + 1.41); }
+      let mx = 0; for (let i = 0; i < N; i++) if (d[i] > mx) mx = d[i];
+      const D = Math.max(1.5, Math.min(mx, 7)), H = i => { const v = Math.min(1, d[i] / D); return Math.sqrt(1 - (1 - v) * (1 - v)); };
+      const L = [-0.55, -0.7, 0.55], ll = Math.hypot(L[0], L[1], L[2]), BAY = [0, 0.5, 0.75, 0.25];
+      const out = this.c.slice();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, col = this.c[i]; if (!col) continue;
+        if (col === '#ffffff' || col === '#1b1020' || col === '#140a1c' || col === '#2a1630') continue;
+        const hx = (x < w - 1 ? H(i + 1) : 0) - (x > 0 ? H(i - 1) : 0), hy = (y < h - 1 ? H(i + w) : 0) - (y > 0 ? H(i - w) : 0);
+        const nz = 0.9, nl = Math.hypot(hx, hy, nz), lam = (-hx * L[0] - hy * L[1] + nz * L[2]) / (nl * ll);
+        let k = (lam - 0.62) * 0.7 * str;
+        if (d[i] <= 1.01) k -= 0.12 * str; else if (d[i] <= 2.02 && mx > 3) k += 0.07 * str;   // 세포막: 바깥 띠는 진하게, 안쪽 한 줄은 비치듯 밝게
+        const eBR = !this.get(x + 1, y + 1) && !this.get(x + 1, y) || !this.get(x, y + 1), eTL = !this.get(x - 1, y) || !this.get(x, y - 1);
+        if (eBR && !eTL && d[i] <= 1.01) k += 0.16 * str;         // 아래 가장자리 반사광
+        const kk = Math.max(-0.36, Math.min(0.3, Math.round(k / 0.1) * 0.1));
+        if (Math.abs(kk) > 0.02) out[i] = shade(col, kk);
+      }
+      if (mx >= 3.5 && str >= 0.9) {   // 반짝임: 가장 두꺼운 곳에서 왼쪽 위로 치우친 자리
+        let best = -1, bv = -1e9; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (d[i] < mx * 0.45 || d[i] > mx * 0.8) continue; const v = -x - y * 1.2 + d[i] * 0.5; if (v > bv) { bv = v; best = i; } }
+        if (best >= 0 && out[best] && this.c[best] !== '#ffffff') { out[best] = shade(this.c[best], 0.62); if (mx >= 6 && out[best + 1] && this.c[best + 1] !== '#1b1020') out[best + 1] = shade(this.c[best + 1], 0.38); }
+      }
+      this.c = out; return this;
+    }
     toCanvas() {
       const cv = document.createElement('canvas'); cv.width = this.w; cv.height = this.h;
       const cx = cv.getContext('2d'), im = cx.createImageData(this.w, this.h);
@@ -84,9 +116,10 @@
   }
   CR.Grid = Grid;
   const cache = new Map();
+  const FLAT = /^(crust|kspike|staple|spike|metal|rock|env)/;
   function spr(key, w, h, fn, noOutline) {
     if (cache.has(key)) return cache.get(key);
-    const g = new Grid(w, h); fn(g); if (!noOutline) g.outline();
+    const g = new Grid(w, h); fn(g); if (!FLAT.test(key) && CR.volumeOn !== false) g.volume(key[0] === 'i' ? 0.8 : 1); if (!noOutline) g.outline();
     const cv = g.toCanvas(); cache.set(key, cv); return cv;
   }
   CR.spr = spr;
