@@ -34,6 +34,7 @@
     'virus-climb':   {tpl: '계단 {t}칸 이상 오르기', t: 100, unit: '칸'},
     'bio-fighters':  {tpl: '아케이드에서 상대 {t}명 이기기', t: 3, unit: '명'},
     'cell-ten':      {tpl: '2분 안에 세포 {t}개 터뜨리기', t: 50, unit: '개'},
+    'biogenesis':    {tpl: '챕터 {t}까지 도달하기', t: 2, unit: '챕터', pre: true},
     'lab-forge':     {tpl: '실험기구를 +{t}까지 강화하기', t: 10, unit: '단계', pre: true},
   };
   var DEF = {};

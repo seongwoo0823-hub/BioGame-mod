@@ -339,6 +339,19 @@
     Save.save();
     G.state = win ? 'clear' : 'over'; BG.paused = true; AU.music(win ? 'calm' : null); if (!win) AU.track = null;
     BG.UI.result(win, {ch: R.ch.id, chName: R.ch.name, genes, kills: R.kills, time: R.time, level: R.level, step: R.step, items: R.items.slice(), syn: R.syn.slice(), seed: R.seed});
+    rankRecord(R, win);
+  }
+  // 사이트 랭킹: 깨끗하게 만든 챕터 수 → 도달 칸 → 시간이 짧은 순
+  function rankRecord(R, win) {
+    const reach = R.ch.id * 100 + R.step + 1;
+    Save.data.stats.reach = Math.max(Save.data.stats.reach || 0, win ? 999 : reach); Save.save();
+    if (!window.BioGoal) return;
+    const cleared = win ? R.ch.id : R.ch.id - 1, sec = Math.min(35999, Math.floor(R.time));
+    const where = win ? '모든 챕터 클리어' : '챕터 ' + R.ch.id + '-' + (R.step + 1);
+    setTimeout(() => BioGoal.result('biogenesis', win ? R.ch.id + 1 : R.ch.id, {
+      text: where + ' · ' + R.kills + '마리 처치',
+      rank: {v: BioGoal.key([[cleared, 10, 1], [R.step, 60, 1], [sec, 36000, -1]]), f: {reach: where, time: sec, kills: R.kills, char: R.char.name}}
+    }), win ? 1800 : 600);
   }
 
   // ───────── 보스 ─────────
