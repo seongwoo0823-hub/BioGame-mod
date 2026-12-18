@@ -21,6 +21,15 @@
   let enemies = [], fx = [], spawns = [], ghosts = [], props = [], portals = [], eid = 1;
 
   // ───────── 능력치 계산 ─────────
+  // 캐릭터 고유 기술(챕터 파일에서 BG.SKILLS[id]로 등록)
+  function skOf(R) { return BG.SKILLS && R && R.char && BG.SKILLS[R.char.id]; }
+  function kit() {
+    const R = G.R; return {R, p: R.p, st: R.st, enemies, ebul, pbul, fx, props, aim: aimInfo().a, time: G.time, rnd,
+      fire, hurtEnemy, ring, burst, part, shake, num, healP, explodeAt, nearestEnemy, recalc, play: AU.play, toast: (m, k) => BG.UI.toast(m, k),
+      pool: (x, y, r, life, dps, col) => fx.push({k: 'pool', x, y, r, t: 0, life, dps, col}),
+      zap: (a, b) => fx.push({k: 'zap', a: {x: a.x, y: a.y}, b: {x: b.x, y: b.y}, t: 0, life: .18}),
+      bullet: o => pbul.get(Object.assign({r: 3, pierce: 0, life: .8, src: "p", hit: [], col: 0, mut: 0}, o))};
+  }
   function recalc() {
     const R = G.R, p = R.p, ch = R.char, s = ch.stat, lab = Save.data.lab;
     const add = {}, mul = {}; const flags = {};
@@ -44,6 +53,7 @@
       skill: 1 + a('skill'), size: 1 + a('size'), knock: 1 + a('knock'),
       xp: 1 + a('xp') + (lab.xp || 0) * .08, charge: 1 + a('charge'), dodge: a('dodge'), cdr: Math.min(.5, a('cdr')),
     };
+    { const SK = skOf(R); if (SK && SK.stat) SK.stat(st, R); }
     st.maxHp = Math.max(1, st.maxHp);
     R.st = st; R.flags = flags;
     p.hp = Math.min(p.hp, st.maxHp);
@@ -219,6 +229,8 @@
     if ((e.elite || e.boss) && F.elite) dmg *= F.syn_target ? 1.8 : 1.4;
     if (F.rage && R.p.hp <= 2) dmg *= 1.5;
     if (e.id === 'mbreak' && e.st === 'guard') dmg *= .4;
+    if (e.guard > 0) dmg *= .3;
+    { const SK = skOf(R); if (SK && SK.dmg) dmg = SK.dmg(kit(), e, dmg, o); }
     e.hp -= dmg; e.flash = .09;
     if (o.kx !== undefined && !e.boss) { const k = (o.knock || 70) * st.knock * (e.elite ? .4 : 1); e.kx += o.kx * k; e.ky += o.ky * k; }
     if (o.status !== false) {
@@ -271,6 +283,7 @@
     if (F.krebs && (R.kills % 8 === 0 || (F.syn_tca && rnd() < .08))) { R.coins++; num(e.x, e.y - 10, 1, '#ffb070'); }
     if (e.id === 'vesi' && e.st === 'fuse') explodeEnemy(e);
     if (R.kills >= 100) ach('kill100');
+    { const SK = skOf(R); if (SK && SK.onKill) SK.onKill(kit(), e); }
     if (e.boss) bossDefeated(e);
   }
   function healP(n) { const R = G.R; if (R.p.hp >= R.st.maxHp) return; R.p.hp = Math.min(R.st.maxHp, R.p.hp + n); burst(R.p.x, R.p.y, 10, ['#ff7a98', '#ffe0e8'], 40); AU.play('pick'); num(R.p.x, R.p.y - 12, n, '#ff7a98'); }
@@ -292,7 +305,7 @@
     if (p.inv > 0 || G.state !== 'play' || G.god) return;
     if (R.shield) { R.shield = false; R.shieldT = 20; AU.play('shield'); ring(p.x, p.y, 4, 22, .3, '#8ad0ff'); p.inv = .6; return; }
     if (R.st.dodge && rnd() < R.st.dodge) { AU.play('shield'); texts.get({x: p.x, y: p.y - 14, vy: -20, str: 'MISS', col: '#d8ccff', life: .6, max: .6, scale: 1}); p.inv = .4; return; }
-    p.hp -= n; p.inv = 1.1; p.hurtT = .25; AU.play('hurt'); shake(7); G.flash = .3; G.flashCol = '#ff2a4a';
+    p.hp -= n; p.inv = 1.1; p.hurtT = .25; { const SK = skOf(R); if (SK && SK.onHurt) SK.onHurt(kit(), n); } AU.play('hurt'); shake(7); G.flash = .3; G.flashCol = '#ff2a4a';
     if (R.zone.boss) R.hurtInBoss = true;
     if (sx !== undefined) { const a = Math.atan2(p.y - sy, p.x - sx); p.vx += Math.cos(a) * 140; p.vy += Math.sin(a) * 140; }
     burst(p.x, p.y, 10, ['#ff5a7a', '#ffffff'], 70);
@@ -331,9 +344,9 @@
     burst(e.x, e.y, 80, ['#ff4ab0', '#ffe04a', '#ffffff', '#9ff3ff'], 160, 1, 2);
     if (!R.hurtInBoss) ach('nohit');
     BG.UI.bossOut();
-    if (R.zone.type === 'midboss') { Save.data.stats.mid++; ach(R.chi ? 'mid2' : 'mid'); const c = nearFloor(e.x, e.y, 0, 20); props.push({k: 'chest', x: c.x, y: c.y, open: false, rare: true}); healP(1); clearZone(); }
+    if (R.zone.type === 'midboss') { Save.data.stats.mid++; ach(R.chi ? 'mid' + (R.chi + 1) : 'mid'); const c = nearFloor(e.x, e.y, 0, 20); props.push({k: 'chest', x: c.x, y: c.y, open: false, rare: true}); healP(1); clearZone(); }
     else {
-      ach(R.chi ? 'ch2' : 'ch1'); if (!R.chi && R.char.id === 'mito') ach('mitoWin'); R.zone.cleared = true;
+      ach('ch' + R.ch.id); if (!R.chi && R.char.id === 'mito') ach('mitoWin'); if (R.ch.onClear) R.ch.onClear(R, Save, ach); R.zone.cleared = true;
       const nxt = D.CHAPTERS[R.chi + 1];
       BG.UI.toast(R.ch.name + ' 정화 완료!', 'ok');
       const finish = () => { if (G.R !== R || R.ended || G.state === 'dying' || G.state === 'over') return; if (G.state !== 'play') { setTimeout(finish, 300); return; } if (nxt && nxt.ready) BG.UI.chapterClear(R, nextChapter); else endRun(true); };
@@ -344,6 +357,8 @@
   function nextChapter() {
     const R = G.R; R.chi++; R.ch = D.CHAPTERS[R.chi]; R.step = 0; R.path = []; R.p.hp = R.st.maxHp; R.clone = null; R.over = 0;
     if (R.chi === 1) { ach('ch2in'); if (!Save.data.unlock.mito) { Save.data.unlock.mito = true; BG.UI.toast('새 세포 해금: MITO', 'syn'); } }
+    if (R.ch.unlockChar && !Save.data.unlock[R.ch.unlockChar]) { Save.data.unlock[R.ch.unlockChar] = true; const c = D.CHARS.find(x => x.unlockKey === R.ch.unlockChar); BG.UI.toast('새 세포 해금: ' + (c ? c.name : R.ch.unlockChar), 'syn'); }
+    if (R.chi >= 2) ach('ch' + R.ch.id + 'in');
     Save.save(); enterZone(R.ch.path[0][0]); G.resume(); AU.music(R.ch.music);
   }
   G.nextChapter = nextChapter;
@@ -480,14 +495,15 @@
     const x = ox !== undefined ? ox : p.x, y = oy !== undefined ? oy : p.y - 2;
     for (let i = 0; i < n; i++) {
       const aa = a + (i - (n - 1) / 2) * spread;
-      pbul.get({x: x + Math.cos(aa) * 6, y: y + Math.sin(aa) * 6, vx: Math.cos(aa) * st.shotSpd, vy: Math.sin(aa) * st.shotSpd, r: 2.5 * st.size, dmg: st.dmg * dmgMul, pierce: st.pierce + pierceAdd, life: st.range / st.shotSpd, src, hit: [], col: R.over > 0 ? 1 : 0});
+      pbul.get({x: x + Math.cos(aa) * 6, y: y + Math.sin(aa) * 6, vx: Math.cos(aa) * st.shotSpd, vy: Math.sin(aa) * st.shotSpd, r: 2.5 * st.size, dmg: st.dmg * dmgMul, pierce: st.pierce + pierceAdd, life: st.range / st.shotSpd, src, hit: [], col: R.over > 0 ? 1 : 0, mut: 0});
     }
     if (src === 'p') { AU.play('shot'); p.atkT = .14; part(x + Math.cos(a) * 8, y + Math.sin(a) * 8, Math.cos(a) * 30, Math.sin(a) * 30, '#c6f8ff', .12, 2); }
   }
   function useQ() {
     const R = G.R, p = R.p, lv = R.sk.q; if (R.cd.q > 0) return AU.play('deny');
     R.cd.q = 6 * (1 - R.st.cdr);
-    if (R.char.id === 'mito') { const N = 12 + lv * 4, dm = R.st.dmg * 1.2 * R.st.skill * (1 + lv * .3); for (let i = 0; i < N; i++) { const a = i / N * TAU; pbul.get({x: p.x, y: p.y - 2, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: dm, pierce: 1, life: .6, src: 'p', hit: [], col: 2}); } AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, 40, .3, '#ffb040', 3); burst(p.x, p.y, 20, ['#ffb040', '#fff0a0'], 90); return; } const r = 52 * (1 + lv * .2), dmg = 2.6 * R.st.skill * (1 + lv * .4) * Math.max(1, R.st.dmg * .7);
+    { const SK = skOf(R); if (SK && SK.q) { R.cd.q = (SK.cdQ || 6) * (1 - R.st.cdr); SK.q(kit(), lv); p.atkT = .2; return; } }
+    if (R.char.id === 'mito') { const N = 12 + lv * 4, dm = R.st.dmg * 1.2 * R.st.skill * (1 + lv * .3); for (let i = 0; i < N; i++) { const a = i / N * TAU; pbul.get({x: p.x, y: p.y - 2, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: dm, pierce: 1, life: .6, src: 'p', hit: [], col: 2, mut: 0}); } AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, 40, .3, '#ffb040', 3); burst(p.x, p.y, 20, ['#ffb040', '#fff0a0'], 90); return; } const r = 52 * (1 + lv * .2), dmg = 2.6 * R.st.skill * (1 + lv * .4) * Math.max(1, R.st.dmg * .7);
     AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, r, .35, '#9ff3ff', 3); ring(p.x, p.y, 2, r * .7, .3, '#4fc6e4', 2);
     for (const e of enemies) if (!e.dead && e.appear <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r) { const a = Math.atan2(e.y - p.y, e.x - p.x); hurtEnemy(e, dmg, {kx: Math.cos(a), ky: Math.sin(a), knock: 220, status: false}); }
     for (const b of ebul.live) if (Math.hypot(b.x - p.x, b.y - p.y) < r) { b.dead = true; burst(b.x, b.y, 2, '#9ff3ff', 20, .2); }
@@ -495,6 +511,7 @@
   function useE(a) {
     const R = G.R, p = R.p, lv = R.sk.e; if (R.cd.e > 0) return AU.play('deny');
     R.cd.e = 9 * (1 - R.st.cdr);
+    { const SK = skOf(R); if (SK && SK.e) { R.cd.e = (SK.cdE || 9) * (1 - R.st.cdr); SK.e(kit(), lv, a); p.atkT = .2; return; } }
     if (R.char.id === 'mito') { R.cd.e = 8 * (1 - R.st.cdr); R.flame = {t: .9, lv, tick: 0}; AU.play('skillE'); return; }
     const t = nearestEnemy(p.x, p.y, 130, null, true);
     let tx, ty; if (t) { tx = t.x; ty = t.y; } else { tx = p.x + Math.cos(a) * 80; ty = p.y + Math.sin(a) * 80; }
@@ -503,6 +520,7 @@
   }
   function useR() {
     const R = G.R, p = R.p; if (R.charge < 1 || R.clone || R.over > 0) return AU.play('deny');
+    { const SK = skOf(R); if (SK && SK.r) { if (SK.r(kit(), R.sk.r) === false) return AU.play('deny'); R.charge = 0; ach('clone'); return; } }
     if (R.char.id === 'mito') { if (R.over > 0) return AU.play('deny'); R.charge = 0; R.over = 7 + R.sk.r * 2; AU.play('skillR'); ring(p.x, p.y, 4, 46, .5, '#ffe070', 3); burst(p.x, p.y, 24, ['#ffe070', '#ffb040', '#ffffff'], 80); ach('clone'); return; }
     R.charge = 0; R.clone = {x: p.x + 12, y: p.y, t: 9 + R.sk.r * 3 + (R.flags.cloneUp ? 4 : 0), ft: 0, af: 0, twin: !!R.flags.syn_network};
     AU.play('skillR'); ring(p.x, p.y, 4, 40, .5, '#de6e9e', 3); burst(p.x, p.y, 24, ['#de6e9e', '#9ff3ff', '#ffffff'], 80);
@@ -556,6 +574,7 @@
       if (fl.t <= 0) R.flame = null;
     }
     if (F.aura) { R.auraT = (R.auraT || 0) - dt; if (R.auraT <= 0) { R.auraT = .5; const ar = F.syn_heat ? 46 : 32; for (const e of enemies) if (!e.dead && e.appear <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < ar + e.r) { e.burn = Math.max(e.burn || 0, 1.5); } if (rnd() < .5) ring(p.x, p.y, ar * .6, ar, .4, '#ff6a2a', 1); } }
+    { const SK = skOf(R); if (SK && SK.tick) SK.tick(dt, kit()); }
     // 분신
     const C = R.clone;
     if (C) {
@@ -626,6 +645,7 @@
           const l = Math.hypot(b.vx, b.vy) || 1;
           hurtEnemy(e, b.dmg, {kx: b.vx / l, ky: b.vy / l, col: b.src === 'clone' ? '#ffb0d8' : '#ffffff'});
           burst(b.x, b.y, 3, '#c6f8ff', 30, .15);
+          if (BG.onBulletHit) for (const f of BG.onBulletHit) f(b, e);
           b.hit.push(e.uid); if (b.pierce-- <= 0) { b.dead = true; break; }
         }
       }
@@ -913,7 +933,7 @@
     if (B && !B.dead) { const w = 200, x = (VW - w) / 2, y = VH - 16; ctx.fillStyle = '#0b0714'; ctx.fillRect(x - 2, y - 2, w + 4, 8); ctx.fillStyle = '#3a0a1a'; ctx.fillRect(x, y, w, 4); ctx.fillStyle = B.phase === 2 ? '#ff4a6a' : '#ff4ab0'; ctx.fillRect(x, y, Math.round(w * Math.max(0, B.hp) / B.maxHp), 4); ctx.fillStyle = '#ffd0e0'; ctx.fillRect(x, y, Math.round(w * Math.max(0, B.hp) / B.maxHp), 1); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + w / 2, y - 1, 1, 6); }
     // 기술 (PC에서만 캔버스에 표시)
     if (!IN.usingTouch && !document.body.classList.contains('touch')) {
-      const MI = R.char.id === 'mito', sk = [['q', MI ? 'burst' : 'ring', MI ? '#ffb040' : '#4fc6e4', R.cd.q / 6], ['e', MI ? 'spike' : 'drop', MI ? '#ff6a2a' : '#9dff6a', R.cd.e / (MI ? 8 : 9)], ['r', MI ? 'pump' : 'split', MI ? '#ffe070' : '#de6e9e', R.clone || R.over > 0 ? 1 : 1 - R.charge], ['dash', 'tail', '#9ff3ff', R.cd.dash / st.dashCd]];
+      const MI = R.char.id === 'mito', SKh = skOf(R) && skOf(R).hud, sk = SKh ? [['q', SKh.q[0], SKh.q[1], R.cd.q / (skOf(R).cdQ || 6)], ['e', SKh.e[0], SKh.e[1], R.cd.e / (skOf(R).cdE || 9)], ['r', SKh.r[0], SKh.r[1], (SKh.rBusy && SKh.rBusy(R)) ? 1 : 1 - R.charge], ['dash', 'tail', '#9ff3ff', R.cd.dash / st.dashCd]] : [['q', MI ? 'burst' : 'ring', MI ? '#ffb040' : '#4fc6e4', R.cd.q / 6], ['e', MI ? 'spike' : 'drop', MI ? '#ff6a2a' : '#9dff6a', R.cd.e / (MI ? 8 : 9)], ['r', MI ? 'pump' : 'split', MI ? '#ffe070' : '#de6e9e', R.clone || R.over > 0 ? 1 : 1 - R.charge], ['dash', 'tail', '#9ff3ff', R.cd.dash / st.dashCd]];
       sk.forEach(([k, sh, col, cd], i) => {
         const x = VW - 6 - (4 - i) * 22, y = VH - 26;
         ctx.fillStyle = '#0b0714'; ctx.fillRect(x - 1, y - 1, 22, 22); ctx.fillStyle = '#1e1636'; ctx.fillRect(x, y, 20, 20);

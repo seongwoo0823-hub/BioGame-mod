@@ -78,7 +78,7 @@
   UI.chapterClear = (R, next) => {
     const n = D.CHAPTERS[R.chi + 1];
     const m = openModal(`<div class="rt" style="color:var(--yl);font-weight:900;letter-spacing:.2em">CHAPTER ${R.ch.id} CLEAR</div><h2>${esc(R.ch.name)} 정화 완료!</h2>
-      <p class="evText">세포막 아래 깊은 곳에서 거대한 에너지의 맥박이 느껴진다…<br>다음 목적지: <b style="color:#ffb040">CHAPTER ${n.id} 「${esc(n.name)}」</b></p>
+      <p class="evText">${esc(n.intro || '세포막 아래 깊은 곳에서 거대한 에너지의 맥박이 느껴진다…')}<br>다음 목적지: <b style="color:#ffb040">CHAPTER ${n.id} 「${esc(n.name)}」</b></p>
       <p class="sub">체력이 모두 회복되고, 지금 가진 소기관과 레벨은 그대로 이어집니다.</p>
       <div class="mrow"><button class="btn" id="ccGo">더 깊이 내려간다</button></div>`, 'event');
     AU.play('clear');
@@ -116,7 +116,7 @@
     const items = s.items.map(id => `<img title="${esc(D.ITEM[id].name)}" src="${iconURL(D.ITEM[id].shape, D.ITEM[id].color)}" alt="">`).join('');
     const z = $('#result');
     z.innerHTML = `<div class="rbox ${win ? 'win' : 'lose'}"><div class="rt">${win ? 'CHAPTER ' + s.ch + ' CLEAR' : 'CELL LOST'}</div><h2>${win ? s.chName + ' 정화 완료!' : '세포가 소멸했다…'}</h2>
-      <p class="sub">${win ? '지금 만들어진 마지막 챕터까지 정화했다. 챕터 ' + (s.ch + 1) + '은(는) 다음 개발 단계에서 열립니다.' : '챕터 ' + s.ch + ' 「' + s.chName + '」에서 쓰러졌다. 연구소에서 세포를 강화해 다시 도전하세요.'}</p>
+      <p class="sub">${win ? (s.ch >= D.CHAPTERS.length ? '세포에서 신경까지, 몸 전체를 정화했다. 생명이 다시 깨어난다 — 모든 챕터 클리어!' : '지금 만들어진 마지막 챕터까지 정화했다.') : '챕터 ' + s.ch + ' 「' + s.chName + '」에서 쓰러졌다. 연구소에서 세포를 강화해 다시 도전하세요.'}</p>
       <div class="rgrid"><div><small>도달</small><b>${s.ch}-${s.step + 1}</b></div><div><small>처치</small><b>${s.kills}</b></div><div><small>레벨</small><b>${s.level}</b></div><div><small>시간</small><b>${fmtT(s.time)}</b></div><div class="gene"><small>유전자 조각</small><b>+${s.genes}</b></div></div>
       <div class="ritems">${items || '<span class="none">소기관 없음</span>'}</div>${s.syn.length ? `<p class="rsyn">시너지: ${esc(s.syn.map(x => D.SYNERGIES.find(y => y.id === x).name).join(' · '))}</p>` : ''}
       <p class="seed">씨앗 번호 ${s.seed}</p>
