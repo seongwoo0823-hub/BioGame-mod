@@ -284,6 +284,15 @@
   GL.drill = (g, c) => { g.rect(2, 6, 6, 5, c, true); g.line(8, 8, 14, 8, '#cfd8e1', 2); g.set(14, 7, '#8a96a3'); };
   GL.loop = (g, c) => { g.line(2, 14, 10, 6, '#c0c8d0', 1); for (let a = 0; a < 6.28; a += 0.2) g.set(11.5 + Math.cos(a) * 2.5, 4.5 + Math.sin(a) * 2.5, c); };
   GL.gloves = (g, c) => { g.blob(8, 10, 4.5, 4.5, c); for (let k = 0; k < 4; k++) g.rect(4 + k * 2.2, 3 + (k === 0 ? 3 : 0), 2, 6, c); };
+  // 새 아이콘 8종
+  GL.antibody = (g, c) => { g.line(8, 15, 8, 8, c, 2); g.line(8, 8, 3, 3, c, 2); g.line(8, 8, 13, 3, c, 2); g.line(5, 7, 2, 4, shade(c, 0.4)); g.line(11, 7, 14, 4, shade(c, 0.4)); g.set(3, 2, '#fff'); g.set(13, 2, '#fff'); };
+  GL.ribo = (g, c) => { g.blob(8, 5.5, 5.5, 3.6, c); g.blob(8, 11, 4.2, 3, shade(c, -0.15)); g.line(1, 8, 15, 8, '#ffe9a8'); g.set(4, 4, '#fff'); };
+  GL.tube = (g, c) => { g.rect(6, 1, 5, 2, '#e8eef4'); g.rect(6, 3, 5, 9, '#d8e6ef'); g.blob(8.5, 12, 2.6, 2.8, c); g.rect(7, 7, 3, 5, c); g.set(7, 8, shade(c, 0.6)); };
+  GL.spore = (g, c) => { g.blob(8, 8, 4.5, 4.5, c); for (let k = 0; k < 6; k++) { const a = k * 1.047; g.disc(Math.round(8 + Math.cos(a) * 6), Math.round(8 + Math.sin(a) * 6), 1, shade(c, 0.35)); } g.set(6, 6, '#fff'); };
+  GL.enzyme = (g, c) => { g.blob(8, 8, 6, 6, c); for (let y = 0; y < 16; y++) for (let x = 8; x < 16; x++) if (Math.abs(y - 8) < (x - 8) * 0.7) g.c[y * 16 + x] = null; g.disc(6, 5, 1, '#2a1630'); g.disc(13, 8, 1, shade(c, 0.4)); };
+  GL.lyso = (g, c) => { g.blob(8, 8, 6, 6, c); for (const [x, y] of [[6, 6], [10, 7], [7, 10], [10, 11], [5, 9]]) g.set(x, y, shade(c, -0.45)); g.set(5, 4, '#fff'); };
+  GL.chloro = (g, c) => { g.blob(8, 8, 6.5, 4.5, c); for (let k = 0; k < 3; k++) g.rect(4 + k * 3, 6, 2, 4, shade(c, -0.35)); g.set(4, 5, '#fff'); };
+  GL.prion = (g, c) => { for (let k = 0; k < 14; k++) { const a = k * 0.9, r = 2 + k * 0.38; g.disc(Math.round(8 + Math.cos(a) * r), Math.round(8 + Math.sin(a) * r), 1, k % 2 ? c : shade(c, 0.3)); } };
   CR.GLYPHS = Object.keys(GL);
   CR.icon = function (glyph, col, col2) {
     return spr('i|' + glyph + '|' + col + '|' + (col2 || ''), 16, 16, g => (GL[glyph] || GL.orb)(g, col, col2));

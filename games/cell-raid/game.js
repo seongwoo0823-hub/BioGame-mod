@@ -105,7 +105,7 @@
       if (it.costume && !P.costumes.includes(it.costume)) P.costumes.push(it.costume);
       if (it.flags.some(f => f.startsWith('fam') || f === 'laserRing')) spawnFamiliars();
       calcStats(); if (has('mapReveal')) revealMap();
-      if (!opts.quiet) { toast(it.name, it.desc, it.tier === 4 ? '#ffd75e' : '#ffffff'); AU.sfx('item'); burstFx(P.x, P.y, it.col, 18); }
+      if (!opts.quiet) { toast(it.name, it.desc, it.tier === 4 ? '#ffd75e' : '#ffffff'); AU.sfx('item'); burstFx(P.x, P.y, it.col, 10); CR.fxAt(G, 'shine', P.x, P.y - 12, it.col || '#ffe066', { s: 1.4 }); CR.fxAt(G, 'poof', P.x, P.y, it.col || '#ffffff'); }
     } else if (it.kind === 'active') {
       if (P.active && !opts.noSwap) dropPedestal(P.active.id, P.x, P.y + 14);
       P.active = { id, charge: it.charge, max: it.charge };
@@ -172,6 +172,7 @@
     if (!room.ents.filter(e => !e.ally).length) room.cleared = true;
     if (room.ents.length && has('roomSlow')) room.ents.forEach(e => (e.slowT = Math.max(e.slowT || 0, 3)));
     spawnFamiliars();
+    if (has('entryShock') && !room.cleared) { const fs = allFoes(); if (fs.length) { CR.fxAt(G, 'zap', P.x, P.y, '#fff2a8', { s: 2 }); AU.sfx('zap'); fs.forEach(e => { hurtEnemy(e, 12, {}); G.fx.push({ bolt: 1, x: P.x, y: P.y, x2: e.x, y2: e.y, t: 0, life: 0.3, col: '#fff2a8' }); }); } }
     calcStats();
     if (room.type === 'boss' && !room.cleared) {
       const bs = room.ents.filter(e => e.boss); if (bs.length) { G.intro = { t: 1.9, def: bs[0].def }; AU.sfx('boss'); AU.play(Object.assign({}, CR.STAGES[G.stage - 1].music, { bpm: CR.STAGES[G.stage - 1].music.bpm + 24, intense: 1, seed: 99 + G.stage })); if (CR.ui) CR.ui.bossIntro(bs[0].def); }
@@ -281,7 +282,7 @@
   function updateEnemy(e, dt) {
     const d = e.def, P = G.P;
     e.t += dt; if (e.flash > 0) e.flash -= dt; CR.jelly(e, dt); if (e.hitT > 0) e.hitT -= dt; if (e.atkT > 0) e.atkT -= dt; if (e.skT > 0) e.skT -= dt;
-    if (e.dormant) { e.dormant -= dt; if (e.dormant <= 0) { e.dormant = 0; e.hp = e.maxHp * 0.6; e.revived = true; burstFx(e.x, e.y, '#c070ff', 14); } return; }
+    if (e.dormant) { e.dormant -= dt; if (e.dormant <= 0) { e.dormant = 0; e.hp = e.maxHp * 0.6; e.revived = true; CR.fxAt(G, 'poof', e.x, e.y, '#c070ff', { s: 1.3 }); } return; }
     if (e.poisonT > 0) { e.poisonT -= dt; e.dotT = (e.dotT || 0) - dt; if (e.dotT <= 0) { e.dotT = 0.5; hurtEnemy(e, Math.max(1, G.P.st.dmg * 0.35), { dot: 1, col: '#7bdc5a' }); } }
     if (e.bleedT > 0) { e.bleedT -= dt; e.bdT = (e.bdT || 0) - dt; if (e.bdT <= 0) { e.bdT = 0.6; hurtEnemy(e, Math.max(1, G.P.st.dmg * 0.25), { dot: 1, col: '#ff5d5d' }); if (Math.random() < 0.5) G.fx.push({ x: e.x, y: e.y, vx: 0, vy: 20, t: 0, life: 0.5, col: '#c8202e', s: 1 }); } }
     if (e.dead) return;
@@ -310,10 +311,10 @@
         break; }
       case 'burrow': {
         e.st -= dt;
-        if (e.hidden) { if (e.st <= 0) { const p = freeSpot(45); e.x = p.x; e.y = p.y; e.hidden = false; e.st = 2; e.cd = 0.5; burstFx(e.x, e.y, CR.STAGES[G.stage - 1].floor2, 8); } }
+        if (e.hidden) { if (e.st <= 0) { const p = freeSpot(45); e.x = p.x; e.y = p.y; e.hidden = false; e.st = 2; e.cd = 0.5; CR.fxAt(G, 'poof', e.x, e.y, CR.STAGES[G.stage - 1].floor2); } }
         else if (e.st <= 0) { e.hidden = true; e.st = rand(1.2, 2.2); }
         break; }
-      case 'teleport': { e.st -= dt; moveEnt(e, Math.cos(a) * sp * 0.4 * dt, Math.sin(a) * sp * 0.4 * dt, mode); if (e.st <= 0) { e.st = rand(2.2, 3.4); burstFx(e.x, e.y, d.col, 8); const p = freeSpot(55); e.x = p.x; e.y = p.y; burstFx(e.x, e.y, d.col, 8); } break; }
+      case 'teleport': { e.st -= dt; moveEnt(e, Math.cos(a) * sp * 0.4 * dt, Math.sin(a) * sp * 0.4 * dt, mode); if (e.st <= 0) { e.st = rand(2.2, 3.4); CR.fxAt(G, 'poof', e.x, e.y, d.col); const p = freeSpot(55); e.x = p.x; e.y = p.y; CR.fxAt(G, 'poof', e.x, e.y, d.col); } break; }
     }
     if (d.pull && dd < 95 && !has('flight')) { const k = (1 - dd / 95) * 38 * dt; moveEnt(P, -Math.cos(a) * k, -Math.sin(a) * k, has('flight') ? 'pfly' : 'player'); }
     if (d.boomNear && dd < 20) { e.hp = 0; killEnemy(e); return; }
@@ -321,7 +322,7 @@
     else if (d.atk && !e.hidden) { e.cd -= dt * slow; if (e.cd <= 0) { e.cd = d.atk.cd * rand(0.85, 1.15); enemyAttack(e); } }
     if (e.burst) { e.burstT -= dt; if (e.burstT <= 0) { e.burst--; e.burstT = 0.16; eShot(e.x, e.y, ang(e, P), d.atk.fast ? 120 : 90, { col: '#ffd34d' }); AU.sfx('eshot'); } }
     // 몸으로 부딪힘
-    if (!e.hidden && e.z < 4 && dist(e, P) < e.r + P.r) hurtPlayer(1, 'contact');
+    if (!e.hidden && e.z < 4 && dist(e, P) < e.r + P.r) { thorns(e); hurtPlayer(1, 'contact'); }
   }
   function enemyAttack(e) {
     e.atkT = 0.3; CR.animRestart(e, 'attack'); CR.jkick(e, -0.12);
@@ -334,7 +335,7 @@
       case 'homing': eShot(e.x, e.y, A, 60, { homing: 2.4, col: d.c2 || '#c486ff', r: 3 }); AU.sfx('eshot'); break;
       case 'laser': if (a.spin) { laser(e.x, e.y, e.t, { spin: 1.2, act: 2.2, follow: e }); laser(e.x, e.y, e.t + Math.PI / 2, { spin: 1.2, act: 2.2, follow: e }); laser(e.x, e.y, e.t + Math.PI, { spin: 1.2, act: 2.2, follow: e }); laser(e.x, e.y, e.t + Math.PI * 1.5, { spin: 1.2, act: 2.2, follow: e }); } else laser(e.x, e.y, A, { follow: e, col: '#b3e06b' }); break;
       case 'cloud': { if (Math.random() < 0.5) { const p = { x: P.x + rand(-30, 30), y: P.y + rand(-30, 30) }; creep(p.x, p.y, 11, 3.2, 'cloud', { col: d.col, delay: 0.85 }); } creep(e.x + rand(-10, 10), e.y + rand(-10, 10), 14, 3, 'cloud', { col: d.col, delay: 0.6 }); break; }
-      case 'summon': { const kids = G.room.ents.filter(x => x.parent === e && !x.dead).length; if (kids < 3) { const k = mkEnemy(CR.ALL[a.id], e.x + rand(-10, 10), e.y + rand(-10, 10), { parent: e }); G.room.ents.push(k); burstFx(e.x, e.y, d.col, 6); } break; }
+      case 'summon': { const kids = G.room.ents.filter(x => x.parent === e && !x.dead).length; if (kids < 3) { const k = mkEnemy(CR.ALL[a.id], e.x + rand(-10, 10), e.y + rand(-10, 10), { parent: e }); G.room.ents.push(k); CR.fxAt(G, 'poof', k.x, k.y, d.col, { s: 0.8 }); } break; }
       case 'heal': for (const o of G.room.ents) if (o !== e && !o.dead && !o.ally && dist(o, e) < 90 && o.hp < o.maxHp) { o.hp = Math.min(o.maxHp, o.hp + 4); G.fx.push({ x: o.x, y: o.y - 6, vx: 0, vy: -20, t: 0, life: 0.6, col: '#7dffb2', s: 2 }); } break;
       case 'cough': { G.pb = G.pb.filter(b => dist(b, e) > 56); if (dist(e, P) < 64) { P.vx += Math.cos(A) * 220; P.vy += Math.sin(A) * 220; } G.fx.push({ ring: 1, x: e.x, y: e.y, r0: 4, r1: 56, t: 0, life: 0.35, col: '#fff7c0' }); ring(e.x, e.y, 8, 60); break; }
     }
@@ -354,7 +355,7 @@
     if (e.def.resist) dmg *= 1 - e.def.resist;
     if (e.mark > 0) dmg *= 1.3;
     if (G.room.weak) dmg *= 2;
-    if (e.boss) dmg *= 1 + toolFx('bossDmg');
+    if (e.boss) dmg *= 1 + toolFx('bossDmg') + (has('bossDmg') ? 0.5 : 0);
     e.hp -= dmg; e.flash = 0.1; if (!(o && o.dot) || !(e.hitT > 0)) { e.hitT = 0.25; CR.animRestart(e, 'hit'); CR.jkick(e, e.boss ? 0.06 : 0.18); }
     if (!o.dot) AU.sfx('hit');
     if (e.hp <= 0) killEnemy(e);
@@ -374,7 +375,7 @@
   function finishKill(e) {
     const d = e.def, P = G.P; e.dead = true; AU.sfx('edie');
     { const fr = []; for (let i = 0; i < CR.ANIM.death.n; i++) fr.push(CR.mobFrame(d.shape, d.S || 16, e.tint || d.col, { c2: d.c2, angry: d.angry || e.boss, crown: d.crown && e.boss }, 'death', i)); G.fx.push({ frames: fr, x: e.x, y: e.y + (d.S || 16) / 2 - 2, t: 0, life: fr.length / CR.ANIM.death.fps, flip: e.vx < 0, s: e.scale || 1 }); }
-    burstFx(e.x, e.y, d.col, e.boss ? 40 : 12); G.fx.push({ splat: 1, x: e.x, y: e.y, t: 0, life: 8, col: CR.shade(d.col, -0.35), r: e.r + 2 });
+    burstFx(e.x, e.y, d.col, e.boss ? 24 : 4); CR.fxAt(G, 'gore', e.x, e.y, d.col, { s: (e.boss ? 2.2 : 1) * (e.scale || 1) }); if (e.boss) CR.fxAt(G, 'boom', e.x, e.y, d.col, { S: 56, s: 1.6 }); G.fx.push({ splat: 1, x: e.x, y: e.y, t: 0, life: 8, col: CR.shade(d.col, -0.35), r: e.r + 2 });
     if (!d.id.endsWith('s') && d.kind === 'enemy') G.killedTypes.add(d.id);
     if (e.boss) G.killedTypes.add(d.id);
     G.kills++;
@@ -386,6 +387,10 @@
     if (has('fragKill')) for (let i = 0; i < 4; i++) pShot(e.x, e.y, i * Math.PI / 2 + Math.PI / 4, { dmg: P.st.dmg * 0.5, frag: 1 });
     if (has('convert') && !e.boss && Math.random() < 0.25) { const a = mkEnemy(CR.MINIS.ally, e.x, e.y, { ally: 1, life: 14 }); G.room.ents.push(a); }
     if (has('vampire')) { P.vampN = (P.vampN || 0) + 1; if (P.vampN % 10 === 0) heal(1); }
+    if (has('killExplode')) { CR.fxAt(G, 'boom', e.x, e.y, d.col, { S: 28 }); for (const o of G.room.ents) if (o !== e && !o.dead && !o.ally && dist(o, e) < 28 + o.r) hurtEnemy(o, 12, { dot: 1 }); }
+    if (has('poisonSpread') && e.poisonT > 0) for (const o of G.room.ents) if (o !== e && !o.dead && !o.ally && dist(o, e) < 40) { o.poisonT = Math.max(o.poisonT || 0, 3); CR.fxAt(G, 'poof', o.x, o.y, '#c486ff', { s: 0.6 }); }
+    if (has('killCreep')) creep(e.x, e.y + 2, 9, 3, 'pacid', { col: '#7cf07c' });
+    if (has('killCharge')) { P.kcN = (P.kcN || 0) + 1; if (P.kcN % 6 === 0 && P.active && P.active.charge < P.active.max) { P.active.charge++; CR.fxAt(G, 'shine', P.x, P.y - 14, '#ff5d5d'); } }
     if (Math.random() < 0.06 + toolFx('killCoin')) dropPickup('coin', e.x, e.y);
   }
 
@@ -412,7 +417,7 @@
     ring: { u(b) { const n = +b.c.a[0] || 10, k = Math.floor(b.c.t / 0.5); if (k > b.c.k && k < 3) { b.c.k = k; ring(b.x, b.y, n, 78, k * Math.PI / n); if (b.def.segs) b.trail.forEach((p, i) => { if (i % 16 === 8) { eShot(p.x, p.y, ang(p, G.P), 80); } }); } return b.c.t > 1.2; } },
     spiral: { u(b) { b.c.e = (b.c.e || 0) + 1; const arms = b.phase ? 3 : 2; if (b.c.e % 5 === 0) for (let i = 0; i < arms; i++) eShot(b.x, b.y, b.c.t * 2.6 + i * TAU / arms, 85, { col: '#ff8ad0' }); if (b.c.e % 15 === 0) AU.sfx('eshot'); return b.c.t > 2.6; } },
     charge: { s(b) { b.c.n = b.phase ? 2 : 1; b.c.w = 0.5; }, u(b, dt) { if (b.c.w > 0) { b.c.w -= dt; b.flash = 0.05; if (b.c.w <= 0) { const A = ang(b, G.P); b.c.vx = Math.cos(A) * 80; b.c.vy = Math.sin(A) * 80; } return false; } const h = moveEnt(b, b.c.vx * dt, b.c.vy * dt, 'walk'); if (h) { ring(b.x, b.y, 8, 70); G.shake = 5; AU.sfx('boom'); b.c.n--; if (b.c.n <= 0) return true; b.c.w = 0.4; } return b.c.t > 4; } },
-    summon: { s(b) { const id = b.c.a[0], n = +b.c.a[1] || 1, alive = G.room.ents.filter(e => !e.boss && !e.dead && !e.ally).length; for (let i = 0; i < n && alive + i < 7; i++) { const e = mkEnemy(CR.ALL[id], b.x + rand(-20, 20), b.y + rand(-14, 20)); G.room.ents.push(e); burstFx(e.x, e.y, e.def.col, 8); } }, u(b) { return b.c.t > 0.6; } },
+    summon: { s(b) { const id = b.c.a[0], n = +b.c.a[1] || 1, alive = G.room.ents.filter(e => !e.boss && !e.dead && !e.ally).length; for (let i = 0; i < n && alive + i < 7; i++) { const e = mkEnemy(CR.ALL[id], b.x + rand(-20, 20), b.y + rand(-14, 20)); G.room.ents.push(e); CR.fxAt(G, 'poof', e.x, e.y, e.def.col); } }, u(b) { return b.c.t > 0.6; } },
     teleport: { u(b) { const t = b.c.t; if (t < 0.4) { b.fade = 1 - t / 0.4; return false; } if (!b.c.m) { b.c.m = 1; const p = freeSpot(80); b.x = p.x; b.y = p.y; } if (t < 0.7) { b.fade = (t - 0.4) / 0.3; return false; } b.fade = 1; if (!b.c.s) { b.c.s = 1; const A = ang(b, G.P); for (let i = -1; i <= 1; i++) eShot(b.x, b.y, A + i * 0.25, 100); AU.sfx('eshot'); } return t > 0.9; } },
     laser8: { s(b) { const n = b.phase || b.def.phases3 ? 8 : 4, off = ang(b, G.P); for (let i = 0; i < n; i++) laser(b.x, b.y, off + i * TAU / n, { follow: b, w: 6 }); AU.sfx('charge'); }, u(b) { return b.c.t > 1.6; } },
     laser3: { s(b) { const A = ang(b, G.P); for (let i = -1; i <= 1; i++) laser(b.x, b.y, A + i * 0.38, { follow: b, w: 5, col: '#ffb0e0' }); AU.sfx('charge'); }, u(b) { return b.c.t > 1.5; } },
@@ -430,7 +435,7 @@
     cloud: { s(b) { for (let i = 0; i < 4; i++) creep(G.P.x + rand(-40, 40), G.P.y + rand(-30, 30), 14, 3.4, 'cloud', { col: b.def.col, delay: 0.85 }); }, u(b) { return b.c.t > 0.7; } },
     inflate: { u(b, dt) { const t = b.c.t; if (t < 1.2) { b.scale = 1 + t * 0.4; const A = ang(b, G.P); if (!has('giant')) moveEnt(G.P, Math.cos(A) * 50 * dt, Math.sin(A) * 50 * dt, has('flight') ? 'pfly' : 'player'); return false; } b.scale = 1; ring(b.x, b.y, b.phase ? 24 : 18, 85); AU.sfx('boom'); return true; } },
     web: { s(b) { for (let i = 0; i < 4; i++) { const y = T * (2 + i * 2) + 8; for (let x = 2; x < COLS - 2; x += 2) if (Math.random() < 0.6) creep(x * T + 8, y, 9, 5, 'web'); } }, u(b) { return b.c.t > 0.6; } },
-    zap: { s(b) { G.fx.push({ ring: 1, x: b.x, y: b.y, r0: 8, r1: 150, t: 0, life: 1.2, col: '#9fd2ff', hurt: 1 }); AU.sfx('zap'); }, u(b) { return b.c.t > 1.2; } },
+    zap: { s(b) { CR.fxAt(G, 'zap', b.x, b.y, '#9fd2ff'); G.fx.push({ ring: 1, x: b.x, y: b.y, r0: 8, r1: 150, t: 0, life: 1.2, col: '#9fd2ff', hurt: 1 }); AU.sfx('zap'); }, u(b) { return b.c.t > 1.2; } },
     tentacle: { s(b) { b.c.pts = []; for (let i = 0; i < 4; i++) { const p = { x: G.P.x + rand(-40, 40), y: G.P.y + rand(-30, 30) }; b.c.pts.push(p); G.fx.push({ warn: 1, x: p.x, y: p.y, r: 11, t: 0, life: 0.8 }); } }, u(b) { if (b.c.t > 0.8 && !b.c.d) { b.c.d = 1; b.c.pts.forEach(p => { G.fx.push({ tent: 1, x: p.x, y: p.y, t: 0, life: 0.9, col: b.def.c2 || b.def.col }); if (Math.hypot(p.x - G.P.x, p.y - G.P.y) < 12) hurtPlayer(2); ring(p.x, p.y, 6, 70); }); AU.sfx('boom'); } return b.c.t > 1.3; } },
   };
   function unstick(b) { if (blocked(b.x, b.y, b.r, 'walk')) { const p = freeSpot(40); b.x = p.x; b.y = p.y; } }
@@ -463,7 +468,7 @@
       b.c.t += dt * slow; const fn = PAT[b.cur.name];
       if (!fn || fn.u(b, dt * slow)) { b.cur = null; b.c = null; b.idle = (b.phase ? 0.55 : 0.95) / rage; b.z = 0; b.fade = 1; }
     }
-    if ((!b.z || b.z < 6) && dist(b, P) < b.r + P.r) hurtPlayer(G.stage >= 4 ? 2 : 1, 'contact');
+    if ((!b.z || b.z < 6) && dist(b, P) < b.r + P.r) { thorns(b); hurtPlayer(G.stage >= 4 ? 2 : 1, 'contact'); }
   }
 
   /* ───────── 플레이어 사격 ───────── */
@@ -516,7 +521,7 @@
       }
       b.x = nx; b.y = ny; b.trav += step; b.life -= step;
       if (has('burstMid') && !b.mid && b.trav > G.P.st.range * 0.5 && !b.child) { b.mid = 1; for (let k = 0; k < 4; k++) pShot(b.x, b.y, Math.atan2(b.vy, b.vx) + Math.PI / 4 + k * Math.PI / 2, { dmg: b.dmg * 0.5, child: 1, r: b.r * 0.7, life: 70 }); }
-      if (toolFx('cutBullet')) for (let j = G.eb.length - 1; j >= 0; j--) { const e = G.eb[j]; if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r && Math.random() < toolFx('cutBullet')) { G.eb.splice(j, 1); burstFx(e.x, e.y, '#ffffff', 3); } }
+      { const cutP = toolFx('cutBullet') + (has('eatShot') ? 0.5 : 0); if (cutP) for (let j = G.eb.length - 1; j >= 0; j--) { const e = G.eb[j]; if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r && !e.cutTry) { e.cutTry = 1; if (Math.random() < cutP) { G.eb.splice(j, 1); CR.fxAt(G, 'splash', e.x, e.y, '#ffffff', { s: 0.8 }); } } } }
       if (hitEnemies(b)) { G.pb.splice(i, 1); continue; }
       if (b.life <= 0) bulletEnd(b, i, true);
     }
@@ -525,7 +530,7 @@
     const P = G.P; if (G.pb[i] === b) G.pb.splice(i, 1);
     if (expired && !b.hitAny && has('deadEye')) P.deadEye = 0;
     if (has('burstEnd') && !b.child) for (let k = 0; k < 8; k++) pShot(b.x, b.y, k * TAU / 8, { dmg: b.dmg * 0.4, child: 1, r: 1.8, life: 55 });
-    G.fx.push({ x: b.x, y: b.y, vx: 0, vy: 0, t: 0, life: 0.18, col: b.col, s: 2, pop: 1 });
+    CR.fxAt(G, 'splash', b.x, b.y, b.col);
   }
   function splitShot(b) { const a = Math.atan2(b.vy, b.vx); for (const o of [Math.PI * 0.75, -Math.PI * 0.75]) pShot(b.x - Math.cos(a) * 3, b.y - Math.sin(a) * 3, a + o, { dmg: b.dmg * 0.5, child: 1, r: b.r * 0.75, life: 90 }); }
   function nearestEnemy(p, maxD) { let best = null, bd = maxD || 1e9; for (const e of G.room.ents) { if (e.dead || e.ally || e.hidden || e.dormant) continue; const dd = dist(e, p); if (dd < bd) { bd = dd; best = e; } } return best; }
@@ -543,13 +548,19 @@
       if (has('distDmg')) dmg *= 1 + Math.min(1, b.trav / P.st.range);
       if (has('ramp')) dmg *= Math.pow(1.25, b.hit.size);
       if (has('deadEye')) { dmg *= 1 + 0.1 * P.deadEye; P.deadEye = Math.min(10, P.deadEye + 1); }
+      if (has('firstHit') && !e.fh) { e.fh = 1; dmg *= 2; }
+      if (has('stillDmg') && Math.hypot(P.vx, P.vy) < 15) dmg *= 1.4;
+      if (has('coinDmg')) dmg += Math.min(2, P.coins * 0.05);
+      if (has('shieldDmg') && P.shield > 0) dmg += 1.5;
       const dealt = hurtEnemy(e, dmg, {}); b.hitAny = 1;
       if (crit) G.fx.push({ txt: 'CRIT', x: e.x, y: e.y - 10, t: 0, life: 0.6, col: '#ffe066' });
+      if (crit && has('critBoom')) { CR.fxAt(G, 'zap', b.x, b.y, '#9fe8ff', { S: 22 }); for (const o of G.room.ents) if (o !== e && !o.dead && !o.ally && dist(o, b) < 24 + o.r) hurtEnemy(o, dmg * 0.5, { dot: 1 }); }
       if (dealt > 0) {
         if (has('poison') || (Math.random() < toolFx('procDot') && Math.random() < 0.5)) e.poisonT = 3;
         if (has('bleed') || (Math.random() < toolFx('procDot'))) e.bleedT = Math.max(e.bleedT, 4);
         if (has('slow')) e.slowT = 2;
         if (has('mark')) e.mark = 5;
+        if (has('freezeHit') && Math.random() < 0.12 && !e.dead) { e.stunT = Math.max(e.stunT || 0, 1.2); CR.fxAt(G, 'shine', e.x, e.y - 6, '#bfe6ff'); }
         if (!e.boss) { const k = (toolFx('knock') ? 2 : 1) * 5; moveEnt(e, b.vx / (b.sp || 150) * k, b.vy / (b.sp || 150) * k, e.def.move === 'fly' ? 'fly' : 'walk'); }
         if (has('chain')) chainZap(e, dmg * 0.6, 3);
       }
@@ -557,7 +568,7 @@
       if (has('pierce') || b.orbit) continue;
       if (has('splitHit') && !b.child) splitShot(b);
       if (has('burstEnd') && !b.child) for (let k = 0; k < 8; k++) pShot(b.x, b.y, k * TAU / 8, { dmg: b.dmg * 0.4, child: 1, r: 1.8, life: 55 });
-      burstFx(b.x, b.y, b.col, 4);
+      CR.fxAt(G, 'spark', b.x, b.y, crit ? '#ffe066' : b.col, { s: crit ? 1.4 : 1 }); CR.fxAt(G, 'splash', b.x, b.y, b.col, { s: 0.8 });
       return true;
     }
     return false;
@@ -581,7 +592,7 @@
         if (b.homing && b.t < b.homing) { const want = ang(b, P), cur = Math.atan2(b.vy, b.vx); let dA = ((want - cur + Math.PI * 3) % TAU) - Math.PI; const na = cur + clamp(dA, -2.2 * dt, 2.2 * dt), sp = Math.hypot(b.vx, b.vy); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
         const m = G.slowAll > 0 ? 0.4 : 1; b.x += b.vx * dt * m; b.y += b.vy * dt * m;
         const tile = CR.tileAt(G.room, Math.floor(b.x / T), Math.floor(b.y / T));
-        if (tile === 1 || tile === 2 || tile === 3 || CR.isBreak(tile) || b.t > b.life) { if (b.web) creep(b.x, b.y, 10, 5, 'web'); G.eb.splice(i, 1); G.fx.push({ x: b.x, y: b.y, vx: 0, vy: 0, t: 0, life: 0.15, col: b.col, s: 2, pop: 1 }); continue; }
+        if (tile === 1 || tile === 2 || tile === 3 || CR.isBreak(tile) || b.t > b.life) { if (b.web) creep(b.x, b.y, 10, 5, 'web'); G.eb.splice(i, 1); CR.fxAt(G, 'splash', b.x, b.y, b.col, { s: 0.8 }); continue; }
       }
       // 수호 동료가 막아 줌
       let blockedByFam = false; for (const f of G.fams) if ((f.kind === 'guard') && Math.hypot(f.x - b.x, f.y - b.y) < 8) { blockedByFam = true; break; }
@@ -684,13 +695,13 @@
   function hurtPlayer(n, src) {
     const P = G.P; if (P.invuln > 0 || G.god || G.mode !== 'play' || P.room.vaccine) return false;
     if (src === 'contact' && Math.random() < toolFx('contactGuard')) return false;
-    if (has('roomGuard') && !P.guardUsed) { P.guardUsed = true; P.invuln = 0.8; G.fx.push({ ring: 1, x: P.x, y: P.y, r0: 4, r1: 18, t: 0, life: 0.3, col: '#ffe08a' }); AU.sfx('tink'); return true; }
+    if (has('roomGuard') && !P.guardUsed) { P.guardUsed = true; P.invuln = 0.8; CR.fxAt(G, 'zap', P.x, P.y, '#ffe08a', { S: 22 }); AU.sfx('tink'); return true; }
     G.hurtBy = G.hurtBy || {}; const hk = (src || 'shot') + (G.room.ents.find(e => !e.dead && dist(e, P) < e.r + P.r + 2) ? ':' + G.room.ents.find(e => !e.dead && dist(e, P) < e.r + P.r + 2).def.id : ''); G.hurtBy[hk] = (G.hurtBy[hk] || 0) + n;
     let left = n; if (P.shield > 0) { const s = Math.min(P.shield, left); P.shield -= s; left -= s; }
-    P.hp -= left; P.hurtT = 0.3; CR.animRestart(P, 'hit'); CR.jkick(P, 0.2); P.invuln = 1.0 + toolFx('invuln'); G.shake = 5; AU.sfx('hurt');
+    P.hp -= left; P.hurtT = 0.3; CR.animRestart(P, 'hit'); CR.jkick(P, 0.2); P.invuln = 1.0 + toolFx('invuln'); G.shake = 5; AU.sfx('hurt'); CR.fxAt(G, 'spark', P.x, P.y - 4, '#ff4d6d', { s: 1.5 }); CR.fxAt(G, 'gore', P.x, P.y, '#ff6b81', { s: 0.7 });
     if (has('rageHit')) P.rage++;
     if (has('hurtBurst')) { for (let k = 0; k < 8; k++) pShot(P.x, P.y, k * TAU / 8, { dmg: P.st.dmg, child: 1 }); creep(P.x, P.y, 26, 4, 'pweb'); }
-    const sh = toolFx('hurtShock'); if (sh) { for (const e of G.room.ents) if (!e.dead && !e.ally && dist(e, P) < 70) { hurtEnemy(e, sh, { dot: 1 }); G.fx.push({ bolt: 1, x: P.x, y: P.y, x2: e.x, y2: e.y, t: 0, life: 0.2, col: '#ffe36b' }); } AU.sfx('zap'); }
+    const sh = toolFx('hurtShock'); if (sh) { CR.fxAt(G, 'zap', P.x, P.y, '#ffe36b', { s: 1.6 }); for (const e of G.room.ents) if (!e.dead && !e.ally && dist(e, P) < 70) { hurtEnemy(e, sh, { dot: 1 }); G.fx.push({ bolt: 1, x: P.x, y: P.y, x2: e.x, y2: e.y, t: 0, life: 0.2, col: '#ffe36b' }); } AU.sfx('zap'); }
     if (Math.random() < toolFx('hurtCoin')) dropPickup('coin', P.x, P.y + 10);
     calcStats();
     if (P.hp <= 0) {
@@ -700,10 +711,11 @@
     return true;
   }
   CR.hurtPlayer = hurtPlayer;
-  function heal(n) { const P = G.P; const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { G.fx.push({ txt: '+', x: P.x, y: P.y - 14, t: 0, life: 0.5, col: '#ff6b81' }); calcStats(); } }
+  function heal(n) { const P = G.P; const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + n); if (P.hp > before) { CR.fxAt(G, 'heal', P.x, P.y - 10, '#ff6b81'); calcStats(); } }
   CR.heal = heal;
 
   /* ───────── 액티브 · 진단서 · 호르몬 ───────── */
+  function thorns(e) { if (!has('thorns') || e.dead || (e.thT || 0) > G.time) return; e.thT = G.time + 0.5; hurtEnemy(e, 10, {}); CR.fxAt(G, 'spark', (e.x + G.P.x) / 2, (e.y + G.P.y) / 2, '#d3b07a'); }
   function allFoes() { return G.room.ents.filter(e => !e.dead && !e.ally && !e.hidden); }
   const ACT = {
     A01() { allFoes().forEach(e => { hurtEnemy(e, 40); e.bleedT = 4; G.fx.push({ bolt: 1, x: G.P.x, y: G.P.y, x2: e.x, y2: e.y, t: 0, life: 0.25, col: '#7fd4ff' }); }); AU.sfx('zap'); },
@@ -736,6 +748,16 @@
     A28() { G.fams.push({ kind: 'clone', x: G.P.x + 18, y: G.P.y, t: 0, roomKey: G.room.key }); AU.sfx('power'); },
     A29() { G.eb = []; G.P.room.antitox = 1; heal(1); AU.sfx('heal'); },
     A30() { const P = G.P; G.eb = G.eb.filter(b => { const a = Math.abs(((ang(P, b) - P.aimA + Math.PI * 3) % TAU) - Math.PI); return !(a < 0.8 && dist(P, b) < 120); }); allFoes().forEach(e => { const a = Math.abs(((ang(P, e) - P.aimA + Math.PI * 3) % TAU) - Math.PI); if (a < 0.8 && dist(P, e) < 120) hurtEnemy(e, 12); }); G.fx.push({ cone: 1, x: P.x, y: P.y, a: P.aimA, t: 0, life: 0.25 }); AU.sfx('zap'); },
+    A31() { explosion(G.P.x, G.P.y, 48, 60, { playerImmune: 1 }); },
+    A32() { allFoes().forEach(e => { e.stunT = Math.max(e.stunT || 0, 4); CR.fxAt(G, 'shine', e.x, e.y - 6, '#bfe6ff'); }); G.eb = []; CR.fxAt(G, 'zap', G.P.x, G.P.y, '#bfe6ff', { s: 3 }); AU.sfx('zap'); },
+    A33() { for (let k = 0; k < 2; k++) setTimeout(() => { if (G.mode !== 'play') return; const P = G.P; for (let i = 0; i < 16; i++) pShot(P.x, P.y, i * TAU / 16 + k * 0.2, { dmg: P.st.dmg * 1.5, col: '#ffe9a8' }); AU.sfx('shoot'); }, k * 180); },
+    A34() { allFoes().forEach(e => { e.poisonT = Math.max(e.poisonT || 0, 5); e.bleedT = Math.max(e.bleedT || 0, 5); CR.fxAt(G, 'poof', e.x, e.y, '#7cf07c', { s: 0.8 }); }); AU.sfx('power'); },
+    A35() { const P = G.P, r = ri(0, 3); if (r === 0) { heal(2); toast('칵테일: 회복', '', '#ff8aa0'); } else if (r === 1) { P.shield = Math.min(24 - P.maxHp, P.shield + 2); toast('칵테일: 실드', '', '#9fd2ff'); } else if (r === 2) { P.room.dmg = (P.room.dmg || 0) + 3; toast('칵테일: 공격력 +3', '', '#ff9e5e'); } else { P.room.rate = (P.room.rate || 0) + 2; toast('칵테일: 연사 +2', '', '#86e3ff'); } CR.fxAt(G, 'poof', P.x, P.y, '#9fffd0'); AU.sfx('power'); },
+    A36() { const P = G.P; P.room.rateMul = (P.room.rateMul || 1) * 2; CR.fxAt(G, 'shine', P.x, P.y - 12, '#86e3ff', { s: 1.5 }); AU.sfx('power'); },
+    A37() { const P = G.P; P.room.dmgMul = (P.room.dmgMul || 1) * 1.6; P.room.speed = (P.room.speed || 0) + 0.3; CR.fxAt(G, 'zap', P.x, P.y, '#ff5d5d', { S: 22 }); AU.sfx('power'); },
+    A38() { const P = G.P, fs = allFoes(); let best = null, bv = -1; for (let i = 0; i < 30; i++) { const p = freeSpot(0); const v = fs.length ? Math.min(...fs.map(e => dist(e, p))) : 99; if (v > bv) { bv = v; best = p; } } if (!best) return false; CR.fxAt(G, 'poof', P.x, P.y, '#c486ff'); P.x = best.x; P.y = best.y; P.vx = P.vy = 0; P.invuln = Math.max(P.invuln, 1); CR.fxAt(G, 'poof', P.x, P.y, '#c486ff'); AU.sfx('power'); },
+    A39() { const P = G.P; heal(2); P.shield = Math.min(24 - P.maxHp, P.shield + 2); AU.sfx('heal'); },
+    A40() { const fs = allFoes().filter(e => !e.boss).sort((a, b) => b.hp - a.hp).slice(0, 3); if (!fs.length) { toast('바꿀 적이 없어요', '', '#ff9e9e'); return false; } fs.forEach(e => { e.dead = true; CR.fxAt(G, 'poof', e.x, e.y, '#c486ff'); G.room.ents.push(mkEnemy(CR.MINIS.ally, e.x, e.y, { ally: 1, life: 30 })); }); AU.sfx('power'); },
   };
   function useActive() {
     const P = G.P; if (!P.active) return;
@@ -782,7 +804,7 @@
       if (p.lock) { if (dd > 20) p.lock = false; else continue; }
       if (mag && dd < 90 && dd > 4) { p.x += (P.x - p.x) / dd * 90 * dt; p.y += (P.y - p.y) / dd * 90 * dt; }
       if (dd > P.r + 6 || p.t < 0.3) continue;
-      if (collect(p)) G.room.pickups.splice(i, 1);
+      if (collect(p)) { G.room.pickups.splice(i, 1); CR.fxAt(G, 'shine', p.x, p.y - 4, { coin: '#ffd75e', key: '#ffe9a8', bomb: '#c9b3ff', heart: '#ff8aa0', half: '#ff8aa0', shield: '#9fd2ff' }[p.kind] || '#ffffff'); }
     }
     for (const it of G.room.items) {
       if (it.taken) continue;
@@ -825,7 +847,7 @@
 
   /* ───────── 이펙트 ───────── */
   function burstFx(x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = rand(20, 90); G.fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rand(0.25, 0.6), col, s: Math.random() < 0.3 ? 2 : 1 }); } }
-  function explodeFx(x, y, R, col) { G.fx.push({ ring: 1, x, y, r0: 3, r1: R, t: 0, life: 0.3, col: '#fff2c0' }); burstFx(x, y, col, 22); G.fx.push({ splat: 1, x, y, t: 0, life: 6, col: 'rgba(20,10,10,0.35)', r: R * 0.5 }); }
+  function explodeFx(x, y, R, col) { const S = R > 40 ? 56 : R > 22 ? 40 : 28; CR.fxAt(G, 'boom', x, y, col || '#ff8a3d', { S, s: Math.max(1, R * 2.1 / S) }); burstFx(x, y, col, 10); G.fx.push({ splat: 1, x, y, t: 0, life: 6, col: 'rgba(20,10,10,0.35)', r: R * 0.5 }); }
   CR.burstFx = burstFx;
 
   /* ───────── 메인 업데이트 ───────── */
