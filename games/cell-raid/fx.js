@@ -156,3 +156,58 @@
     G.fx.push({ frames: v.frames, x, y, t: 0, life: v.frames.length / (opt.fps || v.fps), s: opt.s || 1, alpha: opt.alpha });
   };
 })();
+/* 혈구 광선 도트: 4프레임 반복 무늬(적혈구가 흘러가는 굵은 피 줄기) + 충전 구슬 6단계 */
+(function () {
+  const CR = window.CR, Grid = CR.Grid;
+  const L = 16, H = 16;   // 무늬 한 칸: 길이 16 × 굵기 16
+  const segs = [];
+  function seg(f) {
+    if (segs[f]) return segs[f];
+    const g = new Grid(L, H), c = H / 2 - 0.5;
+    for (let x = 0; x < L; x++) {
+      const wob = Math.sin((x + f * 4) / L * Math.PI * 2) * 0.8;
+      for (let y = 0; y < H; y++) {
+        const d = Math.abs(y - c - wob * 0.5);
+        const col = d < 1.3 ? '#fff1f3' : d < 3 ? '#ff8a9c' : d < 5 ? '#ff2f4f' : d < 6.6 ? '#b30d26' : d < 7.6 && ((x + f * 4) % 3) ? '#5a0414' : null;
+        if (col) g.set(x, y, col);
+      }
+    }
+    // 흐르는 적혈구(가운데가 오목한 원반) 2개
+    for (const [bx, by] of [[3, 4], [11, 11]]) {
+      const xx = (bx + f * 4) % L;
+      for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.set((xx + dx + L) % L, by + dy, dx || dy ? '#ff6b81' : '#c8102e');
+    }
+    // 위아래 가장자리 튀는 방울
+    g.set((f * 5 + 2) % L, 0, '#ff2f4f'); g.set((f * 5 + 9) % L, H - 1, '#ff2f4f');
+    return (segs[f] = g.toCanvas());
+  }
+  const pats = new WeakMap();
+  CR.drawBeam = function (c, Lz, t) {
+    const f = Math.floor(t * 16) % 4, k = (Lz.t - Lz.tele) / Lz.act;
+    let pm = pats.get(c); if (!pm) { pm = []; pats.set(c, pm); }
+    const pat = pm[f] || (pm[f] = c.createPattern(seg(f), 'repeat-x'));
+    const w = Lz.w * (k < 0.12 ? 0.5 + k * 4 : k > 0.8 ? Math.max(0.15, (1 - k) * 5) : 1) * (1 + Math.sin(t * 50) * 0.06);
+    const sc = w / H * 1.6;
+    c.save(); c.translate(Math.round(Lz.x), Math.round(Lz.y)); c.rotate(Lz.a); c.scale(sc, sc);
+    c.fillStyle = pat; c.fillRect(0, -H / 2, Lz.len / sc, H);
+    c.restore();
+    // 시작점: 피 덩어리 구슬
+    const o = orb(5, f);
+    c.drawImage(o, Math.round(Lz.x - o.width / 2), Math.round(Lz.y - o.height / 2));
+  };
+  const orbs = {};
+  function orb(lv, f) {
+    const key = lv + '|' + f; if (orbs[key]) return orbs[key];
+    const R = 2 + lv, N = R * 2 + 5, g = new Grid(N, N), cc = N >> 1;
+    g.blob(cc, cc, R, R, '#d0142c'); g.blob(cc - 0.5, cc - 0.5, R * 0.6, R * 0.6, '#ff4d6d', true); g.set(cc - Math.ceil(R / 2), cc - Math.ceil(R / 2), '#ffffff');
+    for (let q = 0; q < Math.min(6, lv + 1); q++) { const a = q / Math.min(6, lv + 1) * Math.PI * 2 + f * 0.7, d = R + 1.5; g.set(Math.round(cc + Math.cos(a) * d), Math.round(cc + Math.sin(a) * d), '#ff8a9c'); }
+    g.outline(); return (orbs[key] = g.toCanvas());
+  }
+  CR.drawCharge = function (c, x, y, k, t) {
+    const lv = Math.min(5, Math.floor(k * 6)), f = Math.floor(t * 12) % 4, o = orb(lv, f);
+    const full = k >= 1, s = full ? 1 + Math.sin(t * 30) * 0.12 : 1;
+    c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(s, s);
+    if (full && Math.floor(t * 10) % 2) c.globalAlpha = 0.75;
+    c.drawImage(o, -o.width / 2, -o.height / 2); c.restore();
+  };
+})();
