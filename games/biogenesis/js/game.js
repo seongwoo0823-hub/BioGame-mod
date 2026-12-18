@@ -27,8 +27,9 @@
     const R = G.R; return {R, p: R.p, st: R.st, enemies, ebul, pbul, fx, props, aim: aimInfo().a, time: G.time, rnd,
       fire, hurtEnemy, ring, burst, part, shake, num, healP, explodeAt, nearestEnemy, recalc, play: AU.play, toast: (m, k) => BG.UI.toast(m, k),
       pool: (x, y, r, life, dps, col) => fx.push({k: 'pool', x, y, r, t: 0, life, dps, col}),
+      solid: (x, y) => WD.solidAt(R.map, x, y),
       zap: (a, b) => fx.push({k: 'zap', a: {x: a.x, y: a.y}, b: {x: b.x, y: b.y}, t: 0, life: .18}),
-      bullet: o => pbul.get(Object.assign({r: 3, pierce: 0, life: .8, src: "p", hit: [], col: 0, mut: 0}, o))};
+      bullet: o => pbul.get(Object.assign({r: 3, pierce: 0, life: .8, src: "p", hit: [], col: 0, mut: 0, mark: 0, zapN: 0}, o))};
   }
   function recalc() {
     const R = G.R, p = R.p, ch = R.char, s = ch.stat, lab = Save.data.lab;
@@ -495,7 +496,7 @@
     const x = ox !== undefined ? ox : p.x, y = oy !== undefined ? oy : p.y - 2;
     for (let i = 0; i < n; i++) {
       const aa = a + (i - (n - 1) / 2) * spread;
-      pbul.get({x: x + Math.cos(aa) * 6, y: y + Math.sin(aa) * 6, vx: Math.cos(aa) * st.shotSpd, vy: Math.sin(aa) * st.shotSpd, r: 2.5 * st.size, dmg: st.dmg * dmgMul, pierce: st.pierce + pierceAdd, life: st.range / st.shotSpd, src, hit: [], col: R.over > 0 ? 1 : 0, mut: 0});
+      pbul.get({x: x + Math.cos(aa) * 6, y: y + Math.sin(aa) * 6, vx: Math.cos(aa) * st.shotSpd, vy: Math.sin(aa) * st.shotSpd, r: 2.5 * st.size, dmg: st.dmg * dmgMul, pierce: st.pierce + pierceAdd, life: st.range / st.shotSpd, src, hit: [], col: R.over > 0 ? 1 : 0, mut: 0, mark: 0, zapN: 0});
     }
     if (src === 'p') { AU.play('shot'); p.atkT = .14; part(x + Math.cos(a) * 8, y + Math.sin(a) * 8, Math.cos(a) * 30, Math.sin(a) * 30, '#c6f8ff', .12, 2); }
   }
@@ -503,7 +504,7 @@
     const R = G.R, p = R.p, lv = R.sk.q; if (R.cd.q > 0) return AU.play('deny');
     R.cd.q = 6 * (1 - R.st.cdr);
     { const SK = skOf(R); if (SK && SK.q) { R.cd.q = (SK.cdQ || 6) * (1 - R.st.cdr); SK.q(kit(), lv); p.atkT = .2; return; } }
-    if (R.char.id === 'mito') { const N = 12 + lv * 4, dm = R.st.dmg * 1.2 * R.st.skill * (1 + lv * .3); for (let i = 0; i < N; i++) { const a = i / N * TAU; pbul.get({x: p.x, y: p.y - 2, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: dm, pierce: 1, life: .6, src: 'p', hit: [], col: 2, mut: 0}); } AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, 40, .3, '#ffb040', 3); burst(p.x, p.y, 20, ['#ffb040', '#fff0a0'], 90); return; } const r = 52 * (1 + lv * .2), dmg = 2.6 * R.st.skill * (1 + lv * .4) * Math.max(1, R.st.dmg * .7);
+    if (R.char.id === 'mito') { const N = 12 + lv * 4, dm = R.st.dmg * 1.2 * R.st.skill * (1 + lv * .3); for (let i = 0; i < N; i++) { const a = i / N * TAU; pbul.get({x: p.x, y: p.y - 2, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, r: 3, dmg: dm, pierce: 1, life: .6, src: 'p', hit: [], col: 2, mut: 0, mark: 0, zapN: 0}); } AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, 40, .3, '#ffb040', 3); burst(p.x, p.y, 20, ['#ffb040', '#fff0a0'], 90); return; } const r = 52 * (1 + lv * .2), dmg = 2.6 * R.st.skill * (1 + lv * .4) * Math.max(1, R.st.dmg * .7);
     AU.play('skillQ'); shake(5); ring(p.x, p.y, 4, r, .35, '#9ff3ff', 3); ring(p.x, p.y, 2, r * .7, .3, '#4fc6e4', 2);
     for (const e of enemies) if (!e.dead && e.appear <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < r + e.r) { const a = Math.atan2(e.y - p.y, e.x - p.x); hurtEnemy(e, dmg, {kx: Math.cos(a), ky: Math.sin(a), knock: 220, status: false}); }
     for (const b of ebul.live) if (Math.hypot(b.x - p.x, b.y - p.y) < r) { b.dead = true; burst(b.x, b.y, 2, '#9ff3ff', 20, .2); }
@@ -834,6 +835,7 @@
       if (o.isPet) { const pt = o.o; shadow(pt.x, pt.y + 12, 4); const ic = SPR.icon('phage', '#b0a0e0'); ctx.drawImage(ic, Math.round(pt.x - 8), Math.round(pt.y - 8 + Math.sin(pt.af) * 1.5)); continue; }
       drawEnemy(o);
     }
+    { const SK = skOf(R); if (SK && SK.draw) SK.draw(ctx, R, t, SPR, drawSpr); }
     // 위성
     if (R.flags.orbit) { const n = R.flags.syn_spindle ? 4 : 2; for (let i = 0; i < n; i++) { const a = p.orbA + i * TAU / n; drawSpr(SPR.get('orbG', 'i', Math.floor(t * 8)), p.x + Math.cos(a) * 24, p.y + Math.sin(a) * 24, false); } }
     // 탄

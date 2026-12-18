@@ -199,7 +199,7 @@
     midboss: 'boss5', boss: 'boss6'};
   // GENOME 해금 · 기술
   const gen = D.CHARS.find(c => c.id === 'genome');
-  Object.assign(gen, {spr: 'genome', unlockKey: 'genome', unlock: '챕터 3 「핵·유전체」에 처음 도착하면 해금', skills: {q: '돌연변이 탄', e: 'DNA 사슬', r: '진화 폭주'},
+  Object.assign(gen, {spr: 'genome', unlockKey: 'genome', unlock: '챕터 3 「핵·유전체」에 처음 도착하면 해금', btn: {q: '변이', e: '사슬', r: '폭주'}, skills: {q: '돌연변이 탄', e: 'DNA 사슬', r: '진화 폭주'},
     desc: '스스로 설계도를 고치는 세포. 레벨이 오를수록 강해지고, 무작위 변이 탄을 쓴다.'});
   D.UPGRADES.push(
     {id: 'skg_q', name: '돌연변이 탄 강화', shape: 'star', color: '#ff8ad8', desc: '탄 +4, 변이 효과 강화', skill: 'q', only: 'genome'},
