@@ -88,6 +88,29 @@
     return takeFrom('passive', tierOk) || takeFrom('passive') || takeFrom('active') || 'P11';
   }
   CR.rollItem = rollItem;
+  // 변신 세트: 같은 계열 아이템 3개를 모으면 변신 (능력 + 겉모습)
+  const SETS = [
+    { id: 'hemo', name: '헤모 변신', desc: '피의 세포 — 공격력 +1, 모든 공격에 출혈', items: ['P101', 'P48', 'P22', 'P47', 'P98', 'P17', 'P40'], flags: ['bleed'], bonus: { dmg: 1 }, costume: 'aura', col: '#ff3d5a' },
+    { id: 'neuro', name: '뉴런 변신', desc: '신경 세포 — 연쇄 방전 + 이동 +0.2', items: ['P04', 'P27', 'P31', 'P32', 'P63', 'P93', 'P82', 'P45', 'P58'], flags: ['chain'], bonus: { speed: 0.2 }, costume: 'antenna', col: '#7fd4ff' },
+    { id: 'swarm', name: '군체 변신', desc: '면역 군단 — 파지 동료 1마리 추가 + 연사 +0.4', items: ['P49', 'P50', 'P51', 'P52', 'P53', 'P60', 'P57'], flags: ['famShooter'], bonus: { rate: 0.4 }, costume: 'ring', col: '#ffd36b' },
+    { id: 'lyso', name: '분해 변신', desc: '분해 세포 — 처치한 적이 터짐 + 공격력 +0.8', items: ['P72', 'P92', 'P83', 'P16', 'P13', 'P03', 'P07'], flags: ['killExplode'], bonus: { dmg: 0.8 }, costume: 'horns', col: '#ff9ad5' },
+    { id: 'spore', name: '포자 변신', desc: '균류 세포 — 비행 + 움직이면 산성 장판', items: ['P84', 'P97', 'P91', 'P73', 'P14', 'P29', 'P62'], flags: ['flight', 'trailCreep'], bonus: {}, costume: 'wings', col: '#7cf07c' },
+  ];
+  CR.SETS = SETS;
+  function checkSets() {
+    const P = G.P; P.sets = P.sets || {};
+    for (const S of SETS) {
+      if (P.sets[S.id]) continue;
+      const n = S.items.filter(id => P.items.includes(id)).length;
+      if (n < 3) continue;
+      P.sets[S.id] = 1; S.flags.forEach(f => (P.flags[f] = (P.flags[f] || 0) + 1));
+      for (const k in S.bonus) P.bonus[k] = (P.bonus[k] || 0) + S.bonus[k];
+      if (S.costume && !P.costumes.includes(S.costume)) P.costumes.push(S.costume);
+      if (S.flags.some(f => f.startsWith('fam'))) spawnFamiliars();
+      setTimeout(() => toast('변신! ' + S.name, S.desc, S.col), 900); AU.sfx('power');
+      CR.fxAt(G, 'poof', P.x, P.y, S.col, { s: 2 }); CR.fxAt(G, 'shine', P.x, P.y - 12, S.col, { s: 2 }); CR.animRestart(P, 'skill'); P.skT = 0.9;
+    }
+  }
   function toast(name, desc, col) { G.msgQ.push({ name, desc, col: col || '#ffe066' }); if (CR.ui) CR.ui.toast(name, desc, col); }
   CR.toast = toast;
   function applyItem(id, opts) {
@@ -104,7 +127,7 @@
       if (s.bombs) P.bombs = Math.min(99, P.bombs + s.bombs); if (s.keys) P.keys += s.keys; if (s.coins) P.coins += s.coins;
       if (it.costume && !P.costumes.includes(it.costume)) P.costumes.push(it.costume);
       if (it.flags.some(f => f.startsWith('fam') || f === 'laserRing')) spawnFamiliars();
-      calcStats(); if (has('mapReveal')) revealMap();
+      checkSets(); calcStats(); if (has('mapReveal')) revealMap();
       if (!opts.quiet) { toast(it.name, it.desc, it.tier === 4 ? '#ffd75e' : '#ffffff'); AU.sfx('item'); burstFx(P.x, P.y, it.col, 10); CR.fxAt(G, 'shine', P.x, P.y - 12, it.col || '#ffe066', { s: 1.4 }); CR.fxAt(G, 'poof', P.x, P.y, it.col || '#ffffff'); }
     } else if (it.kind === 'active') {
       if (P.active && !opts.noSwap) dropPedestal(P.active.id, P.x, P.y + 14);
@@ -258,9 +281,20 @@
   CR.teleportTo = teleportTo;
 
   /* ───────── 병원체 ───────── */
+  // 챔피언: 색으로 구분되는 강화 변이 — 처치하면 보상
+  const CHAMPS = [
+    { k: 'tough', col: '#ff5a5a', hp: 2.2, drop: 'heart' },    // 빨강: 체력 2.2배
+    { k: 'fast', col: '#6ad0ff', hp: 1.4, drop: 'bomb' },      // 파랑: 빠름
+    { k: 'gold', col: '#ffd24a', hp: 1.6, drop: 'coin3' },     // 금색: 코인 3개
+    { k: 'toxic', col: '#9ef07a', hp: 1.5, drop: 'key' },      // 초록: 죽을 때 독 장판
+    { k: 'split', col: '#d68cff', hp: 1.3, drop: 'shield' },   // 보라: 죽을 때 사방 탄환
+  ];
   function mkEnemy(def, x, y, o) {
     const hpMul = 1 + Math.max(0, G.stage - (def.st || G.stage)) * 0.35;
     const e = Object.assign({ def, x, y, r: (def.S || 16) * 0.32, hp: def.hp * hpMul, maxHp: def.hp * hpMul, vx: 0, vy: 0, t: Math.random() * 2, cd: rand(0.8, 2) + (def.atk ? def.atk.cd * 0.4 : 0), flash: 0, slowT: 0, freezeT: 0, stunT: 0, poisonT: 0, bleedT: 0, mark: 0, state: 'idle', st: 0, dir: Math.random() * TAU, z: 0 }, o || {});
+    if (!e.boss && !e.ally && !e.mini && !e.parent && def.kind === 'enemy' && G.mode === 'play' && Math.random() < 0.04 + G.stage * 0.012) {   // 챔피언(변이) 병원체
+      const C = CHAMPS[ri(0, CHAMPS.length - 1)]; e.champ = C.k; e.tint = C.col; e.hp *= C.hp; e.maxHp *= C.hp; e.scale = (e.scale || 1) * 1.12; e.r *= 1.12;
+    }
     if (def.move === 'burrow') { e.hidden = true; e.st = rand(0.5, 1.5); }
     if (def.armor) { e.shut = true; e.st = 2; }
     G.seen.add(def.id); if (CR.ui) CR.ui.markSeen(def.id);
@@ -392,6 +426,10 @@
     if (has('killCreep')) creep(e.x, e.y + 2, 9, 3, 'pacid', { col: '#7cf07c' });
     if (has('killCharge')) { P.kcN = (P.kcN || 0) + 1; if (P.kcN % 6 === 0 && P.active && P.active.charge < P.active.max) { P.active.charge++; CR.fxAt(G, 'shine', P.x, P.y - 14, '#ff5d5d'); } }
     if (Math.random() < 0.06 + toolFx('killCoin')) dropPickup('coin', e.x, e.y);
+    if (e.champ) { const C = CHAMPS.find(c => c.k === e.champ); CR.fxAt(G, 'shine', e.x, e.y - 6, C.col, { s: 1.5 });
+      if (C.drop === 'coin3') for (let i = 0; i < 3; i++) dropPickup('coin', e.x, e.y); else dropPickup(C.drop, e.x, e.y);
+      if (e.champ === 'toxic') creep(e.x, e.y, 14, 4, 'acid');
+      if (e.champ === 'split') ring(e.x, e.y, 8, 70, 0, { col: '#d68cff' }); }
   }
 
   /* ───────── 보스 ───────── */
@@ -603,19 +641,35 @@
       }
     }
   }
+  // 충전식 혈구 광선: 누르고 있으면 피를 모으고, 다 모은 뒤 떼면 굵은 광선
+  function beamTime() { return clamp(2.6 / G.P.st.rate, 0.45, 1.8); }
+  function beamTick(aim, dt) {
+    const P = G.P; P.chg = P.chg || 0;
+    if (G.lasers.some(L => L.blood && L.t < L.tele + L.act)) { P.chg = 0; return; }   // 발사 중에는 충전 안 됨
+    if (aim !== null) { const was = P.chg; P.chg = Math.min(1, P.chg + dt / beamTime()); if (was < 1 && P.chg >= 1) { AU.sfx('tink'); CR.fxAt(G, 'shine', P.x + Math.cos(P.aimA) * 8, P.y - 3 + Math.sin(P.aimA) * 8, '#ff4d6d'); } return; }
+    if (P.chg >= 1) fireBeam(P.aimA || 0);
+    P.chg = 0;
+  }
+  function fireBeam(a) {
+    const P = G.P, s = P.st, w = 9 * Math.sqrt(s.size), dmg = Math.max(1.5, s.dmg * 1.1);
+    const angs = has('triple') || has('shotgun') ? [a - 0.32, a, a + 0.32] : has('double') ? [a, a] : [a];
+    angs.forEach((aa, i) => laser(P.x, P.y - 3, aa, { owner: 'p', blood: 1, tele: 0.02 + (has('double') && i ? 0.2 : 0), act: 0.5 + (has('wave') ? 0.2 : 0), w, dmg, col: '#d0142c', follow: P, rel: aa - a, spin: 0 }));
+    P.shootT = 0.5; P.vx -= Math.cos(a) * 60; P.vy -= Math.sin(a) * 60; G.shake = Math.max(G.shake, 4);
+    CR.animRestart(P, 'attack'); CR.jkick(P, -0.25); CR.fxAt(G, 'boom', P.x + Math.cos(a) * 10, P.y - 3 + Math.sin(a) * 10, '#d0142c', { S: 28, s: 0.8 }); AU.sfx('laser');
+  }
   function segDist(px, py, x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy || 1; let t = ((px - x1) * dx + (py - y1) * dy) / l2; t = clamp(t, 0, 1); return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy)); }
   function updateLasers(dt) {
     const P = G.P;
     for (let i = G.lasers.length - 1; i >= 0; i--) {
       const L = G.lasers[i]; L.t += dt;
-      if (L.follow) { if (L.follow.dead) { G.lasers.splice(i, 1); continue; } L.x = L.follow.x; L.y = L.follow.y; }
+      if (L.follow) { if (L.follow.dead) { G.lasers.splice(i, 1); continue; } L.x = L.follow.x; L.y = L.follow.y - (L.blood ? 3 : 0); if (L.blood && P.shooting) L.a = P.aimA + (L.rel || 0); }
       if (L.spin && L.t > L.tele) L.a += L.spin * dt;
       L.len = rayLen(L.x, L.y, L.a);
       if (L.t > L.tele + L.act) { G.lasers.splice(i, 1); continue; }
       if (L.t > L.tele) {
         const x2 = L.x + Math.cos(L.a) * L.len, y2 = L.y + Math.sin(L.a) * L.len;
         if (L.owner === 'e') { if (segDist(P.x, P.y - 2, L.x, L.y, x2, y2) < L.w / 2 + P.r - 1) hurtPlayer(L.big ? 2 : 1); }
-        else { L.tick = (L.tick || 0) - dt; if (L.tick <= 0) { L.tick = 0.1; for (const e of G.room.ents) if (!e.dead && !e.ally && segDist(e.x, e.y, L.x, L.y, x2, y2) < L.w / 2 + e.r * (e.scale || 1)) hurtEnemy(e, L.dmg, { dot: 1 }); } }
+        else { L.tick = (L.tick || 0) - dt; if (L.tick <= 0) { L.tick = 0.1; for (const e of G.room.ents) if (!e.dead && !e.ally && segDist(e.x, e.y, L.x, L.y, x2, y2) < L.w / 2 + e.r * (e.scale || 1)) { hurtEnemy(e, L.dmg, { dot: 1 }); if (L.blood) { if (has('poison')) e.poisonT = 3; if (has('bleed')) e.bleedT = Math.max(e.bleedT, 4); if (has('slow')) e.slowT = 2; if (has('mark')) e.mark = 5; if (Math.random() < 0.5) CR.fxAt(G, 'gore', e.x, e.y, '#d0142c', { s: 0.6 }); } } if (L.blood) { CR.fxAt(G, 'splash', x2, y2, '#ff3d5a', { s: 1.4 }); if (has('eatShot') || toolFx('cutBullet')) G.eb = G.eb.filter(b => segDist(b.x, b.y, L.x, L.y, x2, y2) > L.w / 2 + b.r); } } }
         if (!L.snd) { L.snd = 1; AU.sfx('laser'); }
       }
     }
@@ -667,7 +721,7 @@
   function spawnFamiliars() {
     const P = G.P; if (!P) return; const keep = G.fams.filter(f => f.kind === 'clone' && f.roomKey === (G.room && G.room.key)); G.fams = keep;
     const add = (kind, o) => G.fams.push(Object.assign({ kind, x: P.x, y: P.y, t: 0, a: Math.random() * TAU, cd: 0 }, o || {}));
-    if (has('famShooter')) add('shooter');
+    if (has('famShooter')) for (let i = 0; i < Math.min(2, P.flags.famShooter || 1); i++) add('shooter', { a: i * Math.PI });
     if (has('famGuard')) add('guard');
     if (has('famSeeker')) add('seeker');
     if (has('famCreep')) add('creepy');
@@ -889,7 +943,9 @@
     if (IN.stickR && Math.hypot(IN.stickR.x, IN.stickR.y) > 0.3) aim = Math.atan2(IN.stickR.y, IN.stickR.x);
     P.shooting = aim !== null; P.fireCd -= dt;
     if (aim !== null) { P.aimA = aim; const dg = ((aim * 180 / Math.PI) + 360) % 360; P.dir = dg > 315 || dg < 45 ? 'right' : dg < 135 ? 'down' : dg < 225 ? 'left' : 'up';
-      if (P.fireCd <= 0) { P.fireCd = 1 / P.st.rate; P.shootT = 0.12; fire(aim); CR.jkick(P, -0.05); if (!(Math.hypot(P.vx, P.vy) > 15)) CR.animRestart(P, 'attack'); } }
+      if (has('chargeBeam')) { /* 충전식 혈구 광선: 아래 beamTick에서 처리 */ }
+      else if (P.fireCd <= 0) { P.fireCd = 1 / P.st.rate; P.shootT = 0.12; fire(aim); CR.jkick(P, -0.05); if (!(Math.hypot(P.vx, P.vy) > 15)) CR.animRestart(P, 'attack'); } }
+    if (has('chargeBeam')) beamTick(aim, dt); else P.chg = 0;
     if (P.shootT > 0) P.shootT -= dt; if (P.hurtT > 0) P.hurtT -= dt; if (P.skT > 0) P.skT -= dt; CR.jelly(P, dt);
     for (let i = P.echoQ.length - 1; i >= 0; i--) { const q = P.echoQ[i]; q.t -= dt; if (q.t <= 0) { fire(q.a, q.x, q.y, true); P.echoQ.splice(i, 1); } }
     for (let i = P.doubleQ.length - 1; i >= 0; i--) { const q = P.doubleQ[i]; q.t -= dt; if (q.t <= 0) { fire(q.a, null, null, true); P.doubleQ.splice(i, 1); } }
@@ -980,6 +1036,7 @@
     CR.drawFrame(c, img, x, y + 6.5 * sc, { s: sc, j: P.jy || 0 });
     P.costumes.filter(k => !['aura', 'wings', 'tail'].includes(k)).forEach(k => drawCostume(c, k, x, y, P.dir, t));
     if (P.room.vaccine) { c.strokeStyle = 'rgba(160,255,190,0.7)'; c.beginPath(); c.arc(x, y - 3, 11, 0, TAU); c.stroke(); }
+    if (P.chg > 0.05) CR.drawCharge(c, x + Math.cos(P.aimA || 0) * 9 * sc, y - 3 + Math.sin(P.aimA || 0) * 9 * sc, P.chg, t);
   }
   function drawEnemy(c, e, ox, oy) {
     const d = e.def, f = Math.floor((e.t || 0) * 5) % 2, P = G.P;
@@ -1066,6 +1123,7 @@
     // 광선
     for (const L of G.lasers) {
       const x2 = L.x + Math.cos(L.a) * L.len, y2 = L.y + Math.sin(L.a) * L.len;
+      if (L.blood) { if (L.t >= L.tele) CR.drawBeam(c, L, t); continue; }
       if (L.t < L.tele) { c.strokeStyle = Math.floor(L.t * 16) % 2 ? L.col : 'rgba(255,255,255,0.6)'; c.lineWidth = 1; c.globalAlpha = 0.7; c.beginPath(); c.moveTo(L.x, L.y); c.lineTo(x2, y2); c.stroke(); c.globalAlpha = 1; }
       else { c.lineCap = 'round'; c.strokeStyle = L.col; c.lineWidth = L.w + Math.sin(t * 40) ; c.beginPath(); c.moveTo(L.x, L.y); c.lineTo(x2, y2); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = Math.max(1, L.w * 0.35); c.beginPath(); c.moveTo(L.x, L.y); c.lineTo(x2, y2); c.stroke(); c.lineWidth = 1; c.lineCap = 'butt'; }
     }
