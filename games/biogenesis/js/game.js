@@ -23,6 +23,8 @@
   // ───────── 능력치 계산 ─────────
   // 캐릭터 고유 기술(챕터 파일에서 BG.SKILLS[id]로 등록)
   function skOf(R) { return BG.SKILLS && R && R.char && BG.SKILLS[R.char.id]; }
+  // 아이템 특수 효과 확장(extra.js 등): BG.ITEMFX = [{flag, stat, dmg, onKill, onHurt, tick, draw}] — 해당 flag 아이템을 가졌을 때만 부른다
+  function ifx(R, name) { const out = []; if (!BG.ITEMFX || !R || !R.flags) return out; for (const h of BG.ITEMFX) { const n = R.flags[h.flag]; if (n && h[name]) out.push([h, n]); } return out; }
   function kit() {
     const R = G.R; return {R, p: R.p, st: R.st, enemies, ebul, pbul, fx, props, aim: aimInfo().a, time: G.time, rnd,
       fire, hurtEnemy, ring, burst, part, shake, num, healP, explodeAt, nearestEnemy, recalc, play: AU.play, toast: (m, k) => BG.UI.toast(m, k),
@@ -55,6 +57,7 @@
       xp: 1 + a('xp') + (lab.xp || 0) * .08, charge: 1 + a('charge'), dodge: a('dodge'), cdr: Math.min(.5, a('cdr')),
     };
     { const SK = skOf(R); if (SK && SK.stat) SK.stat(st, R); }
+    R.flags = flags; for (const [h, n] of ifx(R, 'stat')) h.stat(st, R, n);
     st.maxHp = Math.max(1, st.maxHp);
     R.st = st; R.flags = flags;
     p.hp = Math.min(p.hp, st.maxHp);
@@ -195,6 +198,13 @@
     const R = G.R, pt = WD.spawnPoint(R.map, R.p.x, R.p.y, 90, R.rng);
     spawns.push({id, elite, x: pt.x, y: pt.y, t: .9});
   }
+  // 챕터마다 보스 후보가 여럿이면(midbossAlt / bossAlt) 달리기마다 한 번 골라 고정한다
+  function pickBoss(k) {
+    const R = G.R, key = R.chi + k; R.bossPick = R.bossPick || {};
+    if (!R.bossPick[key]) { const alt = (R.ch[k + 'Alt'] || []).filter(id => D.BOSSES[id]); const all = [R.ch[k], ...alt]; R.bossPick[key] = all[Math.floor(R.rng() * all.length)]; }
+    return R.bossPick[key];
+  }
+  G.pickBoss = pickBoss;
   function spawnBoss(id) {
     const R = G.R, B = D.BOSSES[id], c = WD.centerOpen(R.map);
     const e = {uid: eid++, id, boss: true, B, x: c.x, y: c.y - 30, vx: 0, vy: 0, kx: 0, ky: 0, r: B.r, hp: B.hp * (1 + Math.max(0, R.step - 4) * .05), spr: B.spr, phase: 1, t: 1.2, pat: null, pt: 0, q: [], flash: 0, slow: 0, acid: 0, poison: 0, look: 0, af: 0, orbCd: 0, cytCd: 0, appear: 0, d: {r: B.r, dmg: 1, xp: B.xp}, inv: 0, spin: 0};
@@ -232,6 +242,7 @@
     if (e.id === 'mbreak' && e.st === 'guard') dmg *= .4;
     if (e.guard > 0) dmg *= .3;
     { const SK = skOf(R); if (SK && SK.dmg) dmg = SK.dmg(kit(), e, dmg, o); }
+    { const L = ifx(R, 'dmg'); if (L.length) { const K = kit(); for (const [h, n] of L) dmg = h.dmg(K, e, dmg, o, n); } }
     e.hp -= dmg; e.flash = .09;
     if (o.kx !== undefined && !e.boss) { const k = (o.knock || 70) * st.knock * (e.elite ? .4 : 1); e.kx += o.kx * k; e.ky += o.ky * k; }
     if (o.status !== false) {
@@ -285,6 +296,7 @@
     if (e.id === 'vesi' && e.st === 'fuse') explodeEnemy(e);
     if (R.kills >= 100) ach('kill100');
     { const SK = skOf(R); if (SK && SK.onKill) SK.onKill(kit(), e); }
+    { const L = ifx(R, 'onKill'); if (L.length) { const K = kit(); for (const [h, n] of L) h.onKill(K, e, n); } }
     if (e.boss) bossDefeated(e);
   }
   function healP(n) { const R = G.R; if (R.p.hp >= R.st.maxHp) return; R.p.hp = Math.min(R.st.maxHp, R.p.hp + n); burst(R.p.x, R.p.y, 10, ['#ff7a98', '#ffe0e8'], 40); AU.play('pick'); num(R.p.x, R.p.y - 12, n, '#ff7a98'); }
@@ -306,7 +318,7 @@
     if (p.inv > 0 || G.state !== 'play' || G.god) return;
     if (R.shield) { R.shield = false; R.shieldT = 20; AU.play('shield'); ring(p.x, p.y, 4, 22, .3, '#8ad0ff'); p.inv = .6; return; }
     if (R.st.dodge && rnd() < R.st.dodge) { AU.play('shield'); texts.get({x: p.x, y: p.y - 14, vy: -20, str: 'MISS', col: '#d8ccff', life: .6, max: .6, scale: 1}); p.inv = .4; return; }
-    p.hp -= n; p.inv = 1.1; p.hurtT = .25; { const SK = skOf(R); if (SK && SK.onHurt) SK.onHurt(kit(), n); } AU.play('hurt'); shake(7); G.flash = .3; G.flashCol = '#ff2a4a';
+    p.hp -= n; p.inv = 1.1; p.hurtT = .25; { const SK = skOf(R); if (SK && SK.onHurt) SK.onHurt(kit(), n); } { const L = ifx(R, 'onHurt'); if (L.length) { const K = kit(); for (const [h, c] of L) h.onHurt(K, n, c); } } AU.play('hurt'); shake(7); G.flash = .3; G.flashCol = '#ff2a4a';
     if (R.zone.boss) R.hurtInBoss = true;
     if (sx !== undefined) { const a = Math.atan2(p.y - sy, p.x - sx); p.vx += Math.cos(a) * 140; p.vy += Math.sin(a) * 140; }
     burst(p.x, p.y, 10, ['#ff5a7a', '#ffffff'], 70);
@@ -343,7 +355,7 @@
     for (const b of ebul.live) b.dead = true; fx = fx.filter(f => f.k !== 'beam' && f.k !== 'tele');
     for (const o of enemies) if (!o.dead && o !== e) { o.dead = true; burst(o.x, o.y, 8, '#ffffff', 50); }
     burst(e.x, e.y, 80, ['#ff4ab0', '#ffe04a', '#ffffff', '#9ff3ff'], 160, 1, 2);
-    if (!R.hurtInBoss) ach('nohit');
+    if (!R.hurtInBoss) ach('nohit'); if (e.B && e.B.alt) ach('altboss');
     BG.UI.bossOut();
     if (R.zone.type === 'midboss') { Save.data.stats.mid++; ach(R.chi ? 'mid' + (R.chi + 1) : 'mid'); const c = nearFloor(e.x, e.y, 0, 20); props.push({k: 'chest', x: c.x, y: c.y, open: false, rare: true}); healP(1); clearZone(); }
     else {
@@ -576,6 +588,7 @@
     }
     if (F.aura) { R.auraT = (R.auraT || 0) - dt; if (R.auraT <= 0) { R.auraT = .5; const ar = F.syn_heat ? 46 : 32; for (const e of enemies) if (!e.dead && e.appear <= 0 && Math.hypot(e.x - p.x, e.y - p.y) < ar + e.r) { e.burn = Math.max(e.burn || 0, 1.5); } if (rnd() < .5) ring(p.x, p.y, ar * .6, ar, .4, '#ff6a2a', 1); } }
     { const SK = skOf(R); if (SK && SK.tick) SK.tick(dt, kit()); }
+    { const L = ifx(R, 'tick'); if (L.length) { const K = kit(); for (const [h, n] of L) h.tick(dt, K, n); } }
     // 분신
     const C = R.clone;
     if (C) {
@@ -606,7 +619,7 @@
       }
       if (z.wave >= z.waves.length && alive === 0) clearZone();
     }
-    if (z.bossIntro > 0) { z.bossIntro -= dt; if (z.bossIntro <= 0) spawnBoss(z.type === 'boss' ? R.ch.boss : R.ch.midboss); }
+    if (z.bossIntro > 0) { z.bossIntro -= dt; if (z.bossIntro <= 0) spawnBoss(pickBoss(z.type === 'boss' ? 'boss' : 'midboss')); }
     // 소환 예고
     for (const s of spawns) { s.t -= dt; if (s.t <= 0) { if (!s.safe || !WD.solidAt(m, s.x, s.y)) { const e = spawnEnemy(s.id, s.x, s.y, s.elite); burst(s.x, s.y, 8, s.elite ? '#ffb040' : '#b080ff', 40, .3); } s.done = true; } }
     spawns = spawns.filter(s => !s.done);
@@ -836,6 +849,7 @@
       drawEnemy(o);
     }
     { const SK = skOf(R); if (SK && SK.draw) SK.draw(ctx, R, t, SPR, drawSpr); }
+    for (const [h, n] of ifx(R, 'draw')) h.draw(ctx, R, t, n);
     // 위성
     if (R.flags.orbit) { const n = R.flags.syn_spindle ? 4 : 2; for (let i = 0; i < n; i++) { const a = p.orbA + i * TAU / n; drawSpr(SPR.get('orbG', 'i', Math.floor(t * 8)), p.x + Math.cos(a) * 24, p.y + Math.sin(a) * 24, false); } }
     // 탄

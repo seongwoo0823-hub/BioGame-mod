@@ -122,8 +122,8 @@
   // ───────── 아이템 12종 · 시너지 6종 ─────────
   const P = (id, name, shape, color, r, desc, m, f) => ({id, name, shape, color, r, desc, m: m || {}, f: f || null, ch: 5});
   const NEW = [
-    P('axon', '축삭 돌기', 'tail', '#ffe04a', 1, '사거리 +20%, 탄속 +15%', {range: .2, shotSpd: .15}),
-    P('myelin', '미엘린 피복', 'stack', '#e0e0e0', 2, '이동 +10%, 대시 재사용 -15%', {spd: .1, dash: -.15}),
+    P('axon5', '축삭 돌기', 'tail', '#ffe04a', 1, '사거리 +20%, 탄속 +15%', {range: .2, shotSpd: .15}),
+    P('myelin5', '미엘린 피복', 'stack', '#e0e0e0', 2, '이동 +10%, 대시 재사용 -15%', {spd: .1, dash: -.15}),
     P('dopa', '도파민 방울', 'drop', '#ff8ad8', 1, '공격 속도 +18%', {rate: .18}),
     P('sero', '세로토닌 결정', 'hexa', '#7ac0ff', 1, '최대 체력 +1, 회피 +5%', {hp: 1, dodge: .05}),
     P('ach', '아세틸콜린', 'bolt', '#ffd84a', 2, '맞은 적 근처로 전기가 튄다', {dmg: .2}, 'chain'),
@@ -137,7 +137,7 @@
   ];
   D.ITEMS.push(...NEW); for (const it of NEW) D.ITEM[it.id] = it;
   D.SYNERGIES.push(
-    {id: 'saltat', name: '도약 전도', need: ['axon', 'myelin'], desc: '탄속 +25%, 이동 +8%', m: {shotSpd: .25, spd: .08}},
+    {id: 'saltat', name: '도약 전도', need: ['axon5', 'myelin5'], desc: '탄속 +25%, 이동 +8%', m: {shotSpd: .25, spd: .08}},
     {id: 'reward', name: '보상 회로', need: ['dopa', 'sero'], desc: '공격 속도 +12%, 최대 체력 +1', m: {rate: .12, hp: 1}},
     {id: 'synfire', name: '시냅스 점화', need: ['ach', 'glut'], desc: '공격력 +0.5, 전기 연쇄 강화', m: {dmg: .5}},
     {id: 'balance', name: '흥분·억제 균형', need: ['gaba', 'reflex'], desc: '치명타 +8%, 회피 +6%', m: {crit: .08, dodge: .06}},

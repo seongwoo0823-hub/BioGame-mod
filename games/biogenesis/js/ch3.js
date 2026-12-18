@@ -176,7 +176,7 @@
     P('telomer', '텔로미어 연장', 'tail', '#7aa0c8', 2, '대시 재사용 -20%, 이동 +8%', {dash: -.2, spd: .08}),
     P('ribozyme', '리보자임', 'swirl', '#c09a4a', 2, '기술 재사용 대기 -15%, 기술 피해 +20%', {cdr: .15, skill: .2}),
     P('trna', '운반 RNA', 'orbit', '#e05ab0', 1, '자석 범위 +40%, 경험치 +10%', {magnet: .4, xp: .1}),
-    P('crispr', '유전자 가위 꾸러미', 'burst', '#9ff3ff', 3, '적 처치 시 15% 확률로 주변 폭발', {dmg: .2}, 'boom'),
+    P('crispr3', '유전자 가위 꾸러미', 'burst', '#9ff3ff', 3, '적 처치 시 15% 확률로 주변 폭발', {dmg: .2}, 'boom'),
   ];
   D.ITEMS.push(...NEW); for (const it of NEW) D.ITEM[it.id] = it;
   D.SYNERGIES.push(
@@ -184,7 +184,7 @@
     {id: 'repair', name: 'DNA 수선', need: ['ligase', 'p53'], desc: '최대 체력 +2, 보호막이 더 빨리 돌아옴', m: {hp: 2}},
     {id: 'trans', name: '번역 공장', need: ['trna', 'codon'], desc: '치명타 +10%, 경험치 +15%', m: {crit: .1, xp: .15}},
     {id: 'epigen', name: '후성 유전 잠금', need: ['methyl', 'intron'], desc: '정예·보스 피해가 더 커지고 둔화 강화', m: {dmg: .4}},
-    {id: 'edit', name: '유전자 편집', need: ['crispr', 'ribozyme'], desc: '기술 대기 -10%, 폭발 피해 증가', m: {cdr: .1, skill: .3}},
+    {id: 'edit', name: '유전자 편집', need: ['crispr3', 'ribozyme'], desc: '기술 대기 -10%, 폭발 피해 증가', m: {cdr: .1, skill: .3}},
     {id: 'immortal', name: '불멸 세포주', need: ['telomer', 'primer'], desc: '공격력 +0.6, 대시 재사용 -10%', m: {dmg: .6, dash: -.1}},
   );
 
