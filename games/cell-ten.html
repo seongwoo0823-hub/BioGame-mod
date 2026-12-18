@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>셀 텐 · 세포 숫자 더해 10 만들기</title>
+<meta name="theme-color" content="#10142a">
+<link rel="manifest" href="../manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon-v2.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));</script>
+<style>
+:root{--bg:#10142a;--panel:#1b2142;--line:#3a4480;--ink:#f3f5ff;--sub:#a9b2e0;--gold:#ffd54a;--mint:#5dffb0;--red:#ff6b7f;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'DotGothic16','Noto Sans KR',system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;color:inherit}
+/* 위쪽 막대 */
+#hud{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(6px + var(--sat)) calc(10px + var(--sar)) 6px calc(10px + var(--sal));pointer-events:none}
+#hud > *{pointer-events:auto}
+.hbtn{border:2px solid var(--line);background:var(--panel);border-radius:10px;height:38px;min-width:38px;padding:0 10px;font-size:15px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #090c1c}
+.hbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #090c1c}
+#scoreBox{font-size:26px;color:var(--gold);text-shadow:2px 2px 0 #000;min-width:72px;text-align:center;line-height:1}
+#scoreBox small{display:block;font-size:11px;color:var(--sub);text-shadow:none;margin-top:2px}
+#timeWrap{flex:1;height:18px;border:2px solid var(--line);border-radius:6px;background:#0a0d1e;overflow:hidden;position:relative;min-width:60px}
+#timeBar{position:absolute;left:0;top:0;bottom:0;width:100%;background:repeating-linear-gradient(90deg,#5dffb0 0 6px,#38d890 6px 12px)}
+#timeBar.warn{background:repeating-linear-gradient(90deg,#ff6b7f 0 6px,#d84860 6px 12px)}
+#timeTxt{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:#fff;text-shadow:1px 1px 0 #000}
+/* 덮개 화면 */
+#ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(12px + var(--sat)) calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal));background:rgba(8,10,24,.72)}
+.box{background:var(--panel);border:3px solid var(--line);border-radius:16px;box-shadow:0 6px 0 #070a18,0 20px 60px rgba(0,0,0,.5);padding:18px 20px;width:min(460px,100%);max-height:100%;overflow:auto;text-align:center}
+.box h1{margin:0;font-size:44px;letter-spacing:.06em;color:var(--gold);text-shadow:3px 3px 0 #000,0 0 18px rgba(255,213,74,.35);font-weight:normal}
+.box h2{margin:0 0 10px;font-size:26px;font-weight:normal;color:var(--gold);text-shadow:2px 2px 0 #000}
+.box .tag{color:var(--sub);margin:4px 0 12px;font-size:15px}
+.box p{margin:8px 0;line-height:1.55;font-size:15px}
+.note{font-size:13px!important;color:var(--sub)}
+.note.err{color:var(--red)}
+#logoCv{width:min(320px,80%);height:auto;image-rendering:pixelated;display:block;margin:4px auto 8px}
+.btn{display:block;width:100%;margin:8px 0;padding:12px 14px;border-radius:12px;border:3px solid #2c3570;background:linear-gradient(180deg,#3a4690,#283270);font-size:19px;box-shadow:0 4px 0 #11163a}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #11163a}
+.btn.g{background:linear-gradient(180deg,#ffe066,#f5b52a);color:#2a1a00;border-color:#b77d10;box-shadow:0 4px 0 #6b4806}
+.btn.m{background:linear-gradient(180deg,#6bffc0,#2fd48e);color:#062a1a;border-color:#16935e;box-shadow:0 4px 0 #0a4a30}
+.btn.sm{font-size:15px;padding:8px 10px}
+.btn:disabled{opacity:.5}
+.row2{display:flex;gap:8px}.row2 .btn{flex:1}
+.fld{display:flex;gap:8px;align-items:center;margin:8px 0}
+.fld label{min-width:62px;text-align:right;color:var(--sub);font-size:14px}
+.fld input{flex:1;min-width:0;height:42px;border-radius:10px;border:2px solid var(--line);background:#0e1230;color:#fff;font:18px 'DotGothic16',sans-serif;padding:0 10px;-webkit-user-select:text;user-select:text}
+.fld .btn{width:auto;margin:0;padding:8px 14px;font-size:16px}
+.code{font-size:46px;letter-spacing:.2em;color:var(--gold);text-shadow:3px 3px 0 #000;margin:2px 0 6px;-webkit-user-select:all;user-select:all}
+.plist{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.plist div{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.06);font-size:16px}
+.plist div.me{outline:2px solid var(--mint)}
+.plist div.wait{opacity:.5}
+.plist b{color:var(--gold);font-weight:normal}
+.how{text-align:left;font-size:15px;line-height:1.6;margin:6px 0 10px;padding-left:18px}
+.how li{margin:4px 0}
+.big{font-size:64px;color:var(--gold);text-shadow:4px 4px 0 #000;line-height:1.1;margin:4px 0}
+#count{position:fixed;inset:0;z-index:15;display:grid;place-items:center;font-size:clamp(90px,22vmin,180px);color:var(--gold);text-shadow:6px 6px 0 #000;pointer-events:none}
+#toast{position:fixed;left:50%;bottom:calc(16px + var(--sab));transform:translateX(-50%);z-index:30;background:#0b0f26;border:2px solid var(--line);border-radius:10px;padding:8px 14px;font-size:15px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92vw;text-align:center}
+#toast.on{opacity:1}
+@media (max-height:520px){
+  .box{padding:10px 16px}.box h1{font-size:32px}#logoCv{width:min(240px,60%);margin:0 auto 4px}.btn{padding:8px 12px;margin:6px 0;font-size:17px}
+  .box .tag{margin:2px 0 6px}.code{font-size:34px}.big{font-size:46px}.plist{margin:6px 0}.plist div{padding:5px 10px}
+}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" class="hidden">
+  <button class="hbtn" id="hMenu" type="button" aria-label="그만하기">✕</button>
+  <div id="scoreBox">0<small>세포</small></div>
+  <div id="timeWrap"><div id="timeBar"></div><div id="timeTxt">2:00</div></div>
+  <button class="hbtn" id="hSnd" type="button" aria-label="소리">♪</button>
+</div>
+<div id="count" class="hidden"></div>
+<div id="ov"></div>
+<div id="toast"></div>
+<script src="../net.js"></script>
+<script src="../vendor/peerjs.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (s) => document.querySelector(s);
+const GAME_ID = 'cell-ten', DUR = 120, C17 = 17, R10 = 10, N = C17 * R10;
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+/* ───────── 도트 그림 ─────────
+   세포 한 마리 = 16×16 픽셀. 숫자마다 다른 색 세포, 가운데 핵에 3×5 도트 숫자. 2장면(숨쉬기) */
+const PAL = [null,
+  ['#ff5d6c', '#c43347', '#ffb3ba'], ['#ff9b3d', '#c8661a', '#ffd2a1'], ['#ffd43b', '#c99a12', '#fff1a6'],
+  ['#9be15d', '#5ea32e', '#d8f7b6'], ['#2fe0b0', '#159c79', '#b2f7e3'], ['#4cc3ff', '#1f82c4', '#bfe9ff'],
+  ['#6f86ff', '#3b4fd0', '#c8d1ff'], ['#c07bff', '#8240cf', '#ead2ff'], ['#ff7ad9', '#c8409f', '#ffd0f1']];
+const DIG = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
+  '111100111001111', '111100111101111', '111001001010010', '111101111101111', '111101111001111'];
+const SPR = []; // SPR[n][frame] = canvas 16×16
+function mix(a, b, t) { const p = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16)); const A = p(a), B = p(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',') + ')'; }
+function makeSprite(n, fr) {
+  const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d');
+  const [base, dark, light] = PAL[n], mid = mix(base, dark, .55), rx = fr ? 7.6 : 7.25, ry = fr ? 7.05 : 7.45, cx = 7.5, cy = 8;
+  const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = (x + .5 - cx) / rx, dy = (y + .5 - cy) / ry, r = Math.hypot(dx, dy);
+    if (r > 1) continue;
+    if (r > .87) { px(x, y, dark); continue; }
+    const shade = dx * .55 + dy * .75;   // 왼쪽 위 밝게, 오른쪽 아래 어둡게
+    px(x, y, shade > .5 ? mid : base);
+  }
+  // 반짝임
+  px(4, 4, light); px(5, 4, light); px(4, 5, light); px(6, 3, '#ffffff');
+  // 세포 소기관 (숫자마다 위치가 조금씩 다름)
+  const orgs = [[12, 6], [3, 11], [12, 11], [11, 3], [3, 6]];
+  for (let k = 0; k < 2; k++) { const o = orgs[(n + k * 2) % orgs.length]; px(o[0], o[1], dark); }
+  // 숫자를 놓을 밝은 핵 (숫자는 그릴 때 칸 크기에 맞춰 도트 글꼴로 씀)
+  for (let y = 3; y < 14; y++) for (let x = 3; x < 13; x++) {
+    const r = Math.hypot((x + .5 - 7.6) / 4.3, (y + .5 - 8.3) / 4.9);
+    if (r <= 1) px(x, y, r > .84 ? dark : light);
+  }
+  return c;
+}
+for (let n = 1; n <= 9; n++) SPR[n] = [makeSprite(n, 0), makeSprite(n, 1)];
+const DIGS = ['', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+/* ───────── 소리 (즉석 합성) ───────── */
+const SND = { on: (() => { try { return localStorage.getItem('cellTenSnd') !== '0'; } catch (e) { return true; } })(), ctx: null };
+function ac() { if (!SND.ctx) { try { SND.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { SND.on = false; } } if (SND.ctx && SND.ctx.state === 'suspended') SND.ctx.resume(); return SND.ctx; }
+function beep(f, dur, type, vol, delay, f2) {
+  if (!SND.on) return; const c = ac(); if (!c) return; const t = c.currentTime + (delay || 0);
+  const o = c.createOscillator(), g = c.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(vol || .06, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + .02);
+}
+const sfx = {
+  pick: () => beep(660, .05, 'square', .03),
+  pop: (k) => { for (let i = 0; i < Math.min(5, k); i++) beep(520 + i * 130, .09, 'square', .05, i * .045); beep(1200, .12, 'triangle', .04, .05, 1800); },
+  no: () => beep(180, .12, 'sawtooth', .04, 0, 120),
+  tick: () => beep(880, .04, 'square', .03),
+  go: () => { beep(523, .1, 'square', .05); beep(784, .16, 'square', .05, .1); },
+  end: () => { [784, 659, 523, 392].forEach((f, i) => beep(f, .16, 'square', .05, i * .12)); }
+};
+
+/* ───────── 판 ───────── */
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeBoard(seed) {
+  const r = rng(seed);
+  for (let tries = 0; tries < 50; tries++) {
+    const b = []; let s = 0;
+    for (let i = 0; i < N - 1; i++) { const v = 1 + Math.floor(r() * 9); b.push(v); s += v; }
+    const last = (10 - s % 10) % 10; if (last >= 1) { b.push(last); return b; }
+  }
+  const b = []; for (let i = 0; i < N; i++) b.push(i % 2 ? 4 : 6); return b;
+}
+// 판의 칸 i는 항상 17×10 기준. 세로 화면에서는 10×17로 돌려서 보여 줌 (사각형은 돌려도 사각형)
+const G = { state: 'title', mode: 'solo', seed: 1, b: [], alive: [], score: 0, t0: 0, left: DUR, sel: null, sum: 0, parts: [], floats: [], combo: 0, endT: 0, phase: Math.random() * 10, moves: 0 };
+function prefixOK() { // 아직 10을 만들 수 있는 사각형이 있는지
+  const P = []; for (let y = 0; y <= R10; y++) { P.push(new Array(C17 + 1).fill(0)); }
+  for (let y = 0; y < R10; y++) for (let x = 0; x < C17; x++) { const i = y * C17 + x; P[y + 1][x + 1] = P[y][x + 1] + P[y + 1][x] - P[y][x] + (G.alive[i] ? G.b[i] : 0); }
+  for (let y0 = 0; y0 < R10; y0++) for (let y1 = y0; y1 < R10; y1++) for (let x0 = 0; x0 < C17; x0++) for (let x1 = x0; x1 < C17; x1++) {
+    const s = P[y1 + 1][x1 + 1] - P[y0][x1 + 1] - P[y1 + 1][x0] + P[y0][x0];
+    if (s === 10) return true; if (s > 10) break;
+  }
+  return false;
+}
+
+/* ───────── 화면 배치 ───────── */
+const L = { cols: C17, rows: R10, cs: 32, ox: 0, oy: 0, portrait: false, side: 0 };
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  L.portrait = H > W * 1.05; L.cols = L.portrait ? R10 : C17; L.rows = L.portrait ? C17 : R10;
+  const top = 56 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0);
+  const others = G.mode === 'online' && G.state !== 'title' ? Object.keys(ONL.scores).length - 1 : 0;
+  L.side = others > 0 ? (L.portrait ? 0 : Math.min(170, W * .2)) : 0;
+  const strip = others > 0 && L.portrait ? 74 : 0;
+  const aw = W - 16 - L.side, ah = H - top - 10 - strip;
+  L.cs = Math.max(12, Math.floor(Math.min(aw / L.cols, ah / L.rows)));
+  L.ox = Math.floor(8 + (aw - L.cs * L.cols) / 2); L.oy = Math.floor(top + strip + (ah - L.cs * L.rows) / 2);
+  L.strip = strip; L.top = top;
+}
+addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
+function cellXY(i) { const x = i % C17, y = Math.floor(i / C17); return L.portrait ? [y, x] : [x, y]; } // 화면 칸 좌표
+function idxAt(cx, cy) { return L.portrait ? cx * C17 + cy : cy * C17 + cx; }
+
+/* ───────── 끌어서 고르기 ───────── */
+function toCell(px, py) { return [(px - L.ox) / L.cs, (py - L.oy) / L.cs]; }
+function selCells(s) {
+  const x0 = Math.min(s.ax, s.bx), x1 = Math.max(s.ax, s.bx), y0 = Math.min(s.ay, s.by), y1 = Math.max(s.ay, s.by);
+  const out = [];
+  for (let cy = 0; cy < L.rows; cy++) for (let cx = 0; cx < L.cols; cx++) {
+    // 세포 가운데 부분(가로세로 50%)에 사각형이 닿으면 포함
+    if (cx + .75 < x0 || cx + .25 > x1 || cy + .75 < y0 || cy + .25 > y1) continue;
+    const i = idxAt(cx, cy); if (G.alive[i]) out.push(i);
+  }
+  return out;
+}
+let ptr = null;
+cv.addEventListener('pointerdown', (e) => {
+  if (G.state !== 'play') return; ac(); cv.setPointerCapture(e.pointerId);
+  const [x, y] = toCell(e.clientX, e.clientY); ptr = e.pointerId; G.sel = { ax: x, ay: y, bx: x, by: y }; updSel(); sfx.pick();
+});
+cv.addEventListener('pointermove', (e) => { if (e.pointerId !== ptr || !G.sel) return; const [x, y] = toCell(e.clientX, e.clientY); G.sel.bx = x; G.sel.by = y; updSel(); });
+const endPtr = (e) => {
+  if (e.pointerId !== ptr) return; ptr = null; const s = G.sel; G.sel = null; if (!s || G.state !== 'play') return;
+  const cells = selCells(s), sum = cells.reduce((a, i) => a + G.b[i], 0);
+  if (sum === 10 && cells.length) clearCells(cells);
+  else if (cells.length > 1 && sum > 0) sfx.no();
+};
+cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+function updSel() { const c = selCells(G.sel); G.selSet = new Set(c); G.sum = c.reduce((a, i) => a + G.b[i], 0); }
+
+function clearCells(cells) {
+  for (const i of cells) {
+    G.alive[i] = 0;
+    const [cx, cy] = cellXY(i), x = L.ox + (cx + .5) * L.cs, y = L.oy + (cy + .5) * L.cs, col = PAL[G.b[i]];
+    for (let k = 0; k < 9; k++) { const a = Math.random() * Math.PI * 2, v = 1.5 + Math.random() * 4; G.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2.5, life: 34 + Math.random() * 16, t: 0, c: col[k % 3], s: Math.max(2, L.cs / 8 | 0) }); }
+  }
+  G.score += cells.length; G.moves++;
+  const ci = cells[cells.length - 1], [fx, fy] = cellXY(ci);
+  G.floats.push({ x: L.ox + (fx + .5) * L.cs, y: L.oy + fy * L.cs, txt: '+' + cells.length, t: 0 });
+  sfx.pop(cells.length);
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) { /* 무시 */ }
+  updHud();
+  if (G.mode === 'online') ONL.sendScore();
+  if (!prefixOK()) { toast(G.alive.some(Boolean) ? '더 이상 10을 만들 수 없어요!' : '모든 세포를 터뜨렸어요!'); setTimeout(() => { if (G.state === 'play') finish(); }, 700); }
+}
+
+/* ───────── 진행 ───────── */
+function startGame(seed, mode) {
+  G.mode = mode; G.seed = seed; G.b = makeBoard(seed); G.alive = new Array(N).fill(1); G.score = 0; G.moves = 0; G.parts = []; G.floats = []; G.sel = null;
+  G.state = 'count'; G.left = DUR; resize(); hideOv(); $('#hud').classList.remove('hidden'); updHud();
+  let n = 3; const el = $('#count'); el.classList.remove('hidden'); el.textContent = n; sfx.tick();
+  const iv = setInterval(() => { n--; if (n > 0) { el.textContent = n; sfx.tick(); } else { clearInterval(iv); el.textContent = 'GO!'; sfx.go(); G.state = 'play'; G.t0 = performance.now(); setTimeout(() => el.classList.add('hidden'), 500); } }, 800);
+}
+let lastSec = 99;
+function updHud() {
+  $('#scoreBox').innerHTML = G.score + '<small>세포</small>';
+  const left = Math.max(0, G.left), m = Math.floor(left / 60), s = Math.floor(left % 60);
+  $('#timeTxt').textContent = m + ':' + String(s).padStart(2, '0');
+  $('#timeBar').style.width = (left / DUR * 100) + '%'; $('#timeBar').classList.toggle('warn', left <= 10);
+}
+function finish() {
+  if (G.state !== 'play') return; G.state = 'over'; G.sel = null; ptr = null; sfx.end();
+  let best = 0; try { best = +(localStorage.getItem('cellTen_best') || 0); if (G.score > best) localStorage.setItem('cellTen_best', String(G.score)); } catch (e) { /* 무시 */ }
+  const isBest = G.score > best;
+  if (G.mode === 'online') { ONL.sendScore(true); setTimeout(() => onlineResult(), 1200); }
+  else setTimeout(() => soloResult(isBest, Math.max(best, G.score)), 600);
+  setTimeout(() => record(), 900);
+}
+function record() {
+  if (!window.BioGoal) return;
+  const online = G.mode === 'online', n = Object.keys(ONL.scores).length;
+  BioGoal.result(GAME_ID, G.score, { text: G.score + '개' + (online ? ' · 온라인 ' + n + '명' : ''),
+    rank: { v: BioGoal.key([[G.score, 1000, 1]]), f: { score: G.score, mode: online ? '온라인 ' + n + '명' : '혼자', moves: G.moves } } });
+}
+
+/* ───────── 그리기 ───────── */
+function draw(ts) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.imageSmoothingEnabled = false;
+  // 배경: 배양 접시 + 도트 격자
+  ctx.fillStyle = '#10142a'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(120,140,255,.06)';
+  for (let y = 0; y < H; y += 24) for (let x = (y / 24 % 2) * 12; x < W; x += 24) ctx.fillRect(x, y, 3, 3);
+  if (G.state === 'title' || !G.b.length) { drawTitleCells(ts); return; }
+  const cs = L.cs, bw = cs * L.cols, bh = cs * L.rows;
+  ctx.fillStyle = '#0a0d20'; ctx.fillRect(L.ox - 6, L.oy - 6, bw + 12, bh + 12);
+  ctx.strokeStyle = '#3a4480'; ctx.lineWidth = 3; ctx.strokeRect(L.ox - 6, L.oy - 6, bw + 12, bh + 12);
+  ctx.fillStyle = 'rgba(255,255,255,.025)';
+  for (let cy = 0; cy < L.rows; cy++) for (let cx = 0; cx < L.cols; cx++) if ((cx + cy) % 2) ctx.fillRect(L.ox + cx * cs, L.oy + cy * cs, cs, cs);
+  const sc = Math.round(cs * .92), pad = (cs - sc) / 2, tt = ts / 1000;
+  const showSel = G.sel && G.state === 'play', ok = showSel && G.sum === 10;
+  ctx.font = Math.round(sc * .56) + 'px DotGothic16, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const bold = Math.max(1, Math.round(sc / 36));
+  for (let i = 0; i < N; i++) {
+    if (!G.alive[i]) continue;
+    const [cx, cy] = cellXY(i), fr = Math.sin(tt * 2.2 + i * 1.7 + G.phase) > 0 ? 1 : 0;
+    const x = L.ox + cx * cs + pad, y = L.oy + cy * cs + pad, inSel = showSel && G.selSet && G.selSet.has(i);
+    const yy = Math.round(y - (inSel ? Math.max(1, cs / 16) : 0));
+    ctx.drawImage(SPR[G.b[i]][fr], Math.round(x), yy, sc, sc);
+    ctx.fillStyle = '#1a1230'; const tx = Math.round(x + sc * .49), ty = yy + sc * .555; ctx.fillText(DIGS[G.b[i]], tx, ty); ctx.fillText(DIGS[G.b[i]], tx + bold, ty);
+    if (inSel) { ctx.fillStyle = ok ? 'rgba(93,255,176,.28)' : 'rgba(255,255,255,.16)'; ctx.fillRect(L.ox + cx * cs, L.oy + cy * cs, cs, cs); }
+  }
+  ctx.textBaseline = 'alphabetic';
+  // 고르는 사각형
+  if (showSel) {
+    const s = G.sel, x0 = Math.min(s.ax, s.bx), x1 = Math.max(s.ax, s.bx), y0 = Math.min(s.ay, s.by), y1 = Math.max(s.ay, s.by);
+    const rx = L.ox + x0 * cs, ry = L.oy + y0 * cs, rw = (x1 - x0) * cs, rh = (y1 - y0) * cs;
+    ctx.fillStyle = ok ? 'rgba(93,255,176,.12)' : 'rgba(255,213,74,.10)'; ctx.fillRect(rx, ry, rw, rh);
+    ctx.strokeStyle = ok ? '#5dffb0' : G.sum > 10 ? '#ff6b7f' : '#ffd54a'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.lineDashOffset = -ts / 40; ctx.strokeRect(rx, ry, rw, rh); ctx.setLineDash([]);
+    // 합계 말풍선
+    const txt = String(G.sum), fs = Math.max(18, Math.min(34, cs * .9)), bx = Math.min(W - 40, Math.max(40, L.ox + x1 * cs)), by = Math.max(L.top + fs, L.oy + y0 * cs - 10);
+    ctx.font = fs + 'px DotGothic16, monospace'; ctx.textAlign = 'center'; const tw = ctx.measureText(txt).width + 18;
+    ctx.fillStyle = '#0b0f26'; ctx.fillRect(bx - tw / 2, by - fs, tw, fs + 10); ctx.strokeStyle = ok ? '#5dffb0' : G.sum > 10 ? '#ff6b7f' : '#ffd54a'; ctx.lineWidth = 2; ctx.strokeRect(bx - tw / 2, by - fs, tw, fs + 10);
+    ctx.fillStyle = ok ? '#5dffb0' : G.sum > 10 ? '#ff6b7f' : '#fff'; ctx.fillText(txt, bx, by + 2);
+  }
+  // 터지는 조각
+  for (const p of G.parts) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
+  ctx.globalAlpha = 1;
+  for (const f of G.floats) { ctx.globalAlpha = Math.max(0, 1 - f.t / 50); ctx.font = Math.max(18, cs * .8) + 'px DotGothic16, monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(f.txt, f.x + 2, f.y - f.t * .8 + 2); ctx.fillStyle = '#5dffb0'; ctx.fillText(f.txt, f.x, f.y - f.t * .8); }
+  ctx.globalAlpha = 1;
+  if (G.mode === 'online') drawOthers();
+}
+function drawTitleCells(ts) {
+  const t = ts / 1000, n = 22;
+  for (let k = 0; k < n; k++) {
+    const sz = 32 + (k % 3) * 16, x = ((k * 173.3 + t * (14 + k % 5 * 6)) % (W + 120)) - 60, y = (k * 97.7) % H + Math.sin(t + k) * 12;
+    ctx.globalAlpha = .35; ctx.drawImage(SPR[1 + k % 9][Math.sin(t * 2 + k) > 0 ? 1 : 0], Math.round(x), Math.round(y), sz, sz);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawOthers() {
+  const ids = Object.keys(ONL.scores).filter((id) => id !== NET.myId); if (!ids.length) return;
+  const n = ids.length;
+  if (L.portrait) {
+    const w = Math.min(160, (W - 20) / n - 8), mc = Math.max(1, Math.floor(Math.min((w - 8) / 17, 40 / 10)));
+    ids.forEach((id, k) => { const x = 10 + k * (w + 8), y = L.top + 4; miniBoard(id, x, y, w, 66, mc); });
+  } else {
+    const w = L.side - 10, mc = Math.max(1, Math.floor((w - 10) / 17));
+    ids.forEach((id, k) => { const x = W - L.side - 2, y = L.top + 6 + k * (mc * 10 + 40); miniBoard(id, x, y, w, mc * 10 + 34, mc); });
+  }
+}
+function miniBoard(id, x, y, w, h, mc) {
+  const o = ONL.scores[id]; ctx.fillStyle = 'rgba(11,15,38,.9)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = o.done ? '#ffd54a' : '#3a4480'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+  ctx.font = '13px DotGothic16, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(o.name.slice(0, 8), x + 5, y + 15);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#ffd54a'; ctx.fillText(String(o.s), x + w - 5, y + 15);
+  const bx = x + (w - mc * 17) / 2, by = y + 22, m = o.m || '';
+  for (let i = 0; i < N; i++) { const alive = m ? m[i] === '1' : true; if (!alive) continue; ctx.fillStyle = PAL[G.b[i] || 1][0]; ctx.fillRect(bx + (i % 17) * mc, by + Math.floor(i / 17) * mc, Math.max(1, mc - (mc > 2 ? 1 : 0)), Math.max(1, mc - (mc > 2 ? 1 : 0))); }
+}
+
+let lastTs = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(50, ts - (lastTs || ts)); lastTs = ts; const k = dt / 16.7;
+  if (G.state === 'play') {
+    G.left = DUR - (performance.now() - G.t0) / 1000;
+    const sec = Math.ceil(G.left); if (sec !== lastSec) { lastSec = sec; if (sec <= 10 && sec > 0) sfx.tick(); updHud(); }
+    if (G.left <= 0) { G.left = 0; updHud(); finish(); }
+  }
+  for (let i = G.parts.length - 1; i >= 0; i--) { const p = G.parts[i]; p.t += k; p.x += p.vx * k; p.y += p.vy * k; p.vy += .25 * k; if (p.t > p.life) G.parts.splice(i, 1); }
+  for (let i = G.floats.length - 1; i >= 0; i--) { const f = G.floats[i]; f.t += k; if (f.t > 50) G.floats.splice(i, 1); }
+  draw(ts);
+}
+
+/* ───────── 메뉴 화면 ───────── */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function ov(html) { const o = $('#ov'); o.innerHTML = '<div class="box">' + html + '</div>'; o.classList.remove('hidden'); return o; }
+function hideOv() { $('#ov').classList.add('hidden'); }
+let toastT = 0; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2200); }
+function logo() {
+  const c = document.createElement('canvas'); c.id = 'logoCv'; c.width = 160; c.height = 44; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.font = '16px DotGothic16, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#1a1230';
+  [7, 3, 5, 2, 8].forEach((n, k) => { const x = 8 + k * 30, y = 4 + (k % 2) * 6; g.drawImage(SPR[n][k % 2], x, y, 28, 28); g.fillText(String(n), x + 14, y + 15.5); });
+  return c;
+}
+function title() {
+  G.state = 'title'; G.mode = 'solo'; G.b = []; $('#hud').classList.add('hidden'); $('#count').classList.add('hidden');
+  let best = 0; try { best = +(localStorage.getItem('cellTen_best') || 0); } catch (e) { /* 무시 */ }
+  ov('<div id="logoSlot"></div><h1>CELL TEN</h1><div class="tag">셀 텐 · 세포 숫자를 묶어 합 10 만들기</div>' +
+    '<button class="btn g" id="tSolo" type="button">혼자 하기 · 2분</button>' +
+    '<button class="btn m" id="tOn" type="button">온라인 대전 · 2~4명</button>' +
+    '<div class="row2"><button class="btn sm" id="tHow" type="button">하는 방법</button><button class="btn sm" id="tHome" type="button">게임 목록</button></div>' +
+    (best ? '<p class="note">내 최고 기록 ' + best + '개</p>' : '<p class="note">드래그로 세포를 묶어 합이 10이면 펑!</p>'));
+  $('#logoSlot').appendChild(logo());
+  $('#tSolo').onclick = () => { ac(); startGame((Math.random() * 1e9) >>> 0, 'solo'); };
+  $('#tOn').onclick = () => { ac(); onlineMenu(); };
+  $('#tHow').onclick = how;
+  $('#tHome').onclick = () => { location.href = '../index.html'; };
+}
+function how() {
+  ov('<h2>하는 방법</h2><ol class="how"><li>손가락이나 마우스로 <b>끌어서 사각형</b>을 그려 세포를 묶어요.</li><li>묶은 세포 숫자의 <b>합이 딱 10</b>이면 세포가 터지고, 터진 세포 수만큼 점수가 올라요.</li>' +
+    '<li>숫자가 많은 묶음일수록 한 번에 많이 터뜨려요. 빈칸은 0이라 건너서 묶을 수도 있어요.</li><li>2분 안에 최대한 많이! 10을 만들 수 있는 묶음이 더 없으면 일찍 끝나요.</li>' +
+    '<li>온라인 대전은 모두 <b>같은 판</b>으로 동시에 시작해요. 오른쪽(세로 화면은 위쪽)에서 친구 판이 보여요.</li></ol><button class="btn g" id="hBack" type="button">알겠어요</button>');
+  $('#hBack').onclick = title;
+}
+function soloResult(isBest, best) {
+  ov('<h2>' + (G.alive.some(Boolean) ? '시간 끝!' : '판 청소 완료!') + '</h2><div class="big">' + G.score + '</div><p>터뜨린 세포' + (isBest ? ' · <b style="color:#5dffb0">새 최고 기록!</b>' : ' · 최고 ' + best + '개') + '</p>' +
+    '<button class="btn g" id="rAgain" type="button">다시 하기</button><button class="btn" id="rTitle" type="button">처음 화면</button>');
+  $('#rAgain').onclick = () => startGame((Math.random() * 1e9) >>> 0, 'solo'); $('#rTitle').onclick = title;
+}
+$('#hMenu').onclick = () => {
+  if (G.state === 'play' || G.state === 'count') { if (!confirm(G.mode === 'online' ? '대전을 그만두고 나갈까요?' : '그만하고 처음 화면으로 갈까요?')) return; if (G.mode === 'online') NET.leave(); title(); }
+};
+$('#hSnd').onclick = () => { SND.on = !SND.on; $('#hSnd').style.opacity = SND.on ? 1 : .4; try { localStorage.setItem('cellTenSnd', SND.on ? '1' : '0'); } catch (e) { /* 무시 */ } };
+$('#hSnd').style.opacity = SND.on ? 1 : .4;
+
+/* ───────── 온라인 (방 코드, 2~4명) ───────── */
+const NET = (() => {
+  const PREFIX = 'cellten-v1-', BC = 'cellten-bc-v1-', VER = 1, MAXP = 4;
+  const genCode = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)]; return s; };
+  const opts = () => ({ debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } });
+  const N = { role: null, code: '', myId: 't' + Math.random().toString(36).slice(2, 10), peer: null, hostConn: null, bc: null, conns: new Map(), seen: new Map(), lastHost: 0, players: [], on: {}, online: true };
+  N.listen = (t, f) => (N.on[t] = N.on[t] || []).push(f); N.emit = (t, m) => (N.on[t] || []).forEach((f) => f(m));
+  function openPeer(id) { return new Promise((ok, no) => { if (!window.Peer) return no(new Error('no-peer')); let p; try { p = id ? new Peer(id, opts()) : new Peer(opts()); } catch (e) { return no(e); }
+    const wait = window.BioRelay && BioRelay.wait ? BioRelay.wait(9000) : 9000; const to = setTimeout(() => { try { p.destroy(); } catch (e) { /* 무시 */ } no(new Error('timeout')); }, typeof wait === 'number' ? wait : 9000);
+    p.on('open', () => { clearTimeout(to); ok(p); }); p.on('error', (e) => { clearTimeout(to); no(e); }); }); }
+  function openBc(code) { try { N.bc = new BroadcastChannel(BC + code); N.bc.onmessage = (e) => { const m = e.data; if (!m) return; if (N.role === 'host' && m.from && m.from !== N.myId) onHost(m, null); else if (N.role === 'guest' && !m.from && (!m.to || m.to === N.myId) && m.src !== N.myId) onGuest(m); }; } catch (e) { N.bc = null; } }
+  const sendC = (c, m) => { if (c && c.open) try { c.send(m); } catch (e) { /* 무시 */ } };
+  function broadcast(m) { for (const [, c] of N.conns) sendC(c, m); if (N.bc) try { N.bc.postMessage(m); } catch (e) { /* 무시 */ } }
+  function toHost(m) { m.from = N.myId; if (N.hostConn && N.hostConn.open) sendC(N.hostConn, m); else if (N.bc) try { N.bc.postMessage(m); } catch (e) { /* 무시 */ } }
+  N.send = (m) => { if (N.role === 'host') broadcast(Object.assign({ src: N.myId }, m)); else if (N.role === 'guest') toHost(Object.assign({}, m)); };
+  N.host = async (nick) => { N.leave(); N.role = 'host'; N.players = [{ id: N.myId, name: nick }];
+    for (let k = 0; k < 3 && !N.peer; k++) { N.code = genCode(); try { N.peer = await openPeer(PREFIX + N.code); } catch (e) { if (!(e && e.type === 'unavailable-id')) break; } }
+    if (N.role !== 'host') return ''; if (!N.code) N.code = genCode(); openBc(N.code);
+    if (N.peer) { N.peer.on('connection', (c) => { c.on('data', (m) => onHost(m, c)); c.on('close', () => { if (c.pid) drop(c.pid); }); }); try { if (window.BioRelay && BioRelay.setInfo) BioRelay.setInfo(N.peer, { name: nick + '의 방', playing: false }); } catch (e) { /* 무시 */ } }
+    N.online = !!N.peer; N.emit('lobby'); return N.code; };
+  function onHost(m, c) { if (!m || !m.t) return; const pid = m.from; if (!pid) return; N.seen.set(pid, performance.now());
+    const reply = (r) => { if (c) sendC(c, r); else if (N.bc) try { N.bc.postMessage(Object.assign({ to: pid }, r)); } catch (e) { /* 무시 */ } };
+    if (m.t === 'hello') { if (m.v !== VER) return reply({ t: 'deny', why: '게임 버전이 달라요. 새로고침해 주세요.' }); if (c) { c.pid = pid; N.conns.set(pid, c); }
+      if (!N.players.find((p) => p.id === pid)) { if (N.players.length >= MAXP) return reply({ t: 'deny', why: '방이 가득 찼어요 (최대 4명).' }); if (N.playing) return reply({ t: 'deny', why: '이미 대전이 시작됐어요. 끝나면 다시 들어와 주세요.' }); N.players.push({ id: pid, name: String(m.name || 'PLAYER').slice(0, 8) }); }
+      broadcast({ t: 'lobby', players: N.players, code: N.code }); N.emit('lobby'); return; }
+    if (m.t === 'bye') return drop(pid); if (m.t === 'ping') return;
+    if (!N.players.find((p) => p.id === pid)) return; N.emit(m.t, m); }
+  function drop(pid) { N.conns.delete(pid); N.seen.delete(pid); const i = N.players.findIndex((p) => p.id === pid); if (i >= 0) { N.players.splice(i, 1); broadcast({ t: 'lobby', players: N.players, code: N.code }); N.emit('left', { id: pid }); N.emit('lobby'); } }
+  N.join = async (code, nick) => { N.leave(); code = String(code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{3,6}$/.test(code)) { N.emit('fail', { why: '방 코드를 확인해 주세요' }); return; }
+    N.code = code; N.role = 'guest'; openBc(code); const hello = () => toHost({ t: 'hello', v: VER, name: nick }); hello();
+    openPeer().then((p) => { if (N.role !== 'guest') { try { p.destroy(); } catch (e) { /* 무시 */ } return; } N.peer = p; N.hostConn = p.connect(PREFIX + code, { reliable: true }); N.hostConn.on('open', hello); N.hostConn.on('data', onGuest); N.hostConn.on('close', () => { if (N.role === 'guest') N.emit('lost', {}); }); }).catch(() => { /* 같은 브라우저만 */ });
+    setTimeout(() => { if (N.role === 'guest' && !N.lastHost) { N.leave(); N.emit('fail', { why: '방 [' + code + ']을 찾지 못했어요' }); } }, 12000); };
+  function onGuest(m) { if (!m || !m.t) return; if (m.src === N.myId) return; N.lastHost = performance.now(); if (m.t === 'deny') { N.leave(); N.emit('fail', { why: m.why }); return; } if (m.t === 'lobby') { N.players = m.players; N.emit('lobby'); return; } N.emit(m.t, m); }
+  N.leave = () => { if (N.role === 'guest') toHost({ t: 'bye' }); if (N.role === 'host') broadcast({ t: 'deny', why: '방장이 방을 닫았어요.' });
+    try { if (N.peer) N.peer.destroy(); } catch (e) { /* 무시 */ } try { if (N.bc) N.bc.close(); } catch (e) { /* 무시 */ }
+    N.peer = null; N.hostConn = null; N.bc = null; N.conns.clear(); N.seen.clear(); N.role = null; N.code = ''; N.lastHost = 0; N.players = []; N.playing = false; };
+  setInterval(() => { if (N.role === 'guest') toHost({ t: 'ping' }); if (N.role === 'host') { const now = performance.now(); for (const [pid, t] of N.seen) if (now - t > 15000) drop(pid); } }, 3000);
+  addEventListener('beforeunload', () => N.leave());
+  return N;
+})();
+const ONL = {
+  nick: (() => { try { return localStorage.getItem('cellTen_nick') || ''; } catch (e) { return ''; } })(),
+  scores: {}, // id → {name, s, m, done}
+  mask() { let s = ''; for (let i = 0; i < N; i++) s += G.alive[i] ? '1' : '0'; return s; },
+  sendScore(done) { const me = ONL.scores[NET.myId]; if (me) { me.s = G.score; me.m = ONL.mask(); if (done) me.done = true; } NET.send({ t: 'sc', id: NET.myId, s: G.score, m: ONL.mask(), done: !!done }); }
+};
+function onlineMenu(msg) {
+  G.mode = 'online';
+  const nick = ONL.nick || ('PLAYER' + (10 + Math.floor(Math.random() * 90)));
+  ov('<h2>온라인 대전</h2><p class="note">2~4명이 같은 판으로 동시에 시작해요. 2분 뒤 가장 많이 터뜨린 사람이 이겨요!</p>' +
+    '<div class="fld"><label>닉네임</label><input id="oNick" maxlength="8" autocomplete="off" spellcheck="false" value="' + esc(nick) + '"></div>' +
+    '<button class="btn g" id="oHost" type="button">방 만들기</button>' +
+    '<div class="fld"><label>방 코드</label><input id="oCode" maxlength="6" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase"><button class="btn m" id="oJoin" type="button">참가</button></div>' +
+    (msg ? '<p class="note err">' + esc(msg) + '</p>' : '') + '<button class="btn sm" id="oBack" type="button">뒤로</button>');
+  const getNick = () => { ONL.nick = ($('#oNick').value || 'PLAYER').trim().slice(0, 8) || 'PLAYER'; try { localStorage.setItem('cellTen_nick', ONL.nick); } catch (e) { /* 무시 */ } return ONL.nick; };
+  $('#oCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#oJoin').click(); });
+  $('#oBack').onclick = () => { NET.leave(); title(); };
+  $('#oHost').onclick = async () => { const b = $('#oHost'); b.disabled = true; b.textContent = '방 여는 중…'; await NET.host(getNick()); if (NET.role === 'host') lobby(); };
+  $('#oJoin').onclick = () => { const b = $('#oJoin'); b.disabled = true; b.textContent = '찾는 중…'; NET.join($('#oCode').value, getNick()); };
+}
+function lobby() {
+  if (!NET.role || G.state === 'play' || G.state === 'count') return;
+  G.state = 'title'; G.mode = 'online'; G.b = []; $('#hud').classList.add('hidden');
+  const host = NET.role === 'host', P = NET.players;
+  ov('<h2>대기실</h2>' + (host ? '<p class="note">친구들에게 방 코드를 알려 주세요</p><div class="code">' + esc(NET.code) + '</div>' + (NET.online === false ? '<p class="note err">인터넷 연결 서버에 닿지 못했어요. 지금은 같은 브라우저의 다른 탭에서만 들어올 수 있어요.</p>' : '') : '<p>방 <b style="color:#ffd54a">' + esc(NET.code) + '</b></p>') +
+    '<div class="plist">' + P.map((p, i) => '<div class="' + (p.id === NET.myId ? 'me' : '') + '"><span>' + esc(p.name) + (p.id === NET.myId ? ' (나)' : '') + '</span><b>' + (i ? '참가' : '방장') + '</b></div>').join('') +
+    (P.length < 4 ? '<div class="wait"><span>' + (P.length < 2 ? '친구를 기다리는 중…' : '더 들어올 수 있어요 (최대 4명)') + '</span></div>' : '') + '</div>' +
+    (host ? '<button class="btn g" id="lGo" type="button" ' + (P.length >= 2 ? '' : 'disabled') + '>대전 시작</button>' : '<p class="note">방장이 시작하기를 기다리는 중…</p>') +
+    '<button class="btn sm" id="lX" type="button">나가기</button>');
+  const go = $('#lGo'); if (go) go.onclick = hostGo;
+  $('#lX').onclick = () => { NET.leave(); onlineMenu(); };
+}
+function hostGo() {
+  if (NET.role !== 'host' || NET.players.length < 2) return;
+  const seed = (Math.random() * 1e9) >>> 0; NET.playing = true;
+  const m = { t: 'go', seed, players: NET.players.slice() }; NET.send(m); onlineStart(m);
+}
+function onlineStart(m) {
+  ONL.scores = {}; for (const p of m.players) ONL.scores[p.id] = { name: p.name, s: 0, m: '', done: false };
+  startGame(m.seed, 'online');
+}
+function onlineResult() {
+  if (G.state !== 'over' || G.mode !== 'online') return;
+  const list = Object.entries(ONL.scores).sort((a, b) => b[1].s - a[1].s);
+  const myRank = list.findIndex(([id]) => id === NET.myId) + 1, waiting = list.some(([, o]) => !o.done);
+  ov('<h2>' + (myRank === 1 ? '🏆 1등!' : myRank + '등') + '</h2><div class="plist">' +
+    list.map(([id, o], k) => '<div class="' + (id === NET.myId ? 'me' : '') + '"><span>' + (k + 1) + '. ' + esc(o.name) + (id === NET.myId ? ' (나)' : '') + '</span><b>' + o.s + '개' + (o.done ? '' : ' …') + '</b></div>').join('') + '</div>' +
+    (waiting ? '<p class="note">아직 끝나지 않은 친구가 있어요</p>' : '') +
+    (NET.role === 'host' ? '<button class="btn g" id="rAgain" type="button">한 판 더</button>' : NET.role ? '<p class="note">방장이 한 판 더 시작하면 바로 이어져요</p>' : '') +
+    '<button class="btn sm" id="rLeave" type="button">나가기</button>');
+  const ra = $('#rAgain'); if (ra) ra.onclick = () => { NET.playing = false; NET.send({ t: 'again' }); lobby(); };
+  $('#rLeave').onclick = () => { NET.leave(); title(); };
+}
+NET.listen('lobby', () => { if (G.state === 'title' && G.mode === 'online' && NET.role) lobby(); if (G.state === 'over' && G.mode === 'online') onlineResult(); });
+NET.listen('fail', (m) => { if (G.state === 'title') onlineMenu(m && m.why); });
+NET.listen('go', (m) => { if (NET.role === 'guest') onlineStart(m); });
+NET.listen('again', () => { if (NET.role === 'guest' && G.state === 'over') { G.state = 'title'; lobby(); } });
+NET.listen('sc', (m) => {
+  const id = m.id || m.from; if (!id) return;
+  if (NET.role === 'host' && m.from) NET.send({ t: 'sc', id, s: m.s, m: m.m, done: m.done }); // 다른 참가자에게 전달
+  const o = ONL.scores[id]; if (!o) return; o.s = m.s | 0; o.m = String(m.m || ''); if (m.done) o.done = true;
+  if (G.state === 'over' && G.mode === 'online') onlineResult();
+});
+NET.listen('left', (m) => { if (m && ONL.scores[m.id] && G.mode === 'online') { ONL.scores[m.id].done = true; ONL.scores[m.id].name += '(나감)'; if (G.state === 'over') onlineResult(); } });
+NET.listen('lost', () => { if (G.mode !== 'online') return; if (G.state === 'play' || G.state === 'count') toast('방장과 연결이 끊겼어요 · 이번 판은 끝까지 할 수 있어요'); else if (G.state === 'title') onlineMenu('방장과 연결이 끊겼어요'); else onlineResult(); });
+
+/* ───────── 시작 ───────── */
+window.ILOG_WATCH = () => ({ state: G.state, score: G.score, left: Math.ceil(G.left) });
+window.CT = { G, L, startGame, finish, clearCells, selCells, makeBoard, prefixOK, NET, ONL, cellXY, idxAt };
+resize(); title(); requestAnimationFrame(frame);
+})();
+</script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>

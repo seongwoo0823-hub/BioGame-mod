@@ -183,6 +183,7 @@
     'virus-climb':   {how: '오른 계단 칸 수가 많은 순', cols: [['score', '칸', 'n'], ['skin', '병원균', 's'], ['zone', '도착한 곳', 's']]},
     'lab-forge':     {how: '최고 강화 단계가 높은 순 → 같으면 강화 시도가 적은 순', cols: [['lv', '최고 강화', 's'], ['tool', '실험기구', 's'], ['tries', '강화 시도', 'n']]},
     'bio-fighters':  {how: '아케이드에서 이긴 상대가 많은 순 → 같으면 점수가 높은 순', cols: [['wins', '격파', 's'], ['score', '점수', 'n'], ['char', '캐릭터', 's']]},
+    'cell-ten':      {how: '터뜨린 세포가 많은 순', cols: [['score', '세포', 'n'], ['mode', '모드', 's'], ['moves', '묶은 횟수', 'n']]},
     'bio-pyramid':   {how: '불사의 우주물곰을 얻은 사람이 먼저(더 낮은 점수에서 얻을수록 위) → 못 얻은 사람은 총점이 높은 순', cols: [['tardi', '우주물곰', 's'], ['score', '점수', 'k'], ['stage', '최고 단계', 'n']]},
   };
   function fmtCol(v, f) {
