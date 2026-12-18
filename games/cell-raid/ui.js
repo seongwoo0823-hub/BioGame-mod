@@ -116,7 +116,7 @@
 
   /* ───────── 바이오 도감 (열람 전용) ───────── */
   const TABS = [
-    ['passive', '패시브 70', () => CR.PASSIVES], ['active', '액티브 30', () => CR.ACTIVES], ['tool', '수술도구 20', () => CR.TOOLS], ['chart', '진단서 10', () => CR.CHARTS],
+    ['passive', '패시브 ' + CR.PASSIVES.length, () => CR.PASSIVES], ['active', '액티브 ' + CR.ACTIVES.length, () => CR.ACTIVES], ['tool', '수술도구 20', () => CR.TOOLS], ['chart', '진단서 10', () => CR.CHARTS],
     ['hormone', '호르몬 8', () => CR.HORMONES], ['enemy', '병원체 40', () => CR.ENEMIES], ['boss', '보스 21', () => CR.BOSSES],
   ];
   let tab = 'passive', codexFrom = 'title';
