@@ -32,9 +32,8 @@
   CR.charById = id => CR.CHARS.find(c => c.id === id) || CR.CHARS[0];
 
   /* ───────── 머리 (4방향 · 쏠 때 찌그러짐) ───────── */
-  CR.charHead = function (ch, dir, shoot, tint) {
+  function headDraw(g, ch, dir, shoot, tint) {
     const L = ch.look, col = tint || L.col;
-    return CR.spr('ch|' + ch.id + '|' + dir + '|' + (shoot ? 1 : 0) + '|' + (tint || ''), 18, 16, g => {
       const sq = shoot ? 0.86 : 1, cx = 9, cy = 8.5 + (shoot ? 0.6 : 0), nuc = L.nuc || sh(col, -0.4);
       // 뒤쪽 장식
       if (L.f === 'dendrite') { [[-1, -0.5], [1, -0.4], [-1, 0.5], [1, 0.6]].forEach(([s, a]) => { const x1 = cx + s * 6, y1 = cy + a * 4; g.line(x1, y1, x1 + s * 2.5, y1 - 2, sh(col, -0.15)); g.line(x1 + s * 2, y1 - 1.5, x1 + s * 3, y1 + 0.5, sh(col, -0.15)); }); }
@@ -65,20 +64,21 @@
       if (dir === 'down') { CR.eyes(g, ex, ey, 2.6, 16, [0, 1], angry); if (!shoot && L.eye !== 'sharp') g.set(cx, ey + 2.5, sh(col, -0.35)); }
       else CR.eyes(g, ex + lk[0] * 1.5, ey, 1.6, 16, lk, angry);
       if (L.f === 'phage' && dir === 'down') g.line(cx - 2, ey + 3, cx + 2, ey + 3, sh(col, -0.4));
-    });
-  };
+  }
+  CR.charHeadDraw = headDraw;
+  CR.charHead = function (ch, dir, shoot, tint) { return CR.spr('ch|' + ch.id + '|' + dir + '|' + (shoot ? 1 : 0) + '|' + (tint || ''), 18, 16, g => headDraw(g, ch, dir, shoot, tint)); };
   /* ───────── 몸통 (4방향 걷기) ───────── */
-  CR.charBody = function (ch, dir, frame, tint) {
+  function bodyDraw(g, ch, dir, frame, tint) {
     const L = ch.look, col = tint || L.body;
-    return CR.spr('cb|' + ch.id + '|' + dir + '|' + frame + '|' + (tint || ''), 14, 9, g => {
       const f = frame % 2;
       if (L.f === 'phage') { g.line(7, 0, 7, 4, col, 2); for (const s of [-1, 1]) { g.line(7, 4, 7 + s * (4 - f), 8, sh(col, -0.15)); g.line(7, 4, 7 + s * (2 + f), 8, sh(col, -0.15)); } return; }
       g.blob(7, 3.6, L.f === 'pseudopod' ? 4.8 : L.f === 'fragment' ? 3.4 : 4, 3, col);
       if (L.f === 'disc') { g.set(6, 3, sh(col, 0.25)); g.set(8, 3, sh(col, 0.25)); }
       if (dir === 'left' || dir === 'right') { g.rect(4 + f * 2, 6, 2, 2, sh(col, -0.2)); g.rect(8 - f * 2, 6, 2, 2, sh(col, -0.25)); }
       else { g.rect(4, 6 - f, 2, 2, sh(col, -0.2)); g.rect(8, 5 + f, 2, 2, sh(col, -0.2)); }
-    });
-  };
+  }
+  CR.charBodyDraw = bodyDraw;
+  CR.charBody = function (ch, dir, frame, tint) { return CR.spr('cb|' + ch.id + '|' + dir + '|' + frame + '|' + (tint || ''), 14, 9, g => bodyDraw(g, ch, dir, frame, tint)); };
   // 캐릭터 선택 화면·썸네일용 전신 그림
   CR.charPortrait = function (ch, scale) {
     const s = scale || 4, cv = document.createElement('canvas'); cv.width = 18 * s; cv.height = 24 * s;

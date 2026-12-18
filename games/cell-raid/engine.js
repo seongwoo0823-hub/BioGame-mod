@@ -123,17 +123,33 @@
     const cv = g.toCanvas(); cache.set(key, cv); return cv;
   }
   CR.spr = spr;
+  CR.FLAT = FLAT;
   const urlCache = new Map();
   CR.url = function (cv) { if (!urlCache.has(cv)) urlCache.set(cv, cv.toDataURL()); return urlCache.get(cv); };
 
   /* ───────── 눈 ───────── */
+  // 표정: 애니메이션 프레임을 만들 때 CR.POSE에 상태를 넣으면 눈·입이 바뀐다
   function eyes(g, cx, cy, sp, S, look, angry) {
-    const big = S >= 28, lx = look ? look[0] : 0, ly = look ? look[1] : 0;
+    const big = S >= 28, lx = look ? look[0] : 0, ly = look ? look[1] : 0, pose = CR.POSE;
+    if (pose && (pose.s === 'hit' || pose.s === 'death')) {   // 질끈 감은 눈 / X 눈
+      for (const sx of [-sp, sp]) { const x = Math.round(cx + sx), y = Math.round(cy);
+        if (pose.s === 'death' || big) { g.set(x - 1, y - 1, '#1b1020'); g.set(x + 1, y + 1, '#1b1020'); g.set(x + 1, y - 1, '#1b1020'); g.set(x - 1, y + 1, '#1b1020'); g.set(x, y, '#1b1020'); }
+        else { g.set(x - 1, y, '#1b1020'); g.set(x, y, '#1b1020'); g.set(sx < 0 ? x - 1 : x, y - 1, '#1b1020'); } }
+      if (pose.s === 'hit') { const my = Math.round(cy + sp * 0.9 + 1); g.rect(Math.round(cx - 1), my, big ? 3 : 2, 1, '#1b1020'); }
+      return;
+    }
+    if (pose && (pose.s === 'attack' || pose.s === 'skill')) angry = true;
+
     for (const sx of [-sp, sp]) {
       const x = Math.round(cx + sx), y = Math.round(cy);
       if (big) { g.rect(x - 1, y - 1, 3, 3, '#ffffff'); g.rect(x + (lx > 0 ? 0 : lx < 0 ? -1 : 0), y + (ly > 0 ? 0 : -1) + 1, 2, 2, '#1b1020'); }
       else { g.rect(x - 1, y - 1, 2, 2, '#ffffff'); g.set(x + (lx < 0 ? -1 : 0), y + (ly < 0 ? -1 : 0), '#1b1020'); }
       if (angry) { const ex = sx < 0 ? 1 : -1; g.set(x - 1, y - 2 - (big ? 1 : 0), '#1b1020'); g.set(x, y - 2 - (big ? 1 : 0) + (ex > 0 ? 1 : 0), '#1b1020'); }
+      if (pose && pose.s === 'skill') { g.set(x, y, pose.glow || '#9effe0'); if (big) g.set(x + 1, y, pose.glow || '#9effe0'); }
+    }
+    if (pose && pose.s === 'attack' && pose.i >= 1) {   // 공격: 입을 크게 벌림
+      const my = Math.round(cy + sp * 0.8 + 1), mw = big ? 4 : 2, mh = pose.i === 2 ? (big ? 3 : 2) : 1;
+      g.rect(Math.round(cx - mw / 2), my, mw, mh, '#3a0a1c'); if (mh > 1) g.set(Math.round(cx - mw / 2), my, '#ffffff');
     }
   }
   CR.eyes = eyes;
@@ -209,6 +225,7 @@
     eyes(g, cx, cy, 1.5, S, null, true); };
   SH.pair = (g, S, c, o) => { const R = S * 0.36, cy = S / 2 + 1; g.blob(S / 2 - R * 0.48, cy, R * 0.55, R * 0.62, c); g.blob(S / 2 + R * 0.48, cy, R * 0.55, R * 0.62, shade(c, -0.06)); eyes(g, S / 2, cy - 1, R * 0.48, S, null, o.angry); };
   CR.SHAPES = Object.keys(SH);
+  CR.SH = SH;
 
   // 병원체·보스 그림 (2프레임)
   CR.mob = function (shape, S, col, opt, frame) {
