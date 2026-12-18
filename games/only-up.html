@@ -108,12 +108,25 @@ button:focus-visible{outline:3px solid var(--accent-2);outline-offset:3px}
 .stats-grid span{display:block;font-size:13px;color:var(--muted)}
 .stats-grid b{font-size:26px;font-weight:400}
 .route{font-size:15px;line-height:1.6;color:var(--muted);margin:0 0 16px}
-.maps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 4px}
+.maps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 4px}
 .maps button{font-size:16px;padding:8px 5px;line-height:1.15;background:transparent;color:var(--text);box-shadow:3px 3px 0 var(--text)}
 .maps button small{display:block;font-size:11px;color:var(--muted);margin-top:3px;font-family:"DotGothic16",monospace}
 .maps button.on{background:var(--accent);color:#fff}.maps button.on small{color:#ffe4ea}
 .maps button.hardcore{border-color:#7c2ae8}
 .maps button.hardcore.on{background:linear-gradient(135deg,#7c2ae8,#e2375f);color:#fff;border-color:var(--text)}
+
+#builds{position:absolute;left:calc(14px + env(safe-area-inset-left,0px));top:calc(100px + env(safe-area-inset-top,0px));display:flex;flex-wrap:wrap;gap:4px;max-width:230px}
+#builds span{background:var(--panel);border:2px solid var(--line);border-radius:4px;padding:1px 6px;font-size:16px;line-height:1.3}
+#t-time.low{color:#e2375f;animation:blink .6s steps(2) infinite}
+@keyframes blink{50%{opacity:.45}}
+.pick-card{max-width:680px}
+#pick-list{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 4px}
+#pick-list button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px 12px;font-size:19px;background:var(--panel);color:var(--text);text-align:center}
+#pick-list button b{font-size:36px;line-height:1.1;font-weight:400}
+#pick-list button small{font-size:13px;color:var(--muted);line-height:1.35}
+#pick-list button i{position:absolute;left:7px;top:5px;font-style:normal;font-family:"DotGothic16",monospace;font-size:12px;color:var(--muted)}
+@media (max-width:640px){#pick-list{grid-template-columns:1fr}#pick-list button{flex-direction:row;flex-wrap:wrap;justify-content:center;padding:8px}#pick-list button small{width:100%}#pick-list button b{font-size:26px}#builds{top:84px}}
+@media (max-height:520px){.pick-card{padding:12px 16px 10px}.pick-card .sub{font-size:22px;margin:0 0 2px}.pick-card .story{font-size:14px;margin:2px 0 6px;line-height:1.35}.pick-card .note{display:none}#pick-list{grid-template-columns:repeat(3,1fr)}#pick-list button{padding:8px 6px;font-size:16px}#pick-list button b{font-size:24px}#builds{top:84px}}
 
 /* touch */
 #touch{position:fixed;inset:0;pointer-events:none;z-index:4}
@@ -158,6 +171,7 @@ document.addEventListener('dblclick',e=>{if(!e.target.closest('input,textarea,se
     <div><span>추락</span><b class="num" id="t-fall">0</b></div>
     <div><span>진행</span><b class="num" id="t-prog">0%</b></div>
   </div>
+  <div id="builds"></div>
   <div id="tract"><div id="best"></div><div id="marker"></div></div>
   <div id="banner"><small id="b-small"></small><h2 id="b-title"></h2><p id="b-text"></p></div>
   <div id="fallmsg"></div>
@@ -207,6 +221,15 @@ document.addEventListener('dblclick',e=>{if(!e.target.closest('input,textarea,se
       <button id="btn-restart" type="button" class="ghost">처음부터</button>
       <button type="button" class="ghost" onclick="location.href='../index.html'">게임 목록</button>
     </div>
+  </div>
+</div>
+
+<div id="pick" class="screen" hidden>
+  <div class="card pick-card">
+    <div class="sub" id="pick-t">강화 고르기</div>
+    <p class="story" id="pick-s"></p>
+    <div id="pick-list"></div>
+    <p class="note">숫자 키 1·2·3으로도 고를 수 있어요. 같은 강화를 또 고르면 더 세지는 것도 있어요.</p>
   </div>
 </div>
 
@@ -602,10 +625,17 @@ const MAPS={
     route:'감각 수용기(1층) → 후근 신경절(7층 CP1) → 척수·시냅스·뇌줄기 → 시상하부(14층 CP2) → 소뇌·해마·핵공·전사·번역 → 대뇌 피질(21층 CP3)까지 총 21층(396m) 극악의 신경·면역·유전 코스를 완주했습니다!',
     wallMsg:'21층 신경·시냅스 수직 통로 구축 중…',floatMsg:'신경전달물질·면역 인자 배치 중…',sky:0xf0ffff,skyFog:0xd8f4ff,exit:'ring',ringCol:[0x78f8ff,0x4828a8,0xd858ff],hemi:[0xd8c8ff,0x0c061c],ring:[0x68f0ff,0x4a68e8,0x283898],acc:0x8848f0,veins:['#58e8ff','#d858ff'],
     FL:[['ranvier_node','vesicle_bounce'],['ion_ring','microtubule'],['synapse_trap','perforin'],['lipid_raft','neuro_soma']]},
+  rush:{id:'rush',cat:'5분 러시',seed:20261218,title:'ONLY UP: 5분 긴급 출동',sub:'5분 긴급 출동 [타임어택]',btn:'⏰ 5분 러시',
+    story:'상처 부위에 세균이 쳐들어왔다! 골수에서 막 태어난 백혈구 나노봇 B-RUSH가 5분 안에 정맥 → 심장 → 동맥 → 림프절을 지나 피부 상처까지 30구간을 올라가야 한다. 구간마다 숨은 지름길(바운스·엘리베이터·무너지는 다리·상승 기류)을 찾고, 구역마다 강화 카드를 골라 나만의 빌드를 만들자. 노란 시간 캡슐을 먹으면 제한 시간이 늘어나요!',
+    start:'골수에서 긴급 출동',winSub:'5분 안에 상처 부위에 도착했어요!',
+    route:'백혈구는 골수에서 만들어져 혈액을 타고 돌다가, 상처 부위의 신호(사이토카인)를 따라 혈관 밖으로 빠져나가 세균을 잡아먹어요. B-RUSH는 골수 → 정맥 → 심장 → 동맥 → 림프절 → 상처까지 30구간(510m)을 달려왔습니다.',
+    wallMsg:'혈관·림프관 통로 잇는 중…',floatMsg:'혈구와 신호 물질 풀어 놓는 중…',sky:0xfff8e8,skyFog:0xffecd8,exit:'ring',ringCol:[0xffe070,0xc05010,0xff9a30],hemi:[0xffe0c8,0x301008],ring:[0xffd070,0xd06a20,0x9a3a10],acc:0xe0601a,veins:['#e05030','#5060c0'],
+    FL:[['cell','staph'],['platelet','antibody'],['rbc','glucose'],['hemoglobin','ldl'],['b_mito','b_ribo'],['ion_ring','microtubule']]},
 };
 let MAP_ID=(()=>{let m=null;try{m=new URLSearchParams(location.search).get('map');}catch(e){}if(!MAPS[m]){try{m=localStorage.getItem('onlyupMapV2');}catch(e){}}return MAPS[m]?m:'abyss';})();
 let MD=MAPS[MAP_ID];
 let IS_ABYSS=MAP_ID==='abyss';
+let IS_RUSH=MAP_ID==='rush';
 let SAVE_K=MAP_ID==='gut'?'onlyupBio':'onlyupBio_'+MAP_ID, STATS_K=MAP_ID==='gut'?'onlyupBioStats':'onlyupBioStats_'+MAP_ID;
 // --- 혈관 맵 발판 (원래 발판의 모양을 그대로 써서 난이도가 같아요) ---
 alias('b_bact','ecoli',tint(95,0.55));alias('platelet','staph',tint(48,0.75,1.08));alias('antibody','bifido',tint(215,0.7));alias('plasma','water',tint(52,0.85,1.05));
@@ -797,6 +827,55 @@ MAPS.abyss.stages=[
     blurb:'★ 21층 최종 체크포인트 도달! 수백억 뉴런의 시냅스가 발화하는 대뇌 겉질 최정상입니다. 마지막 코어를 정복하고 의식의 빛으로 탈출하세요!',
     gens:[['dna_hell',1],['synapse_trap',3],['microtubule',3],['ranvier_node',3],['ion_ring',2],['vesicle_bounce',2]]}
 ];
+// ---------- 5분 러시: 6구역 × 5구간 = 30구간 (구간마다 체크포인트, 지름길 4종, 구역마다 강화 카드) ----------
+const RUSH_Z=[
+  {zone:'골수',en:'Bone Marrow',deco:'haustra',wall:0xc0785a,wall2:0x7a4430,fog:0x2a120a,light:0xffe0c8,part:0xffc890,acc:0xe0904a,
+   gens:[['cell',3],['staph',2],['ecoli',2],['fiber',2],['water',1],['bifido',1]],
+   st:[['조혈 줄기세포','백혈구·적혈구·혈소판은 모두 골수의 조혈 줄기세포에서 만들어져요. 5분 출동 시작!'],
+       ['골수구 둥지','호중구는 골수구 단계를 거쳐 자라요. 다 자라면 혈액으로 나가요.'],
+       ['골수 동굴','뼈 속 해면뼈 사이 빈 공간을 붉은 골수가 채우고 있어요.'],
+       ['골수 모세혈관','다 자란 혈구는 골수의 굴모세혈관 벽을 비집고 혈액으로 들어가요.'],
+       ['골수 출구','하루에 수천억 개의 혈구가 골수에서 새로 만들어져요.']]},
+  {zone:'정맥',en:'Vein',deco:'plicae',wall:0x8a3a6a,wall2:0x501c40,fog:0x220a1e,light:0xf0c8e8,part:0xd8a0d0,acc:0xb0508a,
+   gens:[['endo',3],['platelet',2],['antibody',2],['plasma',1],['fibrin',2],['b_virus',2]],
+   st:[['정맥 판막','정맥에는 판막이 있어 혈액이 거꾸로 흐르지 않아요.'],
+       ['혈소판 무리','혈소판은 핵이 없는 세포 조각이에요. 상처를 막는 데 쓰여요.'],
+       ['항체 떼','B 림프구가 만든 항체는 특정 항원에만 딱 맞게 결합해요.'],
+       ['혈장 강','혈액의 약 55%는 물이 대부분인 혈장이에요.'],
+       ['대정맥','온몸을 돈 혈액은 대정맥에 모여 심장으로 돌아가요.']]},
+  {zone:'심장',en:'Heart',deco:'rugae',wall:0xb02a3a,wall2:0x6a1020,fog:0x30060c,light:0xffb8b8,part:0xff6070,acc:0xd8404a,
+   gens:[['rbc',3],['glucose',2],['chordae',2],['trabeculae',2],['insulin',2],['alveolus',1]],
+   st:[['우심방','대정맥에서 온 혈액이 우심방으로 들어와요.'],
+       ['우심실','우심실은 혈액을 폐로 보내요(폐순환).'],
+       ['폐포','폐포에서 산소를 받고 이산화 탄소를 내보내요.'],
+       ['좌심방','산소를 받은 혈액이 폐정맥을 지나 좌심방으로 돌아와요.'],
+       ['좌심실','좌심실은 온몸으로 혈액을 보내야 해서 벽이 가장 두꺼워요.']]},
+  {zone:'동맥',en:'Artery',deco:'folds',wall:0xd03048,wall2:0x8a1428,fog:0x2a0810,light:0xffd0d0,part:0xffc040,acc:0xe8603a,
+   gens:[['plaque',2],['clot',2],['b_spiro',2],['ldl',2],['thrombin',2],['hemoglobin',2],['plasma',1]],
+   st:[['대동맥','대동맥은 몸에서 가장 굵은 동맥이에요. 혈전 웅덩이를 조심하세요!'],
+       ['동맥 가지','동맥은 벽이 두껍고 탄력이 있어 높은 압력을 견뎌요.'],
+       ['콜레스테롤 언덕','LDL이 혈관 벽에 쌓이면 혈관이 좁아져요. 미끄러워요!'],
+       ['소동맥','소동맥의 민무늬근이 혈관 굵기를 조절해 혈압을 바꿔요.'],
+       ['모세혈관 입구','모세혈관에서는 혈액과 조직 사이에 물질 교환이 일어나요.']]},
+  {zone:'림프절',en:'Lymph Node',deco:'plicae',wall:0x6a7a3a,wall2:0x3c4a1c,fog:0x141c08,light:0xf0ffc8,part:0xd8f080,acc:0x9ab040,
+   gens:[['b_mito',3],['b_golgi',2],['smooth',2],['b_ribo',2],['b_neuron',1],['b_virus',2],['csf',1]],
+   st:[['림프관','조직에서 새어 나온 액체는 림프관으로 모여 다시 혈액으로 돌아가요.'],
+       ['림프절 피질','림프절에는 B 림프구와 T 림프구가 모여 있어요.'],
+       ['T세포 구역','보조 T세포는 사이토카인을 내보내 다른 면역 세포를 깨워요.'],
+       ['형질세포 공장','B세포가 형질세포가 되면 항체를 대량으로 만들어요.'],
+       ['림프절 출구','기억 세포는 같은 병원체가 다시 오면 더 빨리 반응해요(2차 면역 반응).']]},
+  {zone:'상처 부위',en:'Wound Site',deco:'palate',wall:0x9a3a5a,wall2:0x5a1a34,fog:0x1c0814,light:0xffd8e8,part:0xffe0a0,acc:0xff6a8a,
+   gens:[['ranvier_node',3],['ion_ring',2],['microtubule',2],['vesicle_bounce',2],['lipid_raft',2],['cell',1]],
+   st:[['혈관 밖으로','백혈구는 모세혈관 벽 틈으로 몸을 비집고 빠져나가요.'],
+       ['염증 신호','상처 부위의 비만세포가 히스타민을 내보내 혈관을 넓혀요.'],
+       ['세균 소굴','호중구와 대식세포가 세균을 통째로 삼켜요(식세포 작용).'],
+       ['고름 언덕','고름은 싸우다 죽은 백혈구와 세균이 모인 거예요.'],
+       ['피부 상처','마지막 구간! 피부 밖 빛을 향해 올라가 세균을 물리치세요!']]}
+];
+MAPS.rush.stages=[];
+RUSH_Z.forEach((z,zi)=>z.st.forEach(([nm,bl],k)=>{const n=zi*5+k+1;
+  MAPS.rush.stages.push({name:nm,en:z.en+' · '+n,h:17,R:15,deco:z.deco,wall:z.wall,wall2:z.wall2,fog:z.fog,light:z.light,part:z.part,acc:z.acc,
+    floorName:n+'구간',blurb:(k===0?'['+z.zone+' 구역] ':'')+bl,gens:z.gens,zone:zi});}));
 let IS_FALL=MAP_ID==='fall';
 const FALL={N:500,FLH:8,VMAX:13,specs:[],obs:[],buckets:new Map(),launch:null,cpMode:false,root:null,on:null,hint:{},vis:-999,goalZ:0,prevY:0};
 const FALL_TOP=()=>Y_END-4;
@@ -926,7 +1005,7 @@ function animFall(dt){const F=FALL;if(!F.root)return;const cy=camera?camera.posi
     else if(o.k==='laser'){const st=laserOn(o,t);for(const bm of o.bm){bm.visible=st>0;bm.material.opacity=st===2?0.95:(Math.floor(t*10)%2?0.35:0.05);bm.scale.set(1,st===2?1.8:0.5,st===2?1.8:0.5);}}
     else if(o.k==='current')o.g.rotation.y=t*3;}}}
 let STAGES=MD.stages;
-let CELLK={gut:'cell',blood:'endo',plant:'cortex',abyss:'neuro_soma',fall:'cell'}[MAP_ID];
+let CELLK={gut:'cell',blood:'endo',plant:'cortex',abyss:'neuro_soma',fall:'cell',rush:'cell'}[MAP_ID];
 const isAbyssCP=si=>!IS_ABYSS||(si===0||(si+1)%7===0);
 const hasLaunchPadAtEnd=si=>!IS_ABYSS||(si===5||si===12||si===19||si===20);
 rng=mulberry32((()=>{try{const v=+new URLSearchParams(location.search).get('seed');if(v>0)return v;}catch(e){}return MD.seed;})());
@@ -1041,7 +1120,7 @@ function genStage(si){
     let placed=false,fallback=null;
     for(let at=0;at<34&&!placed;at++){
       const key=at<26?((S.must&&!counts[S.must]&&cur.top>S.y0+5&&at<16)?S.must:pickGen(S,counts,lastKey)):CELLK;
-      const gap=R(0.7,1.5+si*0.08);const dy=cur.bouncy?R(1.4,2.2):R(0.4,1.15);
+      const gap=R(0.7,1.5+(IS_RUSH?Math.min(si,12)*0.03:si*0.08));const dy=cur.bouncy?R(1.4,2.2):R(0.4,1.15);
       const rad=Math.hypot(cur.x,cur.z);let h;
       if(rad>(S.R-1.6)*0.55)h=Math.atan2(-cur.z,-cur.x)+R(-1.2,1.2);else h=(cur.h===undefined?R(0,TAU):cur.h)+R(-1,1)*(at<10?1:2.4);
       const plan=GEN[key]({x:cur.x,z:cur.z,top:cur.top,r:cur.r,h,gap,dy,y0:S.y0});if(plan.exit.h===undefined)plan.exit.h=h;
@@ -1068,6 +1147,7 @@ function genStage(si){
   const padTop=Math.min(cur.top+R(0.3,0.6),S.y1-2.4);
   cylY(0,padTop-0.5,0,1.35,0.5,(x,y,z,rr)=>(Math.floor(rr*5)%2?0x7dffd8:0x2ec8a0),5);
   PADS.push({x:0,z:0,top:padTop,si});PLATFORMS.push({key:'pad',fp:[{x:0,z:0,r:1.35,top:padTop,bot:padTop-0.5}],si,plan:null});
+  if(IS_RUSH)S.shortcut=rushExtras(si,S,padTop);
 }
 function genFinal(){if(IS_FALL)return;CUR={map:VOX,vs:VS};const S=STAGES[STAGES.length-1];FLOORS.push({y:Y_END,hole:3.2,R:S.R,si:STAGES.length,isCP:true});
   const RC=MD.ringCol||[0xff7a92,0xa02840,0xe0506a];torusXZ(0,Y_END+0.2,0,3.4,1.0,(x,y,z,a,dn)=>dn>0.5?RC[0]:(dn<-0.3?RC[1]:RC[2]));
@@ -1132,7 +1212,8 @@ function physStep(dt){let landV=0;const wasG=onGround;onGround=false;groundFloor
   tryAxis('x',vel.x*dt);tryAxis('z',vel.z*dt);
   const py=pl.y;pl.y+=vel.y*dt;
   if(vel.y<=0){if(boxHit(pl.x,pl.y,pl.z)){pl.y=(Math.floor(pl.y/VS)+1)*VS;let g=0;while(boxHit(pl.x,pl.y,pl.z)&&g++<4)pl.y+=VS;landV=-vel.y;vel.y=0;onGround=true;abyssFall=false;}
-    else{const fy=floorDown(py,pl.y);if(fy!==null){pl.y=fy;landV=-vel.y;vel.y=0;onGround=true;groundFloor=true;abyssFall=false;}}}
+    else{const fy=floorDown(py,pl.y);if(fy!==null){pl.y=fy;landV=-vel.y;vel.y=0;onGround=true;groundFloor=true;abyssFall=false;}
+      else{const o=dynDown(py,pl.y);if(o){pl.y=o.top;landV=-vel.y;vel.y=0;onGround=true;dynHit=o;}}}}
   else{if(boxHit(pl.x,pl.y,pl.z)){pl.y=Math.floor((pl.y+PH-EPS)/VS)*VS-PH;vel.y=0;}else{const fy=floorUp(py,pl.y);if(fy!==null){pl.y=fy-PH-0.01;vel.y=0;}}}
   // tube wall
   const S=STAGES[Math.min(STAGES.length-1,stageAt(pl.y))];const rw=S.R-1.0;const rh=Math.hypot(pl.x,pl.z);
@@ -1431,12 +1512,15 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
 function setLoad(p,t){$('load-bar').style.width=(p*100).toFixed(0)+'%';if(t)$('load-text').textContent=t;}
 
 function applyMapTexts(){
-  try{document.querySelector('#title .logo').innerHTML=IS_FALL?'ONLY<br>DOWN':'ONLY<br>UP';document.querySelector('#win .logo').innerHTML=IS_FALL?'발바닥<br>도착':'탈출<br>성공';}catch(e){}
+  try{document.querySelector('#title .logo').innerHTML=IS_FALL?'ONLY<br>DOWN':'ONLY<br>UP';document.querySelector('#win .logo').innerHTML=IS_FALL?'발바닥<br>도착':IS_RUSH?'출동<br>성공':'탈출<br>성공';$('t-time').previousElementSibling.textContent=IS_RUSH?'남은 시간':'시간';$('w-time').previousElementSibling.textContent='기록';}catch(e){}
   try{$('t-fall').previousElementSibling.textContent=IS_FALL?'튕김':'추락';$('w-fall').previousElementSibling.textContent=IS_FALL?'튕김':'추락';$('fallcp').hidden=!IS_FALL;}catch(e){}
   document.title=MD.title;$('t-sub').textContent=MD.sub;$('t-story').textContent=MD.story;$('w-sub').textContent=MD.winSub;$('w-route').textContent=MD.route;
   if(IS_FALL){
     $('k-space-dd').textContent='점프 (출발 선반에서 뛰어내린 뒤에는 WASD로 몸을 움직여 장애물 사이로 떨어져요)';
     $('t-note').textContent='무조건 내려가는 500층 극악 맵! 쭉 떨어지면서 WASD로 피하는 맵! 벽 가시·벽 피스톤·회전 날개·세포막 장벽(구멍으로 통과)·레이저 그물·대식세포·떠다니는 바이러스에 부딪히면 처음 떨어지기 전 자리(1층)로 튕겨 올라갑니다. 아무리 빨라도 5분 이상 걸려요. 너무 어렵다면 연습 모드(50층마다 체크포인트)를 켜 보세요.';
+  }else if(IS_RUSH){
+    $('k-space-dd').textContent='점프 (구간 끝 패드가 위로 쏘아 올려 줘요. 강화로 이중 점프·활공을 얻을 수 있어요)';
+    $('t-note').textContent='제한 시간 5분 타임어택! 30구간(510m)이고 구간마다 체크포인트가 있어요. 기본 길로만 가면 5분 안에 다 오르기 어려워요. 바운스·엘리베이터·무너지는 다리·상승 기류 지름길을 찾고, 구역마다 강화 카드 3장 중 1장을 골라 빌드를 만드세요. 시간 캡슐(+4초)은 지름길마다 하나씩 있어요. 시간이 끝나면 올라간 구간까지 랭킹에 남길 수 있어요.';
   }else if(IS_ABYSS){
     $('k-space-dd').textContent='점프 (6층·13층·20층·21층 끝의 연동 패드가 체크포인트 성소와 정상으로 쏘아 올려 줘요)';
     $('t-note').textContent='극악 난이도 21층(396m) 대원정! 체크포인트는 7층마다(7층·14층·21층) 있으며, 체크포인트가 아닌 층에서 떨어지면 가장 밑(1층 바닥)까지 직행 추락합니다. R 키 또는 1층 중앙 귀환 코어로 저장된 체크포인트로 복귀할 수 있어요.';
@@ -1451,7 +1535,7 @@ async function buildWorld(){
   $('loading').hidden=false;$('loading').style.display='flex';
   if(worldGroup){scene.remove(worldGroup);}
   worldGroup=new THREE.Group();scene.add(worldGroup);
-  VOX.clear();DECO.clear();PLATFORMS.length=0;FLOORS.length=0;PADS.length=0;beams.length=0;floaters.length=0;
+  VOX.clear();DECO.clear();DYN.length=0;PLATFORMS.length=0;FLOORS.length=0;PADS.length=0;beams.length=0;floaters.length=0;
   abyssCur=null;abyssLastPlan=null;abyssLastKey=null;
   Y_END=0;STAGES.forEach(s=>{s.y0=Y_END;Y_END+=s.h;s.y1=Y_END;});
   rng=mulberry32((()=>{try{const v=+new URLSearchParams(location.search).get('seed');if(v>0)return v;}catch(e){}return MD.seed;})());
@@ -1477,6 +1561,7 @@ async function buildWorld(){
     new THREE.MeshBasicMaterial({color:0x7dffd8,transparent:true,opacity:0.12,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));m.position.set(0,p.top+h/2,0);worldGroup.add(m);beams.push(m);});
   setLoad(0.92,MD.floatMsg);await tick();
   if(IS_FALL)buildFallMeshes();
+  buildRushMeshes();
   const FL=MD.FL;const nFl=IS_FALL?0:IS_ABYSS?3:7;
   const tmpl={};const trng=rng;rng=mulberry32(777);
   STAGES.forEach((S,si)=>{const flPair=FL[si%FL.length];for(let k=0;k<nFl;k++){const key=flPair[k%flPair.length];if(!tmpl[key])tmpl[key]=buildTemplate(key);const m=new THREE.Mesh(tmpl[key],worldMat);
@@ -1491,10 +1576,10 @@ async function buildWorld(){
 
 async function switchMap(newId){
   if(!MAPS[newId]||newId===MAP_ID)return;
-  MAP_ID=newId;MD=MAPS[MAP_ID];IS_ABYSS=MAP_ID==='abyss';IS_FALL=MAP_ID==='fall';
+  MAP_ID=newId;MD=MAPS[MAP_ID];IS_ABYSS=MAP_ID==='abyss';IS_RUSH=MAP_ID==='rush';IS_FALL=MAP_ID==='fall';
   SAVE_K=MAP_ID==='gut'?'onlyupBio':'onlyupBio_'+MAP_ID;
   STATS_K=MAP_ID==='gut'?'onlyupBioStats':'onlyupBioStats_'+MAP_ID;
-  STAGES=MD.stages;CELLK={gut:'cell',blood:'endo',plant:'cortex',abyss:'neuro_soma',fall:'cell'}[MAP_ID];
+  STAGES=MD.stages;CELLK={gut:'cell',blood:'endo',plant:'cortex',abyss:'neuro_soma',fall:'cell',rush:'cell'}[MAP_ID];
   try{localStorage.setItem('onlyupMapV2',MAP_ID);localStorage.setItem('onlyupMap',MAP_ID);}catch(e){}
   try{if(history.replaceState&&location.protocol.startsWith('http'))history.replaceState(null,'',location.pathname+'?map='+MAP_ID);}catch(e){}
   $('title').hidden=true;
@@ -1524,6 +1609,185 @@ async function boot(){
   if(!loopStarted){loopStarted=true;requestAnimationFrame(loop);}
 }
 
+/* ======================= 5분 러시: 타이머 · 강화 카드(빌드) · 지름길 기믹 ======================= */
+const RUSH_LIMIT=300,CAP_SEC=4;
+const DYN=[];            // 무너지는 발판 · 엘리베이터 · 상승 기류 · 시간 캡슐
+const BUILD={};
+let rushGroup=null,rideP=null,dynHit=null,airJumps=0,touchJump=false,rushBonus=0,shieldN=0,pickOpts=null;
+const CARDS=[
+  {id:'dbl',icon:'✨',name:'이중 점프',desc:'공중에서 한 번 더 점프할 수 있어요',max:1},
+  {id:'spd',icon:'💨',name:'빠른 섬모',desc:'이동 속도 +10%',max:3},
+  {id:'jmp',icon:'👟',name:'스프링 다리',desc:'점프 높이 +9%',max:2},
+  {id:'glide',icon:'🌀',name:'활공 막',desc:'공중에서 점프를 꾹 누르고 있으면 천천히 떨어져요',max:1},
+  {id:'grip',icon:'🧪',name:'점액 신발',desc:'미끄러운 발판에서도 안 미끄러지고, 무너지는 발판이 2배 오래 버텨요',max:1},
+  {id:'lift',icon:'🚀',name:'상승 효소',desc:'바운스·엘리베이터·상승 기류가 더 강해져요',max:2},
+  {id:'mag',icon:'🎯',name:'캡슐 자석',desc:'시간 캡슐을 멀리서 끌어오고, 캡슐 하나에 +3초 더',max:1},
+  {id:'shield',icon:'🛡️',name:'면역 방패',desc:'위산·독소에 닿아도 한 번 버텨요 (구역마다 다시 충전)',max:1},
+  {id:'atp',icon:'⏰',name:'비상 ATP',desc:'지금 바로 제한 시간 +12초',max:9}
+];
+const bHas=id=>IS_RUSH?(BUILD[id]||0):0;
+const rushLeft=()=>RUSH_LIMIT+rushBonus-time;
+const spdNow=()=>SPEED*(1+0.1*bHas('spd'));
+const jvNow=()=>JV*Math.sqrt(1+0.09*bHas('jmp'));
+const liftK=()=>1+0.22*bHas('lift');
+
+// --- 지름길 만들기 (구간 끝 패드 위치가 정해진 뒤 부름) ---
+function rushExtras(si,S,padTop){
+  const K=['bounce','elev','crumble','lift'],k0=si%4;
+  for(const k of [K[k0],K[(k0+2)%4],K[(k0+3)%4]]){const r=rushTry(si,S,padTop,k);if(r)return r;}
+  return null;
+}
+function rushTry(si,S,padTop,kind){
+  const st=S.start,stA=Math.atan2(st.z,st.x)||R(0,TAU);
+  const cap=true;
+  if(kind==='elev'||kind==='lift'){
+    for(let t=0;t<30;t++){
+      const a=(si===0?R(0,TAU):stA+R(-1.7,1.7)),rr=kind==='elev'?4.7:3.75,x=Math.cos(a)*rr,z=Math.sin(a)*rr;
+      const yA=kind==='elev'?S.y0+0.8:S.y0+1.5,yB=kind==='elev'?padTop+0.4:padTop+0.7;
+      const fp={x,z,r:1.05,top:yB+1.2,bot:yA-0.6};
+      if(conflicts({fp:[fp]},si,null,[]))continue;
+      if(kind==='elev')DYN.push({k:'elev',x,z,r:0.95,yA,yB,top:yA,v:2.4,t:R(0,8),si});
+      else DYN.push({k:'lift',x,z,r:0.85,yA,yB,v:6.2,si});
+      PLATFORMS.push({key:'dyn',fp:[fp],si,plan:null});
+      if(cap&&kind==='elev')DYN.push({k:'cap',x:x*(kind==='elev'?0.7:1),z:z*(kind==='elev'?0.7:1),y:kind==='elev'?yB+1.5:(yA+yB)/2,si});
+      return kind;}
+    return null;}
+  // 바운스 · 무너지는 다리: 출발점에서 패드까지 따로 이어지는 짧은 길
+  const bk=['water','plasma','alveolus','water','csf','vesicle_bounce'][S.zone]||'water';
+  const res=[{x:0,z:0,r:4.3,top:S.y0+5.5,bot:S.y0-1},{x:0,z:0,r:1.4,top:padTop+4,bot:padTop+0.2}];
+  for(let t=0;t<8;t++){
+    const added=[];let ok=false;
+    let cur=si===0?(a=>({x:Math.cos(a)*4.6,z:Math.sin(a)*4.6,top:0,r:0.6,h:a+Math.PI/2}))(R(0,TAU)):{x:st.x,z:st.z,top:S.y0,r:0.55,h:stA+Math.PI+R(-2.2,2.2)};
+    let last=null;
+    for(let n=0;n<18;n++){
+      const dc=Math.hypot(cur.x,cur.z);
+      if(cur.top>=padTop-1.1&&cur.top<=padTop+0.9&&dc-cur.r-1.35<=1.45){ok=true;break;}
+      const near=cur.top>=padTop-1.1;let plan=null;
+      for(let at=0;at<22&&!plan;at++){
+        const tc=Math.atan2(-cur.z,-cur.x);
+        const h=near||dc>S.R*0.6?tc+R(-0.9,0.9)*(near?0.5:1):cur.h+R(-1,1);
+        const room=padTop+0.4-cur.top;
+        let gap,dy;
+        if(kind==='bounce'){gap=R(1.0,1.45);dy=cur.bouncy?Math.min(R(1.5,2.0),room):Math.min(Math.max(R(0.5,1.0),S.y0+1.72-cur.top),room);}
+        else{gap=R(0.9,1.35);dy=Math.min(R(0.75,1.15),room);}
+        if(near)dy=Math.max(-0.3,Math.min(0.3,room-0.3));
+        let p;
+        if(kind==='bounce'&&!near)p=GEN[bk]({x:cur.x,z:cur.z,top:cur.top,r:cur.r,h,gap,dy,y0:S.y0});
+        else if(kind==='bounce')p=GEN[CELLK]({x:cur.x,z:cur.z,top:cur.top,r:cur.r,h,gap,dy,y0:S.y0});
+        else{const d=cur.r+gap+0.85,x=cur.x+Math.cos(h)*d,z=cur.z+Math.sin(h)*d,top=cur.top+dy;
+          p={key:'dyn',crumble:{x,z,top},fp:[{x,z,r:0.95,top,bot:top-0.6}],exit:{x,z,top,r:0.75,h}};}
+        if(p.exit.h===undefined)p.exit.h=h;
+        let bad=false;for(const f of p.fp){if(Math.hypot(f.x,f.z)+f.r>S.R-1.6||f.top>padTop+1.0||f.bot<S.y0+0.1)bad=true;}
+        if(bad)continue;
+        if(conflicts(p,si,last,res))continue;
+        plan=p;}
+      if(!plan)break;
+      const rec={key:plan.key,fp:plan.fp,si,plan};PLATFORMS.push(rec);added.push([rec,plan]);last=plan;
+      cur={x:plan.exit.x,z:plan.exit.z,top:plan.exit.top,r:plan.exit.r,h:plan.exit.h,bouncy:!!plan.exit.bouncy};}
+    if(ok&&added.length>=2){
+      added.forEach(([rec,p])=>{if(p.crumble)DYN.push({k:'crumble',x:p.crumble.x,z:p.crumble.z,top:p.crumble.top,r:0.85,st:'idle',t:0,si});else p.build();});
+      if(cap){const m=added[Math.floor(added.length/2)][1];DYN.push({k:'cap',x:m.exit.x,z:m.exit.z,y:m.exit.top+1.0,si});}
+      return kind;}
+    added.forEach(([rec])=>{const i=PLATFORMS.indexOf(rec);if(i>=0)PLATFORMS.splice(i,1);});
+  }
+  return null;
+}
+
+// --- 기믹 모습 ---
+function buildRushMeshes(){
+  if(rushGroup){scene.remove(rushGroup);rushGroup=null;}
+  if(!IS_RUSH||!DYN.length)return;
+  rushGroup=new THREE.Group();scene.add(rushGroup);
+  const glow=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.2,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  for(const o of DYN){
+    if(o.k==='crumble'){const g=new THREE.Group();
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r*0.8,0.45,14),new THREE.MeshLambertMaterial({color:0xffa848}));m.position.y=-0.225;g.add(m);
+      for(let k=0;k<3;k++){const c=new THREE.Mesh(new THREE.BoxGeometry(o.r*1.7,0.06,0.07),new THREE.MeshBasicMaterial({color:0x7a3a10}));c.position.y=0.005;c.rotation.y=k*1.05;g.add(c);}
+      g.position.set(o.x,o.top,o.z);o.m=g;rushGroup.add(g);}
+    else if(o.k==='elev'){const g=new THREE.Group();
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r,0.4,20),new THREE.MeshLambertMaterial({color:0x58e0ff}));m.position.y=-0.2;g.add(m);
+      const rim=new THREE.Mesh(new THREE.TorusGeometry(o.r,0.08,6,24),new THREE.MeshBasicMaterial({color:0xffffff}));rim.rotation.x=Math.PI/2;g.add(rim);
+      g.position.set(o.x,o.top,o.z);o.m=g;rushGroup.add(g);
+      const h=o.yB-o.yA+0.6,rail=new THREE.Mesh(new THREE.CylinderGeometry(o.r*0.95,o.r*0.95,h,16,1,true),glow(0x58e0ff));rail.material.opacity=0.08;rail.position.set(o.x,o.yA+h/2-0.3,o.z);rushGroup.add(rail);}
+    else if(o.k==='lift'){const h=o.yB-o.yA,col=new THREE.Mesh(new THREE.CylinderGeometry(o.r,o.r,h,18,1,true),glow(0x9dff7a));col.position.set(o.x,o.yA+h/2,o.z);rushGroup.add(col);o.m=col;
+      o.dots=[];for(let k=0;k<8;k++){const d=new THREE.Mesh(new THREE.SphereGeometry(0.09,6,4),new THREE.MeshBasicMaterial({color:0xe8ffd0}));d.userData={a:k*0.8,r:R(0.15,o.r*0.8),off:k/8};rushGroup.add(d);o.dots.push(d);}
+      const base=new THREE.Mesh(new THREE.TorusGeometry(o.r,0.07,6,24),new THREE.MeshBasicMaterial({color:0x9dff7a}));base.rotation.x=Math.PI/2;base.position.set(o.x,o.yA,o.z);rushGroup.add(base);}
+    else if(o.k==='cap'){const g=new THREE.Group();
+      g.add(new THREE.Mesh(new THREE.SphereGeometry(0.26,12,8),new THREE.MeshBasicMaterial({color:0xffe05a})));
+      const r=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.05,6,20),new THREE.MeshBasicMaterial({color:0xffffff}));g.add(r);o.ring=r;
+      const h=new THREE.Mesh(new THREE.SphereGeometry(0.6,10,8),glow(0xffd040));h.material.opacity=0.25;g.add(h);
+      g.position.set(o.x,o.y,o.z);o.hx=o.x;o.hy=o.y;o.hz=o.z;o.m=g;rushGroup.add(g);}
+  }
+}
+function rushReset(){
+  for(const k in BUILD)delete BUILD[k];rushBonus=0;shieldN=0;airJumps=0;rideP=null;
+  for(const o of DYN){if(o.k==='cap'){o.got=false;o.x=o.hx;o.y=o.hy;o.z=o.hz;if(o.m)o.m.visible=true;}if(o.k==='crumble'){o.st='idle';o.t=0;if(o.m)o.m.visible=true;}}
+  renderBuilds();
+}
+// 매 프레임: 발판 움직임 (play 중에는 update 안에서 dt만큼, 그 밖에는 모습만)
+function rushAnim(dt,live){
+  if(!IS_RUSH)return;
+  for(const o of DYN){
+    if(o.k==='elev'){const old=o.top;o.t+=dt*liftK();const tr=(o.yB-o.yA)/o.v,cyc=2*tr+2.0;let q=o.t%cyc;
+      o.top=q<1?o.yA:q<1+tr?o.yA+(q-1)/tr*(o.yB-o.yA):q<2+tr?o.yB:o.yB-(q-2-tr)/tr*(o.yB-o.yA);
+      if(live&&rideP===o){pl.y+=o.top-old;lastGroundY=pl.y;}
+      if(o.m)o.m.position.y=o.top;}
+    else if(o.k==='crumble'&&live){
+      if(o.st==='shake'){o.t+=dt;if(o.m){o.m.position.x=o.x+Math.sin(o.t*70)*0.05;o.m.children[0].material.color.setHex(o.t*10%2<1?0xffa848:0xff6a3a);}
+        if(o.t>(bHas('grip')?0.9:0.45)){o.st='gone';o.t=0;if(o.m)o.m.visible=false;if(rideP===o)rideP=null;}}
+      else if(o.st==='gone'){o.t+=dt;if(o.t>2.6){o.st='idle';o.t=0;if(o.m){o.m.visible=true;o.m.position.x=o.x;o.m.children[0].material.color.setHex(0xffa848);}}}}
+    else if(o.k==='lift'&&o.dots){const h=o.yB-o.yA;o.dots.forEach(d=>{const u=d.userData;u.off=(u.off+dt*0.35*liftK())%1;u.a+=dt*2;d.position.set(o.x+Math.cos(u.a)*u.r,o.yA+u.off*h,o.z+Math.sin(u.a)*u.r);});}
+    else if(o.k==='cap'&&o.m&&!o.got){o.m.rotation.y+=dt*2.4;o.m.position.y=o.y+Math.sin(elapsed*2.2+o.hx)*0.12;}
+  }
+}
+// 물리: 움직이는 발판 위에 내려앉기
+function dynDown(py,ny){if(!IS_RUSH)return null;for(const o of DYN){if((o.k!=='elev'&&o.k!=='crumble')||o.st==='gone')continue;const top=o.top;
+  if(py>=top-0.02&&ny<top&&Math.hypot(pl.x-o.x,pl.z-o.z)<o.r+0.18)return o;}return null;}
+function inLift(){if(!IS_RUSH)return null;for(const o of DYN)if(o.k==='lift'&&pl.y>=o.yA-0.3&&pl.y<=o.yB&&Math.hypot(pl.x-o.x,pl.z-o.z)<o.r)return o;return null;}
+function rushAfterPhys(dt){
+  if(onGround){rideP=dynHit;if(dynHit&&dynHit.k==='elev')toastOnce('elev');if(dynHit&&dynHit.k==='crumble'&&dynHit.st==='idle'){dynHit.st='shake';dynHit.t=0;toastOnce('crumble');}airJumps=bHas('dbl');}else rideP=null;
+  const L=inLift();if(L){vel.y=Math.max(vel.y,L.v*liftK());onGround=false;toastOnce('lift');}
+  for(const o of DYN){if(o.k!=='cap'||o.got)continue;const dx=pl.x-o.x,dy=pl.y+0.6-o.y,dz=pl.z-o.z,d=Math.hypot(dx,dy,dz);
+    if(bHas('mag')&&d<3.6&&d>0.01){const s=Math.min(1,dt*9/d);o.x+=dx*s;o.y+=dy*s;o.z+=dz*s;if(o.m)o.m.position.set(o.x,o.y,o.z);}
+    if(d<0.95){o.got=true;if(o.m)o.m.visible=false;const s=CAP_SEC+(bHas('mag')?3:0);rushBonus+=s;AU.chime();popWord('+'+s+'초');toastOnce('cap');}}
+  if(rushLeft()<=0){timeUp();return true;}
+  return false;
+}
+function renderBuilds(){const el=$('builds');if(!el)return;if(!IS_RUSH){el.innerHTML='';return;}
+  el.innerHTML=CARDS.filter(c=>BUILD[c.id]).map(c=>'<span title="'+c.name+'">'+c.icon+(BUILD[c.id]>1?'×'+BUILD[c.id]:'')+'</span>').join('')+(shieldN?'<span title="면역 방패 충전됨">🛡️✓</span>':'');}
+function openPick(title,sub){
+  const pool=CARDS.filter(c=>(BUILD[c.id]||0)<c.max);const opts=[];while(opts.length<3&&pool.length){opts.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);}
+  pickOpts=opts;state='pick';hudT=0;updateHUD(0.2);touchMove.x=touchMove.y=0;for(const k in keys)keys[k]=false;
+  $('pick-t').textContent=title;$('pick-s').textContent=sub;
+  const L=$('pick-list');L.innerHTML='';
+  opts.forEach((c,i)=>{const b=document.createElement('button');b.type='button';
+    b.innerHTML='<b>'+c.icon+'</b>'+c.name+((BUILD[c.id]||0)?' +'+(BUILD[c.id]+1):'')+'<small>'+c.desc+'</small><i>'+(i+1)+'</i>';b.onclick=()=>choosePick(i);L.appendChild(b);});
+  $('pick').hidden=false;if(document.pointerLockElement)document.exitPointerLock();setTimeout(()=>{const b=L.querySelector('button');if(b)b.focus();},50);
+}
+function choosePick(i){if(state!=='pick'||!pickOpts||!pickOpts[i])return;const c=pickOpts[i];BUILD[c.id]=(BUILD[c.id]||0)+1;
+  if(c.id==='atp')rushBonus+=12;if(c.id==='shield')shieldN=1;if(c.id==='dbl')airJumps=1;
+  pickOpts=null;$('pick').hidden=true;state='play';renderBuilds();AU.chime();toast(c.icon+' '+c.name,c.desc);requestLock();}
+function timeUp(){
+  state='win';const si=Math.max(stageAt(bestY),cpStage),st=si+1,S=STAGES[si];
+  const frac=Math.max(0,Math.min(0.999,(bestY-S.y0)/S.h));
+  if(window.BioGoal)BioGoal.result('only-up',st,{text:'['+MD.cat+'] 구간 '+st+' / '+STAGES.length+' · 시간 종료',
+    rank:{cat:MD.cat,v:BioGoal.key([[st,100,1],[Math.round(frac*1000),1e8,1]]),f:{stage:'구간 '+st+' (시간 종료)',time:Math.round(time*10)/10}}});
+  try{const s2=JSON.parse(localStorage.getItem(STATS_K)||'{}')||{};s2.bestSt=Math.max(s2.bestSt||0,st);s2.runs=(s2.runs||0)+1;localStorage.setItem(STATS_K,JSON.stringify(s2));}catch(e){}
+  AU.sizzle();
+  try{document.querySelector('#win .logo').innerHTML='시간<br>종료';}catch(e){}
+  $('w-sub').textContent='구간 '+st+' / '+STAGES.length+' 「'+S.name+'」까지 올라왔어요!';
+  $('w-time').textContent=st+'구간';$('w-time').previousElementSibling.textContent='도달';$('w-fall').textContent=falls;$('w-jump').textContent=jumps;
+  $('w-route').textContent='지름길(바운스·엘리베이터·무너지는 다리·상승 기류)과 시간 캡슐을 더 써 보세요. 고른 강화: '+(CARDS.filter(c=>BUILD[c.id]).map(c=>c.name+(BUILD[c.id]>1?'×'+BUILD[c.id]:'')).join(', ')||'없음');
+  $('hud').hidden=true;$('touch').hidden=true;$('win').hidden=false;
+  if(document.pointerLockElement)document.exitPointerLock();setTimeout(()=>$('btn-again').focus(),50);
+}
+Object.assign(META,{
+  crumble:['무너지는 다리 (지름길)','주황색 발판은 밟고 잠깐 뒤 무너져요. 멈추지 말고 바로 다음 발판으로! 3초쯤 뒤에 다시 생겨요.'],
+  lift:['상승 기류 (지름길)','초록 기둥 안에 들어가면 위로 쭉 떠올라요. 꼭대기에서 가운데 패드 쪽으로 몸을 틀어요!'],
+  cap:['시간 캡슐','노란 캡슐을 먹으면 제한 시간이 늘어나요. 지름길 위에 숨어 있어요.'],
+  elev:['엘리베이터 (지름길)','파란 원반은 위아래로 오가요. 타고 올라가면 패드 바로 옆에 내려 줘요.']
+});
+
 /* ---------------- HUD ---------------- */
 const ACC=[0xd0607a,0xb87850,0xff7a92,0xe0b040,0x9ad040,0xb48af0,0xff9aa8];
 function hex(c){return '#'+((c===undefined?0xd0607a:c)>>>0).toString(16).padStart(6,'0');}
@@ -1538,7 +1802,7 @@ function banner(si){const S=STAGES[si];const uLabel=IS_ABYSS?'층':'구간';
   if(IS_FALL){$('b-small').textContent=(si===STAGES.length-1?MD.start:(10-si)+'구역 / 10  '+S.floorName);$('b-title').textContent=S.name;$('b-text').textContent=S.blurb;$('banner').classList.add('show');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>$('banner').classList.remove('show'),5200);return;}
   $('b-small').textContent=uLabel+' '+(si+1)+' / '+STAGES.length+'  '+S.floorName+(IS_ABYSS?'':' 통과');$('b-title').textContent=S.name;$('b-text').textContent=S.blurb;
   if(si===0)$('b-small').textContent=uLabel+' 1 / '+STAGES.length+'  '+MD.start;
-  $('banner').classList.add('show');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>$('banner').classList.remove('show'),5200);}
+  $('banner').classList.add('show');clearTimeout(bannerTimer);bannerTimer=setTimeout(()=>$('banner').classList.remove('show'),IS_RUSH?2800:5200);}
 function fallMsg(d,extra){const el=$('fallmsg');el.textContent='−'+d.toFixed(1)+'m 추락'+(extra?' ('+extra+')':'');el.classList.add('show');clearTimeout(fallTimer);fallTimer=setTimeout(()=>el.classList.remove('show'),1900);}
 function popWord(w){if(!w)return;const v=new THREE.Vector3(pl.x,pl.y+1.4,pl.z).project(camera);if(v.z>1)return;const el=document.createElement('div');el.className='pop';el.textContent=w;
   el.style.left=((v.x+1)/2*innerWidth)+'px';el.style.top=((1-v.y)/2*innerHeight)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),800);}
@@ -1561,28 +1825,29 @@ function updateHUD(dt){
     }
     $('stg-name').textContent=S.name;$('stg-en').textContent=S.en;
     STAGES.forEach((s,i)=>s.seg.classList.toggle('on',i===si));}
-  $('t-time').textContent=fmt(time);$('t-fall').textContent=falls;$('t-prog').textContent=Math.min(100,Math.floor(pl.y/Y_END*100))+'%';
+  $('t-time').textContent=IS_RUSH?fmt(Math.max(0,rushLeft())):fmt(time);if(IS_RUSH)$('t-time').classList.toggle('low',rushLeft()<30);$('t-fall').textContent=falls;$('t-prog').textContent=Math.min(100,Math.floor(pl.y/Y_END*100))+'%';
   $('marker').style.bottom=Math.min(100,pl.y/Y_END*100)+'%';$('best').style.bottom=Math.min(100,bestY/Y_END*100)+'%';}
 
 /* ---------------- game flow ---------------- */
-function save(){try{localStorage.setItem(SAVE_K,JSON.stringify({cp:cpStage,time,falls,jumps,best:bestY}));}catch(e){}}
+function save(){if(IS_RUSH)return;try{localStorage.setItem(SAVE_K,JSON.stringify({cp:cpStage,time,falls,jumps,best:bestY}));}catch(e){}}
 function loadSave(){try{return JSON.parse(localStorage.getItem(SAVE_K)||'null');}catch(e){return null;}}
 function respawnAt(si){const s=STAGES[si].start;pl.x=s.x;pl.y=s.y+0.02;pl.z=s.z;vel.x=vel.y=vel.z=0;lastGroundY=pl.y;onGround=false;abyssFall=false;
   camPos.set(pl.x+Math.sin(yaw)*camDist,pl.y+3,pl.z+Math.cos(yaw)*camDist);}
 function showTitle(){renderMaps();$('title').hidden=false;$('hud').hidden=true;const sv=loadSave();const bc=$('btn-continue');try{$('fallcp').hidden=!IS_FALL;$('fallcp-c').checked=localStorage.getItem('onlyupFallCP')==='1';}catch(e){}
-  if(IS_FALL){bc.hidden=!(sv&&STAGES[sv.cp]&&sv.cp<STAGES.length-1&&localStorage.getItem('onlyupFallCP')==='1');if(!bc.hidden)bc.textContent='이어하기 (연습 · '+fallFloorNo(STAGES[sv.cp].start.y)+'층)';}else if(sv&&sv.cp>0&&STAGES[sv.cp]){bc.hidden=false;bc.textContent='이어하기 ('+(IS_ABYSS?(sv.cp+1)+'층 · ':'')+STAGES[sv.cp].name+')';}else bc.hidden=true;setTimeout(()=>$('btn-start').focus(),50);}
+  if(IS_FALL){bc.hidden=!(sv&&STAGES[sv.cp]&&sv.cp<STAGES.length-1&&localStorage.getItem('onlyupFallCP')==='1');if(!bc.hidden)bc.textContent='이어하기 (연습 · '+fallFloorNo(STAGES[sv.cp].start.y)+'층)';}else if(!IS_RUSH&&sv&&sv.cp>0&&STAGES[sv.cp]){bc.hidden=false;bc.textContent='이어하기 ('+(IS_ABYSS?(sv.cp+1)+'층 · ':'')+STAGES[sv.cp].name+')';}else bc.hidden=true;setTimeout(()=>$('btn-start').focus(),50);}
 function mapBest(id){const nSt=MAPS[id].stages.length,u=id==='abyss'?'층':'구간';if(id==='fall'){try{const st=JSON.parse(localStorage.getItem('onlyupBioStats_fall')||'null');if(st&&st.best>0)return '최고 '+fmtR(st.best);}catch(e){}return '극악 · 500층';}
-  try{const st=JSON.parse(localStorage.getItem(id==='gut'?'onlyupBioStats':'onlyupBioStats_'+id)||'null');if(st&&st.best>0)return '최고 '+fmtR(st.best);
+  try{const st=JSON.parse(localStorage.getItem(id==='gut'?'onlyupBioStats':'onlyupBioStats_'+id)||'null');if(st&&st.best>0)return '최고 '+fmtR(st.best);if(id==='rush')return st&&st.bestSt?'최고 '+st.bestSt+'구간':'5분 도전';
   const sv=JSON.parse(localStorage.getItem(id==='gut'?'onlyupBio':'onlyupBio_'+id)||'null');if(sv&&sv.cp>0)return (sv.cp+1)+'/'+nSt+' '+u;}catch(e){}return id==='abyss'?'극악 · 21층':'새 맵';}
 function renderMaps(){const el=$('maps');el.innerHTML='';Object.values(MAPS).forEach(m=>{const b=document.createElement('button');b.type='button';
   b.className=(m.id===MAP_ID?'on':'')+(m.hardcore?' hardcore':'');
   b.innerHTML=m.btn+'<small>'+mapBest(m.id)+'</small>';b.setAttribute('aria-pressed',m.id===MAP_ID?'true':'false');
   b.onclick=()=>{switchMap(m.id);};el.appendChild(b);});}
-function startGame(cont){AU.init();const sv=cont?loadSave():null;
+function startGame(cont){AU.init();if(IS_RUSH)cont=false;const sv=cont?loadSave():null;
   if(sv&&STAGES[sv.cp]){cpStage=sv.cp;time=sv.time||0;falls=sv.falls||0;jumps=sv.jumps||0;bestY=sv.best||0;maxStageBanner=cpStage;}else{cpStage=0;time=0;falls=0;jumps=0;bestY=0;maxStageBanner=0;seen.clear();}
   if(IS_FALL){FALL.launch=null;FALL.hint={};FALL.goalZ=0;FALL.on=null;FALL.prevY=1e9;pitch=1.15;camDist=6.2;try{FALL.cpMode=!!$('fallcp-c').checked;localStorage.setItem('onlyupFallCP',FALL.cpMode?'1':'0');}catch(e){}if(!(sv&&STAGES[sv.cp]&&FALL.cpMode)){cpStage=STAGES.length-1;if(!sv){time=0;falls=0;jumps=0;}}bestY=Y_END;maxStageBanner=cpStage;}
   respawnAt(cpStage);$('title').hidden=true;$('win').hidden=true;$('pause').hidden=true;$('hud').hidden=false;state='play';curStageShown=-1;curCpShown=-1;
-  $('touch').hidden=!matchMedia('(pointer: coarse)').matches;banner(cpStage);setTimeout(()=>{$('hint').style.opacity='0';},22000);requestLock();}
+  $('touch').hidden=!matchMedia('(pointer: coarse)').matches;banner(cpStage);setTimeout(()=>{$('hint').style.opacity='0';},22000);requestLock();
+  if(IS_RUSH){rushReset();applyMapTexts();openPick('출동 준비! 첫 강화 고르기','5분 안에 30구간을 올라가야 해요. 구역(5구간)마다 강화를 하나씩 더 고를 수 있어요. 고르는 동안 시간은 멈춰요.');}}
 function pauseGame(){if(state!=='play')return;state='pause';touchMove.x=touchMove.y=0;dragging=false;for(const k in keys)keys[k]=false;$('pause').hidden=false;
   const si=stageAt(pl.y);
   $('pause-info').textContent=IS_FALL?('지금 '+fallFloorNo(pl.y)+'층('+STAGES[si].name+'), '+fmt(time)+' 경과, 튕김 '+falls+'회.'):'지금 '+(IS_ABYSS?(si+1)+'층('+STAGES[si].name+'), 체크포인트 '+(cpStage+1)+'층, ':STAGES[si].name+' 구간, ')+fmt(time)+' 경과, 추락 '+falls+'회.';
@@ -1593,6 +1858,7 @@ function die(msg){AU.sizzle();toast(msg,'마지막 체크포인트인 '+(IS_ABYS
 function fmtR(t){const m=Math.floor(t/60),s=t%60;return m+'분 '+s.toFixed(1).padStart(4,'0')+'초';}
 function win(){state='win';const nSt=STAGES.length;window.BioGoal&&BioGoal.result('only-up',nSt,{ok:true,text:'['+MD.cat+(IS_FALL&&FALL.cpMode?'·연습':'')+'] '+(IS_FALL?'발바닥 도착':'정상 도착')+' · 완료 '+fmtR(time)+(IS_FALL?' · 튕김 '+falls+'회':''),rank:{cat:MD.cat+(IS_FALL&&FALL.cpMode?'·연습':''),v:BioGoal.key([[IS_FALL?1001:nSt+1,IS_FALL?1002:100,1],[time*10,1e8,-1]]),f:{stage:IS_FALL?'500층 완주':'정상 도착',time:Math.round(time*10)/10}}});AU.fanfare();try{localStorage.removeItem(SAVE_K);const st=JSON.parse(localStorage.getItem(STATS_K)||'{}')||{};st.clears=(st.clears||0)+1;if(!(st.best>0)||time<st.best)st.best=time;localStorage.setItem(STATS_K,JSON.stringify(st));}catch(e){}
   $('w-time').textContent=fmt(time);$('w-fall').textContent=falls;$('w-jump').textContent=jumps;$('hud').hidden=true;$('touch').hidden=true;$('win').hidden=false;
+  if(IS_RUSH)$('w-route').textContent=MD.route+' 남은 시간 '+fmt(Math.max(0,rushLeft()))+'. 고른 강화: '+(CARDS.filter(c=>BUILD[c.id]).map(c=>c.name+(BUILD[c.id]>1?'×'+BUILD[c.id]:'')).join(', ')||'없음');
   if(document.pointerLockElement)document.exitPointerLock();setTimeout(()=>$('btn-again').focus(),50);}
 function requestLock(){if(matchMedia('(pointer: coarse)').matches)return;const c=$('c');try{const r=c.requestPointerLock&&c.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}
 
@@ -1616,13 +1882,17 @@ function update(dt){
   const il=Math.hypot(ix,iz);if(il>1){ix/=il;iz/=il;}
   if(window.ILOG){const q=Math.round(ix*5)+','+Math.round(iz*5);if(q!==update.lq){update.lq=q;ILOG.game(il>0.05?'이동':'멈춤','옆 '+ix.toFixed(1)+' · 앞 '+iz.toFixed(1));}}
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);const mx=fx*iz+rx*ix,mz=fz*iz+rz*ix;
-  const acc=onGround?(slippery?2.2:42):(IS_FALL?24:9);const k=Math.min(1,acc*dt);vel.x+=(mx*SPEED-vel.x)*k;vel.z+=(mz*SPEED-vel.z)*k;
+  const acc=onGround?(slippery?2.2:42):(IS_FALL?24:(IS_RUSH&&inLift()?22:9));const k=Math.min(1,acc*dt);const spd=spdNow();vel.x+=(mx*spd-vel.x)*k;vel.z+=(mz*spd-vel.z)*k;
   coyote=onGround?0.12:coyote-dt;jumpBuf-=dt;
-  if(jumpBuf>0&&coyote>0){vel.y=JV;jumpBuf=0;coyote=0;onGround=false;jumps++;AU.jump();if(window.ILOG)ILOG.game('점프');}
+  if(jumpBuf>0&&coyote>0){vel.y=jvNow();jumpBuf=0;coyote=0;onGround=false;jumps++;AU.jump();if(window.ILOG)ILOG.game('점프');}
+  else if(jumpBuf>0&&airJumps>0&&!onGround&&coyote<=0){vel.y=jvNow()*0.95;airJumps--;jumpBuf=0;jumps++;AU.jump();spawnDebris(0xffffff,8,0.5);}
+  if(bHas('glide')&&!onGround&&(keys.Space||touchJump)&&vel.y<-2.4)vel.y=-2.4;
+  if(IS_RUSH){rushAnim(dt,true);dynHit=null;}
   // physics
   const wasG=onGround;const n=Math.max(1,Math.ceil(Math.max(Math.abs(vel.x),Math.abs(vel.y),Math.abs(vel.z))*dt/0.18));let landV=0;
   for(let i=0;i<n;i++){const lv=physStep(dt/n);if(lv>landV)landV=lv;}
-  if(onGround){const gt=groundType();slippery=gt===2;
+  if(IS_RUSH&&rushAfterPhys(dt))return;
+  if(onGround){const gt=groundType();slippery=gt===2&&!bHas('grip');
     if(!wasG&&landV>1){
       const si=stageAt(pl.y);let matKey=null,bd=1e9;
       for(const pf of PLATFORMS){if(Math.abs(pf.si-si)>1)continue;for(const f of pf.fp){const d=Math.hypot(pl.x-f.x,pl.z-f.z);if(d<f.r+0.5&&pl.y>f.bot-0.4&&pl.y<f.top+0.7&&d<bd){bd=d;matKey=pf.key;}}}
@@ -1639,13 +1909,13 @@ function update(dt){
       }
       factCheck();}
     if(gt===3&&IS_FALL){fallLaunch('trap',{k:'wspike'});return;}
-    if(gt===3){die(IS_ABYSS?'과분극 신경독소에 침몰했어요!':'위산에 녹아 버렸어요!');return;}
+    if(gt===3){if(shieldN>0){shieldN--;vel.y=11;onGround=false;renderBuilds();toast('🛡️ 면역 방패!','독을 한 번 막아 냈어요. 다음 구역에서 다시 충전돼요.');}else{die(IS_ABYSS?'과분극 신경독소에 침몰했어요!':'위산에 녹아 버렸어요!');return;}}
     if(gt===6){
       if(cpStage>0){AU.launch();respawnAt(cpStage);toast((cpStage+1)+'층 체크포인트로 도약!',STAGES[cpStage].name+' 성소로 복귀했습니다.');return;}
       else toastOnce('recall_core');
     }
     if(gt===5){const si=stageAt(pl.y);const tgt=(si<STAGES.length-1?STAGES[si+1].y0:Y_END)+2.9;vel.y=Math.sqrt(2*G*Math.max(2,tgt-pl.y));onGround=false;AU.launch();toastOnce('pad');}
-    else if(gt===1){vel.y=13.2;onGround=false;AU.boing();}
+    else if(gt===1){vel.y=13.2*Math.sqrt(1+0.25*bHas('lift'));onGround=false;AU.boing();}
     if(onGround){lastGroundY=pl.y;
       const sp=Math.hypot(vel.x,vel.z);if(sp>1.5){stepT-=dt;if(stepT<=0){stepT=0.29;AU.step();}}else stepT=0.05;
       const si=stageAt(pl.y);
@@ -1656,12 +1926,13 @@ function update(dt){
         if(si>maxStageBanner){maxStageBanner=si;banner(si);}
         if(isAbyssCP(si)&&si>cpStage){cpStage=si;AU.chime();banner(si);save();}
       }else{
-        if(si>cpStage){cpStage=si;AU.chime();banner(si);save();}
+        if(si>cpStage){cpStage=si;AU.chime();banner(si);save();
+          if(IS_RUSH&&si%5===0){if(bHas('shield'))shieldN=1;renderBuilds();openPick('구역 '+(si/5+1)+' 도착! 강화 고르기','「'+RUSH_Z[si/5].zone+'」 구역이에요. 강화를 하나 더 골라 빌드를 키우세요.');return;}}
       }
     }}
   if(IS_FALL){fallCurrent(dt);if(fallTrapHit())return;if(pl.y<bestY){bestY=pl.y;const fz=fallZone(fallFloorNo(pl.y))+1;if(fz>(FALL.goalZ||0)){FALL.goalZ=fz;if(window.BioGoal)BioGoal.progress('only-up',fz,{text:'['+MD.cat+'] '+fallFloorNo(pl.y)+'층 · '+fmtR(time),rank:{cat:MD.cat,v:BioGoal.key([[fallFloorNo(pl.y),1000,1],[time*10,1e8,-1]]),f:{stage:fallFloorNo(pl.y)+'층',time:Math.round(time*10)/10}}});}}
     if(onGround&&pl.y<0.3){win();return;}}
-  else if(pl.y>bestY){bestY=pl.y;const u=IS_ABYSS?'층':'구간';if(window.BioGoal)BioGoal.progress('only-up',stageAt(bestY)+1,{text:'['+MD.cat+'] '+u+' '+(stageAt(bestY)+1)+' · '+fmtR(time),rank:{cat:MD.cat,v:BioGoal.key([[stageAt(bestY)+1,100,1],[time*10,1e8,-1]]),f:{stage:u+' '+(stageAt(bestY)+1),time:Math.round(time*10)/10}}});}
+  else if(pl.y>bestY){bestY=pl.y;const u=IS_ABYSS?'층':'구간';if(window.BioGoal&&!IS_RUSH)BioGoal.progress('only-up',stageAt(bestY)+1,{text:'['+MD.cat+'] '+u+' '+(stageAt(bestY)+1)+' · '+fmtR(time),rank:{cat:MD.cat,v:BioGoal.key([[stageAt(bestY)+1,100,1],[time*10,1e8,-1]]),f:{stage:u+' '+(stageAt(bestY)+1),time:Math.round(time*10)/10}}});}
   if(!IS_FALL&&pl.y>Y_END+0.6){win();return;}
   // animation
   const sp=Math.hypot(vel.x,vel.z);if(sp>0.4){const tgt=Math.atan2(vel.x,vel.z);let d=tgt-facing;d=Math.atan2(Math.sin(d),Math.cos(d));facing+=d*Math.min(1,dt*14);}
@@ -1689,7 +1960,7 @@ function atmosphere(){const y=camera.position.y;const si=Math.min(STAGES.length-
 
 let lastT=performance.now(),elapsed=0;
 function loop(now){requestAnimationFrame(loop);let dt=(now-lastT)/1000;lastT=now;if(dt>0.05)dt=0.05;elapsed+=dt;
-  if(state==='play')update(dt);
+  if(state==='play')update(dt);else rushAnim(dt,false);
   if(IS_FALL)animFall(dt);
   updateCamera(dt,state==='title');
   // lights follow
@@ -1713,6 +1984,7 @@ function loop(now){requestAnimationFrame(loop);let dt=(now-lastT)/1000;lastT=now
 
 /* ---------------- input ---------------- */
 addEventListener('keydown',e=>{keys[e.code]=true;
+  if(state==='pick'){const n={Digit1:0,Digit2:1,Digit3:2,Numpad1:0,Numpad2:1,Numpad3:2}[e.code];if(n!==undefined){choosePick(n);e.preventDefault();}return;}
   if(state==='play'){if(e.code==='Space'){jumpBuf=0.13;e.preventDefault();}if(e.code==='KeyR'){respawnAt(cpStage);toast('체크포인트로 이동',(IS_ABYSS?(cpStage+1)+'층 ':'')+STAGES[cpStage].name+' 입구로 돌아왔어요.');}
     if(e.code==='Escape'||e.code==='KeyP')pauseGame();}
   else if(state==='pause'&&(e.code==='Escape'||e.code==='KeyP')){resumeGame();}
@@ -1739,7 +2011,8 @@ $('btn-again').onclick=()=>startGame(false);
   const mv=e=>{if(e.pointerId!==jid)return;const r=joy.getBoundingClientRect();let dx=(e.clientX-r.left-r.width/2)/(r.width/2),dy=(e.clientY-r.top-r.height/2)/(r.height/2);const l=Math.hypot(dx,dy);if(l>1){dx/=l;dy/=l;}
     touchMove.x=dx;touchMove.y=-dy;knob.style.transform='translate('+dx*35+'px,'+dy*35+'px)';};
   joy.addEventListener('pointermove',mv);const end=e=>{if(e.pointerId!==jid)return;jid=null;touchMove.x=touchMove.y=0;knob.style.transform='';};joy.addEventListener('pointerup',end);joy.addEventListener('pointercancel',end);
-  $('jumpbtn').addEventListener('pointerdown',e=>{e.preventDefault();AU.init();jumpBuf=0.13;});
+  $('jumpbtn').addEventListener('pointerdown',e=>{e.preventDefault();AU.init();jumpBuf=0.13;touchJump=true;});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>$('jumpbtn').addEventListener(t,()=>{touchJump=false;}));
   $('pausebtn').addEventListener('click',()=>pauseGame());
   $('touch-cpbtn').addEventListener('click',()=>{if(state!=='play')return;respawnAt(cpStage);toast('체크포인트로 이동',(IS_ABYSS?(cpStage+1)+'층 ':'')+STAGES[cpStage].name+' 입구로 돌아왔어요.');});
   const cv=$('c');cv.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'||state!=='play')return;lid=e.pointerId;lx=e.clientX;ly=e.clientY;});
