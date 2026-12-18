@@ -1054,7 +1054,7 @@ function newGame(opt) {
   fx.length = 0; shots.length = 0; floatTxt.length = 0; vfxs.length = 0;
   resetPositions();
   document.body.classList.toggle('tbOpen', opt.mode === 'train' && !isTouch);
-  document.body.classList.toggle('easy', !!game.opt.easy);
+  document.body.classList.toggle('easy', !!(opt.mode === 'online' ? sel.easy : game.opt.easy));
   showScreen('play'); updateTrainUI();
   if (opt.mode !== 'train') { roundBanner(); sfx.round(); }
   bgmStart(STG.i < 0 ? 0 : STG.i);
@@ -1082,8 +1082,10 @@ function step() {
   if (g.cshow) for (const sd of ['p1', 'p2']) if (g.cshow[sd] && ++g.cshow[sd].t > 100) g.cshow[sd] = null;
   if (g.cmdShow && --g.cmdShow.t <= 0) g.cmdShow = null;
   const p1 = g.p1, p2 = g.p2, fighting = g.phase === 'fight';
-  p1.inp = fighting ? (g.mode === 'watch' ? cpuInput(p1) : readInput('p1')) : {};
-  if (g.mode === 'versus') p2.inp = fighting ? readInput('p2') : {};
+  if (g.mode === 'online') { p1.inp = fighting ? ONL.pair[0] : {}; p2.inp = fighting ? ONL.pair[1] : {}; }
+  else p1.inp = fighting ? (g.mode === 'watch' ? cpuInput(p1) : readInput('p1')) : {};
+  if (g.mode === 'online') { /* 위에서 넣음 */ }
+  else if (g.mode === 'versus') p2.inp = fighting ? readInput('p2') : {};
   else if (g.mode === 'cpu' || g.mode === 'watch') p2.inp = fighting ? cpuInput(p2) : {};
   else p2.inp = fighting ? dummyInput(p2) : {};
   if (g.mode === 'train' && g.rec.on) { g.rec.data.push(Object.assign({}, p1.inp)); if (g.rec.data.length > 600) g.rec.data.shift(); }
@@ -1129,7 +1131,7 @@ function step() {
       const r1 = p1.hp / p1.ch.hp, r2 = p2.hp / p2.ch.hp;
       const w = r1 > r2 ? p1 : r2 > r1 ? p2 : null;
       if (w) { w.wins++; if (w.st !== 'move') setState(w, 'win'); }
-      const wt = w ? (w.side === 'p1' ? (g.mode === 'watch' ? 'CPU' : '1P') : g.mode === 'cpu' || g.mode === 'watch' ? 'CPU' : '2P') + ' WIN' : 'DRAW';
+      const wt = w ? (g.mode === 'online' ? ONL.names[w.side === 'p1' ? 0 : 1] : w.side === 'p1' ? (g.mode === 'watch' ? 'CPU' : '1P') : g.mode === 'cpu' || g.mode === 'watch' ? 'CPU' : '2P') + ' WIN' : 'DRAW';
       const perfect = w && w.hp >= w.ch.hp;
       if (perfect) { w.perfects = (w.perfects || 0) + 1; bigBanner('perfect', { life: 115, sc: .95, sub: wt + ' · ' + w.ch.name }); sfx.max(); }
       else bigBanner(null, { text: wt, sub: w ? w.ch.name + ' 승리' : '무승부', life: 110, col: w ? (w.side === 'p1' ? '#7fe3ff' : '#ff7f98') : '#fff' });
@@ -1178,6 +1180,15 @@ function endMatch() {
   const g = game; g.running = false;
   const w = g.p1.wins > g.p2.wins ? g.p1 : g.p2.wins > g.p1.wins ? g.p2 : null;
   if (g.opt.arcade && ARC.on) return arcadeAfter(w === g.p1);
+  if (g.mode === 'online') {
+    if (ONL.live) NET.send({ t: 'fin', w: [g.p1.wins, g.p2.wins] });
+    ONL.live = false; const meW = w && (w.side === 'p1' ? 0 : 1) === ONL.me;
+    return showResult({
+      pic: w ? w.c : null, title: w ? (meW ? '승리!' : '패배…') : '무승부', sub: (w ? ONL.names[w.side === 'p1' ? 0 : 1] + ' · ' + w.ch.name + ' 승리 · ' : '') + g.p1.wins + ' : ' + g.p2.wins,
+      stats: [[ONL.names[0] + ' 최대 콤보', (g.p1.maxCombo || 0) + '타'], [ONL.names[1] + ' 최대 콤보', (g.p2.maxCombo || 0) + '타'], ['퍼펙트', (g.p1.perfects || 0) + ' : ' + (g.p2.perfects || 0)]],
+      btns: [['다시 대전', () => { if (NET.role === 'host') NET.send({ t: 'again' }); if (NET.role) onlineView('lobby'); else showScreen('title'); }, 1], ['나가기', () => { NET.leave(); showScreen('title'); }]]
+    });
+  }
   const who = w ? (w.side === 'p1' ? (g.mode === 'watch' ? 'CPU 1' : '1P') : g.mode === 'cpu' ? '컴퓨터' : g.mode === 'watch' ? 'CPU 2' : '2P') : '';
   showResult({
     pic: w ? w.c : null, title: w ? who + ' 승리!' : '무승부', sub: (w ? w.ch.name + ' · ' : '') + g.p1.wins + ' : ' + g.p2.wins,
@@ -1206,6 +1217,13 @@ function arcadeStart(p1) {
   ARC = { on: true, p1, list: [order[0], order[1], order[2], order[3], order[4], rival, order[5]], i: 0, score: 0, cont: 0, perfect: 0, last: 0 };
   arcadeNext();
 }
+// 허브 목표·랭킹: 아케이드가 끝날 때(클리어 또는 그만하기) 한 번 기록
+function arcadeRecord(beaten) {
+  if (!window.BioGoal || !ARC.p1 || ARC.recorded) return; ARC.recorded = true;
+  const nm = CH[ARC.p1].name, sc = ARC.score;
+  BioGoal.result('bio-fighters', beaten, { ok: beaten >= BioGoal.GOALS['bio-fighters'].t, text: beaten + '명 격파 · ' + sc.toLocaleString() + '점 · ' + nm,
+    rank: { v: BioGoal.key([[beaten, 8, 1], [sc, 1e8, 1]]), f: { wins: beaten >= 7 ? '7 / 7 클리어' : beaten + ' / 7', score: sc, char: nm } } });
+}
 function arcadeLabel(i) { return i === 5 ? '라이벌전' : i === 6 ? '최종전' : '제 ' + (i + 1) + ' 경기'; }
 function arcadeNext() {
   const o = ARC.list[ARC.i];
@@ -1216,7 +1234,7 @@ function arcadeAfter(won) {
   if (won) {
     const bonus = 2000 + ARC.i * 1000; ARC.score += bonus; ARC.i++;
     if (ARC.i >= 7) {
-      const prev = bestScore(), best = Math.max(prev, ARC.score); bestScore(best); ARC.on = false; bgmStop();
+      const prev = bestScore(), best = Math.max(prev, ARC.score); bestScore(best); ARC.on = false; bgmStop(); setTimeout(() => arcadeRecord(7), 400);
       showResult({ pic: ARC.p1, title: '🏆 아케이드 클리어!', sub: CH[ARC.p1].name + '(으)로 7명을 모두 이겼어요! 몸속이 평화를 되찾았어요.',
         stats: [['최종 점수', ARC.score.toLocaleString()], ['최고 기록', best.toLocaleString() + (ARC.score >= prev && ARC.score > 0 ? ' (새 기록!)' : '')], ['퍼펙트', ARC.perfect + '번'], ['이어하기', ARC.cont + '번']],
         btns: [['다시 도전', () => arcadeStart(ARC.p1), 1], ['캐릭터 선택', () => { sel.mode = 'arcade'; showScreen('select'); buildSelect(); }], ['처음 화면', () => showScreen('title')]] });
@@ -1225,11 +1243,11 @@ function arcadeAfter(won) {
     const nx = ARC.list[ARC.i];
     showResult({ pic: ARC.p1, title: '승리!', sub: '다음 상대: ' + CH[nx].name + ' (' + arcadeLabel(ARC.i) + ')',
       stats: [['이번 경기 보너스', '+' + bonus.toLocaleString()], ['점수', ARC.score.toLocaleString()], ['최대 콤보', (g.p1.maxCombo || 0) + '타'], ['남은 상대', (7 - ARC.i) + '명']],
-      btns: [['다음 경기 ▶', arcadeNext, 1], ['그만하기', () => { bestScore(Math.max(bestScore(), ARC.score)); ARC.on = false; showScreen('title'); }]] });
+      btns: [['다음 경기 ▶', arcadeNext, 1], ['그만하기', () => { bestScore(Math.max(bestScore(), ARC.score)); ARC.on = false; showScreen('title'); arcadeRecord(ARC.i); }]] });
   } else {
     showResult({ pic: g.p2.c, title: '패배…', sub: CH[g.p2.c].name + '에게 졌어요. 이어서 할까요? (점수가 절반이 돼요)',
       stats: [['점수', ARC.score.toLocaleString()], ['진행', (ARC.i + 1) + ' / 7'], ['최고 기록', bestScore().toLocaleString()]],
-      btns: [['이어하기', () => { ARC.cont++; ARC.score = Math.floor(ARC.score / 2); arcadeNext(); }, 1], ['그만하기', () => { bestScore(Math.max(bestScore(), ARC.score)); ARC.on = false; showScreen('title'); }]] });
+      btns: [['이어하기', () => { ARC.cont++; ARC.score = Math.floor(ARC.score / 2); arcadeNext(); }, 1], ['그만하기', () => { bestScore(Math.max(bestScore(), ARC.score)); ARC.on = false; showScreen('title'); arcadeRecord(ARC.i); }]] });
   }
 }
 
@@ -1245,7 +1263,7 @@ function startMatch(opt) {
   for (const k of [1, 2]) { const c = k === 1 ? opt.p1 : opt.p2; const el = $('#vsC' + k); el.removeAttribute('style'); spr(el, 'card_' + c); $('#vsN' + k).textContent = CH[c].name; $('#vsE' + k).textContent = CH[c].en; $('#vsS' + k).textContent = CH[c].side === 'pathogen' ? '병원체' : '면역'; $('#vsS' + k).className = 'vsBadge ' + CH[c].side; }
   spr($('#vsLogo'), 'banner_vs');
   $('#vsStage').textContent = '무대 · ' + (st.name || '');
-  $('#vsRound').textContent = opt.label || { train: '연습 모드', cpu: '컴퓨터와 대전', versus: '2인 대전', watch: '관전' }[opt.mode] || '';
+  $('#vsRound').textContent = opt.label || { online: '온라인 대전', train: '연습 모드', cpu: '컴퓨터와 대전', versus: '2인 대전', watch: '관전' }[opt.mode] || '';
   $('#sc-vs').style.backgroundImage = st.id ? 'linear-gradient(rgba(10,2,12,.55),rgba(10,2,12,.85)),url("' + ROOT + 'stage/' + st.id + '_th.webp")' : '';
   showScreen('vs'); sfx.round();
   let tot = need.reduce((a, c) => a + A[c].pages.length, 0) + 1, done = 0;
@@ -1526,7 +1544,7 @@ function drawHUD(g2) {
   for (const f of [g.p1, g.p2]) {
     const left = f.side === 'p1';
     drawUI(g2, 'icon_' + f.c, left ? 12 : W - 108, 9, 96, 96, !left);
-    const tag = f.side === 'p1' ? (g.mode === 'watch' ? 'CPU' : '1P') : (g.mode === 'cpu' || g.mode === 'watch' ? 'CPU' : g.mode === 'train' ? '연습' : '2P');
+    const tag = g.mode === 'online' ? ONL.names[f.side === 'p1' ? 0 : 1] + ((f.side === 'p1' ? 0 : 1) === ONL.me ? '(나)' : '') : f.side === 'p1' ? (g.mode === 'watch' ? 'CPU' : '1P') : (g.mode === 'cpu' || g.mode === 'watch' ? 'CPU' : g.mode === 'train' ? '연습' : '2P');
     { const nm = tag + ' ' + f.ch.name; g2.font = '17px "Black Han Sans", sans-serif'; const fs = Math.min(17, 17 * 200 / Math.max(1, g2.measureText(nm).width)); outText(g2, nm, left ? 176 : W - 176, 96, fs, '#fff', left ? 'left' : 'right'); }
     if (g.mode !== 'train') for (let k = 0; k < 2; k++) {
       const ox = left ? 412 - k * 27 : 524 + k * 27;
@@ -1619,7 +1637,7 @@ function drawHUDOld(g2) {
     g2.fillStyle = hg; if (left) g2.fillRect(x + bw * (1 - r), top, bw * r, bh); else g2.fillRect(x, top, bw * r, bh);
     g2.fillStyle = 'rgba(255,255,255,.35)'; if (left) g2.fillRect(x + bw * (1 - r), top + 2, bw * r, 3); else g2.fillRect(x, top + 2, bw * r, 3);
     g2.font = '17px "Black Han Sans", sans-serif'; g2.textBaseline = 'top'; g2.fillStyle = '#fff'; g2.strokeStyle = '#1a0610'; g2.lineWidth = 4;
-    const nm = (f.side === 'p1' ? (g.mode === 'watch' ? 'CPU ' : '1P ') : (g.mode === 'cpu' || g.mode === 'watch' ? 'CPU ' : g.mode === 'train' ? '연습 ' : '2P ')) + f.ch.name;
+    const nm = (g.mode === 'online' ? ONL.names[f.side === 'p1' ? 0 : 1] + ((f.side === 'p1' ? 0 : 1) === ONL.me ? '(나) ' : ' ') : f.side === 'p1' ? (g.mode === 'watch' ? 'CPU ' : '1P ') : (g.mode === 'cpu' || g.mode === 'watch' ? 'CPU ' : g.mode === 'train' ? '연습 ' : '2P ')) + f.ch.name;
     g2.textAlign = left ? 'left' : 'right'; const nx = left ? x : x + bw;
     g2.strokeText(nm, nx, top + bh + 6); g2.fillText(nm, nx, top + bh + 6);
     if (g.mode !== 'train') for (let k = 0; k < 2; k++) { const cx = left ? x + bw - 12 - k * 22 : x + 12 + k * 22; g2.beginPath(); g2.arc(cx, top + bh + 16, 7, 0, 7); g2.fillStyle = f.wins > k ? '#ffd23f' : 'rgba(255,255,255,.15)'; g2.fill(); g2.strokeStyle = '#1a0610'; g2.lineWidth = 2; g2.stroke(); }
@@ -1690,6 +1708,7 @@ function render() {
   ctx.restore();
   if (g.superT > 0 && g.superBy) { const by = g.superBy; const k = 1 - g.superT / 34; ctx.save(); ctx.globalAlpha = Math.min(1, k * 4) * (g.superT > 6 ? 1 : g.superT / 6); ctx.font = '44px "Black Han Sans", sans-serif'; ctx.textAlign = by.side === 'p1' ? 'left' : 'right'; ctx.textBaseline = 'middle'; const tx = by.side === 'p1' ? 40 + (1 - Math.min(1, k * 3)) * -120 : W - 40 + (1 - Math.min(1, k * 3)) * 120; ctx.lineWidth = 7; ctx.strokeStyle = '#1a0610'; ctx.strokeText(g.superName, tx, 150); ctx.fillStyle = by.ch.col2; ctx.fillText(g.superName, tx, 150); ctx.restore(); }
   drawHUD(ctx); drawBanners(ctx);
+  if (g.mode === 'online' && ONL.live && ONL.stall && performance.now() - ONL.stall > 700) { ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(W / 2 - 170, H / 2 - 30, 340, 60); outText(ctx, '상대를 기다리는 중…', W / 2, H / 2 + 9, 24, '#ffe9a8'); }
 }
 
 /* 고정 60틱 루프 */
@@ -1700,6 +1719,10 @@ function loop(ts) {
   if (!game || screen !== 'play') return;
   if (!lastT) lastT = ts; const dt = Math.min(100, ts - lastT); lastT = ts;
   acc += dt; let n = 0;
+  if (game.mode === 'online') {
+    while (acc >= 1000 / 60 && n < 6) { if (!onlineTryStep()) { acc = Math.min(acc, 1000 / 60); break; } acc -= 1000 / 60; n++; }
+    if (n >= 6) acc = 0; render(); return;
+  }
   while (acc >= 1000 / 60 && n < 5) { step(); acc -= 1000 / 60; n++; }
   if (n >= 5) acc = 0;
   render();
@@ -1719,16 +1742,16 @@ function showScreen(s) {
   if (s !== 'play') { $('#banner').classList.add('hidden'); bannerT = 0; for (const c of ['#combo1', '#combo2']) $(c).classList.remove('show'); }
   if (s === 'play') { lastT = 0; acc = 0; resize(); }
 }
-function togglePause() { if (!game) return; game.paused = !game.paused; $('#sc-pause').classList.toggle('hidden', !game.paused); }
+function togglePause() { if (!game) return; if (game.mode === 'online') { if (game.running && confirm('온라인 대전을 그만두고 나갈까요?')) { ONL.live = false; game.running = false; NET.leave(); showScreen('title'); } return; } game.paused = !game.paused; $('#sc-pause').classList.toggle('hidden', !game.paused); }
 const sel = { mode: 'train', p1: 'nk', p2: 'cv', cpuLv: 2, easy: false, stage: -1, side: 'p1' };
-const MODE_KO = { arcade: '아케이드 · 7연전', train: '연습 모드', cpu: '컴퓨터와 대전', versus: '2인 대전', watch: '컴퓨터끼리 관전' };
+const MODE_KO = { online: '온라인 대전 · 내 캐릭터 고르기', arcade: '아케이드 · 7연전', train: '연습 모드', cpu: '컴퓨터와 대전', versus: '2인 대전', watch: '컴퓨터끼리 관전' };
 function pickChar(c) {
   sel[sel.side] = c; sfx.sel(); loadChar(c).catch(() => {});
-  if (sel.mode !== 'arcade' && sel.side === 'p1') sel.side = 'p2';
+  if (sel.mode !== 'arcade' && sel.mode !== 'online' && sel.side === 'p1') sel.side = 'p2';
   buildSelect();
 }
 function buildSelect() {
-  const solo = sel.mode === 'arcade'; if (solo) sel.side = 'p1';
+  const solo = sel.mode === 'arcade' || sel.mode === 'online'; if (solo) sel.side = 'p1';
   $('#modeName').textContent = MODE_KO[sel.mode];
   const grid = $('#cardGrid');
   if (!grid.children.length) {
@@ -1749,7 +1772,7 @@ function buildSelect() {
   }
   for (const b of grid.children) { b.classList.toggle('p1', sel.p1 === b.dataset.c); b.classList.toggle('p2', !solo && sel.p2 === b.dataset.c); }
   for (const b of $('#stRow').querySelectorAll('.stB')) b.classList.toggle('on', +b.dataset.i === sel.stage);
-  $('#stWrap').classList.toggle('hidden', solo);
+  $('#stWrap').classList.toggle('hidden', solo && !(sel.mode === 'online' && NET.role === 'host'));
   const p2n = sel.mode === 'cpu' || sel.mode === 'watch' ? '컴퓨터' : sel.mode === 'train' ? '연습 상대' : '2P';
   $('#tab-p1').textContent = sel.mode === 'watch' ? '컴퓨터 1' : '1P'; $('#tab-p2').textContent = p2n;
   $('#tab-p1').classList.toggle('on', sel.side === 'p1'); $('#tab-p2').classList.toggle('on', sel.side === 'p2'); $('#tab-p2').classList.toggle('hidden', solo);
@@ -1757,6 +1780,7 @@ function buildSelect() {
   for (const side of ['p1', 'p2']) {
     const box = $('#prev-' + side), c = sel[side], info = box.querySelector('.pInfo');
     box.classList.toggle('on', sel.side === side && !solo); box.classList.toggle('arc', solo && side === 'p2');
+    if (sel.mode === 'online' && side === 'p2') { info.innerHTML = '<span class="badge gold">온라인</span><b>상대는 자기 기기에서 골라요</b><p>' + (NET.role === 'host' ? '무대는 방장이 정해요. 🎲 무작위도 돼요.' : '무대는 방장이 정해요.') + '</p>'; continue; }
     if (solo && side === 'p2') {
       info.innerHTML = '<span class="badge gold">아케이드</span><b>7연전 도전</b><p>상대 7명과 차례로 싸워요. 6번째는 라이벌 <em>' + CH[RIVAL[sel.p1]].name + '</em>! 뒤로 갈수록 상대가 강해져요.</p><p>최고 기록 <em>' + bestScore().toLocaleString() + '</em>점</p>';
       continue;
@@ -1767,13 +1791,13 @@ function buildSelect() {
   $('#cpuRow').classList.toggle('hidden', sel.mode !== 'cpu' && sel.mode !== 'watch');
   for (const b of document.querySelectorAll('[data-lv]')) b.classList.toggle('on', +b.dataset.lv === sel.cpuLv);
   $('#easyChk').checked = sel.easy;
-  $('#selGo').textContent = solo ? '도전 시작!' : '싸우기!';
+  $('#selGo').textContent = sel.mode === 'online' ? '이 캐릭터로 준비!' : solo ? '도전 시작!' : '싸우기!';
 }
 function selectTick(ts) {
   for (const side of ['p1', 'p2']) {
     const cv = $('#pv-' + side); if (!cv) continue; const g2 = cv.getContext('2d'); const c = sel[side];
     g2.setTransform(1, 0, 0, 1, 0, 0); g2.clearRect(0, 0, cv.width, cv.height);
-    if (sel.mode === 'arcade' && side === 'p2') { g2.globalAlpha = .9; drawUI(g2, 'banner_vs', 25, 60, 250); g2.globalAlpha = 1; continue; }
+    if ((sel.mode === 'arcade' || sel.mode === 'online') && side === 'p2') { g2.globalAlpha = .9; drawUI(g2, 'banner_vs', 25, 60, 250); g2.globalAlpha = 1; continue; }
     const fg = g2.createRadialGradient(150, 300, 10, 150, 300, 150); fg.addColorStop(0, hexA(CH[c].col, .45)); fg.addColorStop(1, 'rgba(0,0,0,0)');
     g2.fillStyle = fg; g2.fillRect(0, 200, 300, 120);
     if (charReady(c)) { g2.imageSmoothingQuality = 'high'; drawFrame(g2, c, ANIM.idle[Math.floor(ts / 90) % 12], 150, 304, side === 'p2' ? -1 : 1, { alt: side === 'p2' && sel.p1 === sel.p2 && ALT[c].length }); }
@@ -1828,6 +1852,205 @@ function setupTouch() {
   }
 }
 
+/* ───────── 온라인 1:1 (방 코드) ─────────
+   두 기기가 같은 경기를 똑같이 돌리고 '입력'만 주고받는다(입력 지연 + 기다리기 방식).
+   방장이 1P(왼쪽), 참가자가 2P(오른쪽). 30틱마다 상태를 비교해 어긋나면 방장 상태로 맞춘다. */
+const NET = (() => {
+  const PREFIX = 'biofight-v1-', BC = 'biofight-bc-v1-', VER = 1, MAXP = 2;
+  const genCode = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)]; return s; };
+  const opts = () => ({ debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } });
+  const N = { role: null, code: '', myId: 'f' + Math.random().toString(36).slice(2, 10), peer: null, hostConn: null, bc: null, conns: new Map(), seen: new Map(), lastHost: 0, players: [], on: {}, online: true };
+  N.listen = (t, f) => (N.on[t] = N.on[t] || []).push(f); N.emit = (t, m) => (N.on[t] || []).forEach((f) => f(m));
+  function openPeer(id) {
+    return new Promise((ok, no) => {
+      if (!window.Peer) return no(new Error('no-peer')); let p; try { p = id ? new Peer(id, opts()) : new Peer(opts()); } catch (e) { return no(e); }
+      const wait = window.BioRelay && BioRelay.wait ? BioRelay.wait(9000) : 9000; const to = setTimeout(() => { try { p.destroy(); } catch (e) { /* 무시 */ } no(new Error('timeout')); }, typeof wait === 'number' ? wait : 9000);
+      p.on('open', () => { clearTimeout(to); ok(p); }); p.on('error', (e) => { clearTimeout(to); no(e); });
+    });
+  }
+  function openBc(code) { try { N.bc = new BroadcastChannel(BC + code); N.bc.onmessage = (e) => { const m = e.data; if (!m) return; if (N.role === 'host' && m.from && m.from !== N.myId) onHost(m, null); else if (N.role === 'guest' && !m.from && (!m.to || m.to === N.myId) && m.src !== N.myId) onGuest(m); }; } catch (e) { N.bc = null; } }
+  const sendC = (c, m) => { if (c && c.open) try { c.send(m); } catch (e) { /* 무시 */ } };
+  function broadcast(m) { for (const [, c] of N.conns) sendC(c, m); if (N.bc) try { N.bc.postMessage(m); } catch (e) { /* 무시 */ } }
+  function toHost(m) { m.from = N.myId; if (N.hostConn && N.hostConn.open) sendC(N.hostConn, m); else if (N.bc) try { N.bc.postMessage(m); } catch (e) { /* 무시 */ } }
+  N.send = (m) => { if (N.role === 'host') broadcast(Object.assign({ src: N.myId }, m)); else if (N.role === 'guest') toHost(Object.assign({}, m)); };
+  N.host = async (nick) => {
+    N.leave(); N.role = 'host'; N.players = [{ id: N.myId, name: nick }];
+    for (let k = 0; k < 3 && !N.peer; k++) { N.code = genCode(); try { N.peer = await openPeer(PREFIX + N.code); } catch (e) { if (!(e && e.type === 'unavailable-id')) break; } }
+    if (N.role !== 'host') return '';
+    if (!N.code) N.code = genCode(); openBc(N.code);
+    if (N.peer) { N.peer.on('connection', (c) => { c.on('data', (m) => onHost(m, c)); c.on('close', () => { if (c.pid) drop(c.pid); }); }); try { if (window.BioRelay && BioRelay.setInfo) BioRelay.setInfo(N.peer, { name: nick + '의 방', playing: false }); } catch (e) { /* 무시 */ } }
+    N.online = !!N.peer; N.emit('lobby'); return N.code;
+  };
+  function onHost(m, c) {
+    if (!m || !m.t) return; const pid = m.from; if (!pid) return; N.seen.set(pid, performance.now());
+    const reply = (r) => { if (c) sendC(c, r); else if (N.bc) try { N.bc.postMessage(Object.assign({ to: pid }, r)); } catch (e) { /* 무시 */ } };
+    if (m.t === 'hello') {
+      if (m.v !== VER) return reply({ t: 'deny', why: '게임 버전이 달라요. 새로고침해 주세요.' });
+      if (c) { c.pid = pid; N.conns.set(pid, c); }
+      if (!N.players.find((p) => p.id === pid)) { if (N.players.length >= MAXP) return reply({ t: 'deny', why: '방이 가득 찼어요 (1:1).' }); N.players.push({ id: pid, name: String(m.name || 'RIVAL').slice(0, 8) }); }
+      broadcast({ t: 'lobby', players: N.players, code: N.code }); N.emit('lobby'); return;
+    }
+    if (m.t === 'bye') return drop(pid); if (m.t === 'ping') return;
+    if (!N.players.find((p) => p.id === pid)) return; N.emit(m.t, m);
+  }
+  function drop(pid) { N.conns.delete(pid); N.seen.delete(pid); const i = N.players.findIndex((p) => p.id === pid); if (i >= 0) { N.players.splice(i, 1); broadcast({ t: 'lobby', players: N.players, code: N.code }); N.emit('left', {}); N.emit('lobby'); } }
+  N.join = async (code, nick) => {
+    N.leave(); code = String(code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{3,6}$/.test(code)) { N.emit('fail', { why: '방 코드를 확인해 주세요' }); return; }
+    N.code = code; N.role = 'guest'; openBc(code); const hello = () => toHost({ t: 'hello', v: VER, name: nick }); hello();
+    openPeer().then((p) => { if (N.role !== 'guest') { try { p.destroy(); } catch (e) { /* 무시 */ } return; } N.peer = p; N.hostConn = p.connect(PREFIX + code, { reliable: true }); N.hostConn.on('open', hello); N.hostConn.on('data', onGuest); N.hostConn.on('close', () => { if (N.role === 'guest') N.emit('lost', {}); }); }).catch(() => { /* 같은 브라우저(BroadcastChannel)로만 */ });
+    setTimeout(() => { if (N.role === 'guest' && !N.lastHost) { N.leave(); N.emit('fail', { why: '방 [' + code + ']을 찾지 못했어요' }); } }, 12000);
+  };
+  function onGuest(m) { if (!m || !m.t) return; if (m.src === N.myId) return; N.lastHost = performance.now(); if (m.t === 'deny') { N.leave(); N.emit('fail', { why: m.why }); return; } if (m.t === 'lobby') { N.players = m.players; N.emit('lobby'); return; } N.emit(m.t, m); }
+  N.leave = () => {
+    if (N.role === 'guest') toHost({ t: 'bye' }); if (N.role === 'host') broadcast({ t: 'deny', why: '방장이 방을 닫았어요.' });
+    try { if (N.peer) N.peer.destroy(); } catch (e) { /* 무시 */ } try { if (N.bc) N.bc.close(); } catch (e) { /* 무시 */ }
+    N.peer = null; N.hostConn = null; N.bc = null; N.conns.clear(); N.seen.clear(); N.role = null; N.code = ''; N.lastHost = 0; N.players = [];
+  };
+  setInterval(() => { if (N.role === 'guest') toHost({ t: 'ping' }); if (N.role === 'host') { const now = performance.now(); for (const [pid, t] of N.seen) if (now - t > 15000) drop(pid); } }, 3000);
+  addEventListener('beforeunload', () => N.leave());
+  return N;
+})();
+
+const IBITS = ['u', 'd', 'l', 'r', 'A', 'B', 'C', 'D', 'ev', 'sp', 'hy'];
+const encIn = (o) => { let b = 0; IBITS.forEach((k, i) => { if (o[k]) b |= 1 << i; }); return b; };
+const decIn = (b) => { const o = {}; IBITS.forEach((k, i) => { if (b & (1 << i)) o[k] = true; }); return o; };
+const ONL = {
+  nick: (() => { try { return localStorage.getItem('bf_nick') || ''; } catch (e) { return ''; } })(),
+  view: 'entry', msg: '', picks: {}, rtt: [], names: ['1P', '2P'], me: 0,
+  delay: 4, loc: new Map(), rem: new Map(), sent: 0, stall: 0, myH: new Map(), remH: new Map(), fixes: 0, pair: [{}, {}], live: false
+};
+function onlineMe() { return NET.role === 'guest' ? 1 : 0; }
+function onlineReset(delay) {
+  ONL.delay = delay; ONL.loc.clear(); ONL.rem.clear(); ONL.myH.clear(); ONL.remH.clear(); ONL.stall = 0; ONL.fixes = 0;
+  for (let f = 1; f <= delay; f++) { ONL.loc.set(f, 0); ONL.rem.set(f, 0); }
+  ONL.sent = delay; ONL.live = true;
+}
+function localOnlineInput() {
+  const a = readInput('p1'), b = readInput('p2'), o = {};
+  for (const k of IBITS) o[k] = !!(a[k] || b[k]);
+  if (!sel.easy) { o.sp = false; o.hy = false; }
+  return o;
+}
+function onlineHash(g) {
+  const r = (v) => Math.round(v * 10);
+  return [g.p1.hp, g.p2.hp, r(g.p1.x), r(g.p2.x), r(g.p1.y), r(g.p2.y), g.p1.power, g.p2.power, g.roundT, g.p1.wins, g.p2.wins, g.round].join(',');
+}
+// 한 틱 진행: 이번 틱의 두 사람 입력이 모두 있을 때만 (없으면 false = 기다림)
+function onlineTryStep() {
+  const g = game; if (!g || !g.running || !ONL.live) return false;
+  const F = g.tick + 1;
+  while (ONL.sent < F + ONL.delay) { ONL.sent++; const b = encIn(g.phase === 'fight' ? localOnlineInput() : {}); ONL.loc.set(ONL.sent, b); NET.send({ t: 'in', f: ONL.sent, b }); }
+  if (!ONL.rem.has(F)) { if (!ONL.stall) ONL.stall = performance.now(); return false; }
+  ONL.stall = 0;
+  const mine = decIn(ONL.loc.get(F)), theirs = decIn(ONL.rem.get(F));
+  ONL.pair = ONL.me === 0 ? [mine, theirs] : [theirs, mine];
+  step();
+  ONL.loc.delete(F - 2); ONL.rem.delete(F - 2);
+  if (g.tick % 30 === 0) {
+    const h = onlineHash(g); ONL.myH.set(g.tick, h); NET.send({ t: 'h', f: g.tick, h });
+    const rh = ONL.remH.get(g.tick); if (rh != null) onlineCmp(g.tick, h, rh);
+    for (const k of ONL.myH.keys()) if (k < g.tick - 600) ONL.myH.delete(k);
+  }
+  return true;
+}
+function onlineCmp(f, mine, theirs) {
+  ONL.remH.delete(f);
+  if (mine === theirs) return;
+  ONL.fixes++;
+  if (NET.role === 'guest') NET.send({ t: 'fixreq', f });
+}
+function onlineSnap(g) {
+  const fs = (p) => ({ hp: p.hp, power: p.power, x: p.x, y: p.y, vx: p.vx, vy: p.vy, wins: p.wins, face: p.face });
+  return { tick: g.tick, roundT: g.roundT, round: g.round, p1: fs(g.p1), p2: fs(g.p2) };
+}
+NET.listen('fin', (m) => {
+  if (!game || game.mode !== 'online' || !ONL.live) return;
+  if (NET.role === 'guest' && m.w) { game.p1.wins = m.w[0]; game.p2.wins = m.w[1]; }
+  endMatch();
+});
+NET.listen('in', (m) => { if (typeof m.f === 'number') ONL.rem.set(m.f, m.b | 0); });
+NET.listen('h', (m) => { const mh = ONL.myH.get(m.f); if (mh != null) onlineCmp(m.f, mh, m.h); else ONL.remH.set(m.f, m.h); });
+NET.listen('fixreq', () => { if (NET.role === 'host' && game && game.mode === 'online' && game.running) NET.send({ t: 'fix', s: onlineSnap(game) }); });
+NET.listen('fix', (m) => {
+  if (NET.role !== 'guest' || !game || game.mode !== 'online' || !m.s) return;
+  const s = m.s; game.roundT = s.roundT; game.round = s.round;
+  for (const k of ['p1', 'p2']) Object.assign(game[k], s[k]);
+});
+
+/* 대기실 화면 */
+function onlineView(v, msg) { ONL.view = v; ONL.msg = msg || ''; showScreen('online'); renderOnline(); }
+function escH(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+function renderOnline() {
+  const el = $('#onCard'); if (!el) return;
+  const nick = ONL.nick || ('PLAYER' + (10 + Math.floor(Math.random() * 90)));
+  if (ONL.view === 'entry') {
+    el.innerHTML = '<h2>온라인 대전</h2><p class="note">친구와 1:1 대전 · 방을 만든 사람이 왼쪽(1P), 참가한 사람이 오른쪽(2P)이에요</p>' +
+      '<div class="fld"><label>닉네임</label><input id="onNick" maxlength="8" autocomplete="off" spellcheck="false" value="' + escH(nick) + '"></div>' +
+      '<div class="row"><button class="mbtn gold" id="onHost" type="button">방 만들기</button></div>' +
+      '<div class="fld"><label>방 코드</label><input id="onCode" maxlength="6" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase;width:120px"><button class="mbtn" id="onJoin" type="button">참가</button></div>' +
+      (ONL.msg ? '<p class="note err">' + escH(ONL.msg) + '</p>' : '') +
+      '<div class="row"><button class="mbtn" id="onBack" type="button">뒤로</button></div>';
+    const getNick = () => { ONL.nick = ($('#onNick').value || 'PLAYER').trim().slice(0, 8) || 'PLAYER'; try { localStorage.setItem('bf_nick', ONL.nick); } catch (e) { /* 무시 */ } return ONL.nick; };
+    for (const id of ['#onNick', '#onCode']) for (const k of ['keydown', 'keyup']) $(id).addEventListener(k, (e) => { e.stopPropagation(); if (k === 'keydown' && e.key === 'Enter') (id === '#onCode' ? $('#onJoin') : $('#onHost')).click(); });
+    $('#onBack').onclick = () => { sfx.ok(); NET.leave(); showScreen('title'); };
+    $('#onHost').onclick = async () => { const b = $('#onHost'); b.disabled = true; b.textContent = '방 여는 중…'; ONL.picks = {}; await NET.host(getNick()); if (NET.role === 'host') onlineView('lobby'); };
+    $('#onJoin').onclick = () => { const b = $('#onJoin'); b.disabled = true; b.textContent = '찾는 중…'; ONL.picks = {}; ONL.joining = true; NET.join($('#onCode').value, getNick()); };
+    return;
+  }
+  // 대기실
+  const host = NET.role === 'host', P = NET.players, full = P.length >= 2;
+  const myPick = ONL.picks[NET.myId];
+  el.innerHTML = '<h2>대기실</h2>' +
+    (host ? '<p class="note">친구에게 방 코드를 알려 주세요</p><div class="code">' + escH(NET.code) + '</div>' + (NET.online === false ? '<p class="note err">인터넷 연결 서버에 닿지 못했어요. 지금은 같은 브라우저의 다른 탭에서만 들어올 수 있어요.</p>' : '') : '<p class="note">방 <b style="color:#ffd36a">' + escH(NET.code) + '</b></p>') +
+    '<div class="plist">' + P.map((p, i) => { const pk = ONL.picks[p.id]; return '<div><span>' + (i ? '2P · ' : '1P · ') + escH(p.name) + (p.id === NET.myId ? ' (나)' : '') + '</span><b>' + (pk ? escH(CH[pk.c].name) + ' 준비 완료' : '고르는 중…') + '</b></div>'; }).join('') +
+    (full ? '' : '<div class="wait"><span>상대를 기다리는 중…</span></div>') + '</div>' +
+    (ONL.msg ? '<p class="note">' + escH(ONL.msg) + '</p>' : '') +
+    '<div class="row">' + (full ? '<button class="mbtn gold" id="onPick" type="button">' + (myPick ? '캐릭터 다시 고르기' : '캐릭터 고르기') + '</button>' : '') + '<button class="mbtn" id="onLeave" type="button">나가기</button></div>' +
+    (full && myPick ? '<p class="note">' + (host ? '상대가 고르면 바로 시작해요' : '두 사람 모두 고르면 바로 시작해요') + '</p>' : '');
+  const pk = $('#onPick'); if (pk) pk.onclick = () => { sfx.ok(); sel.mode = 'online'; sel.side = 'p1'; showScreen('select'); buildSelect(); };
+  $('#onLeave').onclick = () => { sfx.ok(); NET.leave(); onlineView('entry'); };
+}
+function onlinePick(c) {
+  if (NET.role === 'host') { ONL.picks[NET.myId] = { c, easy: sel.easy }; NET.send({ t: 'picks', picks: ONL.picks }); onlineView('lobby'); onlineMaybeGo(); }
+  else { ONL.picks[NET.myId] = { c, easy: sel.easy }; NET.send({ t: 'pick', c }); onlineView('lobby'); }
+}
+function onlineMaybeGo() {
+  if (NET.role !== 'host' || NET.players.length < 2) return;
+  const [a, b] = NET.players; const pa = ONL.picks[a.id], pb = ONL.picks[b.id]; if (!pa || !pb) return;
+  const rtt = ONL.rtt.length ? ONL.rtt.slice().sort((x, y) => x - y)[Math.floor(ONL.rtt.length / 2)] : 80;
+  const delay = clamp(Math.round(rtt / 2 / (1000 / 60)) + 3, 3, 10);
+  const stage = sel.stage >= 0 ? sel.stage : Math.floor(Math.random() * STAGES.length);
+  const go = { t: 'go', p1: pa.c, p2: pb.c, stage, delay, names: [a.name, b.name] };
+  NET.send(go); onlineStart(go);
+}
+function onlineStart(m) {
+  ONL.picks = {}; ONL.names = m.names; ONL.me = onlineMe(); onlineReset(m.delay);
+  startMatch({ mode: 'online', p1: m.p1, p2: m.p2, stage: m.stage, easy: true, label: '온라인 대전 · ' + m.names[0] + ' vs ' + m.names[1] });
+}
+function onlineEnd(why) {
+  ONL.live = false;
+  if (game && game.mode === 'online') game.running = false;
+  showResult({ pic: null, title: '대전 종료', sub: why, stats: [], btns: [['처음 화면', () => { NET.leave(); showScreen('title'); }, 1]] });
+}
+NET.listen('lobby', () => {
+  if (ONL.joining && NET.role === 'guest') ONL.joining = false;
+  for (const id of Object.keys(ONL.picks)) if (!NET.players.find((p) => p.id === id)) delete ONL.picks[id];
+  if (screen === 'online') onlineView('lobby');
+  if (NET.role === 'host') NET.send({ t: 'picks', picks: ONL.picks });
+});
+NET.listen('fail', (m) => { ONL.joining = false; onlineView('entry', m && m.why); });
+NET.listen('pick', (m) => { if (NET.role !== 'host' || !CH[m.c]) return; ONL.picks[m.from] = { c: m.c }; NET.send({ t: 'picks', picks: ONL.picks }); if (screen === 'online') renderOnline(); onlineMaybeGo(); });
+NET.listen('picks', (m) => { if (NET.role !== 'guest') return; ONL.picks = m.picks || {}; if (screen === 'online') renderOnline(); });
+NET.listen('go', (m) => { if (NET.role === 'guest') onlineStart(m); });
+NET.listen('again', () => { if (NET.role === 'guest' && (screen === 'result' || screen === 'online')) onlineView('lobby'); });
+NET.listen('left', () => { if (game && game.mode === 'online' && ONL.live) onlineEnd('상대가 나갔어요.'); else if (screen === 'online') renderOnline(); });
+NET.listen('lost', () => { if (game && game.mode === 'online' && ONL.live) onlineEnd('방장과 연결이 끊겼어요.'); else if (screen === 'online' || screen === 'select') onlineView('entry', '방장과 연결이 끊겼어요.'); });
+// 통신 왕복 시간 재기 (입력 지연을 정할 때 씀)
+NET.listen('rt', (m) => { if (NET.role === 'guest') NET.send({ t: 'rtb', ts: m.ts }); });
+NET.listen('rtb', (m) => { if (NET.role === 'host') { ONL.rtt.push(performance.now() - m.ts); if (ONL.rtt.length > 9) ONL.rtt.shift(); } });
+setInterval(() => { if (NET.role === 'host' && NET.players.length >= 2 && !(game && game.mode === 'online' && ONL.live)) NET.send({ t: 'rt', ts: performance.now() }); }, 1500);
+setInterval(() => { if (game && game.mode === 'online' && ONL.live && screen === 'play' && ONL.stall && performance.now() - ONL.stall > 10000) onlineEnd('상대의 응답이 없어요 (10초).'); }, 1000);
+
 /* ───────── 시작 ───────── */
 function titleArt() {
   const el = $('#titleArt'); if (!el || !uiOk()) return; el.innerHTML = '';
@@ -1845,19 +2068,20 @@ function init() {
     $('#loading').classList.add('hidden'); showScreen('title'); buildSelect(); titleArt(); loadVfx();
   }).catch((fn) => { $('#loadTxt').textContent = '그림을 불러오지 못했어요: ' + fn; });
   requestAnimationFrame(loop);
+  $('#onlineBtn').onclick = () => { sfx.ok(); actx(); onlineView('entry'); };
   document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { sel.mode = b.dataset.mode; sfx.ok(); actx(); showScreen('select'); buildSelect(); });
   document.querySelectorAll('[data-lv]').forEach((b) => b.onclick = () => { sel.cpuLv = +b.dataset.lv; sfx.sel(); buildSelect(); });
   $('#easyChk').onchange = (e) => { sel.easy = e.target.checked; };
-  $('#selBack').onclick = () => showScreen('title');
-  $('#selGo').onclick = () => { sfx.ok(); actx(); if (sel.mode === 'arcade') return arcadeStart(sel.p1); startMatch({ mode: sel.mode, p1: sel.p1, p2: sel.p2, cpuLv: sel.cpuLv, easy: sel.easy, stage: sel.stage }); };
+  $('#selBack').onclick = () => { if (sel.mode === 'online' && NET.role) return onlineView('lobby'); showScreen('title'); };
+  $('#selGo').onclick = () => { sfx.ok(); actx(); if (sel.mode === 'online') { if (!NET.role) return showScreen('title'); return onlinePick(sel.p1); } if (sel.mode === 'arcade') return arcadeStart(sel.p1); startMatch({ mode: sel.mode, p1: sel.p1, p2: sel.p2, cpuLv: sel.cpuLv, easy: sel.easy, stage: sel.stage }); };
   $('#tab-p1').onclick = () => { sel.side = 'p1'; sfx.sel(); buildSelect(); };
   $('#tab-p2').onclick = () => { if (sel.mode !== 'arcade') { sel.side = 'p2'; sfx.sel(); buildSelect(); } };
   $('#prev-p1').onclick = () => $('#tab-p1').onclick(); $('#prev-p2').onclick = () => $('#tab-p2').onclick();
   $('#selRand').onclick = () => { const c = CHARS[Math.floor(rnd() * CHARS.length)]; pickChar(c); };
-  $('#vsSkip').onclick = () => { if (screen === 'vs') { loadSeq++; showScreen('select'); buildSelect(); } };
+  $('#vsSkip').onclick = () => { if (screen === 'vs') { loadSeq++; if (ONL.live) { ONL.live = false; NET.leave(); showScreen('title'); return; } showScreen('select'); buildSelect(); } };
   $('#pauseBtn').onclick = togglePause;
   $('#resume').onclick = togglePause;
-  const leave = (to) => { ARC.on = ARC.on && to !== 'title'; game.running = false; game.paused = false; $('#sc-pause').classList.add('hidden'); showScreen(to); if (to === 'select') buildSelect(); };
+  const leave = (to) => { if (ARC.on && to === 'title' && ARC.i > 0) { ARC.on = false; setTimeout(() => arcadeRecord(ARC.i), 300); } ARC.on = ARC.on && to !== 'title'; game.running = false; game.paused = false; $('#sc-pause').classList.add('hidden'); showScreen(to); if (to === 'select') buildSelect(); };
   $('#toSelect').onclick = () => leave('select');
   $('#toTitle').onclick = () => leave('title');
   const openMoves = () => { const a = game ? game.p1.c : sel.p1; let b = game ? game.p2.c : sel.p2; if (b === a) b = RIVAL[a]; $('#mlBody').innerHTML = '<p class="ml-note">→는 <b>상대가 있는 쪽</b>, ←는 반대쪽이에요. 자리가 바뀌면 커맨드 방향도 거꾸로 돼요.</p>' + moveListHTML(a) + '<div class="ml-sep"></div>' + moveListHTML(b); $('#sc-moves').classList.remove('hidden'); };
@@ -1877,6 +2101,6 @@ function init() {
   $('#tRec').onclick = () => { const r = game.rec; if (!r.on) { r.on = true; r.play = false; r.data = []; $('#tRec').textContent = '■ 녹화 끝'; } else { r.on = false; $('#tRec').textContent = '● 녹화'; } };
   $('#tPlay').onclick = () => { const r = game.rec; if (!r.data.length) return; r.on = false; r.play = !r.play; r.i = 0; game.opt.dummy = r.play ? 'record' : 'stand'; $('#tRec').textContent = '● 녹화'; $('#tPlay').textContent = r.play ? '■ 재생 끝' : '▶ 재생'; updateTrainUI(); };
 }
-window.BF = { get game() { return game; }, vfx, vfxs, vfxOk, loadVfx, get ARC() { return ARC; }, startMatch, arcadeStart, loadChar, loadStage, charReady, STG, bigBanner, BGM, MV, CH, CHARS, CMDS, newGame, step, render, showScreen, sel, resetPositions, F, MOTION, pushApart };
+window.__onl = ONL; window.BF = { get game() { return game; }, vfx, vfxs, vfxOk, loadVfx, get ARC() { return ARC; }, startMatch, arcadeStart, loadChar, loadStage, charReady, STG, bigBanner, BGM, MV, CH, CHARS, CMDS, newGame, step, render, showScreen, sel, resetPositions, F, MOTION, pushApart };
 init();
 })();
