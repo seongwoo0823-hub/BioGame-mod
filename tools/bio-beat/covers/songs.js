@@ -574,5 +574,304 @@ const SONGS=[
 "#b89aff",
 "#3a3a7a"
 ]
+},
+{
+"id": "secondaryimmunity",
+"ko": "2차 면역의 승리",
+"en": "Victory of Secondary Immunity",
+"m": "shield",
+"s": "chrome",
+"p": [
+"#ffe0f0",
+"#b8c8ff",
+"#7fe0ff"
+],
+"new": true
+},
+{
+"id": "dnafourbeat",
+"ko": "DNA의 4박자",
+"en": "Four Beats of DNA",
+"m": "dna",
+"s": "pop",
+"p": [
+"#fff2a8",
+"#ff6f91",
+"#5ad1ff",
+"#ffffff",
+"#2a1a5a"
+],
+"new": true
+},
+{
+"id": "phototropismdance",
+"ko": "굴광성의 춤",
+"en": "Dance of Phototropism",
+"m": "sprout",
+"s": "pastel",
+"p": [
+"#f2f7e6",
+"#d8f0b8",
+"#6cc070",
+"#ffe58a",
+"#2f5a2a"
+],
+"new": true
+},
+{
+"id": "climaxforest",
+"ko": "극상림의 완성",
+"en": "Completing the Climax Forest",
+"m": "tree",
+"s": "editorial",
+"p": [
+"#f1ede2",
+"#2f5a3a",
+"#a8743a"
+],
+"new": true
+},
+{
+"id": "nephronrhythm",
+"ko": "네프론의 리듬",
+"en": "Rhythm of the Nephron",
+"m": "nephron",
+"s": "neon",
+"p": [
+"#3ad8ff",
+"#ff5ab4",
+"#0a1a4a"
+],
+"new": true
+},
+{
+"id": "remfog",
+"ko": "렘수면의 안개",
+"en": "Fog of REM Sleep",
+"m": "dream",
+"s": "dreamy",
+"p": [
+"#2a2a6a",
+"#8a6ad8",
+"#ffb8e0",
+"#ffffff",
+"#e0d0ff",
+"#3a2a7a"
+],
+"new": true
+},
+{
+"id": "respectmendel",
+"ko": "리스펙트 멘델",
+"en": "Respect Mendel",
+"m": "pea",
+"s": "riso",
+"p": [
+"#3ab06a",
+"#ff5a5a"
+],
+"new": true
+},
+{
+"id": "watersong",
+"ko": "물의 노래",
+"en": "Song of Water",
+"m": "drop",
+"s": "glass",
+"p": [
+"#dff2ff",
+"#7ad0ff",
+"#4a8aff",
+"#b8f0ff",
+"#1a3a6a"
+],
+"new": true
+},
+{
+"id": "lifecatalyst",
+"ko": "생명의 촉매",
+"en": "Catalyst of Life",
+"m": "enzyme",
+"s": "holo",
+"p": [
+"#ffe8b8",
+"#ff9ad8",
+"#8ae8ff",
+"#c8ff9a",
+"#b8a0ff",
+"#5a3a8a"
+],
+"new": true
+},
+{
+"id": "tinypowerplant",
+"ko": "세포 속 작은 발전소",
+"en": "Tiny Powerplant in the Cell",
+"m": "battery",
+"s": "collage",
+"p": [
+"#fff0d8",
+"#ffb06a",
+"#ff5a3a",
+"#ffd23a",
+"#3a2a2a"
+],
+"new": true
+},
+{
+"id": "killert",
+"ko": "세포독성 T세포",
+"en": "Cytotoxic T Cell",
+"m": "tcell",
+"s": "neon",
+"p": [
+"#ff3a5a",
+"#ffe04a",
+"#2a0a3a"
+],
+"new": true
+},
+{
+"id": "synapseoverdrive",
+"ko": "시냅스 오버드라이브",
+"en": "Synapse Overdrive",
+"m": "neuron",
+"s": "chrome",
+"p": [
+"#ffd0a8",
+"#ff6a9a",
+"#6a5aff"
+],
+"new": true
+},
+{
+"id": "heartrocknroll",
+"ko": "심장의 로큰롤",
+"en": "Heart's Rock'n'Roll",
+"m": "heart",
+"s": "pop",
+"p": [
+"#1a1a2a",
+"#ff3a4a",
+"#ffd23a",
+"#ffffff",
+"#ffffff"
+],
+"new": true
+},
+{
+"id": "autonomicdance",
+"ko": "자율신경의 춤",
+"en": "Dance of the Autonomic Nerves",
+"m": "balance",
+"s": "glass",
+"p": [
+"#f0e8ff",
+"#ffb0c8",
+"#9ad0ff",
+"#c8b0ff",
+"#3a2a6a"
+],
+"new": true
+},
+{
+"id": "dogmacore",
+"ko": "중심 원리",
+"en": "The Central Dogma",
+"m": "dogma",
+"s": "riso",
+"p": [
+"#3a6aff",
+"#ff6a3a"
+],
+"new": true
+},
+{
+"id": "earthsymphony",
+"ko": "지구의 거대한 교향곡",
+"en": "Grand Symphony of the Earth",
+"m": "globe",
+"s": "dreamy",
+"p": [
+"#a8e0ff",
+"#c8f0d8",
+"#fff0c8",
+"#4aa0ff",
+"#6ad08a",
+"#1a4a5a"
+],
+"new": true
+},
+{
+"id": "greensynth",
+"ko": "초록빛 신스",
+"en": "Green Synth",
+"m": "chloro",
+"s": "neon",
+"p": [
+"#3aff8a",
+"#c8ff3a",
+"#0a2a1a"
+],
+"new": true
+},
+{
+"id": "phageattack",
+"ko": "파지의 습격",
+"en": "Attack of the Phage",
+"m": "phage",
+"s": "collage",
+"p": [
+"#e8f0ff",
+"#9ab0ff",
+"#ff6a8a",
+"#ffd23a",
+"#1a1a3a"
+],
+"new": true
+},
+{
+"id": "glucosebalance",
+"ko": "혈당의 밸런스",
+"en": "Balance of Blood Sugar",
+"m": "insulin",
+"s": "pastel",
+"p": [
+"#fff4e8",
+"#ffd8b8",
+"#ff8a5a",
+"#ffc28a",
+"#5a3a2a"
+],
+"new": true
+},
+{
+"id": "actionrush",
+"ko": "활동 전위의 질주",
+"en": "Action Potential Rush",
+"m": "spark",
+"s": "holo",
+"p": [
+"#1a1a4a",
+"#ff5ad8",
+"#5ae0ff",
+"#ffe05a",
+"#8a5aff",
+"#ffffff"
+],
+"new": true
+},
+{
+"id": "slidingrush",
+"ko": "활주설의 질주",
+"en": "Sliding Filament Rush",
+"m": "muscle",
+"s": "editorial",
+"p": [
+"#ffe8d8",
+"#c83a3a",
+"#3a2a5a"
+],
+"new": true
 }
 ];

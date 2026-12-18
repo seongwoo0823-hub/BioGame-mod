@@ -1,4 +1,4 @@
-// 바이오 비트 앨범 커버 43장 만들기: cover.html을 곡마다 열어 600×600으로 찍고 480×480 JPG로 저장
+// 바이오 비트 앨범 커버 64장 만들기 (새 곡은 NEW 스티커): cover.html을 곡마다 열어 600×600으로 찍고 480×480 JPG로 저장
 //   준비: 이 폴더에 fonts → @fontsource 폴더 링크 (npm i @fontsource/black-han-sans … 후 ln -s node_modules/@fontsource fonts)
 //   node render.js [시작번호] [끝번호]
 const {chromium} = require('playwright');

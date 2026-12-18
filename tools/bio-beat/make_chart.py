@@ -23,6 +23,11 @@ BPM_FIX = {'cell-powerplant': 86.98}
 SUB_FIX = {'petri-dish': 3, 'endo-exo-vibe': 3, 'sync-clone': 3, 'protein-swing': 3, 'digest-party': 3}
 BPM_FIX.update({'petri-dish': 121.76, 'gene-melody': 132.95, 'nature-verdict': 72.9, 'endo-exo-vibe': 139.675, 'sync-clone': 142.67,
                 'protein-swing': 85.5, 'digest-party': 100.025})
+# 새 곡(NEW): 더 어려운 DIFF_PLUS 채보 + 롱노트 양 (none: 하나도 없음, some: 적당히, many: 많이)
+PLUS_FIX = {'life-catalyst': 'none', 'phage-attack': 'none', 'synapse-overdrive': 'none', 'action-rush': 'none', 'killer-t': 'none',
+            'rem-fog': 'many', 'water-song': 'many', 'earth-symphony': 'many', 'climax-forest': 'many', 'phototropism-dance': 'many', 'green-synth': 'many',
+            'secondary-immunity': 'some', 'dna-four-beat': 'some', 'nephron-rhythm': 'some', 'respect-mendel': 'some', 'tiny-powerplant': 'some',
+            'heart-rocknroll': 'some', 'autonomic-dance': 'some', 'dogma-core': 'some', 'glucose-balance': 'some', 'sliding-rush': 'some'}
 ONSET_BIAS = -0.0249   # --selftest로 잰 검출 오차(초): 분석 창 가운데 기준이라 실제보다 약 25ms 일찍 잡힘 → 보정
 
 
@@ -242,6 +247,13 @@ DIFF = [   # grid: 멜로디 격자(16분음표 칸), gap: 최소 간격(초), j
     dict(name='normal', grid=1, gap=0.17, jack=0.3, hold=3, drums='inst', chords=2, inst='ks', hats=False, lv=(5, 13)),
     dict(name='hard', grid=1, gap=0.1, jack=0.16, hold=3, drums='all', chords=3, inst='ksh', hats=True, lv=(10, 20)),
 ]
+# 새 곡(NEW)용: 같은 하·중·상이라도 기존 곡보다 한 단계 빽빽하게. dl = 드럼을 넣는 규칙 단계(아래 make_chart 참고)
+#   python3 make_chart.py 곡.mp3 곡.json [BPM|-] [3|4] --plus [none|some|many]   (마지막은 롱노트 양)
+DIFF_PLUS = [
+    dict(name='easy', dl='normal', grid=2, gap=0.26, jack=0.36, hold=4, drums='inst', chords=2, inst='ks', hats=False, lv=(4, 11)),
+    dict(name='normal', dl='hard', grid=1, gap=0.12, jack=0.2, hold=3, drums='all', chords=2, inst='ksh', hats=False, lv=(9, 17)),
+    dict(name='hard', dl='x', grid=1, gap=0.072, jack=0.12, hold=3, drums='all', chords=3, inst='ksh', hats=True, lv=(15, 25)),
+]
 
 
 def make_chart(A, cfg):
@@ -270,14 +282,16 @@ def make_chart(A, cfg):
     sung_g = {m[0] // PB for m in mel}
     lastp = mel[0][2] if mel else 60
     for b in range(len(A['secs'])):
-        if A['secs'][b] in ('intro', 'break', 'outro') and b % 2 == 0 and b not in sung_g and (b + 1) not in sung_g:
-            mel.append((b * PB, 2 * SUB, lastp + (b % 4 - 1.5), 0.0))
+        many = cfg.get('hs') == 'many'
+        if A['secs'][b] in ('intro', 'break', 'outro') and (many or b % 2 == 0) and b not in sung_g and (b + 1 if not many else b) not in sung_g:
+            mel.append((b * PB, (4 if many else 2) * SUB, lastp + (b % 4 - 1.5), 0.0))
     mel.sort()
     for k, (g, L, p, e) in enumerate(mel):
         t = t_of(g)
         if t < 0.4 or t > dur_end or t - lastT < cfg['gap']: continue
         nxt = mel[k + 1][0] if k + 1 < len(mel) else g + 64
         L = min(L, nxt - g)   # 다음 음 전에 끝나게
+        if cfg.get('hs') == 'many' and nxt - g >= 2 * SUB: L = nxt - g   # 롱노트 많음: 다음 음까지 한 박 이상 비면 그 사이를 끌어 누름
         if lastP is None: want = 1
         else:
             d = p - lastP
@@ -289,8 +303,9 @@ def make_chart(A, cfg):
         l = pick(want, t, free, cfg['jack'])
         if l < 0: continue
         du = 0.0
-        if L >= cfg['hold'] * hs: du = t_of(g + min(L, 8 * SUB)) - t - min(0.06, st / 2)   # 다음 음과 붙지 않게 살짝 짧게
-        if du < 0.25: du = 0.0
+        hstyle = cfg.get('hs', 'some'); hmin = max(2, cfg['hold'] - 1) if hstyle == 'many' else cfg['hold']
+        if hstyle != 'none' and L >= hmin * hs: du = t_of(g + min(L, (12 if hstyle == 'many' else 8) * SUB)) - t - min(0.06, st / 2)   # 다음 음과 붙지 않게 살짝 짧게
+        if du < (0.2 if hstyle == 'many' else 0.25): du = 0.0
         notes.append([round(t, 4), l, round(du, 4), 'm']); free[l] = t + du; lastT = t; lane = l; lastP = p
     # ---- 드럼 (간주·후렴 등)
     if cfg['drums'] or cfg['inst']:
@@ -302,9 +317,16 @@ def make_chart(A, cfg):
             g = g_of(t)
             if g < 0: continue
             sec = sec_of(g); sung = sec in ('verse', 'chorus', 'build')
-            if cfg['name'] == 'easy':
+            dl = cfg.get('dl', cfg['name'])
+            if dl == 'x':   # NEW 상: 노래 중에도 8분 킥·스네어, 후렴은 하이햇까지 / 간주는 16분 타격 (thr<1이면 더 약한 소리까지)
+                th = cfg.get('thr', 1.0)
+                if sung:
+                    if kind == 'h' and ((sec != 'chorus' and th >= 1) or s < 0.45 * th or not on8(g)): continue
+                    if kind != 'h' and ((not on8(g) and th > 0.3) or s < 0.3 * th): continue
+                elif s < 0.33 * th or (kind == 'h' and not on8(g) and th >= 1): continue
+            elif dl == 'easy':
                 if sung or kind != 'k' or pos(g) or beat(g) % 2: continue   # 하: 간주에서 1·3박 킥만
-            elif cfg['name'] == 'normal':
+            elif dl == 'normal':
                 if sung:   # 중: 노래 중엔 후렴의 1박 킥(동시치기)과 2·4박 스네어만
                     if sec != 'chorus' or pos(g) or not ((kind == 'k' and beat(g) % 4 == 0) or (kind == 's' and beat(g) % 2 == 1)) or s < 0.4: continue
                 elif kind == 'h' or not on8(g): continue
@@ -379,14 +401,20 @@ def verify(A, notes):
     return round(ok / max(1, len(notes)), 3), round(float(np.median(errs)) * 1000 if errs else 0, 1)
 
 
-def build(path, out, force_bpm=None, sub=4):
+def build(path, out, force_bpm=None, sub=4, plus=None):
     x = load(path); A = analyze(x, force_bpm, sub)
     charts = []
-    for cfg in DIFF:
-        notes = make_chart(A, cfg); lv, m = level_of(notes, cfg); hit, merr = verify(A, notes)
+    for cfg in (DIFF if plus is None else [dict(c, hs=plus) for c in DIFF_PLUS]):
+        notes = make_chart(A, cfg); lv, m = level_of(notes, cfg)
+        if cfg.get('dl') == 'x':   # NEW 상은 최소 밀도 보장: 초당 5.2개가 안 되면 더 약한 타격음까지 넣어 다시
+            for th in (0.7, 0.5, 0.35, 0.22, 0.12):
+                if m.get('avg', 9) >= 5.2: break
+                notes = make_chart(A, dict(cfg, thr=th)); lv, m = level_of(notes, cfg)
+        hit, merr = verify(A, notes)
         charts.append(dict(level=lv, notes=[n[:3] for n in notes], stats=dict(m, count=len(notes), onsetHit=hit, melodyErrMs=merr)))
     res = dict(bpm=round(A['bpm'], 3), t0=round(A['t0'], 4), bar=A['bar'], spb=A['spb'], st=A['st'], nb=A['nb'], duration=round(A['dur'], 3),
                chorusStart=round(A['chorusStart'], 3), secs=A['secs'], charts=charts)
+    if plus is not None: res['new'] = 1   # 게임에서 NEW 표시
     json.dump(res, open(out, 'w'), ensure_ascii=False, separators=(',', ':'))
     name = os.path.basename(path)
     print(f"{name}: bpm {res['bpm']} t0 {res['t0']} 멜로디 {len(A['melody'])}음 구간 {''.join(s[0] for s in A['secs'])}")
@@ -410,7 +438,15 @@ def selftest():
 
 if __name__ == '__main__':
     if sys.argv[1] == '--selftest': selftest()
+    elif sys.argv[1] == '--new':   # 새 곡만 (PLUS_FIX에 있는 곡)
+        for n in sorted(PLUS_FIX):
+            p = os.path.join(GDIR, n + '.mp3')
+            if os.path.exists(p): build(p, os.path.join(GDIR, n + '.json'), BPM_FIX.get(n), SUB_FIX.get(n, 4), PLUS_FIX[n])
     elif sys.argv[1] == '--all':
         for p in sorted(glob.glob(os.path.join(GDIR, '*.mp3'))):
-            n = os.path.basename(p)[:-4]; build(p, os.path.join(GDIR, n + '.json'), BPM_FIX.get(n), SUB_FIX.get(n, 4))
-    else: build(sys.argv[1], sys.argv[2], float(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[3] != '-' else None, int(sys.argv[4]) if len(sys.argv) > 4 else 4)
+            n = os.path.basename(p)[:-4]; build(p, os.path.join(GDIR, n + '.json'), BPM_FIX.get(n), SUB_FIX.get(n, 4), PLUS_FIX.get(n))
+    else:
+        av = sys.argv[1:]; plus = None
+        if '--plus' in av:
+            i = av.index('--plus'); plus = av[i + 1] if i + 1 < len(av) else 'some'; av = av[:i] + av[i + 2:]
+        build(av[0], av[1], float(av[2]) if len(av) > 2 and av[2] != '-' else None, int(av[3]) if len(av) > 3 else 4, plus)
