@@ -181,6 +181,7 @@
     'immune-line':   {how: '클리어한 스테이지가 많은 순 → 무한 모드 최고 웨이브', cols: [['stages', '클리어', 's'], ['wave', '최고 웨이브', 's']]},
     'bio-hop':       {how: '건넌 칸 수가 많은 순', cols: [['score', '칸', 'n'], ['char', '캐릭터', 's'], ['atp', 'ATP', 'n']]},
     'virus-climb':   {how: '오른 계단 칸 수가 많은 순', cols: [['score', '칸', 'n'], ['skin', '병원균', 's'], ['zone', '도착한 곳', 's']]},
+    'cell-squad':    {how: '도달한 웨이브가 높은 순 → 같으면 처치 수가 많은 순', cols: [['wave', '웨이브', 'n'], ['kills', '처치', 'n'], ['squad', '대표 유닛', 's']]},
     'lab-forge':     {how: '최고 강화 단계가 높은 순 → 같으면 강화 시도가 적은 순', cols: [['lv', '최고 강화', 's'], ['tool', '실험기구', 's'], ['tries', '강화 시도', 'n']]},
     'bio-fighters':  {how: '아케이드에서 이긴 상대가 많은 순 → 같으면 점수가 높은 순', cols: [['wins', '격파', 's'], ['score', '점수', 'n'], ['char', '캐릭터', 's']]},
     'cell-ten':      {how: '터뜨린 세포가 많은 순', cols: [['score', '세포', 'n'], ['mode', '모드', 's'], ['moves', '묶은 횟수', 'n']]},
