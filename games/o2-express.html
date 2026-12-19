@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>O₂ 익스프레스 · 적혈구 운송 회사</title>
+<meta name="theme-color" content="#2a0a14">
+<link rel="manifest" href="../manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon-v2.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));</script>
+<style>
+:root{--bg:#1a0610;--panel:rgba(26,10,20,.82);--line:rgba(255,160,180,.28);--ink:#fff3f5;--sub:#e8b8c4;--red:#ff4a62;--gold:#ffd45a;--mint:#5dffb0;--blue:#7aa8ff;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#hud .pe{pointer-events:auto}
+#tl{position:absolute;left:calc(10px + var(--sal));top:calc(10px + var(--sat));padding:8px 12px;min-width:190px}
+#money{font-size:22px;font-weight:900;color:var(--gold);letter-spacing:.02em}
+#money small{font-size:13px;color:var(--sub);font-weight:700;margin-left:3px}
+#clock{font-size:14px;font-weight:700;margin-top:1px}
+#shift{height:6px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:5px;overflow:hidden}
+#shift i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5dffb0,#ffd45a,#ff6a7a)}
+#shiftTxt{font-size:11px;color:var(--sub);margin-top:3px}
+#topbtn{position:absolute;right:calc(10px + var(--sar));top:calc(10px + var(--sat));display:flex;gap:6px}
+.tb{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:19px;display:grid;place-items:center}
+.tb:active{transform:translateY(2px)}
+#job{position:absolute;right:calc(10px + var(--sar));top:calc(60px + var(--sat));width:250px;padding:9px 12px;font-size:13px}
+#job .h{font-weight:900;font-size:15px;display:flex;align-items:center;gap:6px}
+#job .h b{display:inline-grid;place-items:center;min-width:34px;height:24px;border-radius:7px;font-size:12px;padding:0 5px}
+#job .r{display:flex;justify-content:space-between;color:var(--sub);margin-top:3px}
+#job .r b{color:var(--ink)}
+#job .st{margin-top:6px;padding:5px 8px;border-radius:8px;background:rgba(93,255,176,.12);color:var(--mint);font-weight:700;font-size:12.5px;line-height:1.35}
+#job .late{color:#ff8a9a!important}
+#dash{position:absolute;left:calc(10px + var(--sal));bottom:calc(10px + var(--sab));padding:10px 14px;display:flex;gap:14px;align-items:center}
+#spd{font-size:46px;font-weight:900;line-height:.9;min-width:86px;text-align:right;font-variant-numeric:tabular-nums}
+#spd small{display:block;font-size:12px;color:var(--sub);font-weight:700;text-align:right}
+#lim{width:46px;height:46px;border-radius:50%;background:#fff;border:6px solid #e8283e;color:#111;display:grid;place-items:center;font-weight:900;font-size:17px}
+#lim.over{animation:blink .5s steps(2) infinite}
+@keyframes blink{50%{background:#ffd0d6}}
+#gear{font-size:30px;font-weight:900;width:46px;text-align:center;color:var(--gold)}
+#gear small{display:block;font-size:10px;color:var(--sub)}
+.bars{display:flex;flex-direction:column;gap:5px;width:130px;font-size:11px;color:var(--sub)}
+.bar{display:flex;align-items:center;gap:5px}
+.bar span{width:28px}
+.bar div{flex:1;height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar i{display:block;height:100%;width:50%}
+#bRpm i{background:linear-gradient(90deg,#7aa8ff,#ffd45a 70%,#ff4a62)}
+#bAtp i{background:#5dffb0}#bAtp.low i{background:#ff6a7a}
+#bDmg i{background:#ff8a4a}
+#icons{display:flex;gap:4px;margin-top:2px;font-size:13px}
+#icons span{opacity:.25;min-width:18px;text-align:center}#icons span.on{opacity:1}
+#nav{position:absolute;right:calc(10px + var(--sar));bottom:calc(10px + var(--sab));width:210px}
+#navTxt{padding:7px 10px;font-size:12.5px;font-weight:700;line-height:1.35;margin-bottom:6px}
+#navTxt b{color:var(--mint)}
+#mm{display:block;width:210px;height:210px;border-radius:16px;border:1px solid var(--line);background:rgba(20,6,14,.85)}
+#banner{position:absolute;left:50%;top:calc(14px + var(--sat));transform:translateX(-50%);text-align:center;padding:8px 18px;opacity:0;transition:opacity .4s;max-width:min(560px,60vw)}
+#banner.on{opacity:1}
+#banner b{display:block;font-size:20px;font-weight:900}
+#banner span{font-size:12.5px;color:var(--sub)}
+#warn{position:absolute;left:50%;top:32%;transform:translateX(-50%);font-size:24px;font-weight:900;color:#fff;background:rgba(200,20,40,.85);padding:8px 18px;border-radius:12px;opacity:0;transition:opacity .2s}
+#warn.on{opacity:1}
+#prompt{position:absolute;left:50%;bottom:calc(120px + var(--sab));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+#prompt button{border:2px solid rgba(255,255,255,.5);background:rgba(30,140,90,.92);border-radius:12px;padding:9px 18px;font-size:16px;font-weight:900;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+#prompt button kbd{background:#fff;color:#111;border-radius:6px;padding:1px 7px;margin-right:7px;font-family:inherit;font-size:13px}
+#hint2{font-size:13px;font-weight:700;background:rgba(0,0,0,.55);padding:5px 12px;border-radius:9px}
+#tut{position:absolute;left:50%;top:calc(80px + var(--sat));transform:translateX(-50%);max-width:min(520px,62vw);padding:9px 14px;font-size:13.5px;line-height:1.45;border-color:rgba(255,212,90,.5)}
+#tut b{color:var(--gold)}
+#toasts{position:absolute;left:50%;top:44%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
+.toast{padding:8px 16px;border-radius:12px;font-weight:700;font-size:15px;background:rgba(20,6,14,.88);border:1px solid var(--line);animation:tin .25s ease-out}
+.toast.good{border-color:var(--mint);color:var(--mint)}.toast.bad{border-color:#ff6a7a;color:#ff9aa8}.toast.gold{border-color:var(--gold);color:var(--gold);font-size:18px}
+@keyframes tin{from{transform:translateY(8px);opacity:0}}
+/* 터치 조작 */
+#touch{position:fixed;inset:0;pointer-events:none;z-index:6}
+#touch>*{pointer-events:auto;position:absolute}
+#wheel{left:calc(14px + var(--sal));bottom:calc(14px + var(--sab));width:150px;height:150px;border-radius:50%;border:10px solid rgba(255,255,255,.28);background:radial-gradient(circle,rgba(255,255,255,.08) 0 30%,transparent 31%);touch-action:none}
+#wheel i{position:absolute;left:50%;top:-6px;width:10px;height:26px;margin-left:-5px;border-radius:5px;background:var(--gold)}
+#wheel::after{content:'';position:absolute;left:50%;top:50%;width:100%;height:10px;margin:-5px 0 0 -50%;background:rgba(255,255,255,.28);border-radius:5px}
+#pedals{right:calc(14px + var(--sar));bottom:calc(14px + var(--sab));display:flex;gap:10px;align-items:flex-end}
+.ped{border:2px solid rgba(255,255,255,.4);border-radius:14px;font-weight:900;font-size:15px;touch-action:none;display:grid;place-items:center}
+#pBrk{width:86px;height:92px;background:rgba(200,40,60,.55)}
+#pGas{width:70px;height:130px;background:rgba(40,170,100,.55)}
+.ped.on{filter:brightness(1.5);transform:scale(.96)}
+#tbtns{right:calc(14px + var(--sar));bottom:calc(156px + var(--sab));display:grid;grid-template-columns:repeat(4,44px);gap:6px}
+#tbtns button{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:14px;font-weight:900;padding:0}
+#tbtns button.on{background:rgba(255,212,90,.35)}
+/* 터치 기기 배치 */
+.is-touch #dash{left:50%;transform:translateX(-50%);bottom:calc(8px + var(--sab));padding:6px 10px;gap:9px}
+.is-touch #spd{font-size:32px;min-width:58px}.is-touch .bars{width:96px}.is-touch #lim{width:38px;height:38px;font-size:14px;border-width:5px}.is-touch #gear{font-size:22px;width:34px}
+.is-touch #nav{bottom:auto;top:calc(118px + var(--sat));right:auto;left:calc(10px + var(--sal));width:170px}
+.is-touch #mm{width:150px;height:150px}
+.is-touch #tut{max-width:min(440px,46vw)}
+.is-touch #prompt{bottom:calc(96px + var(--sab))}
+.dev-phone #tl{min-width:140px;padding:5px 9px;top:calc(6px + var(--sat));left:calc(6px + var(--sal))}.dev-phone #money{font-size:16px}.dev-phone #clock{font-size:11px}.dev-phone #shiftTxt{display:none}
+.dev-phone #topbtn{top:calc(6px + var(--sat));right:calc(6px + var(--sar));gap:4px}.dev-phone .tb{width:36px;height:36px;font-size:16px;border-radius:10px}
+.dev-phone #job{top:calc(48px + var(--sat));right:calc(6px + var(--sar));width:196px;font-size:11px;padding:5px 9px}.dev-phone #job .h{font-size:12.5px}
+.dev-phone #job .r:nth-of-type(2),.dev-phone #job .st{display:none}
+.dev-phone #nav{right:auto;left:calc(6px + var(--sal));top:calc(64px + var(--sat));width:150px}.dev-phone #mm{width:96px;height:96px;border-radius:12px}.dev-phone #navTxt{font-size:10.5px;padding:4px 7px;margin-bottom:4px}
+.dev-phone #wheel{width:104px;height:104px;left:calc(10px + var(--sal));bottom:calc(8px + var(--sab));border-width:8px}
+.dev-phone #pedals{right:calc(8px + var(--sar));bottom:calc(8px + var(--sab));gap:7px}.dev-phone #pGas{height:100px;width:58px}.dev-phone #pBrk{height:72px;width:66px}
+.dev-phone #tbtns{right:calc(8px + var(--sar));bottom:calc(116px + var(--sab));grid-template-columns:repeat(4,38px);gap:4px}.dev-phone #tbtns button{height:32px;font-size:12px}
+.dev-phone .bars{display:none}.dev-phone #icons{display:none}.dev-phone #dash{padding:4px 8px}.dev-phone #spd{font-size:26px}
+.dev-phone #banner{top:calc(6px + var(--sat));padding:5px 12px;max-width:44vw}.dev-phone #banner b{font-size:14px}.dev-phone #banner span{font-size:10.5px}
+.dev-phone #tut{top:calc(62px + var(--sat));max-width:42vw;font-size:11px;padding:6px 10px;line-height:1.35}
+.dev-phone #prompt{bottom:calc(64px + var(--sab))}.dev-phone #prompt button{font-size:13px;padding:7px 12px}.dev-phone #hint2{font-size:11px}
+.dev-phone #toasts{top:40%}.dev-phone .toast{font-size:12.5px;padding:6px 12px}.dev-phone .toast.gold{font-size:15px}
+.dev-phone #warn{font-size:17px;top:30%}
+.dev-phone .box{padding:12px 14px}.dev-phone .box h2{font-size:17px;margin:0 0 4px}
+.is-portrait #rot{display:flex!important}
+#rot{position:fixed;inset:0;z-index:50;background:#1a0610;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;font-size:18px;font-weight:700;text-align:center;padding:20px}
+.dev-pc #rot{display:none!important}
+/* 창 */
+#modal{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(10,2,6,.6);padding:calc(10px + var(--sat)) calc(10px + var(--sar)) calc(10px + var(--sab)) calc(10px + var(--sal))}
+.box{width:min(640px,100%);max-height:100%;overflow:auto;padding:18px 20px;border-radius:18px}
+.box h2{margin:0 0 4px;font-size:22px;font-weight:900}
+.box .sub{color:var(--sub);font-size:13.5px;margin:0 0 12px;line-height:1.5}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:11px 16px;font-size:15.5px;font-weight:900;background:#3a1a2a;border:1px solid var(--line);margin:4px 4px 0 0}
+.btn.g{background:linear-gradient(180deg,#ff6a7e,#d8284a);border-color:#ff9aaa}
+.btn.m{background:linear-gradient(180deg,#3ad88a,#1a9a5a)}
+.btn.w{width:100%;margin:6px 0 0}
+.btn:disabled{opacity:.45}
+.jobs{display:flex;flex-direction:column;gap:7px}
+.jb{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center;padding:9px 11px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.jb .ic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:15px}
+.jb .t{font-weight:900;font-size:15px}.jb .d{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.4}
+.jb .p{text-align:right;font-weight:900;color:var(--gold);font-size:16px}
+.jb .p .btn{font-size:13px;padding:7px 12px;margin:4px 0 0}
+.kv{display:grid;grid-template-columns:1fr auto;gap:4px 14px;font-size:15px;margin:8px 0}
+.kv b{text-align:right}.kv .tot{font-size:19px;color:var(--gold);border-top:1px solid var(--line);padding-top:6px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:13.5px}
+.keys kbd{background:#fff;color:#111;border-radius:6px;padding:1px 7px;font-family:inherit;font-weight:900;font-size:12px;white-space:nowrap}
+.opt{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08);font-size:15px}
+.seg{display:flex;gap:4px}.seg button{border:1px solid var(--line);background:#2a1020;border-radius:9px;padding:6px 11px;font-weight:700}.seg button.on{background:var(--red)}
+#bigmap{width:100%;height:auto;display:block;border-radius:12px;background:#14040c}
+/* 첫 화면 */
+#title{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 35%,#5a1024,#1a0610 70%);padding:16px}
+#title .in{text-align:center;max-width:520px;width:100%}
+#title h1{margin:0;font-size:clamp(40px,9vw,72px);font-weight:900;letter-spacing:.02em;line-height:1;background:linear-gradient(180deg,#fff,#ff9aaa);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #6a0a20)}
+#title h1 sub{font-size:.5em}
+#title .tag{color:var(--sub);font-size:15px;margin:8px 0 14px;line-height:1.6}
+#title .rbc{width:120px;height:120px;margin:0 auto 10px;border-radius:50%;background:radial-gradient(circle at 50% 50%,#c81830 0 28%,#ff4a62 42%,#e82840 70%,#a8102a 72%);box-shadow:0 10px 40px rgba(255,60,90,.5),inset 0 -8px 20px rgba(0,0,0,.35);animation:pulse 0.85s ease-in-out infinite}
+@keyframes pulse{20%{transform:scale(1.06)}40%{transform:scale(.98)}}
+#title .btns{display:flex;flex-direction:column;gap:8px;max-width:320px;margin:0 auto}
+#title .btns .btn{margin:0;font-size:18px;padding:13px}
+#title .note{font-size:12px;color:var(--sub);margin-top:12px;line-height:1.5}
+#loading{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:#1a0610;font-weight:700}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="loading">몸 속 도로망을 만드는 중…</div>
+
+<div id="hud" class="hidden">
+  <div id="tl" class="pn"><div id="money">0<small>헴</small></div><div id="clock">1일차 · 08:00</div><div id="shift"><i></i></div><div id="shiftTxt">퇴근까지</div></div>
+  <div id="topbtn" class="pe">
+    <button class="tb" id="bMap" type="button" title="지도 (M)">🗺️</button>
+    <button class="tb" id="bCam" type="button" title="카메라 (V)">🎥</button>
+    <button class="tb" id="bSnd" type="button" title="소리">🔊</button>
+    <button class="tb" id="bMenu" type="button" title="메뉴 (Esc)">☰</button>
+  </div>
+  <div id="job" class="pn hidden"></div>
+  <div id="banner" class="pn"><b></b><span></span></div>
+  <div id="tut" class="pn hidden"></div>
+  <div id="warn"></div>
+  <div id="toasts"></div>
+  <div id="prompt" class="pe"><div id="hint2" class="hidden"></div><button id="pBtn" type="button" class="hidden"></button></div>
+  <div id="dash" class="pn">
+    <div id="spd">0<small>km/h</small></div>
+    <div id="lim">80</div>
+    <div id="gear">D1<small>자동</small></div>
+    <div class="bars">
+      <div class="bar" id="bRpm"><span>RPM</span><div><i></i></div></div>
+      <div class="bar" id="bAtp"><span>ATP</span><div><i></i></div></div>
+      <div class="bar" id="bDmg"><span>손상</span><div><i></i></div></div>
+      <div id="icons"><span id="iL">◀</span><span id="iLt">💡</span><span id="iCr">⏱️</span><span id="iP">Ⓟ</span><span id="iR">▶</span></div>
+    </div>
+  </div>
+  <div id="nav"><div id="navTxt" class="pn">일감을 받으면 길을 안내해요</div><canvas id="mm" width="420" height="420"></canvas></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="wheel"><i></i></div>
+  <div id="tbtns">
+    <button type="button" data-k="T">연결</button><button type="button" data-k="Enter">⏎</button><button type="button" data-k="KeyL">💡</button><button type="button" data-k="KeyC">⏱️</button>
+    <button type="button" data-k="KeyQ">◀</button><button type="button" data-k="KeyH">📯</button><button type="button" data-k="Space">Ⓟ</button><button type="button" data-k="KeyE">▶</button>
+  </div>
+  <div id="pedals"><div class="ped" id="pBrk">브레이크<br>/ 후진</div><div class="ped" id="pGas">가속</div></div>
+</div>
+
+<div id="modal" class="hidden"><div class="box pn" id="mbox"></div></div>
+
+<div id="title" class="hidden"><div class="in">
+  <div class="rbc"></div>
+  <h1>O<sub>2</sub> 익스프레스</h1>
+  <div class="tag">적혈구 운송 회사에 오신 걸 환영해요!<br>폐에서 산소를 싣고, 혈관 고속도로를 달려 온몸의 장기로 배달하세요.</div>
+  <div class="btns" id="tBtns"></div>
+  <div class="note">PC: W A S D 운전 · S 길게 = 후진 · T 트레일러 · Enter 상호작용 · M 지도<br>휴대폰·태블릿: 왼쪽 핸들, 오른쪽 페달</div>
+</div></div>
+<div id="rot"><div style="font-size:48px">📱↻</div>화면을 가로로 돌려 주세요<br><small style="color:var(--sub)">운전은 가로 화면에서 할 수 있어요</small></div>
+
+<script src="../vendor/three.min.js"></script>
+<script>if(typeof THREE==='undefined')document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');</script>
+<script src="o2-express/data.js"></script>
+<script src="o2-express/world.js"></script>
+<script src="o2-express/truck.js"></script>
+<script src="o2-express/traffic.js"></script>
+<script src="o2-express/audio.js"></script>
+<script src="o2-express/game.js"></script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>
