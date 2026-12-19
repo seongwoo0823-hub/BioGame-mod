@@ -11,7 +11,7 @@ let W = 0, H = 0, dpr = 1, S = 1, portrait = false, fieldX = 0, fieldY = 0;   //
 let launch = { x: -720, y: 0 };                                                // 발사대 (접시 기준)
 let firstNow = new Set();   // 이번 판에 도감에 처음 오른 단계
 let loaded = null, nextLv = 1, reloadT = 0, aim = null, swapLeft = 1, shake = 0, flash = 0;
-const MAXPULL = 170, POWER = 3.9;
+const MAXPULL = 170, POWER = 4.3;
 const fx = [], stars = [];
 
 // ---------- 저장 (기기 안)
