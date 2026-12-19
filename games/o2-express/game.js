@@ -1,7 +1,7 @@
 /* O₂ 익스프레스 · 게임 본체: 상태 · 일감 · 내비 · 화면 · 조작 · 저장 · 랭킹 */
 (function () {
   'use strict';
-  const O2 = window.O2, W = O2.W, AU = O2.AU, TF = O2.TF, D = O2.DAY, HEM = O2.HEM, CR = O2.CR;
+  const O2 = window.O2, W = O2.W, AU = O2.AU, TF = O2.TF, D = O2.DAY, HEM = O2.HEM, CR = O2.CR, CO = O2.CO, RADIO = O2.RADIO;
   const $ = id => document.getElementById(id);
   const GAME_ID = 'o2-express', SAVE_K = 'o2ExpressSave';
   const fmt = n => Math.round(n).toLocaleString('ko-KR');
@@ -19,7 +19,8 @@
   };
   const newCar = () => ({xp: 0, lv: 1, pts: 0, sk: {long: 0, heavy: 0, care: 0, urgent: 0, eco: 0}});
   const newGarage = () => ({trucks: [{model: 'ruby', tune: {eng: 0, mito: 0, armor: 0}, paint: 0xe8283e}], cur: 0});
-  G.car = newCar(); G.garage = newGarage();
+  const newCo = () => ({name: '', drivers: [], hubs: [], loan: 0, pool: [], poolDay: 0, ach: {}, last: null});
+  G.car = newCar(); G.garage = newGarage(); G.co = newCo();
   const newDay = () => ({earn: 0, exp: 0, jobs: 0, ontime: 0, km0: 0, fuel: 0, repair: 0, fines: 0, tickets: 0, tfine: 0, xp: 0});
   G.ds = newDay();
 
@@ -56,7 +57,7 @@
   function save() {
     if (G.state === 'title' || G.state === 'load') return;
     const t = truck, tr = G.job && G.job.trailer;
-    const d = {v: 1, money: G.money, day: G.day, time: G.time, tut: G.tut, stats: G.stats, ds: G.ds, set: G.set, car: G.car, garage: G.garage,
+    const d = {v: 1, money: G.money, day: G.day, time: G.time, tut: G.tut, stats: G.stats, ds: G.ds, set: G.set, car: G.car, garage: G.garage, co: G.co,
       truck: {x: t.x, z: t.z, h: t.h, fuel: t.fuel, dmg: t.dmg, odo: t.odo, lights: t.lights},
       job: G.job ? Object.assign({}, G.job, {trailer: undefined}) : null,
       trailer: tr ? {Kx: tr.Kx, Kz: tr.Kz, Ax: tr.Ax, Az: tr.Az, attached: tr.attached, dmg: tr.dmg} : null};
@@ -67,7 +68,7 @@
     G.money = d.money; G.day = d.day; G.time = d.time; G.tut = d.tut || 0; Object.assign(G.stats, d.stats || {}); G.ds = Object.assign(newDay(), d.ds || {}); Object.assign(G.set, d.set || {});
     Object.assign(truck, {x: d.truck.x, z: d.truck.z, h: d.truck.h, fuel: d.truck.fuel, dmg: d.truck.dmg, odo: d.truck.odo || 0, lights: !!d.truck.lights});
     truck.auto = G.set.auto; truck.gear = 1; truck.v = 0;
-    if (d.car) G.car = Object.assign(newCar(), d.car); if (d.garage) G.garage = d.garage; G.sched = CR.daySchedule(G.day * 7 + 3); refreshTruck();
+    if (d.car) G.car = Object.assign(newCar(), d.car); if (d.garage) G.garage = d.garage; G.co = Object.assign(newCo(), d.co || {}); G.sched = CR.daySchedule(G.day * 7 + 3); refreshTruck();
     if (d.job && d.trailer) {
       const job = d.job, t = new O2.Trailer(job.cargo, job); Object.assign(t, {Kx: d.trailer.Kx, Kz: d.trailer.Kz, Ax: d.trailer.Ax, Az: d.trailer.Az, dmg: d.trailer.dmg});
       job.trailer = t; G.job = job; G.trailers = [t]; scene.add(t.model);
@@ -79,7 +80,7 @@
     const c = O2.CITY.lung; truck.x = c.x + 22; truck.z = c.z - 18; truck.h = Math.atan2(-1, 0.3); truck.fuel = 100; truck.dmg = 0; truck.v = 0; truck.trailer = null;
     G.money = 3000; G.day = 1; G.time = D.start; G.tut = 0; G.stats = {days: 0, deliveries: 0, km: 0, bestNet: 0, earned: 0}; G.ds = newDay(); G.job = null;
     G.trailers.forEach(t => scene.remove(t.model)); G.trailers = []; G.boards = {};
-    G.car = newCar(); G.garage = newGarage(); G.sched = CR.daySchedule(G.day * 7 + 3); clearEvents(); refreshTruck();
+    G.car = newCar(); G.garage = newGarage(); G.co = newCo(); G.sched = CR.daySchedule(G.day * 7 + 3); clearEvents(); refreshTruck();
   }
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
@@ -134,6 +135,9 @@
     const skK = CR.payK(j, G.car.sk), base = Math.round(j.pay * skK), pay = Math.round(base * lateK * dmgK * (1 + bonus));
     const xp = Math.round((j.dist / 6 + j.w * 6) * (late ? 0.8 : 1.2) * (bb.perfect ? 1.15 : 1) * (j.urgent ? 1.2 : 1));
     G.money += pay; G.ds.earn += pay; G.ds.jobs++; if (!late) G.ds.ontime++;
+    const st = G.stats; st.cargo = st.cargo || {}; st.cities = st.cities || {}; st.cargo[j.cargo] = 1; st.cities[j.to] = 1;
+    if (bb.perfect) st.perfect = (st.perfect || 0) + 1; if (t.dmg < 0.5) st.clean = (st.clean || 0) + 1; if (G.time >= D.end) st.night = (st.night || 0) + 1;
+    if (j.urgent) st.urgent = (st.urgent || 0) + 1; if (hasEv('clot')) st.clot = (st.clot || 0) + 1; setTimeout(checkAch, 1600);
     G.stats.deliveries++; G.stats.earned += pay; G.ds.xp += xp; setTimeout(() => gainXp(xp), 900);
     truck.trailer = null; scene.remove(t.model); G.trailers = []; G.job = null;
     AU.clunk(); setTimeout(() => AU.chime(), 250);
@@ -163,13 +167,15 @@
       const fee = Math.round(G.job.pay * 0.3); G.money -= fee; G.ds.fines += fee; G.ds.exp += fee;
       scene.remove(G.job.trailer.model); truck.trailer = null; G.trailers = []; G.job = null; toast('배송 실패 · 위약금 -' + fmt(fee) + HEM, 'bad');
     } else if (G.job) { scene.remove(G.job.trailer.model); truck.trailer = null; G.trailers = []; G.job = null; }
-    const ds = G.ds, net = ds.earn - ds.exp, km = (truck.odo - ds.km0) / 1000;
-    G.stats.days++; G.stats.km += km; G.stats.bestNet = Math.max(G.stats.bestNet || 0, net);
+    const ds = G.ds, km = (truck.odo - ds.km0) / 1000, co = coDay();
+    const net = ds.earn - ds.exp + co.net - co.interest;
+    if (ds.jobs >= 3 && !ds.tickets) G.stats.cleanDays = (G.stats.cleanDays || 0) + 1;
+    G.stats.days++; G.stats.km += km; G.stats.bestNet = Math.max(G.stats.bestNet || 0, net); setTimeout(checkAch, 400);
     G.state = 'summary'; truck.v = 0; AU.engine(0, 0, false);
     openModal(`<h2>🌙 ${G.day}일차 근무 결산</h2><p class="sub">수고했어요! 오늘 적혈구 운송 기록이에요.</p>
       <div class="kv"><span>배송</span><b>${ds.jobs}건 (정시 ${ds.ontime}건)</b><span>운송 수입</span><b>+${fmt(ds.earn)}${HEM}</b>
       <span>ATP 충전</span><b>-${fmt(ds.fuel)}${HEM}</b><span>정비·견인</span><b>-${fmt(ds.repair)}${HEM}</b><span>위약금 · 교통 위반 ${ds.tickets}건</span><b>-${fmt(ds.fines)}${HEM}</b><span>얻은 경험치</span><b>+${fmt(ds.xp)} XP</b>
-      <span>달린 거리</span><b>${km.toFixed(1)}km</b><span class="tot">순수익</span><b class="tot">${net < 0 ? '-' : ''}${fmt(Math.abs(net))}${HEM}</b></div>
+      ${co.html}<span>달린 거리</span><b>${km.toFixed(1)}km</b><span class="tot">순수익</span><b class="tot">${net < 0 ? '-' : ''}${fmt(Math.abs(net))}${HEM}</b></div>
       <p class="sub">순수익으로 랭킹에 올릴 수 있어요. (근무일마다 한 번)</p>
       <button class="btn g w" id="mNext" type="button">☀️ ${G.day + 1}일차 출근하기</button>`);
     $('mNext').onclick = () => {
@@ -243,12 +249,12 @@
     const j = G.job;
     modalPause(`<h2>☰ 메뉴</h2><p class="sub">${G.day}일차 · ${clockTxt(G.time)} · 가진 돈 ${fmt(G.money)}${HEM} · 배송 누적 ${G.stats.deliveries}건</p>
       <button class="btn g w" id="mR" type="button">▶ 계속 운전</button>
-      <button class="btn w" id="mK" type="button">📈 경력 · 기술 (Lv ${G.car.lv}${G.car.pts ? ' · 점수 ' + G.car.pts : ''})</button><button class="btn w" id="mS" type="button">⚙️ 설정</button><button class="btn w" id="mH" type="button">🎮 조작법</button>
+      <button class="btn w" id="mK" type="button">📈 경력 · 기술 (Lv ${G.car.lv}${G.car.pts ? ' · 점수 ' + G.car.pts : ''})</button><button class="btn w" id="mC2" type="button">🏢 회사 · 기사 · 은행${G.co.name ? ' (' + G.co.name + ')' : ''}</button><button class="btn w" id="mA" type="button">🏆 업적 (${Object.keys(G.co.ach).length}/${CO.ACH.length})</button><button class="btn w" id="mS" type="button">⚙️ 설정</button><button class="btn w" id="mH" type="button">🎮 조작법</button>
       <button class="btn w" id="mT" type="button">🚑 응급 견인 (가까운 충전소로 · ${fmt(O2.PRICE.tow)}${HEM})</button>
       ${j ? `<button class="btn w" id="mC" type="button">❌ 지금 일감 취소 ${j.state === 'haul' ? '(위약금 ' + fmt(j.pay * 0.2) + HEM + ')' : '(무료)'}</button>` : ''}
       <button class="btn w" id="mE" type="button">🌙 오늘 근무 마치기 (결산)${j && j.state === 'haul' ? ' · 실은 화물은 위약금 ' + fmt(j.pay * 0.3) + HEM : ''}</button>
       <button class="btn w" id="mQ" type="button">🏠 허브로 나가기</button>`);
-    $('mR').onclick = resume; $('mK').onclick = () => { resume(); showCareer(); }; $('mS').onclick = () => { resume(); showSettings(); }; $('mH').onclick = () => { resume(); showHelp(); };
+    $('mR').onclick = resume; $('mK').onclick = () => { resume(); showCareer(); }; $('mC2').onclick = () => { resume(); showCompany('home'); }; $('mA').onclick = () => { resume(); showAch(); }; $('mS').onclick = () => { resume(); showSettings(); }; $('mH').onclick = () => { resume(); showHelp(); };
     $('mT').onclick = () => { resume(); tow(); }; if (j) $('mC').onclick = () => { resume(); cancelJob(); };
     $('mE').onclick = () => { closeModal(); G.state = 'play'; endDay(); };
     $('mQ').onclick = () => { save(); location.href = '../index.html'; };
@@ -278,7 +284,7 @@
       <kbd>Space</kbd><span>주차 브레이크</span><kbd>Q / E</kbd><span>왼쪽 / 오른쪽 깜빡이</span><kbd>X</kbd><span>비상등</span>
       <kbd>L</kbd><span>전조등</span><kbd>H</kbd><span>경적</span><kbd>C</kbd><span>크루즈 컨트롤 (지금 속도 유지)</span>
       <kbd>R / F</kbd><span>수동 변속: 기어 올리기 / 내리기 (설정에서 수동)</span>
-      <kbd>V</kbd><span>카메라 (뒤 · 운전석 · 위)</span><kbd>마우스 끌기</kbd><span>둘러보기 · 휠 = 확대</span><kbd>M</kbd><span>전체 지도</span><kbd>Esc</kbd><span>메뉴</span></div>
+      <kbd>V</kbd><span>카메라 (뒤 · 운전석 · 위)</span><kbd>마우스 끌기</kbd><span>둘러보기 · 휠 = 확대</span><kbd>K</kbd><span>경력·기술</span><kbd>J</kbd><span>회사·기사·은행</span><kbd>B</kbd><span>라디오 채널 바꾸기</span><kbd>M</kbd><span>전체 지도</span><kbd>Esc</kbd><span>메뉴</span></div>
       <p class="sub" style="margin-top:12px"><b>운송 규칙</b><br>· 혈관은 모두 <b>일방통행</b>이에요. 동맥은 심장에서 나가고, 정맥은 심장으로 돌아와요.<br>
       · 광장 입구 표지판: <b style="color:#5dffb0">초록 = 나가는 길</b>, <b style="color:#ff8a9a">빨강 = 진입 금지</b>.<br>
       · 산소는 폐에서만 실을 수 있어요. 조직에서 나온 이산화탄소는 폐로!<br>· 마감 시간을 넘기거나 부딪혀서 화물이 상하면 운임이 줄어요.<br>· 20시에 퇴근해 그날 순수익으로 랭킹에 올려요.</p>
@@ -287,7 +293,7 @@
     modalPause(html); $('mX').onclick = resume;
   }
   function showMap() {
-    if (!modalPause(`<h2>🗺️ 몸 속 지도</h2><p class="sub">빨강 = 동맥 · 보라 = 정맥 · 화살표 = 흐름 방향 · <span style="color:#5dffb0">초록 = 내 경로</span></p><canvas id="bigmap" width="900" height="1000"></canvas><button class="btn w" id="mX" type="button">닫기 (M)</button>`)) return;
+    if (!modalPause(`<h2>🗺️ 몸 속 지도</h2><p class="sub">빨강 = 동맥 · 보라 = 정맥 · 화살표 = 흐름 방향 · <span style="color:#5dffb0">초록 = 내 경로</span> · <span style="color:#7ab8ff">파랑 = 우리 회사 기사</span></p><canvas id="bigmap" width="900" height="1000"></canvas><button class="btn w" id="mX" type="button">닫기 (M)</button>`)) return;
     $('mX').onclick = resume; drawBigMap($('bigmap'));
   }
 
@@ -303,6 +309,7 @@
       g.strokeStyle = '#ffffff55'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#fff'; g.font = '900 17px "Noto Sans KR"'; g.textAlign = 'center'; g.fillText(k.name, x, y - k.r * S - 8);
       const ic = (k.svc.includes('cargo') ? '📦' : '') + (k.svc.includes('atp') ? '⚡' : '') + (k.svc.includes('repair') ? '🔧' : ''); g.font = '14px sans-serif'; g.fillText(ic, x, y + 5); });
     if (G.job) { const tgt = O2.CITY[G.job.state === 'pickup' ? G.job.from : G.job.to], [x, y] = P(tgt.x, tgt.z); g.strokeStyle = '#5dffb0'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, tgt.r * S + 9, 0, 7); g.stroke(); }
+    G.co.drivers.forEach(d => { const q = driverPos(d); if (!q) return; const [x, y] = P(q.x, q.z); g.fillStyle = '#7ab8ff'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '700 12px "Noto Sans KR"'; g.fillText(d.name, x, y - 10); });
     const [px, py] = P(truck.x, truck.z); g.save(); g.translate(px, py); g.rotate(-truck.h + Math.PI); g.fillStyle = '#ffd45a'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(-8, 9); g.closePath(); g.fill(); g.stroke(); g.restore();
   }
   const mm = $('mm'), mg = mm.getContext('2d');
@@ -319,6 +326,7 @@
     mg.fillStyle = '#fff'; mg.font = '700 22px "Noto Sans KR"'; mg.textAlign = 'center';
     O2.CITIES.forEach(c => { if (Math.hypot(c.x - truck.x, c.z - truck.z) > R) return; const [x, y] = S(c.x, c.z); mg.fillText(c.name, x, y + 7); });
     if (nav.tgt) { const [x, y] = S(nav.tgt.x, nav.tgt.z), cx = Math.max(14, Math.min(w - 14, x)), cy = Math.max(14, Math.min(w - 14, y)); mg.fillStyle = '#5dffb0'; mg.beginPath(); mg.arc(cx, cy, 10, 0, 7); mg.fill(); }
+    G.co.drivers.forEach(d => { const q = driverPos(d); if (!q || Math.hypot(q.x - truck.x, q.z - truck.z) > R) return; const [x, y] = S(q.x, q.z); mg.fillStyle = '#7ab8ff'; mg.beginPath(); mg.arc(x, y, 8, 0, 7); mg.fill(); });
     mg.fillStyle = '#ffd45a'; mg.strokeStyle = '#000'; mg.lineWidth = 3; mg.beginPath(); mg.moveTo(w / 2, w / 2 - 16); mg.lineTo(w / 2 + 11, w / 2 + 12); mg.lineTo(w / 2 - 11, w / 2 + 12); mg.closePath(); mg.fill(); mg.stroke();
   }
 
@@ -414,6 +422,8 @@
         case 'KeyC': if (truck.cruise) { truck.cruise = 0; toast('크루즈 꺼짐'); } else if (truck.v > 8 && truck.gear > 0) { truck.cruise = truck.v; toast('크루즈 ' + Math.round(truck.v * 3.6) + 'km/h 유지'); } else toast('30km/h 이상에서 켤 수 있어요', 'bad'); break;
         case 'Space': truck.park = !truck.park; AU.hiss(); break;
         case 'KeyK': showCareer(); break;
+        case 'KeyJ': showCompany('home'); break;
+        case 'KeyB': radioNext(); break;
         case 'KeyV': cam.mode = (cam.mode + 1) % 3; toast(['뒤에서 보기', '운전석 보기', '위에서 보기'][cam.mode]); break;
         case 'KeyR': if (!truck.auto) { truck.gear = truck.gear === -1 ? 0 : Math.min(8, truck.gear + 1); AU.click(); } break;
         case 'KeyF': if (!truck.auto) { truck.gear = truck.gear === 0 ? -1 : truck.gear > 0 ? truck.gear - 1 : -1; AU.click(); } break;
@@ -451,6 +461,7 @@
   });
   $('bMap').onclick = () => { if (G.state === 'modal') resume(); else showMap(); };
   $('bCam').onclick = () => press('KeyV', true);
+  $('bRad').onclick = () => { AU.init(); radioNext(); };
   $('bCar').onclick = () => { if (G.state === 'modal') resume(); else showCareer(); };
   $('lvl').onclick = () => { if (G.state === 'play') showCareer(); };
   $('bMenu').onclick = () => { if (G.state === 'modal') resume(); else showMenu(); };
@@ -586,8 +597,8 @@
     const stat = m => `힘 ${Math.round(m.force * 100)} · 최고 속도 ${Math.round(m.top * 100)} · ATP 소모 ${Math.round(m.fuel * 100)} · 손상 ${Math.round(m.armor * 100)}`;
     let body = '';
     if (tab === 'mine') body = g.trucks.map((x, i) => `<div class="trk${i === g.cur ? ' on' : ''}"><div><b>${CR.MODELS[x.model].name}</b> <span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;background:#${new THREE.Color(x.paint).getHexString()}"></span><div class="s">${stat(CR.MODELS[x.model])}<br>튜닝: 엔진 ${x.tune.eng} · 연비 ${x.tune.mito} · 세포막 ${x.tune.armor}</div></div>
-      <div>${i === g.cur ? '<b style="color:var(--mint)">운전 중</b>' : `<button class="btn m" data-use="${i}" type="button">타기</button>`}</div></div>`).join('');
-    if (tab === 'shop') body = Object.keys(CR.MODELS).map(k => { const m = CR.MODELS[k], own = g.trucks.some(x => x.model === k);
+      <div>${i === g.cur ? '<b style="color:var(--mint)">운전 중</b>' : driverOf(i) ? '<b style="color:var(--gold)">🧑 ' + driverOf(i).name + '</b>' : `<button class="btn m" data-use="${i}" type="button">타기</button>`}</div></div>`).join('') + (G.co.name ? '' : '<p class="sub">🏢 회사를 세우면 같은 트럭을 여러 대 사서 기사에게 맡길 수 있어요.</p>');
+    if (tab === 'shop') body = Object.keys(CR.MODELS).map(k => { const m = CR.MODELS[k], own = g.trucks.some(x => x.model === k) && !G.co.name;
       return `<div class="trk"><div><b>${m.name}</b> · ${m.price ? fmt(m.price) + HEM : '기본'}<div class="s">${m.desc}<br>${stat(m)}</div></div><div>${own ? '<b style="color:var(--mint)">보유</b>' : `<button class="btn m" data-buy="${k}" type="button" ${G.money < m.price ? 'disabled' : ''}>구매</button>`}</div></div>`; }).join('');
     if (tab === 'tune') body = `<p class="sub">${M.name}의 부품을 바꿔요. (트럭마다 따로)</p>` + CR.TUNE.map(T => { const l = t.tune[T.k];
       return `<div class="sk"><div class="i">${T.icon}</div><div><div class="n">${T.name} <span class="pips">${'●'.repeat(l)}${'○'.repeat(T.max - l)}</span></div><div class="d">${l ? T.eff(l) : '기본'}${l < T.max ? ' → ' + T.eff(l + 1) + ' · ' + fmt(T.cost(l)) + HEM : ''}</div></div>
@@ -682,6 +693,113 @@
   }
   // 하루 시작 전 몸 상태 일정
   G.sched = CR.daySchedule(G.day * 7 + 3);
+  /* ───────── 3단계: 회사 · 기사 · 대출 · 업적 · 라디오 ───────── */
+  function driverOf(i) { return G.co.drivers.find(d => d.truck === i); }
+  function seeded(n) { let s = n * 9973 + 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+  function refreshPool() { if (G.co.poolDay === G.day && G.co.pool.length) return; G.co.poolDay = G.day; G.co.pool = [0, 1, 2, 3].map(i => CO.candidate(G.day * 13 + i * 101 + G.co.drivers.length * 7)); }
+  function slots() { return G.co.name ? (1 + G.co.hubs.length) * CO.SLOTS : 0; }
+  // 하루 결산: 기사 수입 + 대출 상환
+  function coDay() {
+    const r = seeded(G.day * 31 + 5), lines = []; let net = 0;
+    G.co.drivers.forEach(d => {
+      if (d.truck < 0 || !G.garage.trucks[d.truck]) { net -= Math.round(d.wage / 2); lines.push(d.name + ' (트럭 없음 · 대기 수당) -' + fmt(d.wage / 2)); return; }
+      const o = CO.simDay(d, CR.MODELS[G.garage.trucks[d.truck].model], r); d.days++; d.earned += o.net; d.stars = Math.min(5, Math.round((d.stars + 0.06) * 100) / 100);
+      net += o.net; lines.push(d.name + ' ★' + d.stars.toFixed(1) + ' · ' + o.jobs + '건 · ' + (o.net >= 0 ? '+' : '') + fmt(o.net));
+    });
+    let interest = 0, pay = 0;
+    if (G.co.loan > 0) { interest = Math.ceil(G.co.loan * CO.RATE); pay = Math.min(G.co.loan, Math.ceil(G.co.loan * CO.PAY)); G.co.loan -= pay; if (G.co.loan <= 0) { G.co.loan = 0; G.stats.repaid = (G.stats.repaid || 0) + 1; } }
+    G.money += net - interest - pay;
+    G.co.last = {day: G.day, net, lines};
+    let html = '';
+    if (G.co.drivers.length) html += `<span>🏢 ${G.co.name} 기사 ${G.co.drivers.length}명</span><b>${net >= 0 ? '+' : '-'}${fmt(Math.abs(net))}${HEM}</b>`;
+    if (interest || pay) html += `<span>🏦 대출 이자 · 상환 (남은 빚 ${fmt(G.co.loan)})</span><b>-${fmt(interest)} · -${fmt(pay)}${HEM}</b>`;
+    return {net, interest, pay, html};
+  }
+  function checkAch() {
+    let delay = 0;
+    CO.ACH.forEach(([id, icon, name, desc, rew, ok]) => {
+      if (G.co.ach[id]) return; let pass = false; try { pass = ok(G); } catch (e) { pass = false; }
+      if (!pass) return; G.co.ach[id] = G.day; if (rew) G.money += rew;
+      setTimeout(() => { AU.chime(); toast('🏆 업적 달성: ' + icon + ' ' + name + (rew ? ' · +' + fmt(rew) + HEM : ''), 'gold', 3800); }, delay); delay += 1200;
+    });
+    if (delay) save();
+  }
+  function showAch() {
+    const n = Object.keys(G.co.ach).length;
+    const rows = CO.ACH.map(([id, icon, name, desc, rew]) => { const got = G.co.ach[id];
+      return `<div class="sk" style="${got ? '' : 'opacity:.5'}"><div class="i">${got ? icon : '🔒'}</div><div><div class="n">${name}</div><div class="d">${desc}${got ? ' · ' + got + '일차 달성' : ''}</div></div><b style="color:var(--gold)">${rew ? fmt(rew) + HEM : ''}</b></div>`; }).join('');
+    const html = `<h2>🏆 업적 ${n} / ${CO.ACH.length}</h2><p class="sub">업적을 달성하면 보상 헴을 받아요.</p>${rows}<button class="btn w" id="mX" type="button">닫기</button>`;
+    if (G.state === 'modal') openModal(html); else if (!modalPause(html)) return; $('mX').onclick = resume;
+  }
+  function showCompany(tab) {
+    const co = G.co, tabs = co.name ? [['home', '회사'], ['drivers', '기사'], ['hubs', '차고지'], ['bank', '은행']] : [['home', '회사'], ['bank', '은행']];
+    let body = '';
+    if (tab === 'home' && !co.name) body = `<p class="sub">회사를 세우면 기사를 고용해서 내가 운전하지 않아도 매일 돈을 벌 수 있어요. 본사 차고지는 심장에 생기고 기사 자리 3개가 있어요.</p>
+      <div class="kv"><span>설립 비용</span><b>${fmt(CO.FOUND)}${HEM}</b><span>가진 돈</span><b>${fmt(G.money)}${HEM}</b></div>
+      <div class="opt"><span>회사 이름</span><input id="coName" maxlength="10" value="붉은 혈류 운송" style="font:inherit;padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:#2a1020;color:#fff;width:160px"></div>
+      <button class="btn g w" id="mFound" type="button" ${G.money < CO.FOUND ? 'disabled' : ''}>🏢 회사 세우기</button>`;
+    else if (tab === 'home') { const L = co.last;
+      body = `<div class="kv"><span>회사</span><b>🏢 ${co.name}</b><span>차고지</span><b>심장(본사)${co.hubs.map(h => ', ' + O2.CITY[h].name).join('')}</b><span>기사</span><b>${co.drivers.length} / ${slots()}명</b>
+        <span>트럭</span><b>${G.garage.trucks.length}대</b><span>대출</span><b>${fmt(co.loan)}${HEM}</b><span>기사 누적 수익</span><b>${fmt(co.drivers.reduce((a, d) => a + d.earned, 0))}${HEM}</b></div>
+        ${L ? '<p class="sub"><b>' + L.day + '일차 기사 보고</b><br>' + (L.lines.join('<br>') || '아직 기사가 없어요') + '</p>' : '<p class="sub">기사는 하루가 끝날 때 그날 번 돈을 보고해요. 지도(M)에서 파란 점으로 보여요.</p>'}`; }
+    else if (tab === 'drivers') { refreshPool();
+      const free = G.garage.trucks.map((t, i) => i).filter(i => i !== G.garage.cur && !driverOf(i));
+      body = '<p class="sub"><b>우리 기사</b> · 트럭을 맡겨야 일해요 (차고에서 트럭을 더 살 수 있어요)</p>' + (co.drivers.map((d, di) => `<div class="trk"><div><b>${d.name}</b> ★${d.stars.toFixed(1)} · 일당 ${fmt(d.wage)}${HEM}<div class="s">${d.pers} · ${d.days}일 근무 · 누적 ${fmt(d.earned)}${HEM}<br>트럭: ${d.truck >= 0 && G.garage.trucks[d.truck] ? CR.MODELS[G.garage.trucks[d.truck].model].name : '<b style="color:#ff9aa8">없음</b>'}</div></div>
+        <div style="display:flex;flex-direction:column;gap:4px">${d.truck < 0 ? (free.length ? `<button class="btn m" data-give="${di}" type="button">트럭 맡기기</button>` : '') : `<button class="btn" data-take="${di}" type="button">트럭 돌려받기</button>`}<button class="btn" data-fire="${di}" type="button">내보내기</button></div></div>`).join('') || '<p class="sub">아직 기사가 없어요.</p>') +
+        `<p class="sub" style="margin-top:10px"><b>지원자</b> · 매일 바뀌어요 · 남은 자리 ${slots() - co.drivers.length}</p>` + co.pool.map((d, pi) => `<div class="trk"><div><b>${d.name}</b> ★${d.stars.toFixed(1)}<div class="s">${d.pers} · 일당 ${fmt(d.wage)}${HEM} · 계약금 ${fmt(CO.hireFee(d))}${HEM}</div></div>
+        <div><button class="btn m" data-hire="${pi}" type="button" ${co.drivers.length >= slots() || G.money < CO.hireFee(d) ? 'disabled' : ''}>고용</button></div></div>`).join(''); }
+    else if (tab === 'hubs') body = '<p class="sub">차고지를 늘리면 기사 자리가 3개씩 늘어요.</p>' + O2.CITIES.filter(c => c.id !== 'heart').map(c => { const own = co.hubs.includes(c.id);
+      return `<div class="trk"><div><b>${c.name}</b><div class="s">${own ? '우리 차고지 · 기사 자리 3' : fmt(CO.HUB) + HEM}</div></div><div>${own ? '<b style="color:var(--mint)">보유</b>' : `<button class="btn m" data-hub="${c.id}" type="button" ${G.money < CO.HUB ? 'disabled' : ''}>구입</button>`}</div></div>`; }).join('');
+    else if (tab === 'bank') { const max = CO.loanMax(G.car.lv), room = Math.max(0, max - co.loan);
+      body = `<p class="sub">적혈구 은행 · 하루 이자 ${CO.RATE * 100}% · 매일 근무가 끝나면 남은 빚의 ${CO.PAY * 100}%를 자동으로 갚아요. 레벨이 오를수록 더 빌릴 수 있어요.</p>
+        <div class="kv"><span>지금 빚</span><b>${fmt(co.loan)}${HEM}</b><span>빌릴 수 있는 한도</span><b>${fmt(max)}${HEM} (Lv ${G.car.lv})</b><span>가진 돈</span><b>${fmt(G.money)}${HEM}</b></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${[5000, 10000, 20000].map(a => `<button class="btn m" data-loan="${a}" type="button" ${a > room ? 'disabled' : ''}>+${fmt(a)} 빌리기</button>`).join('')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-repay="5000" type="button" ${!co.loan || G.money < Math.min(5000, co.loan) ? 'disabled' : ''}>5,000 갚기</button><button class="btn" data-repay="all" type="button" ${!co.loan || G.money < co.loan ? 'disabled' : ''}>전부 갚기</button></div>`; }
+    const tb = tabs.map(([k, l]) => `<button type="button" data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
+    const html = `<h2>🏢 ${co.name || '회사'}</h2><p class="sub">가진 돈 ${fmt(G.money)}${HEM}</p><div class="tabs">${tb}</div>${body}<button class="btn w" id="mX" type="button">닫기</button>`;
+    if (G.state === 'modal') openModal(html); else if (!modalPause(html)) return;
+    const box = $('mbox'), again = () => { save(); checkAch(); showCompany(tab); }; $('mX').onclick = resume;
+    box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => showCompany(b.dataset.t));
+    const f = $('mFound'); if (f) f.onclick = () => { if (G.money < CO.FOUND) return; G.money -= CO.FOUND; co.name = ($('coName').value || '').trim().slice(0, 10) || '붉은 혈류 운송'; AU.chime(); toast('🏢 ' + co.name + ' 설립!', 'gold'); again(); };
+    box.querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const d = co.pool[+b.dataset.hire]; if (!d || G.money < CO.hireFee(d) || co.drivers.length >= slots()) return;
+      G.money -= CO.hireFee(d); co.pool.splice(+b.dataset.hire, 1); co.drivers.push(d); const fr = G.garage.trucks.map((t, i) => i).filter(i => i !== G.garage.cur && !driverOf(i)); if (fr.length) d.truck = fr[0];
+      toast('🧑 ' + d.name + ' 기사 고용' + (d.truck >= 0 ? ' · 트럭을 맡겼어요' : ' · 맡길 트럭이 없어요 (차고에서 구매)'), 'good'); again(); });
+    box.querySelectorAll('[data-give]').forEach(b => b.onclick = () => { const d = co.drivers[+b.dataset.give], fr = G.garage.trucks.map((t, i) => i).filter(i => i !== G.garage.cur && !driverOf(i)); if (fr.length) d.truck = fr[0]; again(); });
+    box.querySelectorAll('[data-take]').forEach(b => b.onclick = () => { co.drivers[+b.dataset.take].truck = -1; co.drivers[+b.dataset.take].leg = null; again(); });
+    box.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { const d = co.drivers[+b.dataset.fire]; if (!confirm(d.name + ' 기사를 내보낼까요?')) return; co.drivers.splice(+b.dataset.fire, 1); again(); });
+    box.querySelectorAll('[data-hub]').forEach(b => b.onclick = () => { if (G.money < CO.HUB) return; G.money -= CO.HUB; co.hubs.push(b.dataset.hub); AU.chime(); again(); });
+    box.querySelectorAll('[data-loan]').forEach(b => b.onclick = () => { const a = +b.dataset.loan; if (co.loan + a > CO.loanMax(G.car.lv)) return; co.loan += a; G.money += a; AU.pump(); toast('🏦 ' + fmt(a) + HEM + ' 대출', 'good'); again(); });
+    box.querySelectorAll('[data-repay]').forEach(b => b.onclick = () => { const a = b.dataset.repay === 'all' ? co.loan : Math.min(5000, co.loan); if (G.money < a) return; G.money -= a; co.loan -= a; if (!co.loan) G.stats.repaid = (G.stats.repaid || 0) + 1; AU.click(); again(); });
+  }
+  // 기사 트럭 위치 (지도 표시용): 일감 도시들 사이를 오가요
+  const cargoCities = O2.CITIES.filter(c => c.svc.includes('cargo'));
+  function driverPos(d) {
+    if (d.truck < 0) return null;
+    if (!d.leg || G.time - d.leg.t0 > d.leg.len / 14 + 25 || G.time < d.leg.t0) {
+      const from = d.leg ? d.leg.to : cargoCities[Math.floor(Math.random() * cargoCities.length)].id;
+      let to = from; while (to === from) to = cargoCities[Math.floor(Math.random() * cargoCities.length)].id;
+      const rt = W.route(from, to); d.leg = {from, to, t0: G.time, len: rt.lanes.reduce((a, L) => a + L.len, 0), ids: rt.lanes.map(L => L.id)};
+    }
+    let dist = (G.time - d.leg.t0) * 14; const lanes = d.leg.ids.map(i => W.lanes[i]);
+    for (const L of lanes) { if (dist <= L.len) { const p = W.lanePoint(L, dist); return {x: p.x, z: p.z}; } dist -= L.len; }
+    const c = O2.CITY[d.leg.to]; return {x: c.x, z: c.z};
+  }
+  // 라디오
+  let radT = 20;
+  function radioNext() {
+    AU.init(); const st = RADIO.next(), S = RADIO.cur();
+    toast(S ? '📻 ' + S.name + ' · ' + S.tag : '📻 라디오 끔', S ? 'good' : '', 2000); radT = 3; radioTick(0);
+  }
+  function radioTick(dt) {
+    const el = $('radioTxt'), S = RADIO.cur(); if (!el) return;
+    if (!S) { el.classList.add('hidden'); return; }
+    radT -= dt; if (radT > 0 && el.textContent) return; radT = 26;
+    const news = [];
+    G.events.forEach(e => { if (e.k === 'clot') news.push('교통 속보: ' + e.lane.name + '에 혈전! 돌아가세요.'); else if (e.k === 'infec') news.push('뉴스: ' + e.city.name + ' 감염 비상, 백혈구 출동 중. 지원 화물 운임 상승!'); else news.push('심장이 쿵쾅쿵쾅! 아드레날린 시간이에요.'); });
+    const bd = CR.bodyAt(G.sched, G.time); news.push('지금 몸은 ' + bd.icon + ' ' + bd.name + ' · ' + bd.note);
+    const pick = Math.random() < 0.45 && news.length ? news[Math.floor(Math.random() * news.length)] : '오늘의 상식: ' + CO.FACTS[Math.floor(Math.random() * CO.FACTS.length)];
+    el.textContent = '📻 ' + S.name + ' · ' + pick; el.classList.remove('hidden');
+  }
   /* ───────── 메인 루프 ───────── */
   let last = performance.now(), saveT = 0, beatT = 0, pulse = 0, navT = 0, mmT = 0, fpsAcc = 0, fpsN = 0, qT = 0, overT = 0, lowFuelWarn = false;
   function frame(now) {
@@ -774,6 +892,7 @@
     mmT -= dt; if (mmT <= 0) { mmT = 0.08; drawMini(); }
     AU.engine(truck.rpm, truck.thr, true);
     saveT += dt; if (saveT > 15) { saveT = 0; save(); }
+    radioTick(dt);
   }
 
   /* ───────── 첫 화면 ───────── */
@@ -798,7 +917,7 @@
     updateNav(); banner(G.day + '일차 · ' + clockTxt(G.time), '퇴근 시간 20:00 · 오늘도 산소를 부탁해요!'); save();
   }
   window.ILOG_WATCH = () => ({state: G.state, day: G.day, time: Math.round(G.time), money: Math.round(G.money), kmh: Math.round(Math.abs(truck.v) * 3.6), job: G.job ? G.job.cargo + '>' + G.job.to + ':' + G.job.state : '-'});
-  Object.assign(G, {showGarage, showCareer, startEvent, gainXp, checks, refreshTruck, truck, nav, cam, scene, camera, renderer, acceptJob, couple, deliver, bestBay, endDay, board, save, load, startNew, go, step, updateNav, keys, tow, cancelJob, showBoard});
+  Object.assign(G, {showCompany, showAch, checkAch, coDay, radioNext, driverPos, showGarage, showCareer, startEvent, gainXp, checks, refreshTruck, truck, nav, cam, scene, camera, renderer, acceptJob, couple, deliver, bestBay, endDay, board, save, load, startNew, go, step, updateNav, keys, tow, cancelJob, showBoard});
 
   resize();
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });

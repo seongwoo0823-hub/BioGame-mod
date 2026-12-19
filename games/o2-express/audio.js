@@ -14,6 +14,7 @@
     const g2 = c.createGain(); g2.gain.value = 0.35; eng1.connect(engF); eng2.connect(g2); g2.connect(engF); eng1.start(); eng2.start();
     noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   };
+  A.out = () => master;
   A.setOn = function (on) { A.on = on; if (master) master.gain.value = on ? A.vol : 0; };
   A.engine = function (rpm, thr, running) {
     if (!A.ctx) return; const t = A.ctx.currentTime, f = 22 + rpm / 34;
