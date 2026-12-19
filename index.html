@@ -288,6 +288,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
 .rcats button{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--sub);font-size:12.5px;font-weight:600}
 .rcats button.on{background:var(--acc);color:var(--onacc);border-color:transparent}
 .rcats:empty{display:none}
+.rcats .rcsel{width:100%;flex:1}
 .rlist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
 .podium{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end;margin-bottom:4px}
 .pod{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px 10px;border-radius:14px;background:var(--soft);border:1px solid var(--line);text-align:center;min-width:0}
@@ -934,8 +935,13 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(who){rows=await BioRank.mine(rCur,who);C.innerHTML='';}
       else{const r=await BioRank.top(rCur,rCat,100);rows=r.list;cats=r.cats;
         if(rCat&&!cats.includes(rCat))cats.unshift(rCat);if(SP.cats)cats=SP.cats.concat(cats.filter(c=>!SP.cats.includes(c)));
-        C.innerHTML=SP.cat&&cats.length?`<button type="button" class="${rCat?'':'on'}" data-rc="">전체 ${esc(SP.cat)}</button>`+cats.map(c=>`<button type="button" class="${c===rCat?'on':''}" data-rc="${esc(c)}">${esc(c)}</button>`).join(''):'';
-        C.querySelectorAll('[data-rc]').forEach(b=>b.addEventListener('click',()=>{rCat=b.dataset.rc;rLoad();}));}
+        cats=cats.filter(c=>c[0]==='♾').concat(cats.filter(c=>c[0]!=='♾'));
+        if(SP.cat&&cats.length>8){   // 분류가 많으면(곡별 랭킹 등) 칩 대신 한 줄짜리 고르기 상자
+          C.innerHTML=`<select class="fld rcsel" aria-label="${esc(SP.cat)} 고르기"><option value="">전체 ${esc(SP.cat)} (${cats.length})</option>${cats.map(c=>`<option value="${esc(c)}"${c===rCat?' selected':''}>${esc(c)}</option>`).join('')}</select>`;
+          C.querySelector('select').addEventListener('change',e=>{rCat=e.target.value;rLoad();});
+        }else{
+          C.innerHTML=SP.cat&&cats.length?`<button type="button" class="${rCat?'':'on'}" data-rc="">전체 ${esc(SP.cat)}</button>`+cats.map(c=>`<button type="button" class="${c===rCat?'on':''}" data-rc="${esc(c)}">${esc(c)}</button>`).join(''):'';
+          C.querySelectorAll('[data-rc]').forEach(b=>b.addEventListener('click',()=>{rCat=b.dataset.rc;rLoad();}));}}
       if(!rows.length){L.innerHTML=`<div class="rempty">${who?'보낸 기록이 없어요':'아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!'}</div>`;return;}
       const showCat=SP.cat&&(!rCat||who),cols=SP.cols||[];
       const main=r=>cols[0]?esc(BioRank.fmtCol(r.f[cols[0][0]],cols[0][2])):esc(r.text||'');
