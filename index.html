@@ -284,10 +284,9 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
 .rk-head h3{font-size:19px;color:var(--ink);line-height:1.25}
 .rk-head p{font-size:12.5px;color:var(--dim);margin-top:2px}
 .rk-head p b{color:var(--sub);font-weight:600}
-.rcats{display:flex;flex-wrap:wrap;gap:6px}
-.rcats button{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:var(--soft);color:var(--sub);font-size:12.5px;font-weight:600}
-.rcats button.on{background:var(--acc);color:var(--onacc);border-color:transparent}
+.rcats{display:flex}
 .rcats:empty{display:none}
+.rcats .rcsel{width:100%;flex:1}
 .rlist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px}
 .podium{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end;margin-bottom:4px}
 .pod{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px 10px;border-radius:14px;background:var(--soft);border:1px solid var(--line);text-align:center;min-width:0}
@@ -538,7 +537,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
 (()=>{
   // 게임 목록: id, 제목, 짧은 소개(카드), 긴 소개(검색·툴팁), 분류, 온라인 인원, 검색어
   const GAMES=[
-    ['bio-beat','바이오 비트','생명과학 노래 43곡 리듬게임','생명과학 노래 43곡 리듬게임 · 퀴즈','online casual','2~4','리듬 음악 노래 퀴즈 세포 유전 생태 bio beat'],
+    ['bio-beat','바이오 비트','생명과학 노래 69곡 리듬게임','생명과학 노래 69곡 리듬게임 · 무한 모드 · MP3 모드 · 퀴즈','online casual','2~4','리듬 음악 노래 퀴즈 세포 유전 생태 bio beat'],
     ['bio-kart','바이오 카트 X','3D 카트 레이싱 · 맵 16개 · 8인 대전','3D 카트 레이싱 · 맵 16개 · 드리프트·순간 부스터·익시드 · 아이템전·스피드전·타임어택 · 8인 온라인 대전','online casual','8','카트 레이싱 레이스 드리프트 부스터 익시드 혈관 심장 위산 뉴런 bio kart x'],
     ['cell-brawl','셀 브롤','면역세포 3D 난투','면역세포 3D 난투 · 6인','online action','6','난투 브롤 3D 면역 병원체 트로피 cell brawl'],
     ['bio-strike','바이오 스트라이크','면역 요원 1인칭 슈팅','면역 요원 1인칭 슈팅 · 스토리·생존·온라인','online action','8','FPS 슈팅 총 백신 바이러스 암세포 bio strike'],
@@ -635,7 +634,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   const REC={
     'bio-beat'(){const r=get('biobeat_rec_v1');if(!r||typeof r!=='object')return '';
       const songs=new Set(Object.keys(r).filter(k=>k[0]!=='_'&&r[k]&&r[k].score>0).map(k=>k.replace(/_\d$/,'')));
-      const out=[];if(songs.size)out.push(`클리어 <b>${songs.size}</b>곡`);const q=r._quiz;if(q&&q.t)out.push(`퀴즈 <b>${q.r}/${q.t}</b>`);return out.join(' · ');},
+      const out=[];if(songs.size)out.push(`클리어 <b>${songs.size}</b>곡`);const inf=Math.max(0,...[0,1,2].map(d=>r['_inf'+d]&&r['_inf'+d].stage||0));if(inf)out.push(`무한 <b>${inf}</b>곡`);const q=r._quiz;if(q&&q.t)out.push(`퀴즈 <b>${q.r}/${q.t}</b>`);return out.join(' · ');},
     'bio-kart'(){const s=get('biokartx_save');if(!s)return '';const b=Object.values(s.best||{}).filter(x=>x>0&&isFinite(x));const lv=Math.floor(Math.sqrt((s.xp||0)/60))+1;
       return b.length?`완주 맵 <b>${b.length}</b>개 · 최고 <b>${fmtT(Math.min(...b))}</b>`:(s.xp?`레벨 <b>${lv}</b>`:'');},
     'biotro'(){const s=get('biotroStats');if(!s||!s.runs)return '';return `최고 앤티 <b>${s.bestAnte||1}</b>`;},
@@ -936,8 +935,10 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       if(who){rows=await BioRank.mine(rCur,who);C.innerHTML='';}
       else{const r=await BioRank.top(rCur,rCat,100);rows=r.list;cats=r.cats;
         if(rCat&&!cats.includes(rCat))cats.unshift(rCat);if(SP.cats)cats=SP.cats.concat(cats.filter(c=>!SP.cats.includes(c)));
-        C.innerHTML=SP.cat&&cats.length?`<button type="button" class="${rCat?'':'on'}" data-rc="">전체 ${esc(SP.cat)}</button>`+cats.map(c=>`<button type="button" class="${c===rCat?'on':''}" data-rc="${esc(c)}">${esc(c)}</button>`).join(''):'';
-        C.querySelectorAll('[data-rc]').forEach(b=>b.addEventListener('click',()=>{rCat=b.dataset.rc;rLoad();}));}
+        cats=cats.filter(c=>c[0]==='♾').concat(cats.filter(c=>c[0]!=='♾'));
+        // 분류(곡·맵·모드·지역)는 어떤 게임이든 칩을 늘어놓지 않고 한 줄짜리 고르기 상자로
+        C.innerHTML=SP.cat&&cats.length?`<select class="fld rcsel" aria-label="${esc(SP.cat)} 고르기"><option value="">전체 ${esc(SP.cat)} (${cats.length})</option>${cats.map(c=>`<option value="${esc(c)}"${c===rCat?' selected':''}>${esc(c)}</option>`).join('')}</select>`:'';
+        const cs=C.querySelector('select');if(cs)cs.addEventListener('change',e=>{rCat=e.target.value;rLoad();});}
       if(!rows.length){L.innerHTML=`<div class="rempty">${who?'보낸 기록이 없어요':'아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!'}</div>`;return;}
       const showCat=SP.cat&&(!rCat||who),cols=SP.cols||[];
       const main=r=>cols[0]?esc(BioRank.fmtCol(r.f[cols[0][0]],cols[0][2])):esc(r.text||'');

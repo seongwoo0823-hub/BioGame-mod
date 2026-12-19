@@ -9,6 +9,7 @@
 #        템포를 반/두 배로 잡으면 make_chart.py의 BPM_FIX에 적거나 세 번째 인자로 BPM을 줌
 #   3) bio-beat.html의 SONGS·CAT·QUIZ에 곡 정보 추가 (audio:'bio-beat/<이름>.mp3', bpm은 출력값 반올림)
 #   4) python3 embed_charts.py
+#   새 곡(NEW)은 2)에서 --plus [none|some|many] 를 붙여 더 어렵게(롱노트 양 선택), 3)에서 isNew:true, 커버는 covers/songs.js에 "new": true
 import os, re, json, glob
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, '../../games/bio-beat.html')
