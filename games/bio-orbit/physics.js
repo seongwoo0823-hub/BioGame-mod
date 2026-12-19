@@ -4,6 +4,10 @@ export const LEVELS = 11;
 export const R0 = 18, GROW = 1.22;                 // 1단계 반지름 · 단계마다 커지는 비율
 export const radiusOf = lv => R0 * Math.pow(GROW, lv - 1);
 export const pointsOf = lv => lv * (lv + 1) / 2;   // 새로 생긴 단계의 점수 (삼각수)
+// 질량에 따른 발사 속도 배율: 같은 힘으로 쏘면 가벼운 세포는 멀리, 무거운 세포는 조금만 나감
+//   질량 = 반지름² · 속도 ∝ 질량^-0.25 (2단계를 1로 맞춤) → 1단계 1.10 · 3단계 0.90 · 5단계 0.74
+export const MASS_K = 0.25;
+export const launchK = lv => Math.pow(radiusOf(lv) / radiusOf(2), -2 * MASS_K);
 
 export const CFG = {
   R: 330,            // 경계 고리 반지름 (이 밖에 오래 있으면 게임 오버)

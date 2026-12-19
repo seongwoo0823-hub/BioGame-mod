@@ -1,5 +1,5 @@
 // 바이오 오빗: 화면 그리기 · 발사 조작 · 반응형 배치 · 도감 · 설정 · 게임 오버 · 사이트 연동(목표·랭킹·토너먼트)
-import { World, CFG, LEVELS, radiusOf } from './physics.js';
+import { World, CFG, LEVELS, radiusOf, launchK } from './physics.js';
 import { CELLS, sprite, prepareAll, PX } from './cells.js';
 
 const GAME_ID = 'bio-orbit';
@@ -152,7 +152,8 @@ const release = e => {
   if (!aim || e.pointerId !== aim.id) return;
   const { dx, dy } = aim; aim = null;
   if (Math.hypot(dx, dy) < 14 || world.over) return;          // 살짝 누른 건 취소
-  world.add(loaded.lv, launch.x, launch.y, -dx * POWER, -dy * POWER, true);
+  const pw = POWER * launchK(loaded.lv);
+  world.add(loaded.lv, launch.x, launch.y, -dx * pw, -dy * pw, true);
   tone(520, 0.1, 'square', 0.05, 1.8); tone(260, 0.14, 'triangle', 0.05, 0.6);
   loaded = null; reloadT = 0.55;
 };
@@ -221,7 +222,7 @@ function render() {
     if (aim) {
       ox = aim.dx; oy = aim.dy;
       if (SET.guide) {   // 길잡이 점선 (중력 반영)
-        const pts = world.predict(launch.x, launch.y, -aim.dx * POWER, -aim.dy * POWER, 10, 0.07);
+        const pts = world.predict(launch.x, launch.y, -aim.dx * POWER * launchK(loaded.lv), -aim.dy * POWER * launchK(loaded.lv), 10, 0.07);
         pts.forEach(([x, y], i) => { const s = Math.max(2, Math.round((4.5 - i * 0.28) * S * 1.4)); g.globalAlpha = 1 - i * 0.07; g.fillStyle = '#e8f4ff'; g.fillRect(Math.round(sx(x) - s / 2), Math.round(sy(y) - s / 2), s, s); });
         g.globalAlpha = 1;
       }
