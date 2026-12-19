@@ -8,14 +8,16 @@ export const pointsOf = lv => lv * (lv + 1) / 2;   // 새로 생긴 단계의 �
 export const CFG = {
   R: 330,            // 경계 고리 반지름 (이 밖에 오래 있으면 게임 오버)
   coreR: 28,         // 가운데 핵 (단단한 고리)
-  G: 1500, Rg: 220,  // 중력 세기 · 이 거리 안쪽은 세기가 더 커지지 않음
+  G: 1300, Rg: 220,  // 중력 세기 · 이 거리 안쪽은 세기가 더 커지지 않음
+  gp: 0.7,           // 바깥쪽 중력이 줄어드는 정도 (Rg 밖에서 (Rg/d)^gp) — 접시 밖에서도 꽤 세게 휘어 들어옴
   dampIn: 1.6,       // 접시 안 감쇠 (1초당)
-  dampOut: 0.18,     // 접시 밖 감쇠
+  dampOut: 0.75,     // 접시 밖 감쇠 — 빗나간 세포도 멀리 미끄러지지 않고 천천히 휘어 돌아옴
   rest: 0.12,        // 튕김
   fric: 0.02,        // 마찰 (회전으로 바뀌는 몫) — 크면 더미 속 세포가 계속 빙글빙글 돎
   spinDamp: 6,       // 회전 감쇠 (1초당)
   maxSpin: 2.5,      // 회전 속도 상한 (rad/s)
   orbitDamp: 2.2,    // 접시 안에서 핵 둘레를 도는(접선) 움직임 감쇠 → 더미 전체가 돌지 않게
+  orbitFree: [70, 260], // 이 속도 사이에서 접선 감쇠가 점점 약해짐 → 날아든 세포는 나선을 그리며 감겨 들어감
   outLimit: 3,       // 경계 밖 허용 시간(초)
   dt: 1 / 120, iters: 4,
   maxBodies: 70,
@@ -37,8 +39,19 @@ export class World {
   }
   // 중력 가속도 (발사 길잡이에서도 씀)
   gravity(x, y) {
-    const d = Math.hypot(x, y) || 1, g = CFG.G * CFG.Rg / Math.max(d, CFG.Rg);
+    const d = Math.hypot(x, y) || 1, g = CFG.G * Math.pow(CFG.Rg / Math.max(d, CFG.Rg), CFG.gp);
     return [-x / d * g, -y / d * g, d];
+  }
+  // 감쇠: 접시 안/밖 + 핵 둘레 접선 감쇠 (빠르게 날아드는 세포는 접선 감쇠를 덜 받음)
+  drag(o, d, r, h) {
+    const C = CFG, inside = d < C.R + r, k = Math.exp(-(inside ? C.dampIn : C.dampOut) * h);
+    o.vx *= k; o.vy *= k;
+    if (inside && d > 1) {
+      const v = Math.hypot(o.vx, o.vy), [v0, v1] = C.orbitFree;
+      const f = v <= v0 ? 1 : v >= v1 ? 0.12 : 1 - 0.88 * (v - v0) / (v1 - v0);
+      const tx = -o.y / d, ty = o.x / d, vt = o.vx * tx + o.vy * ty, kt = 1 - Math.exp(-C.orbitDamp * f * h);
+      o.vx -= vt * tx * kt; o.vy -= vt * ty * kt;
+    }
   }
   step(dt) {
     if (this.over) return;
@@ -48,12 +61,7 @@ export class World {
     for (const b of B) {
       const [ax, ay, d] = this.gravity(b.x, b.y);
       b.vx += ax * dt; b.vy += ay * dt;
-      const k = Math.exp(-(d < C.R + b.r ? C.dampIn : C.dampOut) * dt);
-      b.vx *= k; b.vy *= k; b.w *= Math.exp(-C.spinDamp * dt);
-      if (d < C.R + b.r && d > 1) {   // 핵 둘레 접선 속도만 따로 더 줄임
-        const tx = -b.y / d, ty = b.x / d, vt = b.vx * tx + b.vy * ty, kt = 1 - Math.exp(-C.orbitDamp * dt);
-        b.vx -= vt * tx * kt; b.vy -= vt * ty * kt;
-      }
+      this.drag(b, d, b.r, dt); b.w *= Math.exp(-C.spinDamp * dt);
       if (b.w > C.maxSpin) b.w = C.maxSpin; else if (b.w < -C.maxSpin) b.w = -C.maxSpin;
       b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.w * dt;
       if (b.pop > 0) b.pop = Math.max(0, b.pop - dt * 4);
@@ -125,8 +133,7 @@ export class World {
     while (out.length < n && t < 3) {
       const [ax, ay, d] = this.gravity(x, y);
       vx += ax * h; vy += ay * h;
-      const k = Math.exp(-(d < CFG.R ? CFG.dampIn : CFG.dampOut) * h); vx *= k; vy *= k;
-      if (d < CFG.R && d > 1) { const tx = -y / d, ty = x / d, vt = vx * tx + vy * ty, kt = 1 - Math.exp(-CFG.orbitDamp * h); vx -= vt * tx * kt; vy -= vt * ty * kt; }
+      const o = {x, y, vx, vy}; this.drag(o, d, 0, h); vx = o.vx; vy = o.vy;
       x += vx * h; y += vy * h; t += h;
       if (t >= next) { out.push([x, y]); next += every; }
       if (d < CFG.coreR + 4) break;

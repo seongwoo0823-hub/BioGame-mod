@@ -11,7 +11,7 @@ let W = 0, H = 0, dpr = 1, S = 1, portrait = false, fieldX = 0, fieldY = 0;   //
 let launch = { x: -720, y: 0 };                                                // 발사대 (접시 기준)
 let firstNow = new Set();   // 이번 판에 도감에 처음 오른 단계
 let loaded = null, nextLv = 1, reloadT = 0, aim = null, swapLeft = 1, shake = 0, flash = 0;
-const MAXPULL = 170, POWER = 5.4;
+const MAXPULL = 170, POWER = 3.9;
 const fx = [], stars = [];
 
 // ---------- 저장 (기기 안)
@@ -32,8 +32,8 @@ function layout() {
   const bw = portrait ? 900 : 1600, bh = portrait ? 1600 : 900;
   S = Math.min(W / bw, H / bh);
   const ox = (W - bw * S) / 2, oy = (H - bh * S) / 2;
-  if (portrait) { fieldX = ox + 450 * S; fieldY = oy + 600 * S; launch = { x: 0, y: 760 }; }
-  else { fieldX = ox + 1060 * S; fieldY = oy + 450 * S; launch = { x: -730, y: 0 }; }
+  if (portrait) { fieldX = ox + 450 * S; fieldY = oy + 600 * S; launch = { x: 0, y: 580 }; }
+  else { fieldX = ox + 1020 * S; fieldY = oy + 450 * S; launch = { x: -580, y: 0 }; }
   document.body.classList.toggle('portrait', portrait);
   if (loaded) { loaded.x = launch.x; loaded.y = launch.y; }
   stars.length = 0;
