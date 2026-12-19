@@ -49,7 +49,7 @@
     ['oxy',     '💎', '꿈의 트럭',         '옥시 맥스 V8 보유',                    2000,  G => G.garage.trucks.some(t => t.model === 'oxy')],
     ['tune3',   '🔧', '튜닝 마니아',       '부품 하나를 3단계까지',                 1000,  G => G.garage.trucks.some(t => t.tune.eng >= 3 || t.tune.mito >= 3 || t.tune.armor >= 3)],
     ['company', '🏢', '사장님',           '회사를 세웠어요',                      2000,  G => !!G.co.name],
-    ['hire3',   '🧑‍🤝‍🧑', '작은 운송 회사',     '기사 3명 고용',                       4000,  G => G.co.drivers.length >= 3],
+    ['hire3',   '👥', '작은 운송 회사',     '기사 3명 고용',                       4000,  G => G.co.drivers.length >= 3],
     ['bigday',  '💰', '대박 난 하루',       '하루 순수익 6,000헴',                  2000,  G => (G.stats.bestNet || 0) >= 6000],
     ['cleanDay','🛡️', '모범 운전사',       '벌금 없이 하루 3건 배달',               1000,  G => (G.stats.cleanDays || 0) >= 1],
     ['debtFree','🏦', '빚 청산',          '대출을 모두 갚았어요',                  1000,  G => (G.stats.repaid || 0) >= 1],

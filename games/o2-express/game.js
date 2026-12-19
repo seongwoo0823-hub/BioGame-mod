@@ -14,7 +14,7 @@
   const G = window.O2G = {
     state: 'load', money: 3000, day: 1, time: D.start, job: null, trailers: [], boards: {}, tut: 0,
     stats: {days: 0, deliveries: 0, km: 0, bestNet: 0, earned: 0},
-    ds: null, set: {auto: true, easy: true, sound: true, q: 'auto'}, over: false, endPending: 0,
+    ds: null, set: {auto: true, easy: true, sound: true, q: 'auto', mir: true}, over: false, endPending: 0,
     car: null, garage: null, events: [], sched: ['meal', 'run', 'meal', 'rest'], body: null,
   };
   const newCar = () => ({xp: 0, lv: 1, pts: 0, sk: {long: 0, heavy: 0, care: 0, urgent: 0, eco: 0}});
@@ -265,6 +265,7 @@
       <div class="opt"><span>변속기</span>${seg('auto', [['true', '자동'], ['false', '수동 (R/F)']])}</div>
       <div class="opt"><span>주차 난이도</span>${seg('easy', [['true', '쉬움'], ['false', '실제']])}</div>
       <div class="opt"><span>소리</span>${seg('sound', [['true', '켜기'], ['false', '끄기']])}</div>
+      <div class="opt"><span>미러 (운전석 보기)</span>${seg('mir', [['true', '켜기'], ['false', '끄기']])}</div>
       <div class="opt"><span>화질</span>${seg('q', [['auto', '자동'], ['low', '낮음'], ['high', '높음']])}</div>
       <p class="sub" style="margin-top:10px">실제 주차: 트레일러를 짐칸에 뒤로(후진) 정확히 넣어야 해요. 쉬움: 앞뒤 상관없이 대충 넣어도 돼요.</p>
       <button class="btn w" id="mX" type="button">닫기</button>`);
@@ -424,7 +425,7 @@
         case 'KeyK': showCareer(); break;
         case 'KeyJ': showCompany('home'); break;
         case 'KeyB': radioNext(); break;
-        case 'KeyV': cam.mode = (cam.mode + 1) % 3; toast(['뒤에서 보기', '운전석 보기', '위에서 보기'][cam.mode]); break;
+        case 'KeyV': cam.mode = (cam.mode + 1) % 3; toast(['뒤에서 보기', '운전석 보기 · 미러로 뒤를 살펴요', '위에서 보기'][cam.mode]); break;
         case 'KeyR': if (!truck.auto) { truck.gear = truck.gear === -1 ? 0 : Math.min(8, truck.gear + 1); AU.click(); } break;
         case 'KeyF': if (!truck.auto) { truck.gear = truck.gear === 0 ? -1 : truck.gear > 0 ? truck.gear - 1 : -1; AU.click(); } break;
       }
@@ -800,6 +801,70 @@
     const pick = Math.random() < 0.45 && news.length ? news[Math.floor(Math.random() * news.length)] : '오늘의 상식: ' + CO.FACTS[Math.floor(Math.random() * CO.FACTS.length)];
     el.textContent = '📻 ' + S.name + ' · ' + pick; el.classList.remove('hidden');
   }
+  /* ───────── 미러 (운전석 보기): 왼쪽·오른쪽 사이드 미러 + 가운데 백미러 ───────── */
+  const MIR = (() => {
+    const mk = () => new THREE.WebGLRenderTarget(64, 64);
+    const D = [0, 1, 2].map(i => ({i, rt: mk(), cam: new THREE.PerspectiveCamera(i === 1 ? 20 : 30, 1, 0.3, i === 1 ? 220 : 180), box: [0, 0, 1, 1]}));
+    const hud = new THREE.Scene(), oc = new THREE.OrthographicCamera(0, 1, 0, -1, -1, 1);
+    const frameM = new THREE.MeshBasicMaterial({color: 0x14060a, depthTest: false, depthWrite: false});
+    const rimM = new THREE.MeshBasicMaterial({color: 0x6a3040, depthTest: false, depthWrite: false});
+    D.forEach(d => {
+      const g = new THREE.PlaneGeometry(1, 1), uv = g.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setX(k, 1 - uv.getX(k));            // 거울이니까 좌우를 뒤집어요
+      d.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map: d.rt.texture, depthTest: false, depthWrite: false}));
+      d.rim = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), rimM);
+      d.frame = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), frameM);
+      d.rim.renderOrder = 0; d.frame.renderOrder = 1; d.mesh.renderOrder = 2;
+      hud.add(d.rim, d.frame, d.mesh);
+    });
+    let lw = 0, lh = 0, lpr = 0, n = 0;
+    function place(d, x, y, w, h, pr) {
+      d.box = [x, y, w, h];
+      d.mesh.position.set(x + w / 2, -(y + h / 2), 0); d.mesh.scale.set(w, h, 1);
+      d.frame.position.copy(d.mesh.position); d.frame.scale.set(w + 8, h + 8, 1);
+      d.rim.position.copy(d.mesh.position); d.rim.scale.set(w + 11, h + 11, 1);
+      d.cam.aspect = w / h; d.cam.updateProjectionMatrix();
+      d.rt.setSize(Math.max(16, Math.round(w * pr)), Math.max(16, Math.round(h * pr)));
+    }
+    function layout() {
+      const W = innerWidth, H = innerHeight, pr = Math.min(1.5, devicePixelRatio || 1) * (q || 1);
+      lw = W; lh = H; lpr = pr;
+      oc.right = W; oc.bottom = -H; oc.updateProjectionMatrix();
+      const root = document.documentElement, strip = H < 520 || root.classList.contains('is-touch');
+      if (strip) {   // 휴대폰·태블릿: 화면 위 가운데에 세 개를 나란히
+        const cw = Math.min(W * 0.26, 260), ch = Math.round(cw / 3.2), sw = Math.round(ch * 0.9), y = H < 520 ? 50 : 72, cx = (W - cw) / 2;
+        place(D[1], cx, y, cw, ch, pr); place(D[0], cx - sw - 12, y, sw, ch, pr); place(D[2], cx + cw + 12, y, sw, ch, pr);
+      } else {       // PC: 백미러는 위 가운데, 사이드 미러는 양쪽 옆
+        const cw = Math.min(W * 0.28, 380), ch = Math.round(cw / 3.4);
+        place(D[1], (W - cw) / 2, 74, cw, ch, pr);
+        const sw = Math.round(Math.min(W * 0.11, 150)), sh = Math.round(Math.min(sw * 1.3, H * 0.26)), sy = Math.max(204, Math.round(H * 0.28));
+        place(D[0], 14, sy, sw, sh, pr); place(D[2], W - 14 - sw, sy, sw, sh, pr);
+      }
+    }
+    function aim(t) {
+      const fx = Math.sin(t.h), fz = Math.cos(t.h), lx = Math.cos(t.h), lz = -Math.sin(t.h), a = 0.09;
+      [[D[0], 1], [D[2], -1]].forEach(([d, s]) => {      // s=1 왼쪽, -1 오른쪽
+        const px = t.x + fx * 4.9 + lx * 1.62 * s, pz = t.z + fz * 4.9 + lz * 1.62 * s;
+        const dx = -fx * Math.cos(a) + lx * s * Math.sin(a), dz = -fz * Math.cos(a) + lz * s * Math.sin(a);
+        d.cam.position.set(px, 3.35, pz); d.cam.up.set(0, 1, 0); d.cam.lookAt(px + dx * 10, 2.55, pz + dz * 10);
+      });
+      let rx, rz, rh;
+      if (t.trailer) { rh = t.trailer.heading(); rx = t.trailer.Ax - Math.sin(rh) * (O2.TRAILER.back + 0.4); rz = t.trailer.Az - Math.cos(rh) * (O2.TRAILER.back + 0.4); }
+      else { rh = t.h; rx = t.x - fx * 2.7; rz = t.z - fz * 2.7; }
+      D[1].cam.position.set(rx, 3.1, rz); D[1].cam.up.set(0, 1, 0); D[1].cam.lookAt(rx - Math.sin(rh) * 10, 2.7, rz - Math.cos(rh) * 10);
+    }
+    function draw(t) {
+      let all = false;
+      if (innerWidth !== lw || innerHeight !== lh || Math.abs(Math.min(1.5, devicePixelRatio || 1) * (q || 1) - lpr) > 0.01) { layout(); all = true; }
+      aim(t);
+      const u = t.model.userData; u.roof.forEach(m => m.visible = true);
+      const list = all ? D : n++ % 2 ? [D[0], D[2]] : [D[1]];    // 번갈아 그려서 부담을 줄여요
+      list.forEach(d => { renderer.setRenderTarget(d.rt); renderer.render(scene, d.cam); });
+      renderer.setRenderTarget(null); u.roof.forEach(m => m.visible = false);
+      const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(hud, oc); renderer.autoClear = ac;
+    }
+    return {draw, layout, D};
+  })();
   /* ───────── 메인 루프 ───────── */
   let last = performance.now(), saveT = 0, beatT = 0, pulse = 0, navT = 0, mmT = 0, fpsAcc = 0, fpsN = 0, qT = 0, overT = 0, lowFuelWarn = false;
   function frame(now) {
@@ -831,6 +896,7 @@
     hemi.intensity = 0.45 + 0.6 * dl; amb.intensity = 0.12 + 0.15 * dl; sun.intensity = 0.1 + 0.28 * dl;
     tmpC.copy(FOG).multiplyScalar(0.45 + 0.55 * dl); scene.fog.color.copy(tmpC); scene.background.copy(tmpC);
     renderer.render(scene, camera);
+    if (cam.mode === 1 && G.set.mir !== false && (G.state === 'play' || G.state === 'modal')) MIR.draw(truck);
     // 화질 자동 조절
     fpsAcc += dt; fpsN++; qT += dt;
     if (qT > 2 && G.set.q === 'auto') { const ms = fpsAcc / fpsN * 1000; if (ms > 24 && q > 0.55) q = Math.max(0.55, q - 0.12); else if (ms < 15 && q < 1) q = Math.min(1, q + 0.06); renderer.setPixelRatio(basePR * q); resize(); fpsAcc = 0; fpsN = 0; qT = 0; }
@@ -917,7 +983,7 @@
     updateNav(); banner(G.day + '일차 · ' + clockTxt(G.time), '퇴근 시간 20:00 · 오늘도 산소를 부탁해요!'); save();
   }
   window.ILOG_WATCH = () => ({state: G.state, day: G.day, time: Math.round(G.time), money: Math.round(G.money), kmh: Math.round(Math.abs(truck.v) * 3.6), job: G.job ? G.job.cargo + '>' + G.job.to + ':' + G.job.state : '-'});
-  Object.assign(G, {showCompany, showAch, checkAch, coDay, radioNext, driverPos, showGarage, showCareer, startEvent, gainXp, checks, refreshTruck, truck, nav, cam, scene, camera, renderer, acceptJob, couple, deliver, bestBay, endDay, board, save, load, startNew, go, step, updateNav, keys, tow, cancelJob, showBoard});
+  Object.assign(G, {MIR, showCompany, showAch, checkAch, coDay, radioNext, driverPos, showGarage, showCareer, startEvent, gainXp, checks, refreshTruck, truck, nav, cam, scene, camera, renderer, acceptJob, couple, deliver, bestBay, endDay, board, save, load, startNew, go, step, updateNav, keys, tow, cancelJob, showBoard});
 
   resize();
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });

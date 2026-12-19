@@ -165,6 +165,15 @@
     cabinet: [R(5, 3, 14, 18, 1.5), 'M5 12h14M10 7.5h4M10 16.5h4'],
     slot: [R(3, 5, 15, 15, 2), 'M7 9v7M10.5 9v7M14 9v7', 'M18 10h2.5V5', C(20.5, 4.5, 1.4)],
     school: ['M3 21h18M5 21V10l7-5 7 5v11', 'M10 21v-5h4v5', C(12, 11, 1.6)],
+    wrench: ['M14.5 4a5 5 0 0 0 5.5 6.5L11 19.5a2.1 2.1 0 0 1-3-3L17 7.5', 'M14.5 4l-2 2 .5 3 3 .5 2-2'],
+    radio: [R(3, 8, 18, 12, 2), 'M6 8l10-5', C(15.5, 14, 3), 'M6.5 12h3M6.5 15h3M6.5 18h3'],
+    truck: ['M2 6h11v10H2zM13 9.5h4.5l3.5 3.5v3h-8z', C(6, 17.5, 2), C(17, 17.5, 2), 'M16 9.5V13h5'],
+    bank: ['M3 9.5L12 4l9 5.5z', 'M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20.5h18'],
+    egg: ['M12 3c-3.8 0-7 6-7 10.5a7 7 0 0 0 14 0C19 9 15.8 3 12 3z'],
+    noentry: [C(12, 12, 9), 'f:' + R(6.5, 10.3, 11, 3.4, 1)],
+    ambulance: ['M2 7h12v10H2zM14 10h4l4 4v3h-8z', C(6, 17.5, 2), C(18, 17.5, 2), 'M8 9.5v5M5.5 12h5'],
+    siren: ['M6 19v-6a6 6 0 0 1 12 0v6', 'M4 21h16M12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4', 'M10 13a2 2 0 0 1 2-2'],
+    road: ['M8 3L4 21M16 3l4 18', 'M12 4v2.5M12 10.5v3M12 17.5v3'],
   };
   function dot(c) { return ['f' + c + ':' + C(12, 12, 7.5)]; }
   function sq(c) { return ['f' + c + ':' + R(4.5, 4.5, 15, 15, 3)]; }
@@ -173,20 +182,20 @@
     shield: '🛡🔰', x: '❌✖', check: '✅✔☑', home: '🏠🏡', bolt: '⚡', globe: '🌐🌍🌎🌏', crown: '👑', sword: '🗡🔪🤺', swords: '⚔',
     dna: '🧬', target: '🎯', flask: '🧪⚗🧫🫙🧴', hourglass: '⏳⌛', spiral: '🌀💫', rocket: '🚀', trophy: '🏆', microbe: '🦠🍄',
     search: '🔎🔍', microscope: '🔬', users: '👥🤝', warning: '⚠', skull: '☠💀😵', ghost: '👻', speaker: '🔊🔉🔈',
-    mute: '🔇', snow: '❄🌨🥶', hazard: '☣☢', wind: '💨🌫🌪', coin: '🪙💰', bow: '🏹', repeat: '🔁🔄🔃', shuffle: '🔀', music: '🎵🎶🎼',
+    mute: '🔇', snow: '❄🌨🥶', hazard: '☣☢', wind: '💨🌫🌪', coin: '🪙💰🤑', bow: '🏹', repeat: '🔁🔄🔃', shuffle: '🔀', music: '🎵🎶🎼',
     headphones: '🎧', robot: '🤖', burst: '💥💢🎉', sparkle: '✨✳✴🎆🎇', drop: '💧💦', web: '🕸', spider: '🕷🦟', fire: '🔥♨☄',
-    timer: '⏱⏲', phone: '📱📲', phoneoff: '📴', clipboard: '📋', book: '📖📕📜', map: '🗺', orb: '🔮', brick: '🧱',
+    timer: '⏱⏲', phone: '📱📲', phoneoff: '📴', clipboard: '📋', book: '📖📕📜📚', map: '🗺', orb: '🔮', brick: '🧱',
     rock: '🪨🗿', leaf: '🌿🌱🥀🌵🍃', tree: '🌳🌲', hammer: '⚒🔨⛏🪓', boot: '👢🥾👟🥿🩴🩰🦿🦵', dice: '🎲', key: '🔑🗝', door: '🚪',
     castle: '🏰⛩🏢🗼🏮', gear: '⚙', lock: '🔒🔐', unlock: '🔓', megaphone: '📢📣📯🗣', satellite: '📡', signal: '📶', syringe: '💉',
-    pill: '💊🩹', bubble: '🫧', chat: '💬', plus: '➕✚', divide: '➗', eye: '👁🥽', hand: '👋✋🖐🙋👍🧤', dumbbell: '💪🦾👊',
+    pill: '💊🩹', bubble: '🫧', chat: '💬', plus: '➕✚', divide: '➗', eye: '👁🥽', hand: '👋✋🖐🙋👍🧤', dumbbell: '💪🦾👊🏋',
     runner: '🏃🤸🥷', bulb: '💡', paw: '🐾🐌🐢🦬', gem: '💎', lungs: '🫁', brain: '🧠', car: '🏎🚗', cloud: '☁', storm: '🌧🌩⛈',
     moon: '🌙', wave: '🌊', bomb: '💣🧨', chain: '⛓🔗', shirt: '🦺🥼🧥👘🧣', helmet: '🪖⛑🧢🎩', medal: '🎖🎗🎀📿🏅', ring: '💍',
-    gift: '🎁', box: '📦🛒🎒🧶', plug: '🔌', battery: '🔋', pin: '📍', chart: '📈', sleep: '💤', info: 'ℹ', pause: '⏸',
-    full: '⛶', up: '⬆', food: '🍽🥖🍬🧃🍷🌽🍇🌰', face: '😊😐😈😷😋😀😄', candle: '🕯', balloon: '🎈', star: '⭐🌟',
+    gift: '🎁', box: '📦🧺🛒🎒🧶', plug: '🔌', battery: '🔋', pin: '📍', chart: '📈', sleep: '💤', info: 'ℹ', pause: '⏸',
+    full: '⛶', up: '⬆', food: '🍽🥖🍬🧃🍷🌽🍇🌰🍚', face: '😊😐😈😷😋😀😄😌', candle: '🕯', balloon: '🎈', star: '⭐🌟',
     exclaim: '❗❕', question: '❔❓', circle: '⭕', bone: '🦴', wand: '🪄🔱🦯', compass: '🧭', hole: '🕳', scissors: '✂',
     blaster: '🔫', gamepad: '🎮🕹', clock: '⏰🕒', sun: '☀🌞',
     monitor: '🖥💻', bell: '🔔', stop: '⏹', clover: '🍀', badge: '🆕', flag: '🏁🚩🏳', bars: '📊', camera: '🎥📷', ball: '🏀',
-    soccer: '⚽', volley: '🏐', pool: '🎱', grad: '🎓', cabinet: '🗄', slot: '🎰', school: '🏫', user: '👤👼🙂🧑'
+    soccer: '⚽', volley: '🏐', pool: '🎱', grad: '🎓', cabinet: '🗄', slot: '🎰', school: '🏫', wrench: '🔧🪛', radio: '📻', truck: '🚚🚛', bank: '🏦', egg: '🥚', noentry: '⛔🚫', ambulance: '🚑', siren: '🚨', road: '🛣', user: '👤👼🙂🧑'
   };
   var COLOR = {
     '🔴': dot('#ef4444'), '🟢': dot('#22c55e'), '🔵': dot('#3b82f6'), '🟡': dot('#eab308'), '🟠': dot('#f97316'), '🟣': dot('#a855f7'),
