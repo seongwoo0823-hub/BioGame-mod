@@ -1,7 +1,7 @@
 /* O₂ 익스프레스 · 게임 본체: 상태 · 일감 · 내비 · 화면 · 조작 · 저장 · 랭킹 */
 (function () {
   'use strict';
-  const O2 = window.O2, W = O2.W, AU = O2.AU, TF = O2.TF, D = O2.DAY, HEM = O2.HEM;
+  const O2 = window.O2, W = O2.W, AU = O2.AU, TF = O2.TF, D = O2.DAY, HEM = O2.HEM, CR = O2.CR;
   const $ = id => document.getElementById(id);
   const GAME_ID = 'o2-express', SAVE_K = 'o2ExpressSave';
   const fmt = n => Math.round(n).toLocaleString('ko-KR');
@@ -15,8 +15,12 @@
     state: 'load', money: 3000, day: 1, time: D.start, job: null, trailers: [], boards: {}, tut: 0,
     stats: {days: 0, deliveries: 0, km: 0, bestNet: 0, earned: 0},
     ds: null, set: {auto: true, easy: true, sound: true, q: 'auto'}, over: false, endPending: 0,
+    car: null, garage: null, events: [], sched: ['meal', 'run', 'meal', 'rest'], body: null,
   };
-  const newDay = () => ({earn: 0, exp: 0, jobs: 0, ontime: 0, km0: 0, fuel: 0, repair: 0, fines: 0});
+  const newCar = () => ({xp: 0, lv: 1, pts: 0, sk: {long: 0, heavy: 0, care: 0, urgent: 0, eco: 0}});
+  const newGarage = () => ({trucks: [{model: 'ruby', tune: {eng: 0, mito: 0, armor: 0}, paint: 0xe8283e}], cur: 0});
+  G.car = newCar(); G.garage = newGarage();
+  const newDay = () => ({earn: 0, exp: 0, jobs: 0, ontime: 0, km0: 0, fuel: 0, repair: 0, fines: 0, tickets: 0, tfine: 0, xp: 0});
   G.ds = newDay();
 
   /* ───────── 3D 준비 ───────── */
@@ -52,7 +56,7 @@
   function save() {
     if (G.state === 'title' || G.state === 'load') return;
     const t = truck, tr = G.job && G.job.trailer;
-    const d = {v: 1, money: G.money, day: G.day, time: G.time, tut: G.tut, stats: G.stats, ds: G.ds, set: G.set,
+    const d = {v: 1, money: G.money, day: G.day, time: G.time, tut: G.tut, stats: G.stats, ds: G.ds, set: G.set, car: G.car, garage: G.garage,
       truck: {x: t.x, z: t.z, h: t.h, fuel: t.fuel, dmg: t.dmg, odo: t.odo, lights: t.lights},
       job: G.job ? Object.assign({}, G.job, {trailer: undefined}) : null,
       trailer: tr ? {Kx: tr.Kx, Kz: tr.Kz, Ax: tr.Ax, Az: tr.Az, attached: tr.attached, dmg: tr.dmg} : null};
@@ -63,6 +67,7 @@
     G.money = d.money; G.day = d.day; G.time = d.time; G.tut = d.tut || 0; Object.assign(G.stats, d.stats || {}); G.ds = Object.assign(newDay(), d.ds || {}); Object.assign(G.set, d.set || {});
     Object.assign(truck, {x: d.truck.x, z: d.truck.z, h: d.truck.h, fuel: d.truck.fuel, dmg: d.truck.dmg, odo: d.truck.odo || 0, lights: !!d.truck.lights});
     truck.auto = G.set.auto; truck.gear = 1; truck.v = 0;
+    if (d.car) G.car = Object.assign(newCar(), d.car); if (d.garage) G.garage = d.garage; G.sched = CR.daySchedule(G.day * 7 + 3); refreshTruck();
     if (d.job && d.trailer) {
       const job = d.job, t = new O2.Trailer(job.cargo, job); Object.assign(t, {Kx: d.trailer.Kx, Kz: d.trailer.Kz, Ax: d.trailer.Ax, Az: d.trailer.Az, dmg: d.trailer.dmg});
       job.trailer = t; G.job = job; G.trailers = [t]; scene.add(t.model);
@@ -74,6 +79,7 @@
     const c = O2.CITY.lung; truck.x = c.x + 22; truck.z = c.z - 18; truck.h = Math.atan2(-1, 0.3); truck.fuel = 100; truck.dmg = 0; truck.v = 0; truck.trailer = null;
     G.money = 3000; G.day = 1; G.time = D.start; G.tut = 0; G.stats = {days: 0, deliveries: 0, km: 0, bestNet: 0, earned: 0}; G.ds = newDay(); G.job = null;
     G.trailers.forEach(t => scene.remove(t.model)); G.trailers = []; G.boards = {};
+    G.car = newCar(); G.garage = newGarage(); G.sched = CR.daySchedule(G.day * 7 + 3); clearEvents(); refreshTruck();
   }
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
@@ -81,14 +87,17 @@
   function makeBoard(city) {
     const list = [], rr = Math.random;
     const kinds = Object.keys(O2.CARGO).filter(k => O2.CARGO[k].from.includes(city.id));
-    const n = kinds.length ? 4 + Math.floor(rr() * 3) : 0;
+    const body = CR.bodyAt(G.sched, G.time), fav = kinds.filter(k => (body.more || []).includes(k));
+    const n = kinds.length ? 5 + Math.floor(rr() * 3) : 0;
     for (let i = 0; i < n; i++) {
-      const k = kinds[i % kinds.length === 0 && i < kinds.length ? i : Math.floor(rr() * kinds.length)], C = O2.CARGO[k];
+      const k = i < kinds.length ? kinds[i] : (fav.length && rr() < 0.5 ? fav[Math.floor(rr() * fav.length)] : kinds[Math.floor(rr() * kinds.length)]), C = O2.CARGO[k];
       const dests = C.to.filter(d => d !== city.id), to = dests[Math.floor(rr() * dests.length)];
       const rt = W.route(city.id, to), dist = rt.dist, w = Math.round(C.w[0] + rr() * (C.w[1] - C.w[0]));
       const urgent = rr() < 0.2, est = dist / 13 + 70;
-      const pay = Math.round((dist / 1000 * 420 * (1 + w / 25) * C.rate * (urgent ? 1.35 : 1) + 120) / 10) * 10;
-      list.push({id: Date.now() % 100000 + '-' + i, cargo: k, from: city.id, to, w, dist, pay, urgent, deadline: G.time + Math.round(est * (urgent ? 1.05 : 1.4) + (urgent ? 8 : 15)), made: G.time});
+      const bk = body.k(k, to), inf = G.events.some(e => e.k === 'infec' && e.city === O2.CITY[to]) ? 1.4 : 1;
+      const tags = []; if (bk > 1) tags.push(body.icon + ' ' + body.name + ' +' + Math.round((bk - 1) * 100) + '%'); if (inf > 1) tags.push('🦠 감염 지원 +40%');
+      const pay = Math.round((dist / 1000 * 420 * (1 + w / 25) * C.rate * (urgent ? 1.35 : 1) * bk * inf + 120) / 10) * 10;
+      list.push({id: Date.now() % 100000 + '-' + i, cargo: k, from: city.id, to, w, dist, pay, urgent, tags, deadline: G.time + Math.round(est * (urgent ? 1.05 : 1.4) + (urgent ? 8 : 15)), made: G.time});
     }
     return list.sort((a, b) => b.pay - a.pay);
   }
@@ -122,13 +131,14 @@
     const j = G.job, t = j.trailer, C = O2.CARGO[j.cargo];
     const late = Math.max(0, G.time - j.deadline), lateK = late > 0 ? Math.max(0.3, 1 - late / 120 * 0.7) : 1;
     const dmgK = Math.max(0.1, 1 - t.dmg / 100 * 0.9), bonus = bb.perfect ? 0.08 : 0;
-    const base = j.pay, pay = Math.round(base * lateK * dmgK * (1 + bonus));
+    const skK = CR.payK(j, G.car.sk), base = Math.round(j.pay * skK), pay = Math.round(base * lateK * dmgK * (1 + bonus));
+    const xp = Math.round((j.dist / 6 + j.w * 6) * (late ? 0.8 : 1.2) * (bb.perfect ? 1.15 : 1) * (j.urgent ? 1.2 : 1));
     G.money += pay; G.ds.earn += pay; G.ds.jobs++; if (!late) G.ds.ontime++;
-    G.stats.deliveries++; G.stats.earned += pay;
+    G.stats.deliveries++; G.stats.earned += pay; G.ds.xp += xp; setTimeout(() => gainXp(xp), 900);
     truck.trailer = null; scene.remove(t.model); G.trailers = []; G.job = null;
     AU.clunk(); setTimeout(() => AU.chime(), 250);
     toast('배송 완료! +' + fmt(pay) + HEM, 'gold');
-    const lines = ['운임 ' + fmt(base) + HEM];
+    const lines = ['운임 ' + fmt(base) + HEM + (skK > 1 ? ' (기술 +' + Math.round((skK - 1) * 100) + '%)' : '')];
     if (late) lines.push('지연 ' + durTxt(late) + ' (-' + Math.round((1 - lateK) * 100) + '%)'); else lines.push('정시 도착 ✓');
     if (t.dmg > 1) lines.push('화물 손상 ' + Math.round(t.dmg) + '% (-' + Math.round((1 - dmgK) * 100) + '%)');
     if (bonus) lines.push('정밀 주차 보너스 +8%');
@@ -158,12 +168,12 @@
     G.state = 'summary'; truck.v = 0; AU.engine(0, 0, false);
     openModal(`<h2>🌙 ${G.day}일차 근무 결산</h2><p class="sub">수고했어요! 오늘 적혈구 운송 기록이에요.</p>
       <div class="kv"><span>배송</span><b>${ds.jobs}건 (정시 ${ds.ontime}건)</b><span>운송 수입</span><b>+${fmt(ds.earn)}${HEM}</b>
-      <span>ATP 충전</span><b>-${fmt(ds.fuel)}${HEM}</b><span>정비·견인</span><b>-${fmt(ds.repair)}${HEM}</b><span>위약금</span><b>-${fmt(ds.fines)}${HEM}</b>
+      <span>ATP 충전</span><b>-${fmt(ds.fuel)}${HEM}</b><span>정비·견인</span><b>-${fmt(ds.repair)}${HEM}</b><span>위약금 · 교통 위반 ${ds.tickets}건</span><b>-${fmt(ds.fines)}${HEM}</b><span>얻은 경험치</span><b>+${fmt(ds.xp)} XP</b>
       <span>달린 거리</span><b>${km.toFixed(1)}km</b><span class="tot">순수익</span><b class="tot">${net < 0 ? '-' : ''}${fmt(Math.abs(net))}${HEM}</b></div>
       <p class="sub">순수익으로 랭킹에 올릴 수 있어요. (근무일마다 한 번)</p>
       <button class="btn g w" id="mNext" type="button">☀️ ${G.day + 1}일차 출근하기</button>`);
     $('mNext').onclick = () => {
-      G.day++; G.time = D.start; G.ds = newDay(); G.ds.km0 = truck.odo; G.over = false; G.boards = {}; closeModal(); G.state = 'play';
+      G.day++; G.time = D.start; G.ds = newDay(); G.ds.km0 = truck.odo; G.over = false; G.boards = {}; G.sched = CR.daySchedule(G.day * 7 + 3); clearEvents(); G.body = null; closeModal(); G.state = 'play';
       banner(G.day + '일차 출근!', '08:00 · 퇴근 시간은 20:00이에요'); save();
     };
     setTimeout(() => { if (window.BioGoal) BioGoal.result(GAME_ID, Math.max(0, net), {text: G.day + '일차 · 순수익 ' + fmt(net) + HEM + ' · 배송 ' + ds.jobs + '건',
@@ -188,12 +198,13 @@
   function showBoard(city) {
     const list = board(city), busy = !!G.job;
     const rows = list.map((j, i) => { const C = O2.CARGO[j.cargo], cc = '#' + new THREE.Color(C.col).getHexString();
-      return `<div class="jb"><div class="ic" style="background:${cc}33;color:${cc};border:2px solid ${cc}">${C.icon}</div>
+      const miss = CR.needs(j).filter(k => !G.car.sk[k]), lockTxt = miss.map(k => { const S = CR.SKILLS.find(x => x.k === k); return S.icon + S.name; }).join(', ');
+      return `<div class="jb${miss.length ? ' lock' : ''}"><div class="ic" style="background:${cc}33;color:${cc};border:2px solid ${cc}">${C.icon}</div>
       <div><div class="t">${C.name} ${j.w}t → ${O2.CITY[j.to].name} ${j.urgent ? '<span style="color:#ff8a9a">⚡급행</span>' : ''}</div>
-      <div class="d">${(j.dist / 1000).toFixed(1)}km · 마감 ${clockTxt(j.deadline)} (${durTxt(j.deadline - G.time)} 남음)<br>${C.desc}</div></div>
-      <div class="p">${fmt(j.pay)}${HEM}<br><button class="btn m" data-i="${i}" type="button" ${busy ? 'disabled' : ''}>수락</button></div></div>`; }).join('');
+      <div class="d">${(j.dist / 1000).toFixed(1)}km · 마감 ${clockTxt(j.deadline)} (${durTxt(j.deadline - G.time)} 남음)<br>${miss.length ? '<b style="color:#ff9aa8">🔒 기술 필요: ' + lockTxt + '</b>' : C.desc}${j.tags && j.tags.length ? '<br><b style="color:#5dffb0">' + j.tags.join(' · ') + '</b>' : ''}</div></div>
+      <div class="p">${fmt(j.pay)}${HEM}<br><button class="btn m" data-i="${i}" type="button" ${busy || miss.length ? 'disabled' : ''}>${miss.length ? '잠김' : '수락'}</button></div></div>`; }).join('');
     modalPause(`<h2>📦 ${city.name} 화물 사무소</h2><p class="sub">${city.fact}${busy ? '<br><b style="color:#ff9aa8">진행 중인 일감이 있어요. 먼저 배송하거나 메뉴에서 취소하세요.</b>' : ''}</p>
-      <div class="jobs">${rows || '<p class="sub">지금은 이곳에서 출발하는 화물이 없어요. 다른 장기로 가 보세요.</p>'}</div><button class="btn w" id="mX" type="button">닫기</button>`);
+      <p class="sub">Lv ${G.car.lv} · 잠긴 일감은 📈 경력·기술에서 기술을 배우면 열려요.</p><div class="jobs">${rows || '<p class="sub">지금은 이곳에서 출발하는 화물이 없어요. 다른 장기로 가 보세요.</p>'}</div><button class="btn w" id="mX" type="button">닫기</button>`);
     $('mX').onclick = resume;
     $('mbox').querySelectorAll('[data-i]').forEach(b => b.onclick = () => { acceptJob(list[+b.dataset.i]); resume(); });
   }
@@ -212,8 +223,8 @@
     const cost = Math.ceil(truck.dmg * O2.PRICE.repair);
     modalPause(`<h2>🔧 적혈구 정비소</h2><p class="sub">부딪혀서 상한 세포막을 고쳐요. 손상이 50%를 넘으면 힘이 약해져요.</p>
       <div class="kv"><span>트럭 손상</span><b>${Math.round(truck.dmg)}%</b><span>수리비</span><b>${fmt(cost)}${HEM}</b><span>가진 돈</span><b>${fmt(G.money)}${HEM}</b></div>
-      <button class="btn m w" id="mF" type="button" ${truck.dmg < 1 ? 'disabled' : ''}>수리하기</button><button class="btn w" id="mX" type="button">닫기</button>`);
-    $('mX').onclick = resume;
+      <button class="btn m w" id="mF" type="button" ${truck.dmg < 1 ? 'disabled' : ''}>수리하기</button><button class="btn g w" id="mG" type="button">🚚 차고 · 트럭 매장 · 튜닝 · 도색</button><button class="btn w" id="mX" type="button">닫기</button>`);
+    $('mX').onclick = resume; $('mG').onclick = () => { resume(); showGarage('mine'); };
     $('mF').onclick = () => {
       const fix = Math.min(truck.dmg, Math.max(0, G.money) / O2.PRICE.repair); if (fix < 0.5) { toast('돈이 부족해요', 'bad'); return; }
       const c = Math.ceil(fix * O2.PRICE.repair); truck.dmg -= fix; G.money -= c; G.ds.repair += c; G.ds.exp += c; AU.clunk(); toast('수리 완료 -' + fmt(c) + HEM, 'good'); resume(); save();
@@ -232,12 +243,12 @@
     const j = G.job;
     modalPause(`<h2>☰ 메뉴</h2><p class="sub">${G.day}일차 · ${clockTxt(G.time)} · 가진 돈 ${fmt(G.money)}${HEM} · 배송 누적 ${G.stats.deliveries}건</p>
       <button class="btn g w" id="mR" type="button">▶ 계속 운전</button>
-      <button class="btn w" id="mS" type="button">⚙️ 설정</button><button class="btn w" id="mH" type="button">🎮 조작법</button>
+      <button class="btn w" id="mK" type="button">📈 경력 · 기술 (Lv ${G.car.lv}${G.car.pts ? ' · 점수 ' + G.car.pts : ''})</button><button class="btn w" id="mS" type="button">⚙️ 설정</button><button class="btn w" id="mH" type="button">🎮 조작법</button>
       <button class="btn w" id="mT" type="button">🚑 응급 견인 (가까운 충전소로 · ${fmt(O2.PRICE.tow)}${HEM})</button>
       ${j ? `<button class="btn w" id="mC" type="button">❌ 지금 일감 취소 ${j.state === 'haul' ? '(위약금 ' + fmt(j.pay * 0.2) + HEM + ')' : '(무료)'}</button>` : ''}
       <button class="btn w" id="mE" type="button">🌙 오늘 근무 마치기 (결산)${j && j.state === 'haul' ? ' · 실은 화물은 위약금 ' + fmt(j.pay * 0.3) + HEM : ''}</button>
       <button class="btn w" id="mQ" type="button">🏠 허브로 나가기</button>`);
-    $('mR').onclick = resume; $('mS').onclick = () => { resume(); showSettings(); }; $('mH').onclick = () => { resume(); showHelp(); };
+    $('mR').onclick = resume; $('mK').onclick = () => { resume(); showCareer(); }; $('mS').onclick = () => { resume(); showSettings(); }; $('mH').onclick = () => { resume(); showHelp(); };
     $('mT').onclick = () => { resume(); tow(); }; if (j) $('mC').onclick = () => { resume(); cancelJob(); };
     $('mE').onclick = () => { closeModal(); G.state = 'play'; endDay(); };
     $('mQ').onclick = () => { save(); location.href = '../index.html'; };
@@ -317,7 +328,7 @@
     const loc = nav.loc = W.locate(truck.x, truck.z);
     const city = loc.city || null;
     if (city && city !== nav.lastCity) { banner(city.name, city.fact); if (G.job && G.job.state === 'haul' && city.id === G.job.to && G.tut === 2) G.tut = 3; }
-    if (loc.lane && loc.lane !== nav.lastLane) { const L = loc.lane, rd = O2.ROAD[L.type]; if (!G.wrong) banner(L.name + ' · ' + rd.name + ' ' + L.limit + 'km/h', rd.note + ' → ' + L.B.name); }
+    if (loc.lane && loc.lane !== nav.lastLane) { const L = loc.lane, rd = O2.ROAD[L.type]; if (!G.wrong) banner(L.name + ' · ' + rd.name + ' ' + limitOf(L) + 'km/h', rd.note + ' → ' + L.B.name); }
     nav.lastCity = city; nav.lastLane = loc.lane || null;
     const j = G.job; nav.route = null; nav.tgt = null; let txt = '일감을 받으면 길을 안내해요 · 📦 화물 사무소에서 Enter';
     if (j) {
@@ -402,6 +413,7 @@
         case 'KeyH': AU.horn(true); break;
         case 'KeyC': if (truck.cruise) { truck.cruise = 0; toast('크루즈 꺼짐'); } else if (truck.v > 8 && truck.gear > 0) { truck.cruise = truck.v; toast('크루즈 ' + Math.round(truck.v * 3.6) + 'km/h 유지'); } else toast('30km/h 이상에서 켤 수 있어요', 'bad'); break;
         case 'Space': truck.park = !truck.park; AU.hiss(); break;
+        case 'KeyK': showCareer(); break;
         case 'KeyV': cam.mode = (cam.mode + 1) % 3; toast(['뒤에서 보기', '운전석 보기', '위에서 보기'][cam.mode]); break;
         case 'KeyR': if (!truck.auto) { truck.gear = truck.gear === -1 ? 0 : Math.min(8, truck.gear + 1); AU.click(); } break;
         case 'KeyF': if (!truck.auto) { truck.gear = truck.gear === 0 ? -1 : truck.gear > 0 ? truck.gear - 1 : -1; AU.click(); } break;
@@ -439,6 +451,8 @@
   });
   $('bMap').onclick = () => { if (G.state === 'modal') resume(); else showMap(); };
   $('bCam').onclick = () => press('KeyV', true);
+  $('bCar').onclick = () => { if (G.state === 'modal') resume(); else showCareer(); };
+  $('lvl').onclick = () => { if (G.state === 'play') showCareer(); };
   $('bMenu').onclick = () => { if (G.state === 'modal') resume(); else showMenu(); };
   $('bSnd').onclick = () => { G.set.sound = !G.set.sound; AU.init(); AU.setOn(G.set.sound); $('bSnd').textContent = G.set.sound ? '🔊' : '🔇'; save(); };
 
@@ -484,8 +498,12 @@
     $('clock').textContent = G.day + '일차 · ' + clockTxt(G.time) + (G.time >= D.end ? ' · 야근 중' : '');
     const sf = Math.min(1, (G.time - D.start) / (D.end - D.start)); $('shift').firstChild.style.width = sf * 100 + '%';
     $('shiftTxt').textContent = G.time < D.end ? '퇴근까지 ' + durTxt(D.end - G.time) : '23:00까지 배송을 마치세요';
+    const need = CR.need(G.car.lv);
+    $('lvl').innerHTML = 'Lv ' + G.car.lv + '<i><b style="width:' + Math.min(100, G.car.xp / need * 100) + '%"></b></i>' + (G.car.pts ? '<em>점수 ' + G.car.pts + '</em>' : '');
+    const bd = CR.bodyAt(G.sched, G.time);
+    $('body').innerHTML = bd.icon + ' ' + bd.name + '<small class="nt"> · ' + bd.note + '</small>' + G.events.map(e => '<span class="ev">' + CR.EVENTS[e.k].icon + '<small class="nt"> ' + CR.EVENTS[e.k].name + (e.lane ? ' · ' + e.lane.name : e.city ? ' · ' + e.city.name : '') + ' (' + durTxt(e.until - G.time) + ')</small></span>').join('');
     $('spd').innerHTML = Math.round(kmh) + '<small>km/h</small>';
-    const lim = nav.loc.lane ? nav.loc.lane.limit : 40; $('lim').textContent = lim; $('lim').classList.toggle('over', kmh > lim + 8);
+    const lim = nav.loc.lane ? limitOf(nav.loc.lane) : 40; $('lim').textContent = lim; $('lim').classList.toggle('over', kmh > lim + 8);
     $('gear').innerHTML = (t.gear === -1 ? 'R' : t.gear === 0 ? 'N' : (t.auto ? 'D' : '') + t.gear) + '<small>' + (t.auto ? '자동' : '수동') + '</small>';
     $('bRpm').querySelector('i').style.width = Math.min(100, (t.rpm - 500) / 1800 * 100) + '%';
     $('bAtp').querySelector('i').style.width = t.fuel + '%'; $('bAtp').classList.toggle('low', t.fuel < 20);
@@ -517,6 +535,153 @@
     const tu = $('tut'); if (G.tut < TUT.length) { tu.innerHTML = TUT[G.tut]; tu.classList.remove('hidden'); } else tu.classList.add('hidden');
   }
 
+  /* ───────── 2단계: 경력 · 차고 · 검문 · 돌발 사건 · 몸 상태 ───────── */
+  const lamM = c => new THREE.MeshLambertMaterial({color: c});
+  function curTruck() { return G.garage.trucks[G.garage.cur] || G.garage.trucks[0]; }
+  function refreshTruck() {
+    const t = curTruck(); truck.spec = CR.spec(t, G.car.sk);
+    const u = truck.model.userData;
+    if (u.paint !== t.paint || u.kind !== t.model) {
+      scene.remove(truck.model); truck.model = O2.makeTruckModel(t.paint); const m = truck.model;
+      m.userData.paint = t.paint; m.userData.kind = t.model;
+      if (t.model === 'hema') {   // 지붕 바람막이 + 옆 스커트
+        const f = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.9, 1.6), lamM(0xd8d8e0)); f.position.set(0, 4.85, 3.9); f.rotation.x = -0.25; m.add(f); m.userData.roof.push(f);
+        [-1.2, 1.2].forEach(x => { const sk = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 2.6), lamM(t.paint)); sk.position.set(x, 1.0, 1.6); m.add(sk); });
+      } else if (t.model === 'oxy') {   // 높은 침대칸 + 조명 막대 + 크롬 그릴
+        const sl = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.2, 1.4), lamM(t.paint)); sl.position.set(0, 4.95, 3.6); m.add(sl); m.userData.roof.push(sl);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.18, 0.25), new THREE.MeshLambertMaterial({color: 0xfff0b0, emissive: 0x806020})); bar.position.set(0, 5.65, 4.2); m.add(bar); m.userData.roof.push(bar);
+        const gr = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.08), lamM(0xe8e8f0)); gr.position.set(0, 2.0, 5.66); m.add(gr);
+      }
+      scene.add(m);
+    }
+  }
+  function limitOf(L) { return (G.events.some(e => e.k === 'clot' && e.lane === L) ? 30 : L.limit) + (hasEv('adren') ? 10 : 0); }
+  function hasEv(k) { return G.events.some(e => e.k === k); }
+  function bpmNow() { return hasEv('adren') ? 132 : CR.bodyAt(G.sched, G.time).bpm; }
+  function gainXp(x) {
+    const c = G.car; c.xp += x; toast('+' + x + ' XP', 'good', 1600);
+    while (c.xp >= CR.need(c.lv)) { c.xp -= CR.need(c.lv); c.lv++; c.pts++; AU.chime(); banner('🎉 레벨 업! Lv ' + c.lv, '기술 점수 +1 · 📈 경력·기술에서 새 기술을 배우세요'); toast('레벨 업! Lv ' + c.lv + ' · 기술 점수 +1', 'gold', 3500); }
+    save();
+  }
+  function ticket(amount, why) {
+    G.money -= amount; G.ds.fines += amount; G.ds.exp += amount; G.ds.tickets++; G.ds.tfine += amount;
+    toast('🚨 백혈구 단속: ' + why + ' · 벌금 -' + fmt(amount) + HEM, 'bad', 3500); AU.warn(); save();
+  }
+  function showCareer() {
+    const c = G.car, need = CR.need(c.lv);
+    const rows = CR.SKILLS.map(S => { const lv = c.sk[S.k];
+      return `<div class="sk"><div class="i">${S.icon}</div><div><div class="n">${S.name} <span class="pips">${'●'.repeat(lv)}${'○'.repeat(S.max - lv)}</span></div><div class="d">지금: ${S.desc(lv)}${lv < S.max ? '<br>배우면: <b style="color:var(--mint)">' + S.desc(lv + 1) + '</b>' : ''}</div></div>
+      <button class="btn m" data-k="${S.k}" type="button" ${!c.pts || lv >= S.max ? 'disabled' : ''}>${lv >= S.max ? '최고' : '배우기'}</button></div>`; }).join('');
+    const html = `<h2>📈 경력 · 기술</h2><p class="sub">배송할수록 경험치(XP)가 쌓여요. 레벨이 오르면 기술 점수 1점! 기술을 배우면 잠긴 일감이 열리고 운임이 올라요.</p>
+      <div class="kv"><span>레벨</span><b>Lv ${c.lv}</b><span>경험치</span><b>${fmt(c.xp)} / ${fmt(need)} XP</b><span>남은 기술 점수</span><b style="color:var(--gold)">${c.pts}점</b>
+      <span>지금 트럭</span><b>${CR.MODELS[curTruck().model].name}</b><span>배송 누적</span><b>${G.stats.deliveries}건</b></div>${rows}
+      <button class="btn w" id="mX" type="button">닫기</button>`;
+    if (G.state === 'modal') { openModal(html); } else if (!modalPause(html)) return;
+    $('mX').onclick = resume;
+    $('mbox').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { if (!c.pts) return; c.sk[b.dataset.k]++; c.pts--; AU.chime(); refreshTruck(); G.boards = {}; save(); showCareer(); });
+  }
+  function showGarage(tab) {
+    const g = G.garage, t = curTruck(), M = CR.MODELS[t.model];
+    const tabs = [['mine', '내 트럭'], ['shop', '트럭 매장'], ['tune', '튜닝'], ['paint', '도색']].map(([k, l]) => `<button type="button" data-t="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
+    const stat = m => `힘 ${Math.round(m.force * 100)} · 최고 속도 ${Math.round(m.top * 100)} · ATP 소모 ${Math.round(m.fuel * 100)} · 손상 ${Math.round(m.armor * 100)}`;
+    let body = '';
+    if (tab === 'mine') body = g.trucks.map((x, i) => `<div class="trk${i === g.cur ? ' on' : ''}"><div><b>${CR.MODELS[x.model].name}</b> <span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;background:#${new THREE.Color(x.paint).getHexString()}"></span><div class="s">${stat(CR.MODELS[x.model])}<br>튜닝: 엔진 ${x.tune.eng} · 연비 ${x.tune.mito} · 세포막 ${x.tune.armor}</div></div>
+      <div>${i === g.cur ? '<b style="color:var(--mint)">운전 중</b>' : `<button class="btn m" data-use="${i}" type="button">타기</button>`}</div></div>`).join('');
+    if (tab === 'shop') body = Object.keys(CR.MODELS).map(k => { const m = CR.MODELS[k], own = g.trucks.some(x => x.model === k);
+      return `<div class="trk"><div><b>${m.name}</b> · ${m.price ? fmt(m.price) + HEM : '기본'}<div class="s">${m.desc}<br>${stat(m)}</div></div><div>${own ? '<b style="color:var(--mint)">보유</b>' : `<button class="btn m" data-buy="${k}" type="button" ${G.money < m.price ? 'disabled' : ''}>구매</button>`}</div></div>`; }).join('');
+    if (tab === 'tune') body = `<p class="sub">${M.name}의 부품을 바꿔요. (트럭마다 따로)</p>` + CR.TUNE.map(T => { const l = t.tune[T.k];
+      return `<div class="sk"><div class="i">${T.icon}</div><div><div class="n">${T.name} <span class="pips">${'●'.repeat(l)}${'○'.repeat(T.max - l)}</span></div><div class="d">${l ? T.eff(l) : '기본'}${l < T.max ? ' → ' + T.eff(l + 1) + ' · ' + fmt(T.cost(l)) + HEM : ''}</div></div>
+      <button class="btn m" data-tune="${T.k}" type="button" ${l >= T.max || G.money < T.cost(l) ? 'disabled' : ''}>${l >= T.max ? '최고' : '장착'}</button></div>`; }).join('');
+    if (tab === 'paint') body = `<p class="sub">색 바꾸기 ${fmt(CR.PAINT_COST)}${HEM}</p><div class="pal">` + CR.PAINTS.map(([c, n]) => `<button type="button" title="${n}" data-paint="${c}" class="${c === t.paint ? 'on' : ''}" style="background:#${new THREE.Color(c).getHexString()}"></button>`).join('') + '</div>';
+    const html = `<h2>🚚 차고</h2><p class="sub">가진 돈 ${fmt(G.money)}${HEM}</p><div class="tabs">${tabs}</div>${body}<button class="btn w" id="mX" type="button">닫기</button>`;
+    if (G.state === 'modal') openModal(html); else if (!modalPause(html)) return;
+    const box = $('mbox'); $('mX').onclick = resume;
+    box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => showGarage(b.dataset.t));
+    box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { g.cur = +b.dataset.use; refreshTruck(); AU.clunk(); save(); showGarage('mine'); });
+    box.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { const k = b.dataset.buy, m = CR.MODELS[k]; if (G.money < m.price) return;
+      G.money -= m.price; g.trucks.push({model: k, tune: {eng: 0, mito: 0, armor: 0}, paint: CR.PAINTS[g.trucks.length % CR.PAINTS.length][0]}); g.cur = g.trucks.length - 1; refreshTruck(); AU.chime(); toast(m.name + ' 구매! 지금 바로 타요', 'gold'); save(); showGarage('mine'); });
+    box.querySelectorAll('[data-tune]').forEach(b => b.onclick = () => { const T = CR.TUNE.find(x => x.k === b.dataset.tune), l = t.tune[T.k], c = T.cost(l); if (G.money < c || l >= T.max) return;
+      G.money -= c; t.tune[T.k]++; refreshTruck(); AU.clunk(); toast(T.name + ' ' + (l + 1) + '단계 장착', 'good'); save(); showGarage('tune'); });
+    box.querySelectorAll('[data-paint]').forEach(b => b.onclick = () => { const c = +b.dataset.paint; if (c === t.paint || G.money < CR.PAINT_COST) return;
+      G.money -= CR.PAINT_COST; t.paint = c; refreshTruck(); AU.pump(); save(); showGarage('paint'); });
+  }
+
+  // 백혈구 검문소
+  const checks = [];
+  (function buildChecks() {
+    const wbcM = new THREE.MeshLambertMaterial({color: 0xf4eefa, emissive: 0x302838}), nucM = new THREE.MeshLambertMaterial({color: 0xa070d8, emissive: 0x281040});
+    CR.CHECK_LANES.forEach(name => {
+      const L = W.lanes.find(l => l.name === name); if (!L) return;
+      const s = L.len * 0.55, P = W.lanePoint(L, s), rx = -P.dz, rz = P.dx, g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25, 1), wbcM); g.add(body);
+      for (let i = 0; i < 7; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), wbcM), a = i * 0.9; b.position.set(Math.cos(a) * 1.1, Math.sin(a * 1.7) * 0.6, Math.sin(a) * 1.1); g.add(b); }
+      const nu = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), nucM); nu.position.set(-0.55, 0.2, 0); g.add(nu);
+      g.position.set(P.x + rx * 5.0, 2.3, P.z + rz * 5.0); scene.add(g);
+      const band = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.8), new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.55}));
+      band.position.set(P.x, 0.06, P.z); band.rotation.set(-Math.PI / 2, 0, Math.atan2(-P.dx, -P.dz)); scene.add(band);
+      const Q = W.lanePoint(L, Math.max(0, s - 110)), sg = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.8), new THREE.MeshBasicMaterial({map: W.textTex(['🚨 백혈구 검문 100m', '과속 · 밤에 전조등 꺼짐 단속'], '#5a1830', '#fff', 380, 110), side: THREE.DoubleSide}));
+      sg.position.set(Q.x, 7.6, Q.z); sg.rotation.y = Math.atan2(Q.dx, Q.dz) + Math.PI; scene.add(sg);
+      checks.push({lane: L, s, mesh: g, pulse: 0});
+    });
+  })();
+  let cpPrev = null;
+
+  // 돌발 사건
+  const clotMeshes = [];
+  function clearEvents() { G.events.slice().forEach(endEvent); G.events = []; }
+  function endEvent(e) {
+    if (e.k === 'clot') { delete W.slow[e.lane.id]; if (e.mesh) scene.remove(e.mesh); if (e.sign) scene.remove(e.sign); }
+    G.events = G.events.filter(x => x !== e);
+  }
+  function startEvent(k) {
+    const E = CR.EVENTS[k], e = {k, until: G.time + E.dur};
+    if (k === 'clot') {
+      const cand = W.lanes.filter(L => L !== nav.loc.lane && L.len > 380 && !G.events.some(x => x.lane === L)); const L = cand[Math.floor(Math.random() * cand.length)];
+      const s = L.len * (0.35 + Math.random() * 0.3), P = W.lanePoint(L, s), rx = -P.dz, rz = P.dx;
+      e.lane = L; e.x = P.x + rx * 2.0; e.z = P.z + rz * 2.0; e.r = 2.1; W.slow[L.id] = 2.2;
+      const g = new THREE.Group(), m1 = new THREE.MeshLambertMaterial({color: 0xb01828, emissive: 0x500810}), m2 = new THREE.MeshLambertMaterial({color: 0xf0d8a0});
+      for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.7 + Math.random() * 0.6, 8, 6), m1); b.position.set((Math.random() - 0.5) * 2.6, 0.6 + Math.random() * 1.3, (Math.random() - 0.5) * 2.6); g.add(b); }
+      for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 4), m2); f.position.set((Math.random() - 0.5) * 2, 1.2, (Math.random() - 0.5) * 2); f.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3); g.add(f); }
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 8), new THREE.MeshBasicMaterial({color: 0xffa020})); cone.position.set(-rx * 2.6 + 0, 0.6, 0); g.add(cone);
+      g.position.set(e.x, 0, e.z); scene.add(g); e.mesh = g;
+      const Q = W.lanePoint(L, Math.max(0, s - 70)), sg = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.7), new THREE.MeshBasicMaterial({map: W.textTex(['⚠️ 혈전 70m · 서행 30', '오른쪽이 막혔어요 → 왼쪽으로'], '#8a5a00', '#fff', 380, 110), side: THREE.DoubleSide}));
+      sg.position.set(Q.x, 7.4, Q.z); sg.rotation.y = Math.atan2(Q.dx, Q.dz) + Math.PI; scene.add(sg); e.sign = sg;
+      toast(E.icon + ' ' + E.note(L), 'bad', 5000);
+    } else if (k === 'infec') {
+      const cand = O2.CITIES.filter(c => c.svc.includes('cargo') && c !== nav.loc.city && !G.events.some(x => x.city === c)); e.city = cand[Math.floor(Math.random() * cand.length)];
+      G.boards = {}; toast(E.icon + ' ' + E.note(e.city), 'gold', 5000);
+    } else { toast(E.icon + ' ' + E.note(), 'gold', 4000); AU.beat(1); }
+    G.events.push(e); banner(E.icon + ' ' + E.name, e.lane ? e.lane.name + ' · 돌아가는 길 안내' : e.city ? e.city.name + '행 운임 +40%' : '제한 속도 +10km/h');
+    nav.t = 0;
+  }
+  let evT = 0;
+  function phase2(dt, loc) {
+    // 몸 상태 바뀜
+    const bi = Math.max(0, Math.min(3, Math.floor((G.time - D.start) / 180)));
+    if (G.bodyIdx !== bi) { const first = G.bodyIdx === undefined; G.bodyIdx = bi; if (!first && G.time < D.end) { const b = CR.bodyAt(G.sched, G.time); banner(b.icon + ' 몸 상태: ' + b.name, b.note); G.boards = {}; } }
+    // 돌발 사건
+    evT += dt; if (evT > 30) { evT = 0; if (G.events.length < 2 && G.time < D.end - 60 && G.tut >= 4 && Math.random() < 0.22) { const ks = ['clot', 'clot', 'infec', 'adren'].filter(k => k !== 'adren' || !hasEv('adren')); startEvent(ks[Math.floor(Math.random() * ks.length)]); } }
+    G.events.slice().forEach(e => { if (G.time >= e.until) { endEvent(e); toast(CR.EVENTS[e.k].icon + ' ' + CR.EVENTS[e.k].name + ' 끝 · 원래대로 돌아왔어요'); } });
+    // 혈전 충돌
+    for (const e of G.events) if (e.k === 'clot' && Math.abs(truck.x - e.x) < 12 && Math.abs(truck.z - e.z) < 12) {
+      for (const [px, pz] of truck.points()) { const dx = px - e.x, dz = pz - e.z, d = Math.hypot(dx, dz); if (d < e.r) { const k = (e.r - d) / (d || 1); truck.x += dx * k; truck.z += dz * k; if (Math.abs(truck.v) > 2.5) { AU.thud(Math.abs(truck.v)); truck.dmg = Math.min(100, truck.dmg + Math.abs(truck.v) * 0.4 * truck.spec.armor); } truck.v *= 0.6; } }
+      if (truck.trailer) { const t = truck.trailer, d = Math.hypot(t.Ax - e.x, t.Az - e.z); if (d < e.r + 1.2) { t.dmg = Math.min(100, t.dmg + dt * 6); } }
+    }
+    // 백혈구 검문소
+    if (loc.lane) {
+      const cp = checks.find(c => c.lane === loc.lane);
+      if (cp && cpPrev && cpPrev.lane === loc.lane && cpPrev.s < cp.s && loc.s >= cp.s) {
+        const kmh = Math.abs(truck.v) * 3.6, lim = limitOf(loc.lane), hh = (G.time / 60) % 24; cp.pulse = 1;
+        if (kmh > lim + 6) ticket(120 + Math.round((kmh - lim) * 8), '과속 ' + Math.round(kmh) + '/' + lim + 'km/h');
+        else if ((hh >= 19 || hh < 6.5) && !truck.lights) ticket(80, '밤에 전조등 꺼짐 (L)');
+        else toast('🛡️ 백혈구 검문 통과 ✓', 'good', 1500);
+      }
+      cpPrev = {lane: loc.lane, s: loc.s};
+    } else cpPrev = null;
+    checks.forEach(c => { c.pulse *= Math.exp(-dt * 3); c.mesh.scale.setScalar(1 + c.pulse * 0.4 + 0.04 * Math.sin(G.time * 3)); c.mesh.rotation.y += dt * 0.6; });
+  }
+  // 하루 시작 전 몸 상태 일정
+  G.sched = CR.daySchedule(G.day * 7 + 3);
   /* ───────── 메인 루프 ───────── */
   let last = performance.now(), saveT = 0, beatT = 0, pulse = 0, navT = 0, mmT = 0, fpsAcc = 0, fpsN = 0, qT = 0, overT = 0, lowFuelWarn = false;
   function frame(now) {
@@ -526,7 +691,7 @@
     else if (G.state !== 'load') { truck.syncModel(0, now / 1000); TF.update(G.state === 'title' ? dt : 0, null, now / 1000); AU.engine(truck.rpm, 0, G.state !== 'title' && G.state !== 'summary'); }
     if (G.state === 'title') { const a = now / 6000; camera.position.set(truck.x + Math.cos(a) * 26, 9, truck.z + Math.sin(a) * 26); camera.up.set(0, 1, 0); camera.lookAt(truck.x, 3, truck.z); }
     // 심장 박동 (화면 효과는 늘)
-    beatT += dt; if (beatT > 60 / 72) { beatT = 0; pulse = 1; if (G.state === 'play') { const hc = O2.CITY.heart, d = Math.hypot(truck.x - hc.x, truck.z - hc.z); AU.beat(Math.max(0.25, 1 - d / 900)); } }
+    beatT += dt; if (beatT > 60 / bpmNow()) { beatT = 0; pulse = 1; if (G.state === 'play') { const hc = O2.CITY.heart, d = Math.hypot(truck.x - hc.x, truck.z - hc.z); AU.beat(Math.max(0.25, 1 - d / 900)); } }
     pulse *= Math.exp(-dt * 5);
     W.tubeMat.emissive.setRGB(0.16 * pulse, 0.02 * pulse, 0.04 * pulse);
     W.monuments.forEach(m => { const u = m.userData; if (u.beat) m.scale.setScalar(1 + 0.09 * pulse); if (u.breathe) m.scale.set(1 + 0.08 * Math.sin(now / 900), 1, 1 + 0.08 * Math.sin(now / 900)); if (u.flex) m.rotation.y += dt * 0.2; });
@@ -567,14 +732,16 @@
     const thr = Math.max(keys.KeyW || keys.ArrowUp ? 1 : 0, gasT), brk = Math.max(keys.KeyS || keys.ArrowDown ? 1 : 0, brkT);
     if (thr > 0 && truck.park) { truck.park = false; AU.hiss(); }
     // 역주행 · 제한 속도
-    const loc = nav.loc; let env = {governor: truck.dmg > 50 ? 21 : 25, trailers: G.trailers.filter(t => !t.attached)};
+    const loc = nav.loc; let env = {governor: (truck.dmg > 50 ? 21 : 25) + (hasEv('adren') ? 2.8 : 0), trailers: G.trailers.filter(t => !t.attached)};
     G.wrong = false;
     if (loc.lane && Math.abs(truck.v) > 1.5) { const vx = Math.sin(truck.h) * truck.v, vz = Math.cos(truck.h) * truck.v; if ((vx * loc.dx + vz * loc.dz) / Math.abs(truck.v) < -0.5) { G.wrong = true; env.resist = 2.2; env.governor = 8; } }
+    if (G.wrong) { G.wrongT = (G.wrongT || 0) + dt; if (G.wrongT > 4 && !G.wrongFined) { G.wrongFined = true; ticket(250, '역주행'); } } else { G.wrongT = 0; G.wrongFined = false; }
     $('warn').textContent = G.wrong ? '⛔ 역주행! 혈류 반대 방향이에요' : truck.fuel <= 0 ? '⚡ ATP가 바닥났어요 · 메뉴 → 응급 견인' : truck.jack ? '⚠️ 트레일러가 너무 꺾였어요' : '';
     $('warn').classList.toggle('on', G.wrong || truck.fuel <= 0 || !!truck.jack);
     // 깜빡이 자동 꺼짐
     if (truck.blink) { if (Math.abs(truck.steer) > 0.2) G.blinkArm = true; else if (G.blinkArm && Math.abs(truck.steer) < 0.04) { truck.blink = 0; G.blinkArm = false; } }
     const r = truck.update(dt, {thr, brk, steer, analog}, env);
+    phase2(dt, loc);
     if (r.hit > 2.2 || r.thit > 1.2) { AU.thud(Math.max(r.hit, r.thit)); if (r.hit > 5) toast('쾅! 세포막 손상 ' + Math.round(truck.dmg) + '%', 'bad', 1400); }
     // 교통
     TF.update(dt, TF.obstacles(truck), now);
@@ -589,7 +756,7 @@
     navT -= dt; if (navT <= 0) { navT = 0.3; updateNav(); }
     context();
     // 과속 안내
-    const kmh = Math.abs(truck.v) * 3.6, lim = loc.lane ? loc.lane.limit : 40;
+    const kmh = Math.abs(truck.v) * 3.6, lim = loc.lane ? limitOf(loc.lane) : 40;
     if (kmh > lim + 8) { overT += dt; if (overT > 3 && !G.overWarned) { G.overWarned = true; toast('과속! 여기는 ' + lim + 'km/h 길이에요', 'bad'); AU.warn(); } } else { overT = 0; if (kmh < lim) G.overWarned = false; }
     if (truck.fuel < 15 && !lowFuelWarn) { lowFuelWarn = true; toast('ATP가 15% 남았어요 · ⚡충전소를 찾으세요', 'bad', 3500); AU.warn(); } else if (truck.fuel > 30) lowFuelWarn = false;
     // 하루 시간
@@ -626,12 +793,12 @@
   function go() {
     AU.init(); AU.setOn(G.set.sound); $('bSnd').textContent = G.set.sound ? '🔊' : '🔇'; q = G.set.q === 'low' ? 0.6 : 1;
     $('title').classList.add('hidden'); closeModal(); $('hud').classList.remove('hidden'); if (isTouch()) $('touch').classList.remove('hidden');
-    truck.auto = G.set.auto; G.state = 'play'; cam.init = false; nav.lastCity = null; nav.lastLane = null; G.over = G.time >= D.end;
+    truck.auto = G.set.auto; refreshTruck(); G.state = 'play'; cam.init = false; nav.lastCity = null; nav.lastLane = null; G.over = G.time >= D.end;
     if (!G.ds.km0) G.ds.km0 = truck.odo;
     updateNav(); banner(G.day + '일차 · ' + clockTxt(G.time), '퇴근 시간 20:00 · 오늘도 산소를 부탁해요!'); save();
   }
   window.ILOG_WATCH = () => ({state: G.state, day: G.day, time: Math.round(G.time), money: Math.round(G.money), kmh: Math.round(Math.abs(truck.v) * 3.6), job: G.job ? G.job.cargo + '>' + G.job.to + ':' + G.job.state : '-'});
-  Object.assign(G, {truck, nav, cam, scene, camera, renderer, acceptJob, couple, deliver, bestBay, endDay, board, save, load, startNew, go, step, updateNav, keys, tow, cancelJob, showBoard});
+  Object.assign(G, {showGarage, showCareer, startEvent, gainXp, checks, refreshTruck, truck, nav, cam, scene, camera, renderer, acceptJob, couple, deliver, bestBay, endDay, board, save, load, startNew, go, step, updateNav, keys, tow, cancelJob, showBoard});
 
   resize();
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });

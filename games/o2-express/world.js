@@ -140,6 +140,7 @@
   /* ───────── 3. 길찾기 (일방통행 그래프) ───────── */
   W.out = {}; O2.CITIES.forEach(c => W.out[c.id] = []);
   W.lanes.forEach(L => W.out[L.from].push(L));
+  W.slow = {};   // 사고(혈전) 난 길: 길찾기 가중치
   W.route = function (from, to) {   // 도시 → 도시, 지나가는 길 목록
     if (from === to) return {lanes: [], dist: 0};
     const dist = {}, prev = {}, done = {};
@@ -147,7 +148,7 @@
     for (;;) {
       let u = null, bd = 1e12; for (const id in dist) if (!done[id] && dist[id] < bd) { bd = dist[id]; u = id; }
       if (!u || u === to) break; done[u] = true;
-      for (const L of W.out[u]) { const nd = dist[u] + L.len + L.B.r * 1.2; if (nd < dist[L.to]) { dist[L.to] = nd; prev[L.to] = L; } }
+      for (const L of W.out[u]) { const nd = dist[u] + L.len * (W.slow[L.id] || 1) + L.B.r * 1.2; if (nd < dist[L.to]) { dist[L.to] = nd; prev[L.to] = L; } }
     }
     const lanes = []; let c = to; while (prev[c]) { lanes.unshift(prev[c]); c = prev[c].from; }
     return {lanes, dist: dist[to]};

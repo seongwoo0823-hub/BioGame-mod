@@ -128,6 +128,7 @@
     this.thr = 0; this.brk = 0; this.park = false; this.fuel = 100; this.dmg = 0; this.trailer = null;
     this.revT = 0; this.fwdT = 0; this.lights = false; this.blink = 0; this.hazard = false; this.cruise = 0; this.odo = 0;
     this.model = O2.makeTruckModel(); this.lastHit = 0;
+    this.spec = {force: 1, fuel: 1, armor: 1, top: 1, care: 1};   // 차종·튜닝·기술 배율
   };
   const TP = O2.Truck.prototype;
   TP.f = function () { return [Math.sin(this.h), Math.cos(this.h)]; };
@@ -156,23 +157,24 @@
         const t = thr; thr = brk; brk = t;   // 후진 중: 브레이크 페달 = 뒤로, 가속 페달 = 브레이크
       } else if (this.gear > 0) {
         const g = this.gear;
-        if (g < 8 && this.v > top[g - 1] * 0.9 && thr > 0.1) this.gear++;
-        else if (g > 1 && this.v < top[g - 2] * 0.62) this.gear--;
+        const tk = this.spec.top;
+        if (g < 8 && this.v > top[g - 1] * tk * 0.9 && thr > 0.1) this.gear++;
+        else if (g > 1 && this.v < top[g - 2] * tk * 0.62) this.gear--;
       }
       if (this.gear === 0) this.gear = 1;
     }
     this.thr = thr; this.brk = brk;
     // 엔진 회전수
     const g = this.gear, sp = Math.abs(this.v);
-    if (g > 0) this.rpm = 650 + Math.min(1.15, sp / top[g - 1]) * 1550;
+    if (g > 0) this.rpm = 650 + Math.min(1.15, sp / (top[g - 1] * this.spec.top)) * 1550;
     else if (g === -1) this.rpm = 650 + Math.min(1.15, sp / P.reverseTop) * 1550;
     else this.rpm += ((650 + thr * 1500) - this.rpm) * Math.min(1, dt * 4);
     let F = 0;
     if (g !== 0 && thr > 0 && this.fuel > 0) {
       const ratio = g > 0 ? P.gears[g - 1] : 0.9;
       const curve = this.rpm > 2150 ? 0 : 1 - Math.pow((this.rpm - 1300) / 1400, 2) * 0.45;
-      F = thr * P.force * ratio * curve * (this.dmg > 50 ? 0.8 : 1);
-      if (g > 0 && sp > Math.min(env.governor || 25, top[g - 1] * 1.04)) F = 0;
+      F = thr * P.force * this.spec.force * ratio * curve * (this.dmg > 50 ? 0.8 : 1);
+      if (g > 0 && sp > Math.min((env.governor || 25) * this.spec.top, top[g - 1] * 1.04 * this.spec.top)) F = 0;
       if (g === -1 && sp > P.reverseTop) F = 0;
     } else if (this.fuel <= 0 && thr > 0 && g !== 0) F = thr * P.force * 0.12;   // ATP 바닥: 겨우 기어감
     const dir = g === -1 ? -1 : 1;
@@ -186,7 +188,7 @@
     if (this.park && Math.abs(v) < 0.5) v = 0;
     this.v = v;
     // ATP 소모
-    this.fuel = Math.max(0, this.fuel - (0.006 + 0.085 * thr * (g !== 0 ? 1 : 0)) * (mass / 24000) * dt);
+    this.fuel = Math.max(0, this.fuel - (0.006 + 0.085 * thr * (g !== 0 ? 1 : 0)) * (mass / 24000) * this.spec.fuel * dt);
     // 이동 (자전거 모형, 기준점 = 뒤차축)
     this.h += this.v / P.wheelbase * Math.tan(this.steer) * dt;
     const [fx, fz] = this.f(); this.x += fx * this.v * dt; this.z += fz * this.v * dt; this.odo += Math.abs(this.v) * dt;
@@ -201,7 +203,7 @@
       const nx = bx / bd, nz = bz / bd, into = -(fx * nx + fz * nz) * this.v;
       if (into > 0) { hit = Math.max(hit, into); this.v *= 1 - 0.75 * Math.min(1, Math.abs(fx * nx + fz * nz)); }
     }
-    if (hit > 2.2) { this.dmg = Math.min(100, this.dmg + (hit - 2.2) * 0.9); if (this.trailer) this.trailer.dmg = Math.min(100, this.trailer.dmg + (hit - 2.2) * 1.4 * (0.5 + O2.CARGO[this.trailer.cargo].frag)); }
+    if (hit > 2.2) { this.dmg = Math.min(100, this.dmg + (hit - 2.2) * 0.9 * this.spec.armor); if (this.trailer) this.trailer.dmg = Math.min(100, this.trailer.dmg + (hit - 2.2) * 1.4 * this.spec.care * (0.5 + O2.CARGO[this.trailer.cargo].frag)); }
     // 트레일러 끌기
     let thit = 0;
     if (this.trailer) {
@@ -224,7 +226,7 @@
         t.Ax += bx; t.Az += bz; const d2x = hx - t.Ax, d2z = hz - t.Az, l2 = Math.hypot(d2x, d2z) || 1; t.Ax = hx - d2x / l2 * TR.L; t.Az = hz - d2z / l2 * TR.L;
         thit = Math.max(thit, bd * Math.abs(this.v));
       }
-      if (thit > 0.6) { t.dmg = Math.min(100, t.dmg + thit * 0.8 * (0.5 + O2.CARGO[t.cargo].frag)); this.v *= 0.97; }
+      if (thit > 0.6) { t.dmg = Math.min(100, t.dmg + thit * 0.8 * this.spec.care * (0.5 + O2.CARGO[t.cargo].frag)); this.v *= 0.97; }
       t.sync();
     }
     return {hit, thit};
