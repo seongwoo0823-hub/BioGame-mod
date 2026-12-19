@@ -27,7 +27,8 @@ BPM_FIX.update({'petri-dish': 121.76, 'gene-melody': 132.95, 'nature-verdict': 7
 PLUS_FIX = {'life-catalyst': 'none', 'phage-attack': 'none', 'synapse-overdrive': 'none', 'action-rush': 'none', 'killer-t': 'none',
             'rem-fog': 'many', 'water-song': 'many', 'earth-symphony': 'many', 'climax-forest': 'many', 'phototropism-dance': 'many', 'green-synth': 'many',
             'secondary-immunity': 'some', 'dna-four-beat': 'some', 'nephron-rhythm': 'some', 'respect-mendel': 'some', 'tiny-powerplant': 'some',
-            'heart-rocknroll': 'some', 'autonomic-dance': 'some', 'dogma-core': 'some', 'glucose-balance': 'some', 'sliding-rush': 'some'}
+            'heart-rocknroll': 'some', 'autonomic-dance': 'some', 'dogma-core': 'some', 'glucose-balance': 'some', 'sliding-rush': 'some',
+            'lofi-breath': 'many', 'deep-sea': 'many', 'pcr-cycle': 'none', 'neon-genome': 'some', 'future-of-life': 'some'}
 ONSET_BIAS = -0.0249   # --selftest로 잰 검출 오차(초): 분석 창 가운데 기준이라 실제보다 약 25ms 일찍 잡힘 → 보정
 
 

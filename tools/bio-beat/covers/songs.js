@@ -873,5 +873,73 @@ const SONGS=[
 "#3a2a5a"
 ],
 "new": true
+},
+{
+"id": "lofibreath",
+"ko": "로파이 비트처럼 편안한 숨결",
+"en": "Lo-fi Breath",
+"m": "lungs",
+"s": "riso",
+"p": [
+"#ff8a5a",
+"#2a6a6a"
+],
+"new": true
+},
+{
+"id": "deepsea",
+"ko": "심해의 신비",
+"en": "Mystery of the Deep Sea",
+"m": "wave",
+"s": "glass",
+"p": [
+"#0a1a3a",
+"#3a8aff",
+"#5affe0",
+"#8a5aff",
+"#e0f4ff"
+],
+"new": true
+},
+{
+"id": "pcrcycle",
+"ko": "PCR 사이클",
+"en": "PCR Cycle",
+"m": "dna",
+"s": "collage",
+"p": [
+"#f0e4cc",
+"#ff6a5a",
+"#3a9aff",
+"#ffd23a",
+"#2a2a3a"
+],
+"new": true
+},
+{
+"id": "futureoflife",
+"ko": "생명의 미래",
+"en": "Future of Life",
+"m": "scissors",
+"s": "chrome",
+"p": [
+"#d8f0ff",
+"#b8a8ff",
+"#7affc8"
+],
+"new": true
+},
+{
+"id": "neongenome",
+"ko": "네온빛 게놈",
+"en": "Neon Genome",
+"m": "dna",
+"s": "neon",
+"p": [
+"#3affe8",
+"#ff3ab0",
+"#0a0a2a"
+],
+"new": true
 }
 ];
