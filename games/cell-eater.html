@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>셀 이터 · 영양분 먹고 세포를 삼켜 커지기</title>
+<meta name="theme-color" content="#1a0814">
+<link rel="manifest" href="../manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon-v2.png">
+<meta name="mobile-web-app-capable" content="yes">
+<style>
+:root{--ink:#fff3f6;--pan:rgba(30,10,22,.82);--line:rgba(255,190,210,.22);--acc:#ff8a5c;--acc2:#7cf0a0}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1a0814;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+[hidden]{display:none!important}
+button{font:inherit;color:var(--ink);background:var(--pan);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.big{background:var(--acc);color:#2a0a10;font-weight:800;border-color:#ffc0a8;font-size:17px}
+button.alt{background:#2c6a50;border-color:#7cf0a0}
+input{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px;width:100%}
+.scr{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(ellipse at center,rgba(26,8,20,.35),rgba(26,8,20,.85));overflow:auto}
+.card{width:min(460px,100%);background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.logo{font-weight:900;font-size:40px;line-height:1;letter-spacing:-1px;text-align:center;background:linear-gradient(90deg,#ffd54a,#ff8a5c,#ff6aa0);-webkit-background-clip:text;background-clip:text;color:transparent;margin:4px 0 0}
+.sub{text-align:center;opacity:.85;font-size:14px;margin:0}
+.skins{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.skins button{padding:4px 0 2px;min-height:0;display:grid;justify-items:center;gap:0;font-size:11px;border-radius:12px}
+.skins button.on{background:#5a2238;border-color:var(--acc)}
+.skins canvas{width:44px;height:44px}
+.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
+.help{font-size:13px;opacity:.8;margin:0}
+.code{font:900 44px/1 ui-monospace,Menlo,monospace;letter-spacing:6px;text-align:center;color:#ffd54a}
+#plist{display:grid;gap:4px;font-size:14px;max-height:40vh;overflow:auto}
+#plist div{background:rgba(255,255,255,.06);border-radius:8px;padding:6px 10px}
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none}
+#hud>*{position:absolute}
+#info{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:14px}
+#info b{font-size:20px;color:#ffd54a}
+#timer{left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:6px 14px;font:800 18px ui-monospace,Menlo,monospace}
+#lb{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13px;min-width:150px}
+#lb h3{margin:0 0 4px;font-size:13px;opacity:.75;font-weight:600}
+#lb ol{margin:0;padding-left:20px}#lb li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+#lb li.me{color:#7cf0a0;font-weight:800}
+#mini{left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));width:120px;height:120px;border-radius:12px;border:1px solid var(--line);background:rgba(20,6,14,.7)}
+#btns{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:12px;pointer-events:auto}
+#btns button{width:76px;height:76px;border-radius:50%;padding:0;font-weight:800;font-size:15px;line-height:1.1;border:2px solid #ffc0a8;background:rgba(90,30,50,.78)}
+#btns button small{display:block;font-size:11px;font-weight:500;opacity:.8}
+#exit{left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 64px);pointer-events:auto;min-height:36px;padding:4px 12px;font-size:13px}
+#toast{left:50%;top:22%;transform:translateX(-50%);width:min(520px,calc(100% - 32px));text-align:center;background:rgba(30,10,22,.9);border:1px solid #ffd54a88;border-radius:14px;padding:10px 14px;font-size:15px;opacity:0;transition:opacity .4s}
+#toast.on{opacity:1}
+#toast b{color:#ffd54a}
+#dead{left:50%;top:40%;transform:translate(-50%,-50%);font:800 22px system-ui,sans-serif;text-shadow:0 2px 8px #000;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats div{background:rgba(255,255,255,.06);border-radius:12px;padding:8px 4px;font-size:12px}
+.stats b{display:block;font-size:22px;color:#ffd54a}
+#res{margin:0;padding-left:22px;font-size:14px;max-height:30vh;overflow:auto}#res li.me{color:#7cf0a0;font-weight:800}
+.err{color:#ffb0a0;font-size:13px;margin:0;min-height:1em}
+@media (max-width:640px){#lb{min-width:0;font-size:12px;padding:6px 10px}#lb li{max-width:110px}#mini{width:84px;height:84px;bottom:auto;top:calc(max(10px,env(safe-area-inset-top)) + 104px)}#exit{top:calc(max(10px,env(safe-area-inset-top)) + 60px)}#btns button{width:70px;height:70px}.logo{font-size:34px}#timer{top:calc(max(10px,env(safe-area-inset-top)) + 46px);font-size:15px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud" hidden>
+  <div id="info">크기 <b id="iMass">20</b> · <span id="iRank">-</span></div>
+  <div id="timer">4:00</div>
+  <div id="lb"><h3>순위</h3><ol id="lbList"></ol></div>
+  <canvas id="mini" width="240" height="240"></canvas>
+  <button id="exit">나가기</button>
+  <div id="btns"><button id="bEject">포자<small>W</small></button><button id="bSplit">분열<small>Space</small></button></div>
+  <div id="toast"></div>
+  <div id="dead" hidden></div>
+</div>
+
+<div id="title" class="scr">
+  <div class="card">
+    <h1 class="logo">셀 이터</h1>
+    <p class="sub">영양분을 먹고, 나보다 작은 세포를 삼켜 커지세요.<br>큰 세포와 가시 달린 박테리오파지는 조심!</p>
+    <input id="nick" maxlength="8" placeholder="이름 (8자까지)" aria-label="이름">
+    <div class="skins" id="skins"></div>
+    <button class="big" id="bSolo">혼자 하기 · AI 세포 17마리</button>
+    <div class="row"><button class="alt" id="bHost">방 만들기</button><input id="code" maxlength="6" placeholder="방 코드" aria-label="방 코드" style="text-transform:uppercase"><button id="bJoin" style="flex:.7">참가</button></div>
+    <p class="err" id="tErr"></p>
+    <p class="help">PC: 마우스로 방향 · <b>Space</b> 분열 · <b>W</b> 포자 뱉기<br>폰: 화면을 끌어 이동 · 오른쪽 버튼으로 분열·포자</p>
+  </div>
+</div>
+
+<div id="lobby" class="scr" hidden>
+  <div class="card">
+    <p class="sub">방 코드를 친구에게 알려 주세요</p>
+    <div class="code" id="lCode">----</div>
+    <div id="plist"></div>
+    <p class="help" id="lHelp">최대 8명 · 빈자리는 AI 세포가 채워요 · 한 판 3분</p>
+    <p class="err" id="lErr"></p>
+    <div class="row"><button id="lLeave">나가기</button><button class="big" id="lStart">시작하기</button></div>
+  </div>
+</div>
+
+<div id="over" class="scr" hidden>
+  <div class="card">
+    <h2 class="logo" id="oTitle" style="font-size:32px">끝!</h2>
+    <p class="sub" id="oSub"></p>
+    <div class="stats"><div><b id="oMax">0</b>최대 크기</div><div><b id="oKill">0</b>삼킨 세포</div><div><b id="oRank">-</b>순위</div></div>
+    <ol id="res"></ol>
+    <p class="sub" id="oBest"></p>
+    <div class="row"><button id="oHome">처음으로</button><button class="big" id="oAgain">다시 하기</button></div>
+  </div>
+</div>
+
+<script src="../net.js"></script>
+<script src="../vendor/peerjs.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (s) => document.querySelector(s);
+const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a);
+const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 무시 */ } } };
+
+/* ───────── 기본 값 ───────── */
+const WS = 3000, NF = 900, NV = 20, START_M = 20;
+const rOf = (m) => Math.sqrt(m) * 5.2;
+const spdOf = (m) => Math.min(290, 560 * Math.pow(m, -0.33));
+function hash(a, b, c) { let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 982451653); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; }
+const FCOL = ['#ffd54a', '#7cf0a0', '#6ac8ff', '#ff8ab0', '#c79bff', '#ff9e4a'];
+const foodGen = new Uint32Array(NF);
+const foodX = (i) => 30 + hash(i, foodGen[i], 1) * (WS - 60), foodY = (i) => 30 + hash(i, foodGen[i], 2) * (WS - 60), foodC = (i) => (i * 7 + foodGen[i]) % 6;
+const SKINS = [
+  { id: 'mac', name: '대식세포', mem: '#d8702a', in: ['#ffe2b8', '#f5a25a'], nuc: '#9a4aa0', org: '#fff2c8', fx: 'pod' },
+  { id: 'amoeba', name: '아메바', mem: '#1f9a92', in: ['#c8f8ee', '#5cd2c4'], nuc: '#2a6a8a', org: '#effff9', fx: 'pod' },
+  { id: 'para', name: '짚신벌레', mem: '#3e6ed0', in: ['#dceaff', '#8ab2f2'], nuc: '#3a3a9a', org: '#ffffff', fx: 'cilia' },
+  { id: 'eug', name: '유글레나', mem: '#2f8f3e', in: ['#e0ffd2', '#86d870'], nuc: '#2a6a3a', org: '#2f8a2a', fx: 'chloro' },
+  { id: 'yeast', name: '효모', mem: '#b8873a', in: ['#fff6de', '#ecd096'], nuc: '#a0703a', org: '#fffbe8', fx: 'bud' },
+  { id: 'rbc', name: '적혈구', mem: '#b81f32', in: ['#ffa8b0', '#e04456'], nuc: null, org: null, fx: 'dimple' }];
+const BOTN = ['짚신이', '볼복스', '클로렐라', '나팔벌레', '종벌레', '돌말', '해캄', '유산균', '헬리코', '대장균', '녹농균', '포도상구균', '아메바킹', '세포왕', '미토콘', '리보솜', '골지', '리소좀', '엽록이', '편모충', '섬모충', '규조류'];
+const FACTS = [[50, '세포는 영양분을 흡수해 자라요. 그런데 세포는 왜 무한히 커지지 않을까요?'],
+  [100, '커질수록 느려져요! 부피에 비해 <b>표면적(세포막)</b>이 줄어 물질 교환이 느려지기 때문이에요.'],
+  [200, '<b>분열</b>하면 작은 세포 여럿이 돼요. 실제 세포도 표면적을 늘리려고 분열해요.'],
+  [400, '다른 세포를 통째로 삼키는 것을 <b>식세포 작용</b>이라고 해요. 대식세포의 특기예요!'],
+  [800, '가시 달린 <b>박테리오파지</b>에 큰 세포가 닿으면 감염되어 산산조각 나요. 조심!'],
+  [1500, '이 정도면 거대 세포! 실제로는 타조알 노른자가 가장 큰 세포 중 하나예요.']];
+
+/* ───────── 소리 ───────── */
+const SND = { on: store.get('cellEaterSnd', '1') === '1', ac: null, last: {} };
+function tone(f, d, type, vol, slide) { if (!SND.on) return; try { SND.ac = SND.ac || new (window.AudioContext || window.webkitAudioContext)(); const a = SND.ac, o = a.createOscillator(), gn = a.createGain(), t = a.currentTime; o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d); gn.gain.setValueAtTime(vol || .08, t); gn.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(gn); gn.connect(a.destination); o.start(t); o.stop(t + d + .02); } catch (e) { /* 무시 */ } }
+function sfx(k) { const now = performance.now(); if (SND.last[k] && now - SND.last[k] < (k === 'eat' ? 70 : 120)) return; SND.last[k] = now;
+  if (k === 'eat') tone(520 + Math.random() * 300, .06, 'sine', .035); else if (k === 'gulp') tone(300, .22, 'triangle', .12, 120); else if (k === 'split') tone(240, .16, 'sawtooth', .05, 620); else if (k === 'eject') tone(700, .08, 'square', .03, 400); else if (k === 'pop') tone(180, .35, 'sawtooth', .1, 60); else if (k === 'die') tone(400, .6, 'triangle', .12, 80); }
+
+/* ───────── 게임 상태 ───────── */
+const G = { mode: 'demo', t: 0, dur: 240, left: 240, ents: [], pl: [], nid: 1, me: -1, fev: [], over: false, factI: 0, cam: { x: WS / 2, y: WS / 2, z: .6 }, watch: 0 };
+function newPl(name, skin, bot, pid) { const p = { slot: G.pl.length, pid: pid || null, name, skin, bot, inp: { dx: 0, dy: 0 }, spN: 0, ejN: 0, spD: 0, ejD: 0, alive: false, resp: 0, max: 0, kills: 0, mass: 0, cx: 0, cy: 0, ai: { t: 0, ag: bot ? .25 + Math.random() * .75 : 1 }, vw: 1400, vh: 900 }; G.pl.push(p); return p; }
+function freeSpot() { let best = null, bs = -1; for (let k = 0; k < 16; k++) { const x = rnd(150, WS - 150), y = rnd(150, WS - 150); let s = 1e9; for (const e of G.ents) if (e.k !== 'e') s = Math.min(s, Math.hypot(e.x - x, e.y - y) - rOf(e.m)); if (s > bs) { bs = s; best = [x, y]; } } return best; }
+function spawnPl(p, m) { const [x, y] = freeSpot(); G.ents.push({ id: G.nid++, k: 'c', o: p.slot, x, y, vx: 0, vy: 0, m: m || START_M, merge: 0, born: G.t, safe: G.t + (p.bot ? 1 : 4) }); p.alive = true; p.cx = x; p.cy = y; p.mass = m || START_M; p.max = Math.max(p.max, p.mass); }
+function spawnVirus(x, y, vx, vy) { if (x == null) { [x, y] = freeSpot(); } G.ents.push({ id: G.nid++, k: 'v', x, y, vx: vx || 0, vy: vy || 0, m: 100, feed: 0 }); }
+function setup(mode, humans) {
+  G.mode = mode; G.t = 0; G.ents = []; G.pl = []; G.nid = 1; G.fev = []; G.over = false; G.factI = 0;
+  for (let i = 0; i < NF; i++) foodGen[i] = (Math.random() * 1e6) | 0;
+  G.dur = mode === 'solo' ? 240 : mode === 'demo' ? 1e9 : 180; G.left = G.dur;
+  const hp = humans.map((h) => newPl(h.name, h.skin, false, h.pid));
+  const nb = mode === 'demo' ? 16 : mode === 'solo' ? 17 : Math.max(6, 14 - humans.length), used = new Set();
+  for (let i = 0; i < nb; i++) { let n; do { n = BOTN[(Math.random() * BOTN.length) | 0]; } while (used.has(n) && used.size < BOTN.length); used.add(n); const p = newPl(n, (Math.random() * SKINS.length) | 0, true); spawnPl(p, Math.random() < .6 ? rnd(20, 50) : rnd(50, 150)); }
+  for (let i = 0; i < NV; i++) spawnVirus();
+  // 사람은 0번부터 자리를 받고, AI와 파지가 다 놓인 뒤 빈 곳에 태어나요
+  for (const p of hp) spawnPl(p);
+}
+
+/* ───────── 시뮬레이션 (혼자 하기·방장) ───────── */
+const GRID = 150, GN = Math.ceil(WS / GRID), fgrid = Array.from({ length: GN * GN }, () => []);
+function buildGrid() { for (const c of fgrid) c.length = 0; for (let i = 0; i < NF; i++) { const gx = Math.min(GN - 1, foodX(i) / GRID | 0), gy = Math.min(GN - 1, foodY(i) / GRID | 0); fgrid[gy * GN + gx].push(i); } }
+function piecesOf(p) { return G.ents.filter((e) => e.k === 'c' && e.o === p.slot); }
+function split(p) { const ps = piecesOf(p); let n = ps.length; const d = Math.hypot(p.inp.dx, p.inp.dy) || 1, ux = (p.inp.dx || .001) / d, uy = p.inp.dy / d;
+  ps.sort((a, b) => b.m - a.m); let did = false;
+  for (const e of ps) { if (n >= 16 || e.m < 36) continue; const h = e.m / 2; e.m = h; const r = rOf(h); G.ents.push({ id: G.nid++, k: 'c', o: p.slot, x: e.x + ux * r, y: e.y + uy * r, vx: ux * 820, vy: uy * 820, m: h, merge: G.t + 11 + h * .012, born: G.t }); e.merge = G.t + 11 + h * .012; n++; did = true; }
+  if (did && p.slot === G.me) sfx('split'); }
+function eject(p) { const d = Math.hypot(p.inp.dx, p.inp.dy) || 1, ux = (p.inp.dx || .001) / d, uy = p.inp.dy / d; let did = false;
+  for (const e of piecesOf(p)) { if (e.m < 34) continue; e.m -= 16; const r = rOf(e.m) + 8; G.ents.push({ id: G.nid++, k: 'e', x: e.x + ux * r, y: e.y + uy * r, vx: ux * 700 + rnd(-30, 30), vy: uy * 700 + rnd(-30, 30), m: 12, c: SKINS[p.skin].in[1], born: G.t, from: p.slot }); did = true; }
+  if (did && p.slot === G.me) sfx('eject'); }
+function popCell(e) { const p = G.pl[e.o], n0 = piecesOf(p).length, room = Math.min(16 - n0, 7); if (room <= 0) return; const keep = e.m / 2, part = (e.m - keep) / room; e.m = keep;
+  for (let i = 0; i < room; i++) { const a = i / room * TAU + rnd(-.2, .2); G.ents.push({ id: G.nid++, k: 'c', o: e.o, x: e.x, y: e.y, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, m: part, merge: G.t + 14, born: G.t }); }
+  e.merge = G.t + 14; if (e.o === G.me) sfx('pop'); }
+function ai(p, dt) {
+  const a = p.ai; a.t -= dt; if (a.t > 0) return; a.t = .12 + Math.random() * .12;
+  const mine = piecesOf(p); if (!mine.length) return; let b = mine[0]; for (const e of mine) if (e.m > b.m) b = e;
+  const R = Math.max(420, rOf(p.mass) * 5), cx = p.cx, cy = p.cy; let fx = 0, fy = 0, best = null, bs = 0, danger = 0;
+  for (const e of G.ents) { const dx = e.x - cx, dy = e.y - cy, d = Math.hypot(dx, dy) || 1; if (d > R + 200) continue;
+    if (e.k === 'c' && e.o !== p.slot) { if (e.m > b.m * 1.22) { const w = Math.max(0, 1 - (d - rOf(e.m)) / R) * 3; fx -= dx / d * w; fy -= dy / d * w; danger += w; } else if (b.m > e.m * 1.3 && !(e.safe > G.t) && d < R * (.4 + .6 * a.ag)) { const s = e.m / (d + 60) * 2.2 * a.ag; if (s > bs) { bs = s; best = e; } } }
+    else if (e.k === 'v' && b.m > 130 && d < rOf(b.m) + 90) { fx -= dx / d * 2.5; fy -= dy / d * 2.5; danger += 1; }
+    else if (e.k === 'e') { const s = e.m / (d + 40) * .7; if (s > bs) { bs = s; best = e; } } }
+  const gx = clamp(cx / GRID | 0, 0, GN - 1), gy = clamp(cy / GRID | 0, 0, GN - 1);
+  for (let yy = Math.max(0, gy - 2); yy <= Math.min(GN - 1, gy + 2); yy++) for (let xx = Math.max(0, gx - 2); xx <= Math.min(GN - 1, gx + 2); xx++) for (const i of fgrid[yy * GN + xx]) { const d = Math.hypot(foodX(i) - cx, foodY(i) - cy); const s = 1.3 / (d + 30); if (s > bs) { bs = s; best = { x: foodX(i), y: foodY(i), m: 1, food: 1 }; } }
+  let dx = 0, dy = 0; if (best) { const d = Math.hypot(best.x - cx, best.y - cy) || 1; dx = (best.x - cx) / d; dy = (best.y - cy) / d; }
+  if (danger > .4) { dx = dx * .3 + fx; dy = dy * .3 + fy; }
+  const m = 220; if (cx < m) dx += 1; if (cx > WS - m) dx -= 1; if (cy < m) dy += 1; if (cy > WS - m) dy -= 1;
+  const L = Math.hypot(dx, dy) || 1; p.inp.dx = dx / L; p.inp.dy = dy / L;
+  if (best && best.k === 'c' && danger < .3 && b.m > best.m * 2.7 && mine.length < 4 && Math.hypot(best.x - cx, best.y - cy) < rOf(b.m) * 3.2 && Math.random() < .35) p.spN++;
+  if (Math.random() < .002 && b.m > 60) p.ejN++;
+}
+function step(dt) {
+  G.t += dt; G.left = Math.max(0, G.dur - G.t); buildGrid();
+  for (const p of G.pl) { if (!p.alive) { if (p.resp > 0) { p.resp -= dt; if (p.resp <= 0) spawnPl(p); } continue; }
+    if (p.bot) ai(p, dt); while (p.spD < p.spN) { p.spD++; split(p); } while (p.ejD < p.ejN) { p.ejD++; eject(p); } }
+  const cs = [], es = [], vs = []; for (const e of G.ents) (e.k === 'c' ? cs : e.k === 'e' ? es : vs).push(e);
+  const fr = Math.pow(.025, dt);
+  for (const e of cs) { const p = G.pl[e.o], mag = Math.min(1, Math.hypot(p.inp.dx, p.inp.dy)), tx = p.cx + p.inp.dx * 600, ty = p.cy + p.inp.dy * 600, ax = tx - e.x, ay = ty - e.y, d = Math.hypot(ax, ay);
+    if (d > 1 && mag > .02) { const v = spdOf(e.m) * mag * Math.min(1, d / 30) * (p.bot ? .9 : 1); e.x += ax / d * v * dt; e.y += ay / d * v * dt; }
+    e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= fr; e.vy *= fr; if (e.m > 70) e.m -= e.m * .0017 * dt;
+    const r = rOf(e.m) * .5; e.x = clamp(e.x, r, WS - r); e.y = clamp(e.y, r, WS - r); }
+  for (const e of es.concat(vs)) { e.x += e.vx * dt; e.y += e.vy * dt; e.vx *= fr; e.vy *= fr; e.x = clamp(e.x, 10, WS - 10); e.y = clamp(e.y, 10, WS - 10); }
+  // 같은 세포끼리: 밀어내기·합치기
+  const byO = new Map(); for (const e of cs) { if (!byO.has(e.o)) byO.set(e.o, []); byO.get(e.o).push(e); }
+  for (const [, L] of byO) { if (L.length < 2) continue; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.m <= 0 || b.m <= 0) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01, ra = rOf(a.m), rb = rOf(b.m);
+    if (a.merge < G.t && b.merge < G.t) { if (d < Math.max(ra, rb) * .6) { const big = a.m >= b.m ? a : b, sm = big === a ? b : a; big.m += sm.m; sm.m = 0; } }
+    else if (d < ra + rb && G.t - a.born > .3 && G.t - b.born > .3) { const o = (ra + rb - d) * .5, wa = b.m / (a.m + b.m), wb = 1 - wa; a.x -= dx / d * o * wa; a.y -= dy / d * o * wa; b.x += dx / d * o * wb; b.y += dy / d * o * wb; } } }
+  // 영양분 먹기
+  for (const e of cs) { if (e.m <= 0) continue; const r = rOf(e.m), x0 = clamp((e.x - r) / GRID | 0, 0, GN - 1), x1 = clamp((e.x + r) / GRID | 0, 0, GN - 1), y0 = clamp((e.y - r) / GRID | 0, 0, GN - 1), y1 = clamp((e.y + r) / GRID | 0, 0, GN - 1);
+    for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const c = fgrid[gy * GN + gx]; for (let k = c.length - 1; k >= 0; k--) { const i = c[k]; if ((foodX(i) - e.x) ** 2 + (foodY(i) - e.y) ** 2 < r * r) { e.m += 1.4; foodGen[i]++; if (G.mode === 'host') G.fev.push(i, foodGen[i]); c.splice(k, 1); if (e.o === G.me) sfx('eat'); } } } }
+  // 포자 먹기
+  for (const f of es) { if (f.m <= 0) continue; for (const e of cs) { if (e.m < 20 || e.m <= 0) continue; if (f.from === e.o && G.t - f.born < .4) continue; const r = rOf(e.m); if ((f.x - e.x) ** 2 + (f.y - e.y) ** 2 < r * r) { e.m += f.m; f.m = 0; if (e.o === G.me) sfx('eat'); break; } } }
+  // 세포가 세포 삼키기
+  for (const a of cs) { if (a.m <= 0) continue; const ra = rOf(a.m); for (const b of cs) { if (b === a || b.m <= 0 || b.o === a.o || a.m < b.m * 1.25 || b.safe > G.t) continue; const d = Math.hypot(b.x - a.x, b.y - a.y); if (d < ra - rOf(b.m) * .4) { a.m += b.m; b.m = 0; b.eatenBy = a.o; if (a.o === G.me || b.o === G.me) sfx('gulp'); } } }
+  // 박테리오파지
+  for (const v of vs) { if (v.m <= 0) continue; const rv = rOf(v.m);
+    for (const f of es) { if (f.m <= 0) continue; if (Math.hypot(f.x - v.x, f.y - v.y) < rv) { v.feed++; f.m = 0; if (v.feed >= 7) { v.feed = 0; const d = Math.hypot(f.vx, f.vy) || 1; spawnVirus(v.x, v.y, f.vx / d * 760, f.vy / d * 760); } } }
+    for (const e of cs) { if (e.m < 133 || e.m <= 0) continue; if (Math.hypot(e.x - v.x, e.y - v.y) < rOf(e.m) - rv * .3) { e.m += v.m * .5; v.m = 0; popCell(e); break; } } }
+  G.ents = G.ents.filter((e) => e.m > 0);
+  let nv = 0; for (const e of G.ents) if (e.k === 'v') nv++; if (nv < NV && Math.random() < dt * .5) spawnVirus();
+  // 플레이어 정리
+  for (const p of G.pl) { if (!p.alive) continue; let m = 0, sx = 0, sy = 0; for (const e of G.ents) if (e.k === 'c' && e.o === p.slot) { m += e.m; sx += e.x * e.m; sy += e.y * e.m; }
+    if (m <= 0) { p.alive = false; p.mass = 0; const killer = cs.find((e) => e.o === p.slot && e.eatenBy != null); if (killer && G.pl[killer.eatenBy]) G.pl[killer.eatenBy].kills++;
+      p.resp = p.bot ? 2.5 : (G.mode === 'solo' ? 0 : 3); if (p.slot === G.me) { sfx('die'); onMeDead(); } continue; }
+    p.mass = m; p.cx = sx / m; p.cy = sy / m; if (m > p.max) p.max = m; }
+}
+
+/* ───────── 그리기 ───────── */
+const cv = $('#cv'), mini = $('#mini'), mg = mini.getContext('2d');
+let g = cv.getContext('2d');
+let cw = 0, ch = 0, dpr = 1;
+function resize() { dpr = Math.min(window.devicePixelRatio || 1, 2); cw = innerWidth; ch = innerHeight; cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+addEventListener('resize', resize); resize();
+const bgTile = (() => { const c = document.createElement('canvas'); c.width = c.height = 300; const x = c.getContext('2d'); x.fillStyle = '#220b19'; x.fillRect(0, 0, 300, 300);
+  for (let i = 0; i < 22; i++) { const px = hash(i, 1, 9) * 300, py = hash(i, 2, 9) * 300, r = 18 + hash(i, 3, 9) * 40; for (const ox of [-300, 0, 300]) for (const oy of [-300, 0, 300]) { x.strokeStyle = 'rgba(255,150,180,.07)'; x.lineWidth = 3; x.beginPath(); x.arc(px + ox, py + oy, r, 0, TAU); x.stroke(); x.fillStyle = 'rgba(255,120,160,.025)'; x.fill(); x.fillStyle = 'rgba(200,90,140,.08)'; x.beginPath(); x.arc(px + ox + r * .2, py + oy - r * .1, r * .25, 0, TAU); x.fill(); } }
+  return c; })();
+let bgPat = null;
+const foodSpr = FCOL.map((col, i) => { const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.translate(16, 16); x.shadowColor = col; x.shadowBlur = 8; x.fillStyle = col;
+  x.beginPath(); if (i % 3 === 0) { for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; x.lineTo(Math.cos(a) * 7, Math.sin(a) * 7); } } else if (i % 3 === 1) { x.arc(0, 0, 6.5, 0, TAU); } else { x.arc(-3, 0, 4.5, 0, TAU); x.arc(3.5, 0, 4.5, 0, TAU); } x.closePath(); x.fill(); x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(-2, -2.5, 2, 0, TAU); x.fill(); return c; });
+const virSpr = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.translate(128, 128); const R = 96;
+  x.fillStyle = '#4fbf54'; x.strokeStyle = '#1f6a2a'; x.lineWidth = 8; x.beginPath(); for (let k = 0; k < 64; k++) { const a = k / 64 * TAU, r = k % 2 ? R : R + 22; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); x.stroke();
+  const q = x.createRadialGradient(-30, -40, 10, 0, 0, R); q.addColorStop(0, '#c8ffb8'); q.addColorStop(1, '#3a9a40'); x.fillStyle = q; x.beginPath(); x.arc(0, 0, R - 6, 0, TAU); x.fill();
+  x.fillStyle = '#8fd0ff'; x.strokeStyle = '#2a4a8a'; x.lineWidth = 5; x.beginPath(); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + TAU / 12; x.lineTo(Math.cos(a) * 34, -18 + Math.sin(a) * 40); } x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#2a4a8a'; x.fillRect(-7, 20, 14, 34); x.strokeStyle = '#2a4a8a'; x.lineWidth = 5; for (const s of [-1, 1]) for (const k of [0, 1, 2]) { x.beginPath(); x.moveTo(0, 54); x.lineTo(s * (18 + k * 10), 66 + k * 4); x.lineTo(s * (24 + k * 12), 82 - k * 2); x.stroke(); }
+  x.fillStyle = '#e04456'; x.lineWidth = 3; x.strokeStyle = '#e04456'; x.beginPath(); for (let k = 0; k <= 20; k++) { const xx = -16 + k * 1.6, yy = -18 + Math.sin(k * .9) * 6; k ? x.lineTo(xx, yy) : x.moveTo(xx, yy); } x.stroke(); return c; })();
+function cellPath(x, y, r, n, t, id, amp, sx, sy) { g.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * TAU, w = 1 + amp * (Math.sin(t * 3 + i * 1.7 + id) * .6 + Math.sin(t * 1.7 + i * 3.1 + id * 2) * .4), cx = Math.cos(a), cy = Math.sin(a), st = 1 + (cx * sx + cy * sy) * .06; const px = x + cx * r * w * st, py = y + cy * r * w * st; i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); }
+function drawCell(e, sk, name, z, t, isMe) {
+  const r = e.rr, sr = r * z, S = SKINS[sk] || SKINS[0], mvx = e.dx || 0, mvy = e.dy || 0;
+  if (sr < 4) { g.fillStyle = S.in[1]; g.beginPath(); g.arc(e.x, e.y, r, 0, TAU); g.fill(); return; }
+  const n = clamp(sr / 3 | 0, 14, 56), amp = S.fx === 'pod' ? .045 : .025;
+  if (S.fx === 'cilia') { g.strokeStyle = S.mem; g.lineWidth = Math.max(1 / z, r * .025); g.beginPath(); const m = clamp(sr / 2 | 0, 16, 70); for (let i = 0; i < m; i++) { const a = i / m * TAU, wv = Math.sin(t * 8 + i) * .25; g.moveTo(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r); g.lineTo(e.x + Math.cos(a + wv * .1) * r * 1.1, e.y + Math.sin(a + wv * .1) * r * 1.1); } g.stroke(); }
+  if (S.fx === 'bud') { g.fillStyle = S.in[1]; g.strokeStyle = S.mem; g.lineWidth = r * .06; g.beginPath(); g.arc(e.x + r * .78, e.y - r * .62, r * .3, 0, TAU); g.fill(); g.stroke(); }
+  cellPath(e.x, e.y, r, n, t, e.id, amp, mvx, mvy);
+  if (e.safe > G.t || e.sf) { g.save(); g.globalAlpha = .35 + .25 * Math.sin(t * 10); g.lineWidth = Math.max(4 / z, r * .16); g.strokeStyle = '#ffffff'; g.stroke(); g.restore(); }
+  const q = g.createRadialGradient(e.x - r * .3, e.y - r * .35, r * .1, e.x, e.y, r * 1.05); q.addColorStop(0, S.in[0]); q.addColorStop(1, S.in[1]); g.fillStyle = q; g.fill();
+  g.lineWidth = Math.max(2 / z, r * .075); g.strokeStyle = S.mem; g.stroke();
+  if (sr > 10) {
+    if (S.fx === 'dimple') { g.fillStyle = 'rgba(150,20,40,.35)'; g.beginPath(); g.ellipse(e.x, e.y + r * .05, r * .45, r * .38, 0, 0, TAU); g.fill(); }
+    else { g.fillStyle = S.nuc; g.globalAlpha = .75; g.beginPath(); g.ellipse(e.x - r * .25, e.y + r * .22, r * .26, r * .22, .4, 0, TAU); g.fill(); g.globalAlpha = 1; g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(e.x - r * .3, e.y + r * .17, r * .07, 0, TAU); g.fill(); }
+    if (S.org) { g.fillStyle = S.org; for (let k = 0; k < (S.fx === 'chloro' ? 6 : 4); k++) { const a = hash(e.id, k, 3) * TAU + t * .2, d = r * (.35 + hash(e.id, k, 4) * .35), ox = e.x + Math.cos(a) * d, oy = e.y + Math.sin(a) * d; g.beginPath(); if (S.fx === 'chloro') g.ellipse(ox, oy, r * .1, r * .055, a, 0, TAU); else g.arc(ox, oy, r * .055, 0, TAU); g.fill(); } }
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(e.x - r * .38, e.y - r * .45, r * .2, r * .11, -.6, 0, TAU); g.fill();
+  }
+  if (sr > 14) { const L = Math.hypot(mvx, mvy), ux = L > .05 ? mvx / L : 0, uy = L > .05 ? mvy / L : .2, ex = e.x + ux * r * .32, ey = e.y + uy * r * .25 - r * .12, es = r * .13;
+    for (const s of [-1, 1]) { const px = ex + (-uy) * s * r * .2, py = ey + ux * s * r * .2 * .6 + (s === 1 ? 0 : 0); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(px, py, es, es * 1.2, 0, 0, TAU); g.fill(); g.fillStyle = '#1a0a18'; g.beginPath(); g.arc(px + ux * es * .4, py + uy * es * .4, es * .55, 0, TAU); g.fill(); } }
+  if (sr > 20 && name) { const fs = Math.max(12, Math.min(40, sr * .3)) / z; g.font = `800 ${fs}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = fs * .22; g.strokeStyle = 'rgba(20,4,12,.85)'; const ty = e.y + r * .52; g.strokeText(name, e.x, ty); g.fillStyle = isMe ? '#d8ffe0' : '#fff'; g.fillText(name, e.x, ty);
+    if (sr > 34) { const f2 = fs * .62; g.font = `700 ${f2}px system-ui,sans-serif`; g.lineWidth = f2 * .22; const mt = Math.round(e.m); g.strokeText(mt, e.x, ty + fs * .9); g.fillText(mt, e.x, ty + fs * .9); } }
+}
+function viewOf() { // 카메라가 따라갈 대상
+  const p = G.pl[G.me >= 0 ? G.me : G.watch]; if (p && p.alive) return { x: p.cx, y: p.cy, m: p.mass };
+  if (G.mode === 'demo' || !p) { const al = G.pl.filter((q) => q.alive).sort((a, b) => b.mass - a.mass); const w = al[2] || al[0]; if (w) { G.watch = w.slot; return { x: w.cx, y: w.cy, m: w.mass }; } }
+  return { x: G.cam.x, y: G.cam.y, m: 40 }; }
+function zoomFor(m) { return Math.max(cw, ch) / 1500 * 1.55 * Math.pow(Math.max(20, m) / 20, -.27); }
+function render(dt) {
+  const t = performance.now() / 1000, v = viewOf(), c = G.cam, k = 1 - Math.exp(-dt * 6);
+  c.x += (v.x - c.x) * k; c.y += (v.y - c.y) * k; c.z += (zoomFor(v.m) - c.z) * (1 - Math.exp(-dt * 2));
+  const z = c.z; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#12040c'; g.fillRect(0, 0, cw, ch);
+  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (cw / 2 - c.x * z), dpr * (ch / 2 - c.y * z));
+  if (!bgPat) bgPat = g.createPattern(bgTile, 'repeat'); g.fillStyle = bgPat; g.fillRect(0, 0, WS, WS);
+  g.strokeStyle = 'rgba(255,120,160,.55)'; g.lineWidth = 14; g.strokeRect(-7, -7, WS + 14, WS + 14);
+  const vx0 = c.x - cw / 2 / z - 60, vx1 = c.x + cw / 2 / z + 60, vy0 = c.y - ch / 2 / z - 60, vy1 = c.y + ch / 2 / z + 60;
+  for (let i = 0; i < NF; i++) { const x = foodX(i), y = foodY(i); if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue; const s = 1 + Math.sin(t * 3 + i) * .12; g.drawImage(foodSpr[foodC(i)], x - 16 * s * .8, y - 16 * s * .8, 32 * s * .8, 32 * s * .8); }
+  const L = G.ents.filter((e) => { const r = e.rr || rOf(e.m); return e.x + r > vx0 && e.x - r < vx1 && e.y + r > vy0 && e.y - r < vy1; }).sort((a, b) => a.m - b.m);
+  for (const e of L) {
+    if (e.k === 'e') { g.fillStyle = e.c || '#ffd54a'; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(e.x, e.y, rOf(e.m), 0, TAU); g.fill(); g.stroke(); continue; }
+    if (e.k === 'v') { const r = rOf(e.m) * 1.25; g.save(); g.translate(e.x, e.y); g.rotate(t * .3 + e.id); g.drawImage(virSpr, -r, -r, r * 2, r * 2); g.restore(); continue; }
+    const p = G.pl[e.o]; drawCell(e, p ? p.skin : 0, p ? p.name : '', z, t, e.o === G.me);
+  }
+  // 미니맵
+  const mw = mini.width; mg.clearRect(0, 0, mw, mw); mg.strokeStyle = 'rgba(255,190,210,.25)'; mg.lineWidth = 2; for (let i = 1; i < 3; i++) { mg.beginPath(); mg.moveTo(mw * i / 3, 0); mg.lineTo(mw * i / 3, mw); mg.moveTo(0, mw * i / 3); mg.lineTo(mw, mw * i / 3); mg.stroke(); }
+  const top = G.pl.filter((p) => p.alive).sort((a, b) => b.mass - a.mass).slice(0, 5);
+  for (const p of top) { if (p.slot === G.me) continue; mg.fillStyle = 'rgba(255,110,130,.8)'; mg.beginPath(); mg.arc(p.cx / WS * mw, p.cy / WS * mw, 3 + Math.sqrt(p.mass) * .25, 0, TAU); mg.fill(); }
+  const me = G.pl[G.me]; if (me && me.alive) { mg.fillStyle = '#7cf0a0'; mg.beginPath(); mg.arc(me.cx / WS * mw, me.cy / WS * mw, 6, 0, TAU); mg.fill(); mg.strokeStyle = '#fff'; mg.lineWidth = 2; mg.stroke(); }
+}
+function smoothEnts(dt) { const k = 1 - Math.exp(-dt * 14), kr = 1 - Math.exp(-dt * 10);
+  for (const e of G.ents) { if (e.tx != null) { const ox = e.x, oy = e.y; e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; e.m += (e.tm - e.m) * k; e.mvx = (e.x - ox) / Math.max(dt, .001); e.mvy = (e.y - oy) / Math.max(dt, .001); }
+    const tr = rOf(e.m); e.rr = e.rr == null ? tr : e.rr + (tr - e.rr) * kr;
+    if (e.k === 'c') { const p = G.pl[e.o]; if (p) { if (e.tx == null) { e.dx = p.inp.dx; e.dy = p.inp.dy; } else { const s = Math.hypot(e.mvx, e.mvy) || 1; e.dx = (e.dx || 0) * .9 + (e.mvx / Math.max(s, 60)) * .1; e.dy = (e.dy || 0) * .9 + (e.mvy / Math.max(s, 60)) * .1; } } } } }
+
+/* ───────── 화면 정보 ───────── */
+let hudT = 0;
+function fmt(s) { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function ranked() { return G.pl.filter((p) => p.alive).sort((a, b) => b.mass - a.mass); }
+function hud(dt) {
+  hudT -= dt; if (hudT > 0) return; hudT = .25; const me = G.pl[G.me]; if (!me) return; const R = ranked(), rk = R.findIndex((p) => p.slot === G.me) + 1;
+  $('#iMass').textContent = Math.round(me.alive ? me.mass : 0); $('#iRank').textContent = me.alive ? `${rk}위 / ${R.length}` : '부활 대기';
+  $('#timer').textContent = fmt(G.left);
+  $('#lbList').innerHTML = R.slice(0, 8).map((p) => `<li class="${p.slot === G.me ? 'me' : ''}">${esc(p.name)} · ${Math.round(p.mass)}</li>`).join('') + (rk > 8 ? `<li class="me" value="${rk}">${esc(me.name)} · ${Math.round(me.mass)}</li>` : '');
+  if (me.alive && G.factI < FACTS.length && me.max >= FACTS[G.factI][0]) { toast(FACTS[G.factI][1]); G.factI++; }
+  const dd = $('#dead'); if (!me.alive && G.mode !== 'solo' && !G.over) { dd.hidden = false; dd.textContent = `삼켜졌어요! ${Math.max(1, Math.ceil(me.resp))}초 뒤 다시 태어나요`; } else dd.hidden = true;
+}
+let toastT = 0; function toast(h) { const el = $('#toast'); el.innerHTML = h; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 4200); }
+
+/* ───────── 입력 ───────── */
+const IN = { dx: 0, dy: 0, sp: 0, ej: 0, joy: null, mouse: false };
+cv.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { IN.mouse = true; return; } if (IN.joy) return; IN.joy = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (er) { /* 무시 */ } });
+cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { IN.mouse = true; const dx = e.clientX - cw / 2, dy = e.clientY - ch / 2, R = Math.min(cw, ch) * .28, L = Math.hypot(dx, dy); const m = Math.min(1, L / R); IN.dx = L ? dx / L * m : 0; IN.dy = L ? dy / L * m : 0; return; }
+  if (!IN.joy || e.pointerId !== IN.joy.id) return; let dx = e.clientX - IN.joy.x, dy = e.clientY - IN.joy.y; const L = Math.hypot(dx, dy), R = 60; if (L > R) { IN.joy.x += dx / L * (L - R); IN.joy.y += dy / L * (L - R); dx = dx / L * R; dy = dy / L * R; } IN.dx = dx / R; IN.dy = dy / R; });
+const endJoy = (e) => { if (IN.joy && e.pointerId === IN.joy.id) { IN.joy = null; IN.dx = 0; IN.dy = 0; } };
+cv.addEventListener('pointerup', endJoy); cv.addEventListener('pointercancel', endJoy);
+const doSplit = () => { IN.sp++; }, doEject = () => { IN.ej++; };
+addEventListener('keydown', (e) => { if ($('#hud').hidden || G.over || e.target.tagName === 'INPUT') return; if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) doSplit(); } if (e.key.toLowerCase() === 'w') doEject(); });
+$('#bSplit').addEventListener('pointerdown', (e) => { e.preventDefault(); doSplit(); });
+$('#bEject').addEventListener('pointerdown', (e) => { e.preventDefault(); doEject(); });
+function drawJoy() { if (!IN.joy) return; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; g.fillStyle = 'rgba(20,4,12,.25)'; g.beginPath(); g.arc(IN.joy.x, IN.joy.y, 60, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,220,230,.5)'; g.beginPath(); g.arc(IN.joy.x + IN.dx * 60, IN.joy.y + IN.dy * 60, 26, 0, TAU); g.fill(); }
+function applyLocalInput() { const me = G.pl[G.me]; if (!me) return; me.inp.dx = IN.dx; me.inp.dy = IN.dy; me.spN = IN.sp; me.ejN = IN.ej; }
+
+/* ───────── 화면 전환 ───────── */
+const ME = { nick: store.get('cellEater_nick', ''), skin: +store.get('cellEater_skin', '0') || 0 };
+$('#nick').value = ME.nick;
+function myName() { const v = ($('#nick').value || '').trim().slice(0, 8); ME.nick = v; store.set('cellEater_nick', v); return v || '나'; }
+(function skinsUI() { const box = $('#skins'); box.innerHTML = SKINS.map((s, i) => `<button data-i="${i}" class="${i === ME.skin ? 'on' : ''}" aria-label="${s.name}"><canvas width="88" height="88"></canvas>${s.name}</button>`).join('');
+  box.querySelectorAll('button').forEach((b) => { const i = +b.dataset.i, c = b.querySelector('canvas');
+    const keep = g; g = c.getContext('2d'); try { drawCell({ id: i * 7 + 1, x: 44, y: 44, m: 100, rr: 30, dx: 0, dy: .3 }, i, '', 1, 1.3, false); } finally { g = keep; }
+    b.onclick = () => { ME.skin = i; store.set('cellEater_skin', String(i)); box.querySelectorAll('button').forEach((q) => q.classList.toggle('on', q === b)); }; }); })();
+function show(id) { for (const s of ['title', 'lobby', 'over']) $('#' + s).hidden = s !== id; $('#hud').hidden = !!id; }
+function startSolo() { NET.leave(); setup('solo', [{ name: myName(), skin: ME.skin }]); G.me = 0; IN.sp = IN.ej = 0; show(null); toast('영양분(반짝이는 점)을 먹고 커지세요! 나보다 작은 세포는 삼킬 수 있어요.'); }
+function startDemo() { setup('demo', []); G.me = -1; show('title'); }
+function onMeDead() { if (G.mode === 'solo') { setTimeout(() => finish(), 1400); $('#dead').hidden = false; $('#dead').textContent = '삼켜졌어요!'; } }
+function finish(resFromHost) {
+  if (G.over) return; G.over = true; const me = G.pl[G.me]; if (!me) return;
+  let res; if (resFromHost) res = resFromHost; else res = G.pl.map((p) => [p.slot, Math.round(p.max), p.kills]).sort((a, b) => b[1] - a[1]);
+  const rk = res.findIndex((r) => r[0] === G.me) + 1, mx = Math.round(me.max), kills = me.kills;
+  $('#oTitle').textContent = G.mode === 'solo' && !me.alive ? '삼켜졌어요!' : '시간 끝!';
+  $('#oSub').textContent = `${SKINS[me.skin].name} · ${G.mode === 'solo' ? '혼자 하기' : '온라인 ' + G.pl.filter((p) => !p.bot).length + '명'}`;
+  $('#oMax').textContent = mx; $('#oKill').textContent = kills; $('#oRank').textContent = rk + '위';
+  $('#res').innerHTML = res.slice(0, 10).map((r) => `<li class="${r[0] === G.me ? 'me' : ''}">${esc(G.pl[r[0]] ? G.pl[r[0]].name : '?')} · 최대 ${r[1]}${G.pl[r[0]] && G.pl[r[0]].bot ? ' (AI)' : ''}</li>`).join('');
+  const best = +store.get('cellEater_best', '0'); if (mx > best) store.set('cellEater_best', String(mx)); $('#oBest').textContent = mx > best ? '새 최고 기록!' : `내 최고 기록 ${best}`;
+  $('#oAgain').textContent = G.mode === 'solo' ? '다시 하기' : (NET.role === 'host' ? '방으로 돌아가기' : '방에서 기다리기');
+  show('over'); $('#hud').hidden = false; $('#btns').hidden = true;
+  try { if (window.BioGoal) BioGoal.result('cell-eater', mx, { text: `최대 크기 ${mx} · 삼킨 세포 ${kills} · ${SKINS[me.skin].name}`, rank: { v: BioGoal.key([[mx, 100000, 1], [kills, 1000, 1]]), f: { score: mx, kills, skin: SKINS[me.skin].name } } }); } catch (e) { /* 무시 */ }
+}
+$('#bSolo').onclick = startSolo;
+$('#oAgain').onclick = () => { $('#btns').hidden = false; if (G.mode === 'solo') startSolo(); else if (NET.role) { lobbyUI(); show('lobby'); setup('demo', []); G.me = -1; } else startDemo(); };
+$('#oHome').onclick = () => { $('#btns').hidden = false; NET.leave(); startDemo(); };
+$('#exit').onclick = () => { if (!confirm(G.mode === 'solo' ? '그만하고 처음 화면으로 갈까요?' : '대전에서 나갈까요?')) return; NET.leave(); startDemo(); };
+
+/* ───────── 온라인 (방 코드, 최대 8명) ───────── */
+const NET = (() => {
+  const PREFIX = 'celleater-v1-', BC = 'celleater-bc-v1-', VER = 1, MAXN = 8;
+  const genCode = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 4; i++) s += c[Math.floor(Math.random() * c.length)]; return s; };
+  const opts = () => ({ debug: 0, config: { iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } });
+  const N = { role: null, code: '', myId: 'e' + Math.random().toString(36).slice(2, 10), peer: null, hostConn: null, bc: null, conns: new Map(), seen: new Map(), lastHost: 0, players: [], on: {}, playing: false };
+  N.listen = (t, f) => (N.on[t] = N.on[t] || []).push(f); N.emit = (t, m) => (N.on[t] || []).forEach((f) => f(m));
+  function openPeer(id) { return new Promise((ok, no) => { if (!window.Peer) return no(new Error('no-peer')); let p; try { p = id ? new Peer(id, opts()) : new Peer(opts()); } catch (e) { return no(e); }
+    const wait = window.BioRelay && BioRelay.wait ? BioRelay.wait(9000) : 9000; const to = setTimeout(() => { try { p.destroy(); } catch (e) { /* 무시 */ } no(new Error('timeout')); }, typeof wait === 'number' ? wait : 9000);
+    p.on('open', () => { clearTimeout(to); ok(p); }); p.on('error', (e) => { clearTimeout(to); no(e); }); }); }
+  function openBc(code) { try { N.bc = new BroadcastChannel(BC + code); N.bc.onmessage = (e) => { const m = e.data; if (!m) return; if (N.role === 'host' && m.from && m.from !== N.myId) onHost(m, null); else if (N.role === 'guest' && !m.from && (!m.to || m.to === N.myId) && m.src !== N.myId) onGuest(m); }; } catch (e) { N.bc = null; } }
+  const sendC = (c, m) => { if (c && c.open) try { c.send(m); } catch (e) { /* 무시 */ } };
+  function broadcast(m) { for (const [, c] of N.conns) sendC(c, m); if (N.bc) try { N.bc.postMessage(m); } catch (e) { /* 무시 */ } }
+  N.sendTo = (pid, m) => { m.src = N.myId; m.to = pid; const c = N.conns.get(pid); if (c) sendC(c, m); else if (N.bc) try { N.bc.postMessage(m); } catch (e) { /* 무시 */ } };
+  function toHost(m) { m.from = N.myId; if (N.hostConn && N.hostConn.open) sendC(N.hostConn, m); else if (N.bc) try { N.bc.postMessage(m); } catch (e) { /* 무시 */ } }
+  N.send = (m) => { if (N.role === 'host') broadcast(Object.assign({ src: N.myId }, m)); else if (N.role === 'guest') toHost(Object.assign({}, m)); };
+  N.host = async (nick, skin) => { N.leave(); N.role = 'host'; N.players = [{ id: N.myId, name: nick, skin }];
+    for (let k = 0; k < 3 && !N.peer; k++) { N.code = genCode(); try { N.peer = await openPeer(PREFIX + N.code); } catch (e) { if (!(e && e.type === 'unavailable-id')) break; } }
+    if (N.role !== 'host') return ''; if (!N.code) N.code = genCode(); openBc(N.code);
+    if (N.peer) { N.peer.on('connection', (c) => { c.on('data', (m) => onHost(m, c)); c.on('close', () => { if (c.pid) drop(c.pid); }); }); try { if (window.BioRelay && BioRelay.setInfo) BioRelay.setInfo(N.peer, { name: nick + '의 방', playing: false }); } catch (e) { /* 무시 */ } }
+    N.emit('lobby'); return N.code; };
+  function onHost(m, c) { if (!m || !m.t) return; const pid = m.from; if (!pid) return; N.seen.set(pid, performance.now());
+    const reply = (r) => { if (c) sendC(c, r); else if (N.bc) try { N.bc.postMessage(Object.assign({ to: pid }, r)); } catch (e) { /* 무시 */ } };
+    if (m.t === 'hello') { if (m.v !== VER) return reply({ t: 'deny', why: '게임 버전이 달라요. 새로고침해 주세요.' }); if (c) { c.pid = pid; N.conns.set(pid, c); }
+      if (!N.players.find((p) => p.id === pid)) { if (N.players.length >= MAXN) return reply({ t: 'deny', why: '방이 가득 찼어요 (최대 8명).' }); if (N.playing) return reply({ t: 'deny', why: '이미 게임이 시작됐어요. 끝나면 다시 들어와 주세요.' }); N.players.push({ id: pid, name: String(m.name || 'PLAYER').slice(0, 8), skin: clamp(m.skin | 0, 0, SKINS.length - 1) }); }
+      broadcast({ t: 'lobby', players: N.players, code: N.code }); N.emit('lobby'); return; }
+    if (m.t === 'bye') return drop(pid); if (m.t === 'ping') return;
+    if (!N.players.find((p) => p.id === pid)) return; m.pid = pid; N.emit(m.t, m); }
+  function drop(pid) { N.conns.delete(pid); N.seen.delete(pid); const i = N.players.findIndex((p) => p.id === pid); if (i >= 0) { N.players.splice(i, 1); broadcast({ t: 'lobby', players: N.players, code: N.code }); N.emit('left', { id: pid }); N.emit('lobby'); } }
+  N.join = async (code, nick, skin) => { N.leave(); code = String(code || '').trim().toUpperCase(); if (!/^[A-Z0-9]{3,6}$/.test(code)) { N.emit('fail', { why: '방 코드를 확인해 주세요' }); return; }
+    N.code = code; N.role = 'guest'; openBc(code); const hello = () => toHost({ t: 'hello', v: VER, name: nick, skin }); hello();
+    openPeer().then((p) => { if (N.role !== 'guest') { try { p.destroy(); } catch (e) { /* 무시 */ } return; } N.peer = p; N.hostConn = p.connect(PREFIX + code, { reliable: true }); N.hostConn.on('open', hello); N.hostConn.on('data', onGuest); N.hostConn.on('close', () => { if (N.role === 'guest') N.emit('lost', {}); }); }).catch(() => { /* 같은 브라우저만 */ });
+    setTimeout(() => { if (N.role === 'guest' && !N.lastHost) { N.leave(); N.emit('fail', { why: '방 [' + code + ']을 찾지 못했어요' }); } }, 12000); };
+  function onGuest(m) { if (!m || !m.t) return; if (m.src === N.myId) return; if (m.to && m.to !== N.myId) return; N.lastHost = performance.now(); if (m.t === 'deny') { N.leave(); N.emit('fail', { why: m.why }); return; } if (m.t === 'lobby') { N.players = m.players; N.emit('lobby'); return; } N.emit(m.t, m); }
+  N.leave = () => { if (N.role === 'guest') toHost({ t: 'bye' }); if (N.role === 'host') broadcast({ t: 'deny', why: '방장이 방을 닫았어요.' });
+    try { if (N.peer) N.peer.destroy(); } catch (e) { /* 무시 */ } try { if (N.bc) N.bc.close(); } catch (e) { /* 무시 */ }
+    N.peer = null; N.hostConn = null; N.bc = null; N.conns.clear(); N.seen.clear(); N.role = null; N.code = ''; N.lastHost = 0; N.players = []; N.playing = false; };
+  setInterval(() => { if (N.role === 'guest') toHost({ t: 'ping' }); if (N.role === 'host') { const now = performance.now(); for (const [pid, t] of N.seen) if (now - t > 15000) drop(pid); } }, 3000);
+  addEventListener('beforeunload', () => N.leave());
+  return N;
+})();
+function lobbyUI() { $('#lCode').textContent = NET.code || '----'; $('#plist').innerHTML = NET.players.map((p, i) => `<div>${i === 0 ? '👑 ' : ''}${esc(p.name)} · ${SKINS[p.skin | 0].name}</div>`).join('');
+  const host = NET.role === 'host'; $('#lStart').hidden = !host; $('#lHelp').textContent = host ? `최대 8명 · 빈자리는 AI 세포가 채워요 · 한 판 3분 · 지금 ${NET.players.length}명` : '방장이 시작하기를 기다리는 중…'; }
+NET.listen('lobby', () => { if (!$('#lobby').hidden) lobbyUI(); });
+NET.listen('fail', (m) => { $('#tErr').textContent = m.why || '연결하지 못했어요'; startDemo(); });
+NET.listen('lost', () => { if (G.mode === 'guest' || !$('#lobby').hidden) { $('#tErr').textContent = '방장과 연결이 끊겼어요.'; NET.leave(); startDemo(); } });
+$('#bHost').onclick = async () => { $('#tErr').textContent = ''; $('#lErr').textContent = '방을 여는 중…'; show('lobby'); lobbyUI(); const code = await NET.host(myName(), ME.skin); $('#lErr').textContent = NET.peer ? '' : '인터넷 연결이 안 돼서 이 브라우저 안에서만 열렸어요.'; if (code) lobbyUI(); };
+$('#bJoin').onclick = () => { $('#tErr').textContent = ''; const code = $('#code').value; show('lobby'); $('#lCode').textContent = String(code).toUpperCase(); $('#plist').innerHTML = ''; $('#lErr').textContent = '방을 찾는 중…'; $('#lStart').hidden = true; NET.join(code, myName(), ME.skin); };
+NET.listen('lobby', () => { if (NET.role === 'guest') $('#lErr').textContent = ''; });
+$('#lLeave').onclick = () => { NET.leave(); startDemo(); };
+// 방장: 시작
+const HS = { tick: 0, guests: new Map() }; // pid → {slot, sp, ej}
+$('#lStart').onclick = () => { if (NET.role !== 'host') return; NET.playing = true;
+  const humans = NET.players.map((p) => ({ name: p.name, skin: p.skin | 0, pid: p.id })); setup('host', humans); G.me = 0; IN.sp = IN.ej = 0; HS.guests.clear();
+  G.pl.forEach((p) => { if (p.pid && p.pid !== NET.myId) HS.guests.set(p.pid, { slot: p.slot }); });
+  NET.send({ t: 'go', dur: G.dur, pl: G.pl.map((p) => [p.name, p.skin, p.bot ? 1 : 0, p.pid || '']), fg: Array.from(foodGen) }); show(null); toast('3분 동안 가장 크게 자라세요!'); };
+NET.listen('in', (m) => { const h = HS.guests.get(m.pid); if (!h) return; const p = G.pl[h.slot]; if (!p) return; p.inp.dx = clamp(+m.dx || 0, -1, 1); p.inp.dy = clamp(+m.dy || 0, -1, 1); p.spN = Math.max(p.spN, m.sp | 0); p.ejN = Math.max(p.ejN, m.ej | 0); p.vw = clamp(m.w | 0, 300, 4000); p.vh = clamp(m.h | 0, 300, 4000); });
+NET.listen('left', (m) => { if (G.mode !== 'host') return; const h = HS.guests.get(m.id); if (h) { const p = G.pl[h.slot]; if (p) { p.bot = true; p.name += '(AI)'; } HS.guests.delete(m.id); } });
+function hostSend() { const fe = G.fev; G.fev = []; const lb = ranked().slice(0, 10).map((p) => [p.slot, Math.round(p.mass)]);
+  for (const [pid, h] of HS.guests) { const p = G.pl[h.slot]; const z = zoomForGuest(p), hw = p.vw / 2 / z + 250, hh = p.vh / 2 / z + 250, cx = p.alive ? p.cx : G.cam.x, cy = p.alive ? p.cy : G.cam.y; const e = [];
+    for (const q of G.ents) { const r = rOf(q.m); if (Math.abs(q.x - cx) > hw + r || Math.abs(q.y - cy) > hh + r) continue; e.push(q.id, q.k === 'c' ? 0 : q.k === 'e' ? 1 : 2, Math.round(q.x), Math.round(q.y), Math.round(q.m * 10), q.k === 'c' ? q.o : q.k === 'e' ? FCOL.indexOf(q.c) : 0); }
+    NET.sendTo(pid, { t: 'st', L: Math.round(G.left * 10), e, fe, lb, me: [p.alive ? 1 : 0, Math.round(p.mass), Math.round(p.max), p.kills, Math.round(p.resp * 10), Math.round(p.cx), Math.round(p.cy)] }); } }
+function zoomForGuest(p) { return Math.max(p.vw, p.vh) / 1500 * 1.55 * Math.pow(Math.max(20, p.mass || 20) / 20, -.27); }
+// 손님: 받기
+NET.listen('go', (m) => { if (NET.role !== 'guest') return; G.mode = 'guest'; G.t = 0; G.dur = m.dur; G.left = m.dur; G.over = false; G.factI = 0; G.ents = []; G.fev = [];
+  G.pl = m.pl.map((a, i) => ({ slot: i, name: a[0], skin: a[1] | 0, bot: !!a[2], pid: a[3], alive: true, mass: 20, max: 20, kills: 0, resp: 0, cx: WS / 2, cy: WS / 2, inp: { dx: 0, dy: 0 } }));
+  G.me = G.pl.findIndex((p) => p.pid === NET.myId); for (let i = 0; i < NF; i++) foodGen[i] = m.fg[i] >>> 0; IN.sp = IN.ej = 0; show(null); toast('3분 동안 가장 크게 자라세요!'); });
+NET.listen('st', (m) => { if (G.mode !== 'guest') return; G.left = m.L / 10; for (let i = 0; i < m.fe.length; i += 2) foodGen[m.fe[i]] = m.fe[i + 1];
+  const map = new Map(G.ents.map((e) => [e.id, e])), nx = [], a = m.e;
+  for (let i = 0; i < a.length; i += 6) { const id = a[i], k = a[i + 1] === 0 ? 'c' : a[i + 1] === 1 ? 'e' : 'v'; let e = map.get(id); if (!e) e = { id, k, x: a[i + 2], y: a[i + 3], m: a[i + 4] / 10 }; e.tx = a[i + 2]; e.ty = a[i + 3]; e.tm = a[i + 4] / 10; if (k === 'c') e.o = a[i + 5]; if (k === 'e') e.c = FCOL[a[i + 5]] || '#ffd54a'; nx.push(e); }
+  G.ents = nx; for (const p of G.pl) { p.alive = false; } for (const [s, ms] of m.lb) { const p = G.pl[s]; if (p) { p.alive = true; p.mass = ms; } }
+  const me = G.pl[G.me]; if (me) { const wasAlive = me.aliveMe; me.alive = !!m.me[0]; me.aliveMe = me.alive; me.mass = m.me[1]; me.max = m.me[2]; me.kills = m.me[3]; me.resp = m.me[4] / 10; me.cx = m.me[5]; me.cy = m.me[6]; if (wasAlive && !me.alive) sfx('die'); }
+  // 순위표 밖 세포도 화면에 보이면 살아 있는 것으로
+  for (const e of G.ents) if (e.k === 'c' && G.pl[e.o] && !G.pl[e.o].alive && e.o !== G.me) { const p = G.pl[e.o]; p.alive = true; p.mass = e.tm; } });
+NET.listen('end', (m) => { if (G.mode !== 'guest' && G.mode !== 'host') return; if (G.mode === 'guest') { for (const r of m.res) { const p = G.pl[r[0]]; if (p) { p.max = r[1]; p.kills = r[2]; } } } finish(m.res); });
+let sendT = 0;
+function guestSend(dt) { sendT -= dt; if (sendT > 0) return; sendT = .05; NET.send({ t: 'in', dx: Math.round(IN.dx * 100) / 100, dy: Math.round(IN.dy * 100) / 100, sp: IN.sp, ej: IN.ej, w: cw, h: ch }); }
+
+/* ───────── 루프 ───────── */
+let last = performance.now(), netT = 0;
+function loop(now) { const dt = clamp((now - last) / 1000, 0, .05); last = now;
+  if (G.mode === 'solo' || G.mode === 'host' || G.mode === 'demo') { if (G.me >= 0 && !G.over) applyLocalInput(); if (!G.over) step(dt);
+    if (G.mode === 'host' && !G.over) { netT -= dt; if (netT <= 0) { netT = 1 / 12; hostSend(); } if (G.left <= 0) { const res = G.pl.map((p) => [p.slot, Math.round(p.max), p.kills]).sort((a, b) => b[1] - a[1]); NET.send({ t: 'end', res }); NET.playing = false; finish(res); } }
+    if (G.mode === 'solo' && !G.over && G.left <= 0) finish(); }
+  else if (G.mode === 'guest' && !G.over) { guestSend(dt); G.left = Math.max(0, G.left - dt); const me = G.pl[G.me]; if (me) { me.inp.dx = IN.dx; me.inp.dy = IN.dy; } }
+  smoothEnts(dt); render(dt); drawJoy(); if (G.me >= 0 && !G.over) hud(dt);
+  requestAnimationFrame(loop); }
+startDemo(); requestAnimationFrame(loop);
+})();
+</script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>
