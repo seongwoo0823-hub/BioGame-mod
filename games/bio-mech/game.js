@@ -49,13 +49,13 @@
 
   // ================================================================ 경기장
   const ARENAS = {
-    dish: {name: '배양 접시', floor: ['#d8c48a', '#cdb87c', '#e4d29c'], wall: '#7a6a8a', rim: '#efe6c8',
+    dish: {name: '배양 접시', floor: ['#fff1cc', '#ffe8b8', '#fff8e2'], wall: '#ffcfe2', rim: '#ffffff',
       obst: [[150, 112, 11, 'agar'], [252, 196, 11, 'agar'], [205, 152, 7, 'colony'], [118, 204, 6, 'colony'], [290, 110, 6, 'colony']], haz: ''},
-    vessel: {name: '혈관 경기장', floor: ['#c8505a', '#b8444e', '#d8646c'], wall: '#5a1a2a', rim: '#ff9aa0',
+    vessel: {name: '혈관 경기장', floor: ['#ffbcc6', '#ffaebb', '#ffccd4'], wall: '#ff9db4', rim: '#fff2f5',
       obst: [[200, 104, 8, 'plt'], [200, 206, 8, 'plt']], haz: 'rbc'},
-    neuron: {name: '시냅스 경기장', floor: ['#2a3a6a', '#24325e', '#334678'], wall: '#120c2a', rim: '#7ad0ff',
+    neuron: {name: '시냅스 경기장', floor: ['#cfdaff', '#c3d0ff', '#dce4ff'], wall: '#a9b2f4', rim: '#ffffff',
       obst: [[146, 150, 10, 'soma'], [256, 150, 10, 'soma'], [200, 102, 6, 'node'], [200, 204, 6, 'node']], haz: 'spark'},
-    tumor: {name: '종양 조직', floor: ['#6a3a6a', '#5e325e', '#7a467a'], wall: '#2a0e2a', rim: '#e08ad8',
+    tumor: {name: '종양 조직', floor: ['#ecd0f3', '#e3c3ec', '#f3dcf7'], wall: '#cfa4e2', rim: '#ffffff',
       obst: [[168, 118, 12, 'tumor'], [236, 190, 12, 'tumor'], [304, 116, 7, 'node'], [100, 194, 7, 'node']], haz: 'acid'},
   };
   const HAZ_TXT = {rbc: '적혈구가 흘러 다녀요', spark: '하늘에서 신경 방전이 떨어져요', acid: '땅에서 산성 거품이 솟아요', '': ''};
@@ -172,7 +172,7 @@
   function pline(x1, y1, x2, y2, c) { const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1); ctx.fillStyle = c; for (let i = 0; i <= n; i += 1) ctx.fillRect(Math.round(x1 + (x2 - x1) * i / n), Math.round(y1 + (y2 - y1) * i / n), 1, 1); }
 
   // 장애물 스프라이트
-  const OCOL = {agar: '#e8d8a0', colony: '#f0f0e0', plt: '#e8b8c8', rbc: '#e03a44', soma: '#8a70e0', node: '#5ac8f0', tumor: '#a04a90'};
+  const OCOL = {agar: '#ffe7a8', colony: '#ffffff', plt: '#ffc8d8', rbc: '#ff7a8e', soma: '#bba4ff', node: '#8ad8ff', tumor: '#e4a4ec'};
   const OSPR = {};
   function obstSpr(kind, r) {
     const key = kind + r; if (OSPR[key]) return OSPR[key];
@@ -182,6 +182,8 @@
     else if (kind === 'tumor') { P.blob(-r * .3, r * .1, r * .7, r * .6, C); P.blob(r * .35, -r * .1, r * .65, r * .7, C); P.blob(0, -r * .4, r * .5, r * .5, C); P.px(-2, -2, C.h); }
     else if (kind === 'colony') { P.blob(0, 0, r, r * .8, C); P.blob(-1, -1, r * .5, r * .35, BM.pal('#ffffff'), {noOut: 1}); }
     else { P.blob(0, 0, r, r * .9, C); P.px(-r * .4, -r * .4, C.h); }
+    if (r >= 7 && kind !== 'soma') BM.face(P, -2, kind === 'rbc' ? -2 : -1, {noBlush: r < 9});
+    else if (kind === 'soma') BM.face(P, -2, -1, {noBlush: 1});
     return (OSPR[key] = {c: P.canvas(), o: r + 3});
   }
 
@@ -198,9 +200,12 @@
     const g = c.getContext('2d'), A = ARENAS[ar];
     // 뒤쪽 벽
     g.fillStyle = A.wall; g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 260; i++) { g.fillStyle = BM.shade(A.wall, Math.random() < .5 ? .12 : -.2); g.fillRect(Math.random() * W | 0, Math.random() * 70 | 0, 2, 1); }
+    for (let i = 0; i < 90; i++) { g.fillStyle = BM.shade(A.wall, .35); const x = Math.random() * W | 0, y = Math.random() * 70 | 0; g.fillRect(x, y, 1, 1); if (i % 5 === 0) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } }
     // 관중석 단
-    for (let y = 30; y < 70; y += 10) { g.fillStyle = BM.shade(A.wall, (y - 30) / 120); g.fillRect(0, y, W, 2); }
+    for (let y = 30; y < 70; y += 10) { g.fillStyle = BM.shade(A.wall, .25 + (y - 30) / 160); g.fillRect(0, y, W, 2); }
+    // 알록달록 깃발 줄
+    const FL = ['#ff8fb8', '#ffd36a', '#8fe0b0', '#9fd0ff', '#c8a8ff'];
+    for (let x = 0; x < W; x += 12) { const sag = Math.sin(x / W * Math.PI * 4) * 2 + 9; g.fillStyle = '#ffffff'; g.fillRect(x, sag | 0, 12, 1); g.fillStyle = FL[(x / 12) % FL.length]; for (let j = 0; j < 6; j++) g.fillRect(x + 3 + (j >> 1), (sag + 1 + j) | 0, 6 - j, 1); }
     // 바닥 (둥근 사각형)
     const fx0 = AB.x0 - 14, fx1 = AB.x1 + 14, fy0 = AB.y0 - 16, fy1 = AB.y1 + 10, R = 18;
     const inside = (x, y) => {
@@ -209,7 +214,7 @@
       return !(qx < R && qy < R && (R - qx) ** 2 + (R - qy) ** 2 > R * R);
     };
     const im = g.getImageData(0, 0, W, H), d = new Uint32Array(im.data.buffer);
-    const f0 = BM.pack(A.floor[0]), f1 = BM.pack(A.floor[1]), f2 = BM.pack(A.floor[2]), rim = BM.pack(A.rim), rimD = BM.pack(BM.shade(A.rim, -.45)), out = BM.pack(BM.mix(A.wall, '#000000', .4));
+    const f0 = BM.pack(A.floor[0]), f1 = BM.pack(A.floor[1]), f2 = BM.pack(A.floor[2]), rim = BM.pack(A.rim), rimD = BM.pack(BM.shade(A.rim, -.45)), out = BM.pack(BM.mix(A.wall, '#8a4a8a', .45));
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (!inside(x, y)) { if (inside(x, y - 3) || inside(x - 1, y - 2) || inside(x + 1, y - 2)) d[y * W + x] = out; continue; }
       const e = !inside(x - 2, y) || !inside(x + 2, y) || !inside(x, y - 2) || !inside(x, y + 2);
@@ -219,10 +224,12 @@
     }
     g.putImageData(im, 0, 0);
     // 테마 무늬
-    if (ar === 'dish') { for (let i = 0; i < 26; i++) { const x = rnd(fx0 + 10, fx1 - 10), y = rnd(fy0 + 8, fy1 - 8); g.drawImage(ellSpr(rnd(1, 3), rnd(1, 2), '#f4ecd0', '#b8a470'), x | 0, y | 0); } }
-    if (ar === 'vessel') { for (let y = fy0 + 10; y < fy1; y += 22) for (let x = fx0 + (y % 44 ? 0 : 16); x < fx1; x += 32) g.drawImage(ellSpr(13, 7, null, '#a83a46'), x | 0, y | 0); }
-    if (ar === 'neuron') { g.fillStyle = '#4a6ab0'; for (let i = 0; i < 9; i++) { let x = rnd(fx0, fx1), y = rnd(fy0, fy1); for (let k = 0; k < 40; k++) { g.fillRect(x | 0, y | 0, 1, 1); x += rnd(-1, 2); y += rnd(-1, 1); } } }
-    if (ar === 'tumor') { for (let i = 0; i < 18; i++) g.drawImage(ellSpr(rnd(3, 8), rnd(2, 5), '#5a2a5a', null), rnd(fx0, fx1) | 0, rnd(fy0, fy1) | 0); }
+    if (ar === 'dish') { for (let i = 0; i < 26; i++) { const x = rnd(fx0 + 10, fx1 - 10), y = rnd(fy0 + 8, fy1 - 8); g.drawImage(ellSpr(rnd(1, 3), rnd(1, 2), '#fffaf0', '#f2d496'), x | 0, y | 0); } }
+    if (ar === 'vessel') { for (let y = fy0 + 10; y < fy1; y += 22) for (let x = fx0 + (y % 44 ? 0 : 16); x < fx1; x += 32) g.drawImage(ellSpr(13, 7, null, '#ff97ab'), x | 0, y | 0); }
+    if (ar === 'neuron') { g.fillStyle = '#aab8ff'; for (let i = 0; i < 9; i++) { let x = rnd(fx0, fx1), y = rnd(fy0, fy1); for (let k = 0; k < 40; k++) { g.fillRect(x | 0, y | 0, 1, 1); x += rnd(-1, 2); y += rnd(-1, 1); } } }
+    if (ar === 'tumor') { for (let i = 0; i < 18; i++) g.drawImage(ellSpr(rnd(3, 8), rnd(2, 5), '#dcb2e8', null), rnd(fx0, fx1) | 0, rnd(fy0, fy1) | 0); }
+    // 바닥의 작은 별·하트 무늬
+    for (let i = 0; i < 14; i++) { const x = rnd(fx0 + 12, fx1 - 12) | 0, y = rnd(fy0 + 10, fy1 - 8) | 0; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
     // 이름판
     return c;
   }
@@ -263,7 +270,9 @@
   const timer = (t, fn) => B.timers.push({t, fn});
   const fx = o => { o.t = 0; B.fx.push(o); return o; };
   const txt = (x, y, s, col, big) => fx({k: 'txt', x, y, s, col: col || '#fff', life: big ? 1.3 : .7, big});
-  const spark = (x, y, col, n, sp) => { for (let i = 0; i < (n || 6); i++) { const a = rnd(0, TAU), v = rnd(30, sp || 110); fx({k: 'p', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: rnd(.2, .45), col}); } };
+  const spark = (x, y, col, n, sp) => { for (let i = 0; i < (n || 6); i++) { const a = rnd(0, TAU), v = rnd(30, sp || 110); fx({k: 'p', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 20, life: rnd(.25, .5), col, star: i % 3 === 0}); } };
+  const hearts = (x, y, n) => { for (let i = 0; i < (n || 4); i++) fx({k: 'heart', x: x + rnd(-8, 8), y: y + rnd(-4, 4), vy: -rnd(18, 30), life: rnd(.7, 1.1)}); };
+  const confetti = (x, y, n) => { const cs = ['#ff8fb8', '#ffd36a', '#8fe0b0', '#9fd0ff', '#c8a8ff', '#ffffff']; for (let i = 0; i < n; i++) { const a = rnd(-Math.PI, 0), v = rnd(60, 180); fx({k: 'p', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(.8, 1.6), col: cs[i % cs.length], big: i % 4 === 0, conf: 1}); } };
   const ring = (x, y, r, col, life) => fx({k: 'ring', x, y, r, col, life: life || .35});
   const shake = v => { B.shake = Math.max(B.shake, v); };
   const foeOf = r => r === B.me ? B.en : B.me;
@@ -289,7 +298,7 @@
     if (!o.noPart && !o.dot) partHit(t, amt * .9, o.front);
     if (!o.dot) {
       if (amt >= 4 || !t.flash) t.flash = .07;
-      txt(t.x + rnd(-6, 6), t.y - chestZ(t) - 14, (crit ? '치명 ' : '') + Math.round(amt), crit ? '#ffd24a' : t === B.me ? '#ff8a8a' : '#ffffff');
+      txt(t.x + rnd(-6, 6), t.y - chestZ(t) - 14, (crit ? '치명 ' : '') + Math.round(amt), crit ? '#ffe36a' : t === B.me ? '#ffb0c4' : '#ffffff');
       if (amt > 6) B.cheer = .5;
     }
     if (o.stun && !(t.st.anchor > 0)) t.st.stun = Math.max(t.st.stun || 0, o.stun);
@@ -324,6 +333,7 @@
     const y = t.y - chestZ(t);
     for (let i = 0; i < 5; i++) timer(i * .12, () => { spark(t.x + rnd(-10, 10), y + rnd(-10, 10), i % 2 ? '#ffd24a' : '#ff6a3a', 16, 160); ring(t.x, y, 10 + i * 5, '#fff2a0', .4); sfx('boom'); shake(6); });
     ['armL', 'armR', 'head', 'back', 'legs'].forEach(k => { if (t.parts[k] && !t.parts[k].broken) { if (k === 'armL' || k === 'armR') breakPartQuiet(t, k); else { t.parts[k].broken = true; t.broken[k] = true; } } });
+    timer(.5, () => confetti(W / 2, 60, 60));
     banner(t === B.me ? '기능 정지…' : 'K.O.!', t === B.me ? '내 로봇이 멈췄어요' : B.foe.name + ' 기능 정지', 1.6);
   }
   function breakPartQuiet(t, k) { const p = t.parts[k]; p.broken = true; p.hp = 0; t.broken[k] = 'gone'; fx({k: 'debris', x: t.x, y: t.y - chestZ(t), z: 0, vx: rnd(-80, 80), vy: rnd(-120, -60), rot: 0, vr: rnd(-12, 12), spr: BM.armSpr(t.s[k], BY[t.eq.paint] || BY.p_blue, 2), life: 1.6}); }
@@ -413,7 +423,7 @@
     txt(r.x, r.y - cz - 26, d.skill.name, '#ffe08a', 1); sfx('skill');
     switch (d.skill.id) {
       case 'atp': r.atp = Math.min(r.s.atpMax, r.atp + 60); spark(r.x, r.y - cz, '#ffd24a', 14, 90); ring(r.x, r.y - cz, 16, '#ffd24a'); break;
-      case 'photo': r.st.photo = 2; spark(r.x, r.y - cz, '#7af078', 12); break;
+      case 'photo': r.st.photo = 2; spark(r.x, r.y - cz, '#8fe07a', 10); hearts(r.x, r.y - cz, 5); break;
       case 'leap': {
         const tx = clamp(t.x + rnd(-8, 8), AB.x0, AB.x1), ty = clamp(t.y + rnd(-6, 6), AB.y0, AB.y1), T = 1.05;
         r.vz = 520 * T / 2; r.z = 1; r.dashT = T; r.dashV = {x: (tx - r.x) / T, y: (ty - r.y) / T}; r.land = {dmg: 18, r: 34, ground: 1};
@@ -429,7 +439,7 @@
         break;
       case 'repair':
         ['head', 'armL', 'armR', 'legs'].forEach(k => { const p = r.parts[k]; if (p && p.broken) { p.broken = false; p.hp = p.max * .5; r.broken[k] = false; } });
-        r.hp = Math.min(r.hpMax, r.hp + r.hpMax * .1); spark(r.x, r.y - cz, '#d0a860', 16); ring(r.x, r.y - cz, 18, '#ffe0a0'); updatePartChips(); break;
+        r.hp = Math.min(r.hpMax, r.hp + r.hpMax * .1); spark(r.x, r.y - cz, '#ffd890', 12); hearts(r.x, r.y - cz, 4); ring(r.x, r.y - cz, 18, '#ffe0a0'); updatePartChips(); break;
       case 'bubble': r.bub = 35; r.st.bubble = 5; break;
       case 'cloak': r.st.cloak = 3; spark(r.x, r.y - cz, '#c0a0ff', 10); break;
       case 'erupt': {
@@ -453,7 +463,7 @@
     const t = foeOf(r), cz = chestZ(r);
     txt(r.x, r.y - cz - 26, d.skill.name, '#9fe8ff', 1); sfx('skill');
     switch (d.skill.id) {
-      case 'regen': r.hp = Math.min(r.hpMax, r.hp + r.hpMax * .12); spark(r.x, r.y - cz, '#7af078', 12); break;
+      case 'regen': r.hp = Math.min(r.hpMax, r.hp + r.hpMax * .12); hearts(r.x, r.y - cz, 6); break;
       case 'lock': r.st.lock = 4; ring(t.x, t.y - chestZ(t), 12, '#ff5a5a', .5); break;
       case 'scan': t.st.scan = 5; t.st.cloak = 0; ring(t.x, t.y - chestZ(t), 14, '#ffd24a', .5); break;
       case 'dodge': r.st.dodge = 3; break;
@@ -707,7 +717,8 @@
   function updateFx(dt) {
     for (let i = B.fx.length - 1; i >= 0; i--) {
       const f = B.fx[i]; f.t += dt;
-      if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 160 * dt; }
+      if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.conf ? 120 : 160) * dt; if (f.conf) f.vx *= Math.pow(.4, dt); }
+      if (f.k === 'heart') f.y += f.vy * dt;
       if (f.k === 'smoke') { f.x += f.vx * dt; f.y += f.vy * dt; }
       if (f.k === 'debris') { f.x += f.vx * dt; f.z = (f.z || 0); f.vy += 300 * dt; f.y += f.vy * dt; f.rot += f.vr * dt; if (f.t > .5 && f.vy > 0 && !f.stop) { f.stop = 1; f.vy = -f.vy * .3; f.vx *= .5; f.vr *= .4; } }
       if (f.k === 'txt') f.y -= dt * 18;
@@ -751,7 +762,7 @@
   function render() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const sk = B.shake, ox = sk ? Math.round(rnd(-sk, sk)) : 0, oy = sk ? Math.round(rnd(-sk, sk)) : 0;
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#ffe9f2'; ctx.fillRect(0, 0, W, H);
     ctx.translate(ox, oy);
     ctx.drawImage(B.bg, 0, 0);
     // 관중
@@ -769,8 +780,8 @@
       }
     });
     // 그림자
-    [B.me, B.en].forEach(r => { const s = Math.max(.4, 1 - r.z / 90); ell(r.x, r.y + 1, 11 * s, 3.5 * s, 'rgba(0,0,0,.35)', null); });
-    B.obst.forEach(o => ell(o.x, o.y + o.r * .3, o.r, o.r * .35, 'rgba(0,0,0,.3)', null));
+    [B.me, B.en].forEach(r => { const s = Math.max(.4, 1 - r.z / 90); ell(r.x, r.y + 1, 11 * s, 3.5 * s, 'rgba(120,60,120,.25)', null); });
+    B.obst.forEach(o => ell(o.x, o.y + o.r * .3, o.r, o.r * .35, 'rgba(120,60,120,.22)', null));
     // 깊이 순서
     const ents = [];
     B.obst.forEach(o => ents.push({y: o.y, o}));
@@ -794,7 +805,8 @@
     // 효과
     B.fx.forEach(f => {
       const u = f.t / f.life;
-      if (f.k === 'p') px(f.x, f.y, f.col, f.big ? 3 : u < .5 ? 2 : 1);
+      if (f.k === 'p') { if (f.star && u < .7) { px(f.x - 1, f.y, f.col); px(f.x + 1, f.y, f.col); px(f.x, f.y - 1, f.col); px(f.x, f.y + 1, f.col); px(f.x, f.y, '#ffffff'); } else px(f.x, f.y, f.col, f.big ? 3 : u < .5 ? 2 : 1); }
+      else if (f.k === 'heart') { ctx.globalAlpha = Math.min(1, (1 - u) * 2.5); const X = Math.round(f.x), Y = Math.round(f.y); ctx.fillStyle = '#ff6f9f'; ctx.fillRect(X - 2, Y - 1, 2, 2); ctx.fillRect(X + 1, Y - 1, 2, 2); ctx.fillRect(X - 2, Y, 5, 1); ctx.fillRect(X - 1, Y + 1, 3, 1); ctx.fillRect(X, Y + 2, 1, 1); ctx.fillStyle = '#fff'; ctx.fillRect(X - 1, Y - 1, 1, 1); ctx.globalAlpha = 1; }
       else if (f.k === 'smoke') { ell(f.x, f.y, 2 + u * 4, 2 + u * 3, 'rgba(70,64,80,' + (.6 * (1 - u)).toFixed(2) + ')', null); }
       else if (f.k === 'ring') ell(f.x, f.y, f.r * (.4 + u * .8), f.r * (.4 + u * .8) * .5, null, f.col, 1 - u);
       else if (f.k === 'bolt' || f.k === 'beam') {
@@ -829,13 +841,13 @@
     if (r.st.scan > 0) { ell(r.x, y - cz, 12, 12, null, '#ffd24a', .5); }
     if (r.dashT > 0 && r.z <= 0) { ctx.globalAlpha = .3; BM.drawMech(ctx, r.eq, r.x - r.dashV.x * .04, y - r.dashV.y * .04, {aim: r.aim, face: r.face, f: Math.floor(r.fa), mv: 1, broken: r.broken, ext: r.ext, t: tt}); ctx.globalAlpha = 1; }
     // 적 위의 작은 체력선
-    if (r === B.en && !r.dead) { const w = 20, hp = r.hp / r.hpMax; ctx.fillStyle = '#20123a'; ctx.fillRect(Math.round(r.x - w / 2) - 1, Math.round(y - cz - 24), w + 2, 3); ctx.fillStyle = hp > .5 ? '#7af078' : hp > .25 ? '#ffd24a' : '#ff5a5a'; ctx.fillRect(Math.round(r.x - w / 2), Math.round(y - cz - 23), Math.round(w * hp), 1); }
+    if (r === B.en && !r.dead) { const w = 20, hp = r.hp / r.hpMax; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(r.x - w / 2) - 1, Math.round(y - cz - 24), w + 2, 3); ctx.fillStyle = hp > .5 ? '#4cd87a' : hp > .25 ? '#ffb830' : '#ff5a7e'; ctx.fillRect(Math.round(r.x - w / 2), Math.round(y - cz - 23), Math.round(w * hp), 1); }
   }
   // 작은 픽셀 글씨 대신 캔버스 글씨 (가독성)
   function drawTxt(s, x, y, col, big, a) {
     ctx.globalAlpha = Math.max(0, Math.min(1, a));
-    ctx.font = (big ? 'bold 9px' : 'bold 7px') + ' "Noto Sans KR",sans-serif'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#1a0c2a'; ctx.fillText(s, Math.round(x) + 1, Math.round(y) + 1); ctx.fillText(s, Math.round(x) - 1, Math.round(y));
+    ctx.font = (big ? '10px' : '8px') + ' Jua,"Noto Sans KR",sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#9a3a7a'; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1]]) ctx.fillText(s, Math.round(x) + ox, Math.round(y) + oy);
     ctx.fillStyle = col; ctx.fillText(s, Math.round(x), Math.round(y)); ctx.globalAlpha = 1;
   }
 
@@ -948,7 +960,7 @@
   function mechCanvas(eq, w, h, scale, face) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.className = 'pix';
     const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
-    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(w / 2, h - 5, 11, 3, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(200,120,170,.3)'; g.beginPath(); g.ellipse(w / 2, h - 5, 11, 3, 0, 0, TAU); g.fill();
     BM.drawMech(g, eq, w / 2, h - 5, {aim: face < 0 ? Math.PI : 0, face: face || 1, f: 0, t: 0});
     return c;
   }
@@ -1059,7 +1071,7 @@
   function drawPreview(dt) {
     pvT += dt;
     pg.clearRect(0, 0, 76, 66);
-    pg.fillStyle = 'rgba(0,0,0,.3)'; pg.beginPath(); pg.ellipse(38, 60, 14, 3.5, 0, 0, TAU); pg.fill();
+    pg.fillStyle = 'rgba(200,120,170,.3)'; pg.beginPath(); pg.ellipse(38, 60, 14, 3.5, 0, 0, TAU); pg.fill();
     const aim = Math.sin(pvT * 1.3) * .5, walk = Math.floor(pvT * 3) % 4 === 0;
     BM.drawMech(pg, curEq(), 38, 60, {aim, face: 1, f: Math.floor(pvT * 9), mv: !walk, t: pvT});
   }

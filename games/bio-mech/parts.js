@@ -10,12 +10,12 @@
   const h2r = h => { h = h.replace('#', ''); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; };
   const r2h = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
   function mix(a, b, t) { const A = h2r(a), B = h2r(b); return r2h(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t); }
-  function shade(h, k) { return k >= 0 ? mix(h, '#fffbe8', k) : mix(h, '#140c24', -k); }
+  function shade(h, k) { return k >= 0 ? mix(h, '#fffdf4', k) : mix(h, '#5a2f6a', -k); }
   function pack(h) { const c = h2r(h); return ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0; }
   const PALC = new Map();
   function pal(h) {
     let p = PALC.get(h); if (p) return p;
-    p = {o: pack(mix(h, '#0e0818', .8)), d: pack(shade(h, -.36)), b: pack(h), l: pack(shade(h, .3)), h: pack(shade(h, .66)), hex: h};
+    p = {o: pack(mix(h, '#4a2350', .68)), d: pack(shade(h, -.24)), b: pack(h), l: pack(shade(h, .3)), h: pack(shade(h, .72)), hex: h};
     PALC.set(h, p); return p;
   }
   BM.mix = mix; BM.shade = shade; BM.pal = pal; BM.pack = pack;
@@ -98,8 +98,8 @@
     {id: 'membrane', name: '기본 세포막', price: 0, hp: 120, armor: 0, gen: 10, w: 20, h: 18, sw: 7,
       desc: '가볍고 무난한 시작 몸통', bio: '인지질 이중층으로 된 세포막은 안과 밖을 나누는 경계예요.',
       draw(P, k) {
-        P.blob(0, -9, 9.5, 9.5, k.M);
-        P.blob(-1, -10, 5.5, 5, k.mx('#ffffff', .25), {noOut: 1});
+        P.blob(0, -9, 10, 9.5, k.M);
+        P.blob(-1, -10, 5.5, 5, k.mx('#ffffff', .3), {noOut: 1});
         P.blob(3, -10, 2.2, 2.2, k.A);
         [[-5, -5], [-2, -14], [5, -4], [-6, -11], [1, -3]].forEach(q => P.px(q[0], q[1], k.A.l));
         P.box(-9, -5, 18, 1.5, k.mx('#20103a', .45), {noOut: 1, flat: 'b'});
@@ -159,60 +159,67 @@
   ]);
 
   // ---- 머리 (목 = 원점, 얼굴은 오른쪽)
+  // 귀여운 얼굴: 반짝이는 눈 두 개 + 분홍 볼
+  const EYE = pack('#2a1838'), WHT = pack('#ffffff'), BLUSH = pack('#ff8fb0');
+  function eye(P, x, y, big) { const h = big ? 4 : 3; for (let j = 0; j < h; j++) { P.px(x, y + j, EYE); P.px(x + 1, y + j, EYE); } P.px(x, y, WHT); if (big) P.px(x + 1, y + 2, WHT); }
+  function face(P, x, y, o) { o = o || {}; eye(P, x, y, o.big); eye(P, x + (o.gap || 4), y, o.big); if (!o.noBlush) { P.px(x - 1, y + (o.big ? 4 : 3), BLUSH); P.px(x - 2, y + (o.big ? 4 : 3), BLUSH); P.px(x + (o.gap || 4) + 2, y + (o.big ? 4 : 3), BLUSH); } if (o.mouth !== 0) { P.px(x + 2, y + (o.big ? 5 : 4), EYE); P.px(x + 3, y + (o.big ? 5 : 4), EYE); } }
+  BM.face = face;
   add('head', [
     {id: 'nucleus', name: '핵 컨트롤러', price: 0, hp: 40, w: 4,
       skill: {id: 'regen', name: '재생 신호', cd: 16, desc: '체력 12% 회복'},
       desc: '기본 머리 · E: 재생 신호', bio: '핵에는 DNA가 있어 세포의 모든 활동을 지휘해요.',
       draw(P, k) {
-        P.blob(0, -5, 5.5, 5, k.p(mix('#9068d8', k.M.hex, .2)));
-        P.blob(-2, -6, 1.5, 1.3, k.p('#5a3a9a'), {noOut: 1, flat: 'b'});
-        P.box(0.5, -6.5, 5, 2, k.p('#1a1030'), {noOut: 1, flat: 'b'});
-        P.px(2, -6, k.A.h); P.px(4, -6, k.A.h);
+        P.blob(0, -7, 8, 7.5, k.p(mix('#b79af0', k.M.hex, .2)));
+        P.blob(-4, -11, 2, 1.6, k.p('#8a6ad0'), {noOut: 1, flat: 'b'});
+        face(P, 0, -8);
       }},
     {id: 'stigma', name: '안점 조준기', price: 400, hp: 30, w: 3, spread: .4,
       skill: {id: 'lock', name: '조준 고정', cd: 14, desc: '4초 동안 내 탄이 상대를 따라감'},
       desc: '탄 퍼짐 60% 감소 · E: 조준 고정', bio: '유글레나의 안점은 빛을 느껴 빛 쪽으로 헤엄치게 해요.',
       draw(P, k) {
-        P.blob(0, -5, 5, 5, k.M);
-        P.blob(2, -5, 3.2, 3.2, k.p('#e8303a'));
-        P.px(3, -5, k.p('#300808').b); P.px(2, -6, k.p('#ffffff').b);
+        P.blob(0, -7, 7.5, 7.5, k.M);
+        P.blob(2, -7.5, 4.2, 4.2, k.p('#ffffff'));
+        P.blob(3, -7.5, 2.6, 2.8, k.p('#ff4a6a'), {noOut: 1});
+        P.px(3, -7, EYE); P.px(2, -9, WHT); P.px(4, -6, WHT);
+        P.px(-3, -3, BLUSH); P.px(-4, -3, BLUSH); P.px(6, -3, BLUSH);
       }},
     {id: 'compound', name: '복안 센서', price: 800, hp: 35, w: 5, crit: .12,
       skill: {id: 'scan', name: '약점 스캔', cd: 15, desc: '5초 동안 상대가 받는 피해 +30%'},
       desc: '치명타 12% · E: 약점 스캔', bio: '곤충의 겹눈은 수천 개의 낱눈이 모여 넓게 봐요.',
       draw(P, k) {
-        const E = k.p('#3a4c8a');
-        P.blob(0, -4.5, 6, 5, E);
-        for (let y = -8; y <= -1; y += 2) for (let x = -4 + (y & 2 ? 1 : 0); x <= 5; x += 2) P.px(x, y, E.l);
-        P.px(3, -6, E.h); P.px(1, -7, E.h);
+        P.blob(0, -6, 7.5, 6.5, k.M);
+        const E = k.p('#5a6ad8');
+        [[-1.5, -7.5], [4, -7.5]].forEach(([x, y]) => { P.blob(x, y, 3.2, 3.6, E); P.px(x - 1, y - 2, WHT); P.px(x, y - 2, WHT); P.px(x + 1, y + 1, E.h); });
+        P.px(1, -2, EYE); P.px(2, -2, EYE); P.px(-5, -3, BLUSH); P.px(7, -3, BLUSH);
       }},
     {id: 'antenna', name: '더듬이 수용체', price: 650, hp: 30, w: 3, dodge: .08,
       skill: {id: 'dodge', name: '회피 반사', cd: 14, desc: '3초 동안 60% 확률로 피함'},
       desc: '회피 8% · E: 회피 반사', bio: '더듬이의 감각 수용체는 냄새와 진동을 느껴요.',
       draw(P, k) {
-        P.line(1, -7, 5, -14, k.A.d); P.line(-1, -7, -3, -14, k.A.d);
-        P.blob(5, -14, 1.5, 1.5, k.A); P.blob(-3, -14, 1.5, 1.5, k.A);
-        P.blob(0, -4, 4.5, 4, k.M);
-        P.px(3, -5, k.p('#ffffff').b);
+        P.line(2, -11, 6, -17, k.A.d); P.line(-2, -11, -4, -17, k.A.d);
+        P.blob(6, -17.5, 2, 2, k.p('#ffd060')); P.blob(-4, -17.5, 2, 2, k.p('#ffd060'));
+        P.blob(0, -6.5, 7, 6.5, k.M);
+        face(P, 0, -8);
       }},
     {id: 'ganglion', name: '신경절 두뇌', price: 1200, hp: 38, w: 6, cdm: .85,
       skill: {id: 'over', name: '신경 과부하', cd: 16, desc: '4초 동안 무기 재장전 ×1.8 빠르게'},
       desc: '모든 재사용 대기 -15% · E: 신경 과부하', bio: '신경절은 신경 세포체가 모인 작은 뇌 같은 곳이에요.',
       draw(P, k) {
-        const N = k.p(mix('#e880a8', k.M.hex, .15));
-        P.blob(-2, -5, 3.6, 3.2, N); P.blob(2, -6.5, 3.6, 3.2, N); P.blob(0.5, -2.8, 4.2, 2.5, N);
-        P.line(-1, -8, 0, -3, N.d); P.px(4, -4, k.A.h); P.px(3, -4, k.A.h);
+        P.blob(0, -5.5, 7, 5.5, k.M);
+        const N = k.p('#ffa0c8');
+        P.blob(-3, -11, 4, 3.2, N); P.blob(2, -12, 4, 3.4, N); P.blob(5, -9.5, 2.6, 2.4, N);
+        P.line(0, -14, 0, -10, N.d); P.px(-4, -12, N.h); P.px(2, -14, N.h);
+        face(P, 0, -6);
       }},
     {id: 'capsid', name: '캡시드 해킹 헤드', price: 1500, hp: 45, w: 7,
       skill: {id: 'hack', name: '역전사 해킹', cd: 15, desc: '상대 ATP -40, 4초 동안 ATP 회복 멈춤'},
       desc: '튼튼한 정이십면체 머리 · E: 역전사 해킹', bio: '바이러스는 단백질 껍질(캡시드) 안에 유전 물질을 숨기고 있어요.',
       draw(P, k) {
-        const C = k.p(mix('#b8a0e8', k.M.hex, .2)), pts = [];
-        for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; pts.push([Math.cos(a) * 6, -6 + Math.sin(a) * 6]); }
-        P.box(-1.5, -1.5, 3, 2, k.A, {noOut: 1});
+        const C = k.p(mix('#c8b0ff', k.M.hex, .2)), pts = [];
+        for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + Math.PI / 6; pts.push([Math.cos(a) * 8, -8 + Math.sin(a) * 8]); }
         P.poly(pts, C);
-        pts.forEach((q, i) => { if (i % 2 === 0) P.line(0, -6, Math.round(q[0] * .9), Math.round(q[1] + (q[1] + 6) * -.1), C.l); });
-        P.px(3, -6, k.A.h);
+        P.line(0, -16, 0, -13, C.l); P.line(-7, -12, -4, -10, C.l); P.line(7, -12, 4, -10, C.l);
+        face(P, 0, -9);
       }},
   ]);
 
@@ -315,8 +322,8 @@
         P.box(-5, -2, 10, 4, k.M, {r: 1});
         [[-1, k.mx('#000000', .3)], [1, k.M]].forEach(([sg, C]) => {
           const hx = sg * 2, kx = hx + s * sg * 3, fx = hx + s * sg * 5, lift = Math.max(0, -s * sg) * 2;
-          P.seg(hx, 0, kx, 6, 3.6, C); P.seg(kx, 6, fx, 11.5 - lift, 3, C);
-          P.blob(kx, 6, 1.6, 1.6, k.A); P.box(fx - 2, 11.5 - lift, 6, 2, C, {r: 1});
+          P.seg(hx, 0, kx, 6, 4.4, C); P.seg(kx, 6, fx, 10.5 - lift, 4, C);
+          P.blob(fx + 1, 11 - lift, 3.4, 2.2, C);
         });
       }},
     {id: 'cilia', name: '섬모 활주판', price: 500, spd: 92, load: 42, hp: 45, lh: 8,
@@ -447,16 +454,16 @@
 
   // ---- 염색 (생물 염색약 이름)
   add('paint', [
-    {id: 'p_blue', name: '메틸렌 블루', price: 0, main: '#3f84c8', acc: '#a8dcff', bio: '세포핵을 파랗게 물들이는 염색약'},
-    {id: 'p_plain', name: '무염색', price: 0, main: '#c4bcac', acc: '#fff4d8', bio: '염색하지 않은 세포는 거의 투명해요'},
-    {id: 'p_eosin', name: '에오신', price: 80, main: '#e0607e', acc: '#ffd4e0', bio: '세포질을 분홍색으로 물들여요'},
-    {id: 'p_safra', name: '사프라닌', price: 80, main: '#d8503a', acc: '#ffc090', bio: '그람 음성균을 붉게 물들여요'},
-    {id: 'p_violet', name: '크리스털 바이올렛', price: 80, main: '#7a52cc', acc: '#d8c0ff', bio: '그람 양성균을 보라색으로 물들여요'},
-    {id: 'p_mala', name: '말라카이트 그린', price: 80, main: '#2fa870', acc: '#b8f4cc', bio: '세균의 내생 포자를 초록으로 물들여요'},
-    {id: 'p_sudan', name: '수단 III', price: 80, main: '#e0a030', acc: '#fff0a8', bio: '지방을 주황색으로 물들여요'},
-    {id: 'p_hema', name: '헤마톡실린', price: 80, main: '#4c428f', acc: '#b0a8ec', bio: '핵을 짙은 남보라로 물들여요'},
-    {id: 'p_gfp', name: '녹색 형광 단백질', price: 150, main: '#48d870', acc: '#e0ffb0', bio: '해파리에서 온 GFP는 빛을 받으면 초록으로 빛나요'},
-    {id: 'p_dark', name: '오스뮴 블랙', price: 150, main: '#4a4a58', acc: '#ff6a8a', bio: '전자 현미경용으로 막을 검게 물들여요'},
+    {id: 'p_blue', name: '메틸렌 블루', price: 0, main: '#6fb6f2', acc: '#dcf2ff', bio: '세포핵을 파랗게 물들이는 염색약'},
+    {id: 'p_plain', name: '무염색', price: 0, main: '#e6ddd0', acc: '#fff8ec', bio: '염색하지 않은 세포는 거의 투명해요'},
+    {id: 'p_eosin', name: '에오신', price: 80, main: '#ff9abb', acc: '#ffe6f0', bio: '세포질을 분홍색으로 물들여요'},
+    {id: 'p_safra', name: '사프라닌', price: 80, main: '#ff9f84', acc: '#ffe4cc', bio: '그람 음성균을 붉게 물들여요'},
+    {id: 'p_violet', name: '크리스털 바이올렛', price: 80, main: '#b9a0f4', acc: '#efe6ff', bio: '그람 양성균을 보라색으로 물들여요'},
+    {id: 'p_mala', name: '말라카이트 그린', price: 80, main: '#72d9a4', acc: '#ddffea', bio: '세균의 내생 포자를 초록으로 물들여요'},
+    {id: 'p_sudan', name: '수단 III', price: 80, main: '#ffc964', acc: '#fff5c8', bio: '지방을 주황색으로 물들여요'},
+    {id: 'p_hema', name: '헤마톡실린', price: 80, main: '#8e8ae0', acc: '#dfddff', bio: '핵을 짙은 남보라로 물들여요'},
+    {id: 'p_gfp', name: '녹색 형광 단백질', price: 150, main: '#94ee7e', acc: '#f2ffd8', bio: '해파리에서 온 GFP는 빛을 받으면 초록으로 빛나요'},
+    {id: 'p_dark', name: '오스뮴 블랙', price: 150, main: '#76769a', acc: '#ffb6cc', bio: '전자 현미경용으로 막을 검게 물들여요'},
   ]);
 
   const BY = {};
@@ -498,7 +505,7 @@
       else P.poly([[x, y - 3], [x + 2.5, y], [x, y + 3], [x - 2.5, y]], C);
     });
   });
-  BM.headSpr = (d, paint, dark) => spr('h|' + d.id + paint.id + dark, 22, 22, 11, 18, P => d.draw(P, kit(paint, dark)));
+  BM.headSpr = (d, paint, dark) => spr('h|' + d.id + paint.id + dark, 30, 28, 15, 24, P => d.draw(P, kit(paint, dark)));
   BM.armSpr = (d, paint, dark) => spr('a|' + d.id + paint.id + dark, 40, 22, 6, 11, P => d.draw(P, kit(paint, dark)));
   BM.legSpr = (d, paint, f, mv, dark) => spr('l|' + d.id + paint.id + (f & 7) + (mv ? 1 : 0) + dark, 44, 26, 24, 3, P => d.draw(P, kit(paint, dark, f & 7, mv)));
   BM.backSpr = (d, paint, dark) => spr('b|' + d.id + paint.id + dark, 30, 32, 20, 18, P => d.draw(P, kit(paint, dark)));
