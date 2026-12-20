@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<script src="../icons.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>바이오 메카 아레나 · 세포 로봇 1대1 대전</title>
+<meta name="theme-color" content="#17102a">
+<link rel="manifest" href="../manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon-v2.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));</script>
+<style>
+:root{--bg:#17102a;--panel:#241a3e;--panel2:#2f2350;--line:#4a3a78;--ink:#f2ecff;--dim:#b4a8d8;--gold:#ffd24a;--good:#7af078;--bad:#ff6a6a;--acc:#7ad0ff;
+--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+body{overflow:hidden}
+button{font-family:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.hidden{display:none!important}
+.pix{image-rendering:pixelated;image-rendering:crisp-edges}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--sat)) calc(14px + var(--sar)) 10px calc(14px + var(--sal));background:#100a1e;border-bottom:3px solid var(--line);flex:none}
+header h1{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(18px,4.4vw,26px);letter-spacing:1px;color:#fff;text-shadow:0 3px 0 #5a2a9a;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn{padding:7px 12px;border-radius:10px;background:var(--panel2);border:2px solid var(--line);font-weight:900;font-size:13px;white-space:nowrap}
+.hbtn:hover{border-color:var(--acc)}
+.money{font-weight:900;font-size:14px;padding:6px 12px;border-radius:999px;background:#3a2a14;border:2px solid #8a6a20;white-space:nowrap}
+.money b{color:var(--gold)}
+.money::before{content:'';display:inline-block;width:10px;height:10px;margin-right:6px;background:radial-gradient(circle at 35% 35%,#fff7b0,#e0a020 60%,#7a4a10);border-radius:50%;vertical-align:-1px}
+.wrap{flex:1;overflow:auto;padding:14px calc(14px + var(--sar)) calc(20px + var(--sab)) calc(14px + var(--sal));-webkit-overflow-scrolling:touch}
+/* 리그 */
+.hero{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,#2c1f52,#1d1538);border:3px solid var(--line);border-radius:16px;padding:12px 14px;max-width:980px;margin:0 auto 14px}
+#homeMech canvas{width:128px;height:112px;display:block;background:radial-gradient(ellipse at 50% 80%,#3a2c66,#1a1230 70%);border-radius:12px;border:2px solid var(--line)}
+#homeInfo{flex:1;font-size:13px;line-height:1.7;color:var(--dim)}
+#homeInfo b{color:#fff}
+.pri{background:linear-gradient(#ffdf6a,#f0a020);color:#2a1600!important;border:3px solid #fff3b0;box-shadow:0 4px 0 #8a5a10;font-weight:900;border-radius:12px;padding:10px 16px;font-size:15px}
+.pri:active{transform:translateY(2px);box-shadow:0 2px 0 #8a5a10}
+.sec-t{max-width:980px;margin:0 auto 8px;font-family:Jua,sans-serif;font-size:18px;color:#fff}
+.sec-t small{font-family:'Noto Sans KR';font-size:12px;color:var(--dim);margin-left:8px}
+#ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;max-width:980px;margin:0 auto}
+.foe{display:flex;gap:10px;align-items:center;text-align:left;background:var(--panel);border:3px solid var(--line);border-radius:14px;padding:8px}
+.foe:not(.lock):hover{border-color:var(--acc);transform:translateY(-1px)}
+.foe .pic{width:84px;height:74px;flex:none;border-radius:10px;background:radial-gradient(ellipse at 50% 80%,#3a2c66,#140e26 75%);display:grid;place-items:center;overflow:hidden}
+.foe .pic canvas{width:84px;height:74px}
+.foe .q{font-family:Jua;font-size:34px;color:#5a4a88}
+.foe .fi{display:flex;flex-direction:column;gap:2px;min-width:0}
+.foe small{color:var(--dim);font-size:11px;font-weight:700}
+.foe b{font-size:15px}
+.foe span{font-size:12px;color:#d8cff0;line-height:1.4}
+.foe em{font-style:normal;font-size:12px;font-weight:900;color:var(--gold)}
+.foe.lock{opacity:.55;cursor:default}
+.foe.beat{border-color:#3a7a4a}
+.foe.next{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,210,74,.25)}
+/* 차고 */
+.gwrap{flex:1;display:grid;grid-template-columns:minmax(260px,360px) 1fr;gap:12px;padding:12px calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal));min-height:0}
+.gleft{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}
+.pvbox{background:radial-gradient(ellipse at 50% 85%,#3e2f70,#150f28 75%);border:3px solid var(--line);border-radius:16px;padding:8px;text-align:center}
+#pv{width:100%;max-width:288px;aspect-ratio:76/66;display:block;margin:0 auto}
+#pvName{font-weight:900;font-size:13px;color:var(--gold);margin-top:2px}
+#pvSkills{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin-top:6px}
+#pvSkills span{font-size:11px;font-weight:700;background:#1a1232;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:var(--dim)}
+#stats{background:var(--panel);border:3px solid var(--line);border-radius:14px;padding:8px 12px}
+.st{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px dashed #3a2e60}
+.st:last-child{border:0}
+.st span{color:var(--dim);width:68px}
+.st b{flex:1}
+.st em{font-style:normal;font-weight:900;font-size:12px}
+.st em.up{color:var(--good)} .st em.dn{color:var(--bad)}
+.st.warn b{color:var(--bad)}
+.gright{display:flex;flex-direction:column;min-height:0;gap:8px}
+#slots{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;flex:none}
+.slot{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:5px 4px;text-align:center;min-width:0}
+.slot small{display:block;font-size:11px;color:var(--dim);font-weight:700}
+.slot b{display:block;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.on{background:#3a2c6a;border-color:var(--gold)}
+#items{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;align-content:start;padding-bottom:10px}
+.item{display:flex;gap:8px;align-items:center;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:7px;cursor:pointer}
+.item:hover{border-color:#7a6ab0}
+.item.eq{border-color:var(--good);background:#1f3328}
+.item.pv{border-color:var(--gold);box-shadow:0 0 0 2px rgba(255,210,74,.3)}
+.item .ic{width:60px;height:48px;flex:none;background:#140e26;border-radius:8px;display:grid;place-items:center}
+.item .ic canvas{width:60px;height:48px}
+.item .ii{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.item .ii b{font-size:14px}
+.item .ii i{font-style:normal;font-size:11px;color:var(--dim)}
+.item .ii span{font-size:12px;color:#ddd4f4;line-height:1.35}
+.item .ii .ex{color:var(--acc);font-weight:700}
+.item .ii .bio{color:#9a8ec0;font-size:11px}
+.act{flex:none;padding:8px 10px;border-radius:9px;background:var(--panel2);border:2px solid var(--line);font-weight:900;font-size:12px;min-width:64px}
+.act.buy{background:#3a2a14;border-color:#8a6a20}
+.act.buy b{color:var(--gold)}
+.act.poor{opacity:.55}
+.act:disabled{opacity:.6;cursor:default}
+/* 전투 */
+#scrBattle{background:#000;align-items:center;justify-content:center}
+#stage{position:relative;width:min(100vw,calc(100vh * 400 / 240));width:min(100vw,calc(100dvh * 400 / 240));aspect-ratio:400/240}
+#cv{width:100%;height:100%;display:block;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair;touch-action:none}
+#hud{position:absolute;left:0;right:0;top:0;display:flex;gap:8px;align-items:flex-start;padding:calc(6px + var(--sat)) calc(8px + var(--sar)) 0 calc(8px + var(--sal));pointer-events:none}
+.side{flex:1;min-width:0}
+.side .nm{font-weight:900;font-size:clamp(11px,1.6vw,15px);text-shadow:0 2px 0 #000;display:flex;justify-content:space-between}
+.side.en .nm{flex-direction:row-reverse}
+.bar{height:clamp(8px,1.6vw,14px);background:#2a0e18;border:2px solid #0c0614;border-radius:4px;overflow:hidden;margin-top:2px}
+.bar i{display:block;height:100%;transform-origin:left;background:linear-gradient(#a8ff90,#38c040)}
+.side.en .bar i{transform-origin:right;background:linear-gradient(#ffa0a0,#e03a3a)}
+.bar.atp{height:clamp(5px,.9vw,8px);background:#1a1430}
+.bar.atp i{background:linear-gradient(#fff0a0,#e0a020)!important}
+.chips{display:flex;gap:3px;margin-top:3px;flex-wrap:wrap}
+.side.en .chips{justify-content:flex-end}
+.chips span{font-size:clamp(9px,1.1vw,11px);font-weight:900;padding:1px 5px;border-radius:4px;background:#2a7a3a;color:#fff;text-shadow:0 1px 0 #000}
+.chips span.y{background:#a88a10} .chips span.r{background:#b02a2a} .chips span.x{background:#3a3440;color:#8a8090;text-decoration:line-through}
+#clock{font-family:Jua,sans-serif;font-size:clamp(20px,3.6vw,34px);min-width:2.2em;text-align:center;color:#fff;text-shadow:0 3px 0 #000;line-height:1}
+#clock.low{color:var(--bad);animation:blink .5s steps(2) infinite}
+#arenaName{display:block;font-family:'Noto Sans KR';font-size:10px;color:var(--dim);text-shadow:0 1px 0 #000;margin-top:2px}
+@keyframes blink{50%{opacity:.4}}
+#btnPause{position:absolute;right:calc(8px + var(--sar));bottom:calc(8px + var(--sab));pointer-events:auto;width:36px;height:36px;border-radius:10px;background:rgba(20,12,40,.75);border:2px solid var(--line);font-weight:900}
+#keys{position:absolute;left:50%;bottom:calc(6px + var(--sab));transform:translateX(-50%);display:flex;gap:6px;pointer-events:none;flex-wrap:nowrap}
+#keys .k{background:rgba(16,10,30,.78);border:2px solid var(--line);border-radius:8px;padding:3px 8px;font-size:clamp(9px,1.1vw,12px);font-weight:700;white-space:nowrap;position:relative;overflow:hidden;--cd:0}
+#keys .k kbd{font-family:inherit;font-weight:900;color:var(--gold);margin-right:4px}
+#keys .k::after,.tb::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd,0) * 100%);background:rgba(0,0,0,.6);pointer-events:none}
+#keys .k.off,.tb.off{opacity:.35}
+#touch{position:fixed;inset:0;pointer-events:none;z-index:4}
+#joyZone{position:absolute;left:0;bottom:0;width:45%;height:62%;pointer-events:auto;touch-action:none}
+#joyBase{position:fixed;width:104px;height:104px;margin:-52px 0 0 -52px;border-radius:50%;background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.25);display:none}
+#joyBase.on{display:block}
+#joyKnob{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.6);transform:translate(-50%,-50%)}
+#tbtns{position:absolute;right:calc(10px + var(--sar));bottom:calc(12px + var(--sab));display:grid;grid-template-columns:repeat(3,auto);gap:8px;pointer-events:auto;align-items:end}
+.tb{position:relative;overflow:hidden;width:64px;height:64px;border-radius:50%;background:rgba(36,26,62,.82);border:3px solid var(--line);font-weight:900;font-size:11px;line-height:1.15;display:grid;place-items:center;text-align:center;padding:4px;touch-action:none;--cd:0}
+.tb.big{width:78px;height:78px;font-size:12px;background:rgba(90,40,60,.85);border-color:#c05a7a}
+.tb.down{filter:brightness(1.5)}
+.tb small{display:block;font-size:9px;color:var(--gold)}
+#banner{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+#banner b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(34px,8vw,72px);color:#fff;text-shadow:0 4px 0 #5a2a9a,0 0 18px rgba(255,210,74,.6);white-space:nowrap}
+#banner small{display:block;font-weight:900;font-size:clamp(12px,2vw,17px);color:var(--gold);text-shadow:0 2px 0 #000}
+#banner.pop b{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(2);opacity:0}100%{transform:scale(1);opacity:1}}
+#toast{position:fixed;left:50%;top:calc(70px + var(--sat));transform:translateX(-50%);background:rgba(16,10,30,.92);border:2px solid var(--gold);border-radius:10px;padding:8px 14px;font-weight:900;font-size:13px;z-index:30}
+.ovl{position:fixed;inset:0;background:rgba(8,4,18,.72);display:grid;place-items:center;z-index:20;padding:16px}
+.rbox{background:var(--panel);border:4px solid var(--line);border-radius:18px;padding:18px 20px;max-width:440px;width:100%;text-align:center;max-height:92vh;overflow:auto}
+.rbox.win{border-color:var(--gold)} .rbox.lose{border-color:#8a3a5a}
+.rbox h2{margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:40px;color:#fff;text-shadow:0 4px 0 #5a2a9a}
+.rbox.lose h2{color:#ffb0c0}
+.rbox .sub{color:var(--dim);margin:4px 0 10px;font-size:13px}
+.rgrid{display:grid;grid-template-columns:1fr auto;gap:4px 14px;text-align:left;background:#1a1230;border-radius:10px;padding:10px 14px;font-size:14px}
+.rgrid span{color:var(--dim)} .rgrid .gold{color:var(--gold)}
+.rbox .new{color:var(--good);font-weight:900;font-size:13px}
+.rbox .hint{color:#cfc4ec;font-size:12px;line-height:1.5}
+.rbtn{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.rbtn button{padding:9px 14px;border-radius:10px;background:var(--panel2);border:2px solid var(--line);font-weight:900;font-size:14px}
+.rbtn button.pri{background:linear-gradient(#ffdf6a,#f0a020);color:#2a1600;border-color:#fff3b0}
+.help{max-width:560px;text-align:left}
+.help h3{margin:12px 0 4px;font-size:15px;color:var(--gold)}
+.help p,.help li{font-size:13px;line-height:1.6;color:#e0d8f4;margin:2px 0}
+.help ul{padding-left:18px;margin:4px 0}
+.help kbd{font-family:inherit;background:#1a1230;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-weight:900;color:var(--gold)}
+@media (max-width:760px){
+  .gwrap{display:block;overflow:auto;-webkit-overflow-scrolling:touch}
+  .gwrap>*{margin-bottom:10px}
+  .gleft{flex-direction:row;overflow:visible}
+  .pvbox{flex:1;min-width:0}
+  #pv{max-width:170px}
+  #stats{flex:1;min-width:0;font-size:12px;padding:6px 8px}
+  .st{font-size:12px} .st span{width:56px}
+  #slots{grid-template-columns:repeat(5,minmax(0,1fr))}
+  #items{grid-template-columns:1fr;overflow:visible}
+  .gright{min-height:auto}
+  .hero{flex-wrap:wrap}
+}
+@media (max-width:440px){ #pvSkills{display:none} .pvbox{flex:0 0 42%} }
+@media (max-height:500px) and (orientation:landscape){
+  #hud{padding-top:calc(3px + var(--sat))}
+  .tb{width:54px;height:54px;font-size:10px} .tb.big{width:64px;height:64px}
+}
+</style>
+</head>
+<body>
+<!-- 리그 -->
+<div id="scrHome" class="scr">
+  <header><a class="hbtn" href="../index.html">← 허브</a><h1>바이오 메카 아레나</h1><span class="money"><b>0</b></span><button class="hbtn" data-help>조작법</button></header>
+  <div class="wrap">
+    <div class="hero">
+      <div id="homeMech"></div>
+      <div id="homeInfo"></div>
+      <button id="toGarage" class="pri">차고에서 조립하기</button>
+    </div>
+    <div class="sec-t">세포 로봇 리그 <small>상대를 이기면 양분을 받아 파츠를 살 수 있어요 · 바꾼 파츠는 로봇 모습에 그대로 보여요</small></div>
+    <div id="ladder"></div>
+  </div>
+</div>
+<!-- 차고 -->
+<div id="scrGarage" class="scr hidden">
+  <header><button id="gBack" class="hbtn">← 리그</button><h1>차고 · 세포 로봇 조립</h1><span class="money"><b>0</b></span></header>
+  <div class="gwrap">
+    <div class="gleft">
+      <div class="pvbox"><canvas id="pv" class="pix"></canvas><div id="pvName"></div><div id="pvSkills"></div></div>
+      <div id="stats"></div>
+    </div>
+    <div class="gright">
+      <div id="slots"></div>
+      <div id="items"></div>
+    </div>
+  </div>
+</div>
+<!-- 전투 -->
+<div id="scrBattle" class="scr hidden">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <div class="side me"><div class="nm"><span id="nmMe">내 로봇</span><span id="hpMeT"></span></div><div class="bar"><i id="hpMe"></i></div><div class="bar atp"><i id="atpMe"></i></div><div class="chips" id="ptMe"></div></div>
+      <div style="text-align:center"><div id="clock">99</div><span id="arenaName"></span></div>
+      <div class="side en"><div class="nm"><span id="nmEn"></span><span id="hpEnT"></span></div><div class="bar"><i id="hpEn"></i></div><div class="bar atp"><i id="atpEn"></i></div><div class="chips" id="ptEn"></div></div>
+    </div>
+    <div id="keys">
+      <span class="k"><kbd>WASD</kbd>이동</span>
+      <span class="k" data-tb-k="L"><kbd>좌클릭</kbd><span data-nm="L"></span></span>
+      <span class="k"><kbd>우클릭</kbd><span data-nm="R"></span></span>
+      <span class="k" data-cd="q"><kbd>Q</kbd><span data-nm="q"></span></span>
+      <span class="k" data-cd="e"><kbd>E</kbd><span data-nm="e"></span></span>
+      <span class="k" data-cd="dash"><kbd>Space</kbd><span data-nm="dash"></span></span>
+    </div>
+    <div id="banner" class="hidden"></div>
+    <button id="btnPause" title="멈춤">II</button>
+  </div>
+  <div id="touch" class="hidden">
+    <div id="joyZone"></div>
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="tbtns">
+      <button class="tb" data-tb="e" data-cd="e"><small>머리</small><span data-nm="e"></span></button>
+      <button class="tb" data-tb="q" data-cd="q"><small>등</small><span data-nm="q"></span></button>
+      <button class="tb" data-tb="dash" data-cd="dash"><small>다리</small><span data-nm="dash"></span></button>
+      <button class="tb big" data-tb="L"><small>왼팔</small><span data-nm="L"></span></button>
+      <span></span>
+      <button class="tb big" data-tb="R"><small>오른팔</small><span data-nm="R"></span></button>
+    </div>
+  </div>
+  <div id="result" class="ovl hidden"></div>
+  <div id="pause" class="ovl hidden"><div class="rbox"><h2>멈춤</h2><div class="rbtn"><button id="pResume" class="pri">계속하기</button><button id="pSound">소리 켜짐</button><button data-help>조작법</button><button id="pQuit">리그로 나가기</button></div></div></div>
+</div>
+<div id="help" class="ovl hidden"><div class="rbox help">
+  <h2 style="text-align:center">세포 로봇 대전</h2>
+  <p>세포 소기관과 생물의 몸을 본뜬 파츠로 로봇을 조립해 1대1로 싸워요. <b>상대 몸통 체력을 0으로 만들면</b> 기능이 멈추고 승리!</p>
+  <h3>조작 (PC)</h3>
+  <ul><li><kbd>WASD</kbd> 이동 · 마우스로 조준 (<kbd>T</kbd> 자동 조준 켜기/끄기)</li><li><kbd>좌클릭</kbd> 왼팔 무기 · <kbd>우클릭</kbd> 오른팔 무기 (꾹 누르면 계속)</li><li><kbd>Q</kbd> 등 장비 기술 · <kbd>E</kbd> 머리 기술 · <kbd>Space</kbd> 다리 기술(대시 등)</li><li><kbd>Esc</kbd> 멈춤</li></ul>
+  <h3>조작 (휴대폰·태블릿)</h3>
+  <ul><li>왼쪽 아래를 끌어서 이동 · 조준은 자동</li><li>오른쪽 버튼: 왼팔·오른팔(꾹) · 등 · 머리 · 다리 기술</li></ul>
+  <h3>파츠가 부서져요</h3>
+  <ul><li>맞으면 몸통과 함께 팔·다리·머리·등 장비도 내구도가 깎여요.</li><li><b>팔</b>이 부서지면 그 무기를 못 쓰고, <b>다리</b>가 부서지면 느려지고, <b>머리·등 장비</b>가 부서지면 그 기술을 못 써요.</li><li>무기는 <b>ATP</b>를 써요. 몸통·미토콘드리아가 ATP를 만들어요.</li></ul>
+  <h3>하늘과 땅</h3>
+  <ul><li>박격포·소포 폭격·액포 점프는 <b>하늘에서 떨어져요</b>. 바닥의 빨간 원을 피하세요.</li><li>뿌리 가시·산성 거품은 <b>땅에서 솟아요</b>. 갈라지는 바닥을 피하세요. 편모 추진기로 떠 있으면 안 맞아요.</li></ul>
+  <h3>차고</h3>
+  <ul><li>이기면 양분을 받아요. 차고에서 몸통·머리·팔·다리·등 장비·부품·염색을 사서 바꾸면 모습이 바뀌어요.</li><li>무게가 다리의 적재량을 넘으면 느려져요.</li></ul>
+  <div class="rbtn"><button id="helpClose" class="pri">알겠어요</button></div>
+</div></div>
+<div id="toast" class="hidden"></div>
+<script src="bio-mech/parts.js"></script>
+<script src="bio-mech/game.js"></script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>
