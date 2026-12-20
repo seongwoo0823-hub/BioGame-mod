@@ -233,7 +233,7 @@
 
   // ───────── 피해 처리 ─────────
   function hurtEnemy(e, dmg, o = {}) {
-    if (e.dead || e.appear > 0 || (e.inv > 0)) return;
+    if (e.dead || e.appear > 0 || (e.inv > 0) || e.hide || e.z > 10) return;
     const R = G.R, st = R.st, F = R.flags;
     let crit = false;
     if (!o.noCrit && rnd() < st.crit) { crit = true; dmg *= st.critMul; }
@@ -266,7 +266,7 @@
   function nearestEnemy(x, y, maxD, excl, needLos) {
     let best = null, bd = maxD * maxD;
     for (const e of enemies) {
-      if (e.dead || e.appear > 0 || (excl && excl.includes(e))) continue;
+      if (e.dead || e.appear > 0 || e.hide || e.z > 10 || (excl && excl.includes(e))) continue;
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;
       if (d < bd && (!needLos || WD.los(G.R.map, x, y, e.x, e.y))) { bd = d; best = e; }
     }
@@ -357,7 +357,7 @@
   // ───────── 보스 ─────────
   function checkBossPhase(e) {
     if (e.phase === 1 && e.hp <= e.maxHp * .5) {
-      e.phase = 2; e.spr = e.B.spr2; e.inv = 1.2; e.pat = null; e.t = 1.2;
+      e.phase = 2; e.spr = e.B.spr2; e.inv = 1.2; e.pat = null; e.t = 1.2; e.hide = false; e.z = 0; e.s = {};
       for (const b of ebul.live) b.dead = true;
       shake(12); AU.play('bossIn'); ring(e.x, e.y, 10, 120, .7, '#ff4a6a', 3); burst(e.x, e.y, 40, ['#ff4a6a', '#ffe04a'], 120, .6);
       BG.UI.toast('「' + e.B.name + '」이(가) 폭주한다!', 'warn');
@@ -401,9 +401,10 @@
       beamSeg: (x1, y1, x2, y2, w, life) => fx.push({k: 'beam', x: x1, y: y1, a: Math.atan2(y2 - y1, x2 - x1), len: Math.hypot(x2 - x1, y2 - y1), w, t: 0, life}),
       warn: (x, y, r, life, strike) => fx.push({k: 'warn', x, y, r, t: 0, life, strike}),
       spawn: (id, x, y, t) => spawns.push({id, elite: false, x, y, t, safe: true}),
-      endPat, count: () => enemies.length, nearFloor: (x, y) => nearFloor(x, y, 0, 30)};
+      endPat, count: () => enemies.length, nearFloor: (x, y) => nearFloor(x, y, 0, 30),
+      fx: o => { o.t = o.t || 0; fx.push(o); return o; }, hurt: hurtPlayer, part, e, ebul: ebul.live, solid: (x, y) => WD.solidAt(R.map, x, y)};
   }
-  function eshot(x, y, a, spd, o = {}) { ebul.get({x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: o.r || 3, life: o.life || 5, big: !!o.big, acc: o.acc || 0, ghost: !!o.ghost, fuse: o.fuse || 0, fuseN: o.fuseN || 0, ft: 0}); }
+  function eshot(x, y, a, spd, o = {}) { ebul.get({x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: o.r || 3, life: o.life || 5, big: !!o.big, acc: o.acc || 0, ghost: !!o.ghost, fuse: o.fuse || 0, fuseN: o.fuseN || 0, ft: 0, fn: o.fn || null, d: o.d || null, col: o.col || null}); }
   function bossUpdate(e, dt) {
     const R = G.R, p = R.p, P2 = e.phase === 2, toP = Math.atan2(p.y - e.y, p.x - e.x), dP = Math.hypot(p.x - e.x, p.y - e.y);
     e.look = toP; if (e.inv > 0) e.inv -= dt;
@@ -442,7 +443,7 @@
       }
     }
     // 접촉 피해
-    if (dP < e.r + p.r - 2) hurtPlayer(1, e.x, e.y);
+    if (dP < e.r + p.r - 2 && !e.hide && !(e.z > 6)) hurtPlayer(1, e.x, e.y);
   }
   function endPat(e, rest) { e.pat = null; e.t = rest; }
 
@@ -666,7 +667,7 @@
       if (b.life <= 0) { b.dead = true; continue; }
       if (WD.solidAt(m, b.x, b.y)) { b.dead = true; burst(b.x, b.y, 3, '#9ff3ff', 30, .2); continue; }
       for (const e of enemies) {
-        if (e.dead || e.appear > 0 || b.hit.includes(e.uid)) continue;
+        if (e.dead || e.appear > 0 || e.hide || e.z > 10 || b.hit.includes(e.uid)) continue;
         if (Math.abs(e.x - b.x) > e.r + b.r + 2 || Math.abs(e.y - b.y) > e.r + b.r + 2) continue;
         if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + b.r) {
           const l = Math.hypot(b.vx, b.vy) || 1;
@@ -680,6 +681,7 @@
     pbul.sweep();
     // 적 탄
     for (const b of ebul.live) {
+      if (b.fn) { b.ft += dt; b.fn(b, dt, p, eshot); if (b.dead) continue; }
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       if (b.fuse) { b.ft += dt; if (b.ft >= b.fuse) { b.dead = true; for (let i = 0; i < b.fuseN; i++) eshot(b.x, b.y, i / b.fuseN * TAU, 70); burst(b.x, b.y, 10, '#ff8ac0', 60, .3); AU.play('enemyShot'); continue; } }
       if (b.life <= 0 || (!b.ghost && WD.solidAt(m, b.x, b.y))) { b.dead = true; burst(b.x, b.y, 2, '#ff8ac0', 20, .15); continue; }
@@ -687,8 +689,10 @@
     }
     ebul.sweep();
     // 효과
+    const FXK = BG.FXK || {}, FXC = {R, p, hurt: hurtPlayer, eshot, burst, ring, shake, play: AU.play, part, enemies, collideP: r => WD.collide(m, p, r || 4), solid: (x, y) => WD.solidAt(m, x, y)};
     for (const f of fx) {
       f.t += dt;
+      { const X = FXK[f.k]; if (X && X.up) X.up(f, dt, FXC); }
       if (f.k === 'tele' && f.follow) { f.x = f.follow.x; f.y = f.follow.y; f.a = f.follow.ca; if (f.follow.dead) f.t = f.life; }
       if (f.k === 'beam') { const ca = Math.cos(f.a), sa = Math.sin(f.a), px = p.x - f.x, py = p.y - f.y, along = px * ca + py * sa, perp = Math.abs(-px * sa + py * ca); if (along > 0 && along < f.len && perp < f.w / 2 + p.r - 1) hurtPlayer(1, p.x - ca * 5, p.y - sa * 5); }
       if (f.k === 'bomb' && f.t >= f.life && !f.done) { f.done = true; const lv = f.lv, r = 30 * (1 + lv * .2); explodeAt(f.x, f.y, r, 3.2 * R.st.skill * (1 + lv * .35) * Math.max(1, R.st.dmg * .7), '#9dff6a'); fx.push({k: 'pool', x: f.x, y: f.y, r: r * .8, t: 0, life: 3 + lv, dps: 1.2 * R.st.skill * (1 + lv * .5), col: '#9dff6a'}); }
@@ -819,8 +823,10 @@
     ctx.translate(-cx, -cy);
     const t = G.time;
     // 바닥 효과
+    const FXK = BG.FXK || {};
     for (const f of fx) {
       const k = f.t / f.life;
+      { const X = FXK[f.k]; if (X && X.floor) X.floor(ctx, f, k, t); }
       if (f.k === 'epool') { const fl = .3 + .1 * Math.sin(t * 12 + f.x); ctx.globalAlpha = fl * Math.min(1, (1 - k) * 3); ctx.fillStyle = f.col; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * .6, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; if (rnd() < .15) part(f.x + (rnd() - .5) * f.r * 1.4, f.y + (rnd() - .5) * f.r * .7, 0, -25, '#ffb040', .4); }
       if (f.k === 'pool') { ctx.globalAlpha = .35 * (1 - k * .6); ctx.fillStyle = f.col; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r, f.r * .6, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; if (rnd() < .2) part(f.x + (rnd() - .5) * f.r * 1.4, f.y + (rnd() - .5) * f.r * .8, 0, -12, f.col, .5); }
       if (f.k === 'tele') { const blink = ((t * 14) | 0) % 2; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); ctx.globalAlpha = .18 + k * .3; ctx.fillStyle = f.beam ? '#ff2a6a' : '#ff6a3a'; ctx.fillRect(0, -f.w / 2, f.len, f.w); ctx.globalAlpha = blink ? .9 : .5; ctx.fillRect(0, -.5, f.len * Math.min(1, k * 1.4), 1); ctx.restore(); ctx.globalAlpha = 1; }
@@ -867,10 +873,11 @@
     if (R.flags.orbit) { const n = R.flags.syn_spindle ? 4 : 2; for (let i = 0; i < n; i++) { const a = p.orbA + i * TAU / n; drawSpr(SPR.get('orbG', 'i', Math.floor(t * 8)), p.x + Math.cos(a) * 24, p.y + Math.sin(a) * 24, false); } }
     // 탄
     for (const b of pbul.live) { const img = SPR.get(b.src === 'clone' ? 'orbE' : b.src === 'pet' ? 'orbG' : b.col ? 'orbF' : 'orbP', 'i', Math.floor(t * 12)); if (b.r > 3) { ctx.drawImage(img, Math.round(b.x - b.r - 1), Math.round(b.y - b.r - 1), Math.round(b.r * 2 + 2), Math.round(b.r * 2 + 2)); } else drawSpr(img, b.x, b.y, false); }
-    for (const b of ebul.live) drawSpr(SPR.get(b.big ? 'orbBig' : 'orbE', 'i', Math.floor(t * 10)), b.x, b.y, false);
+    for (const b of ebul.live) { if (b.col) { const r = b.r + 1; ctx.fillStyle = '#0b0714'; ctx.fillRect(Math.round(b.x - r - 1), Math.round(b.y - r), r * 2 + 2, r * 2); ctx.fillRect(Math.round(b.x - r), Math.round(b.y - r - 1), r * 2, r * 2 + 2); ctx.fillStyle = b.col; ctx.fillRect(Math.round(b.x - r), Math.round(b.y - r + 1), r * 2, r * 2 - 2); ctx.fillRect(Math.round(b.x - r + 1), Math.round(b.y - r), r * 2 - 2, r * 2); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(b.x - r + 1), Math.round(b.y - r + 1), 2, 2); } else drawSpr(SPR.get(b.big ? 'orbBig' : 'orbE', 'i', Math.floor(t * 10)), b.x, b.y, false); }
     // 공중 효과
     for (const f of fx) {
       const k = f.t / f.life;
+      { const X = FXK[f.k]; if (X && X.air) X.air(ctx, f, k, t); }
       if (f.k === 'ring') { const r = BG.lerp(f.r0, f.r1, 1 - Math.pow(1 - k, 3)); ctx.globalAlpha = 1 - k; ctx.strokeStyle = f.col; ctx.lineWidth = f.w; ctx.beginPath(); ctx.ellipse(f.x, f.y, r, r * .7, 0, 0, TAU); ctx.stroke(); ctx.lineWidth = 1; ctx.globalAlpha = 1; }
       if (f.k === 'zap') { ctx.strokeStyle = '#ffe04a'; ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.moveTo(f.a.x, f.a.y); for (let i = 1; i < 5; i++) { const q = i / 5; ctx.lineTo(BG.lerp(f.a.x, f.b.x, q) + (rnd() - .5) * 8, BG.lerp(f.a.y, f.b.y, q) + (rnd() - .5) * 8); } ctx.lineTo(f.b.x, f.b.y); ctx.stroke(); ctx.globalAlpha = 1; }
       if (f.k === 'beam') { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.a); const w = f.w * (1 - k * .5); ctx.globalAlpha = .9; ctx.fillStyle = '#ff2a6a'; ctx.fillRect(0, -w / 2 - 2, f.len, w + 4); ctx.fillStyle = '#ffd0e0'; ctx.fillRect(0, -w / 2, f.len, w); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, -1, f.len, 2); ctx.restore(); ctx.globalAlpha = 1; }
@@ -907,10 +914,11 @@
     const sid = e.spr, def = SPR.DEF[sid], anim = animOf(e), f = Math.floor(e.af);
     const img = e.flash > 0 ? SPR.white(sid, anim, f) : SPR.get(sid, anim, f);
     const shake2 = (e.st === 'aim' || e.st === 'fuse') ? (rnd() - .5) * 2 : 0;
-    shadow(e.x, e.y + img.height * .36, (def.shadow || 6) * .8);
+    const zz = e.z || 0; if (e.hide) { ctx.globalAlpha = 1; return; }
+    shadow(e.x, e.y + img.height * .36, (def.shadow || 6) * .8 * Math.max(.35, 1 - zz / 160));
     if (e.elite) { ctx.globalAlpha = .35 + .2 * Math.sin(t * 6); ctx.strokeStyle = '#ffb040'; ctx.beginPath(); ctx.ellipse(Math.round(e.x), Math.round(e.y + img.height * .36), e.r + 3, (e.r + 3) * .4, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; if (rnd() < .15) part(e.x + (rnd() - .5) * e.r * 2, e.y, 0, -20, '#ffb040', .5); }
     const flip = Math.cos(e.look) < 0 && !e.boss && (sid.startsWith('mbac'));
-    const yy = e.y - 2;
+    const yy = e.y - 2 - zz;
     drawSpr(img, e.x + shake2, yy, flip);
     if (e.acid > 0 && rnd() < .2) part(e.x + (rnd() - .5) * e.r, e.y - e.r, 0, -15, '#9dff6a', .4);
     if (e.burn > 0 && rnd() < .25) part(e.x + (rnd() - .5) * e.r, e.y - e.r * .5, 0, -22, BG.pick(['#ff6a2a', '#ffb040']), .4);
