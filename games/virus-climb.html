@@ -5,7 +5,7 @@
 <script src="../icons.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>바이러스 클라임 · 알약을 피해 끝없이 오르기</title>
+<title>코돈 클라임 · 염기 계단을 오르며 단백질 만들기</title>
 <meta name="theme-color" content="#20123a">
 <link rel="manifest" href="../manifest.webmanifest?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
@@ -28,8 +28,12 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 #gFill{height:100%;width:100%;background:linear-gradient(#ff8fa8,#ff3d6a);transform-origin:left;transition:background .3s}
 #gauge.low #gFill{background:linear-gradient(#ffe08a,#ff7a1a);animation:low .3s steps(2) infinite}
 @keyframes low{50%{filter:brightness(1.6)}}
-#gauge::after{content:'💊';position:absolute;left:-2px;top:50%;transform:translateY(-50%);font-size:14px}
+#gauge::after{content:'✂️';position:absolute;left:-2px;top:50%;transform:translateY(-50%);font-size:14px}
 #score{position:absolute;left:50%;top:calc(46px + var(--sat));transform:translateX(-50%);font-family:Jua,sans-serif;font-size:clamp(46px,10vmin,84px);color:#fff;text-shadow:0 4px 0 var(--ink),3px 0 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 var(--ink);line-height:1}
+#codon{position:absolute;left:50%;top:calc(50px + clamp(46px,10vmin,84px) + var(--sat));transform:translateX(-50%);display:flex;gap:4px;align-items:center;font-family:Jua,sans-serif;white-space:nowrap}
+#codon .bs{width:26px;height:30px;border:3px solid var(--ink);border-radius:7px;display:grid;place-items:center;font-size:20px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);background:rgba(255,255,255,.18)}
+#codon .bs.e{color:rgba(255,255,255,.55);border-style:dashed;border-color:rgba(32,18,58,.7)}
+#codon .aa{margin-left:6px;font-family:'Noto Sans KR';font-weight:900;font-size:12px;color:#fff;background:var(--ink);border-radius:999px;padding:3px 9px}
 #best{position:absolute;left:calc(12px + var(--sal));top:calc(12px + var(--sat));color:#e8dcff;font-weight:900;font-size:13px;text-shadow:0 2px 0 var(--ink);line-height:1.5}
 #best b{color:var(--gold)}
 #pauseBtn{position:absolute;right:calc(10px + var(--sar));top:calc(8px + var(--sat));width:46px;height:46px;border-radius:12px;border:3px solid var(--ink);background:#fff;font-weight:900;font-size:20px;pointer-events:auto;box-shadow:0 4px 0 var(--ink)}
@@ -75,6 +79,14 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .stats div{background:#fff;border:3px solid var(--ink);border-radius:12px;padding:8px 4px}
 .stats b{display:block;font-family:Jua,sans-serif;font-weight:400;font-size:clamp(24px,5vmin,34px)}
 .stats small{font-weight:700;color:#6a5a8a}
+#protBox{margin-top:12px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px;text-align:left}
+.ptitle{font-family:Jua,sans-serif;font-size:20px;text-align:center}
+.ptitle small{font-family:'Noto Sans KR';font-size:12px;color:#6a5a8a}
+#prot{display:block;width:100%;aspect-ratio:8/5;background:#1c1236;border-radius:10px;margin:6px 0}
+#protInfo{font-size:13px;font-weight:700;line-height:1.6;color:#3a2a5a}
+#protInfo b{color:#7b3fe0}
+#protSeq{margin-top:6px;font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:700;word-break:break-all;line-height:1.5;background:#f3eeff;border-radius:8px;padding:6px 8px}
+.pnote{margin-top:6px;font-size:11px;color:#7a6a9a}
 .newb{display:inline-block;background:var(--gold);border:3px solid var(--ink);border-radius:999px;padding:2px 12px;font-weight:900;margin-bottom:6px}
 .help{text-align:left;font-size:14px;line-height:1.65;padding-left:20px}
 #toast{position:fixed;left:50%;top:calc(90px + var(--sat));transform:translate(-50%,-20px);background:var(--ink);color:#fff;font-weight:900;padding:10px 18px;border-radius:999px;z-index:30;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap}
@@ -88,6 +100,7 @@ html.is-touch #kbd{display:none}
 <div id="hud" class="hidden">
   <div id="gauge"><div id="gFill"></div></div>
   <div id="score">0</div>
+  <div id="codon"></div>
   <div id="best">최고 <b id="bestN">0</b><br>⚡ <b id="atpN">0</b><br>🛡️ <b id="saveN">2</b></div>
   <button id="pauseBtn" aria-label="일시 정지">Ⅱ</button>
   <div id="zone"></div>
@@ -99,20 +112,21 @@ html.is-touch #kbd{display:none}
 <div id="kbd" class="hidden">← A : 왼쪽 위로 · → D : 오른쪽 위로 · (↑ W 그대로 · ↓ S 방향 전환)</div>
 
 <section id="title" class="ov">
-  <div id="logo"><h1>바이러스 <b>클라임</b></h1><p>차오르는 알약을 피해 끝없이 올라가라!</p></div>
+  <div id="logo"><h1>코돈 <b>클라임</b></h1><p>효소가 되어 염기 계단을 오르며 단백질을 만들어라!</p></div>
   <div id="tBox">
-    <div id="tTop"><span>병원균 고르기</span><span>최고 <b id="tBest">0</b>칸 · ⚡ <b id="tAtp">0</b></span></div>
+    <div id="tTop"><span>효소 고르기</span><span>최고 <b id="tBest">0</b>칸 · ⚡ <b id="tAtp">0</b></span></div>
     <div id="skins"></div>
     <div id="skInfo"></div>
-    <div class="btns" style="margin-top:0"><button class="btn big" id="startBtn">오르기 시작!</button><button class="btn" id="helpBtn">게임 방법</button><button class="btn" id="muteBtn">소리 켜짐</button><button class="btn" id="hubBtn">게임 목록</button></div>
+    <div class="btns" style="margin-top:0"><button class="btn big" id="startBtn">합성 시작!</button><button class="btn" id="helpBtn">게임 방법</button><button class="btn" id="muteBtn">소리 켜짐</button><button class="btn" id="hubBtn">게임 목록</button></div>
   </div>
 </section>
 <section id="over" class="ov hidden"><div class="panel">
   <div id="newBest" class="newb hidden">🏆 최고 기록!</div>
-  <h2 id="oTitle">퇴치됐어요!</h2>
+  <h2 id="oTitle">합성이 멈췄어요!</h2>
   <div class="cause" id="cause"></div>
   <div class="stats"><div><b id="oScore">0</b><small>오른 칸</small></div><div><b id="oBest">0</b><small>최고 기록</small></div><div><b id="oAtp">0</b><small>얻은 ATP</small></div></div>
-  <div class="btns"><button class="btn big" id="retryBtn">다시 오르기</button><button class="btn" id="toTitleBtn">병원균 바꾸기</button></div>
+  <div id="protBox"><div class="ptitle">내가 만든 단백질 <small>(대략적인 모형)</small></div><canvas id="prot" width="640" height="400"></canvas><div id="protInfo"></div><div id="protSeq"></div><div class="pnote">아미노산마다 나선(α)·병풍(β)을 잘 만드는 성질로 대충 예측한 모형이에요. 실제 접힘은 훨씬 복잡해요.</div></div>
+  <div class="btns"><button class="btn big" id="retryBtn">다시 합성</button><button class="btn" id="toTitleBtn">효소 바꾸기</button></div>
 </div></section>
 <section id="pause" class="ov hidden"><div class="panel">
   <h2 style="margin:0 0 4px;font-family:Jua,sans-serif;font-weight:400;font-size:38px">잠깐 멈춤</h2>
@@ -121,12 +135,14 @@ html.is-touch #kbd{display:none}
 <section id="help" class="ov hidden"><div class="panel">
   <h2 style="margin:0;font-family:Jua,sans-serif;font-weight:400;font-size:34px">게임 방법</h2>
   <ul class="help">
+    <li>나는 <b>DNA 합성 효소</b>예요. 계단 한 칸 한 칸이 <b>염기(A·T·G·C)</b>이고, <b>3칸을 오를 때마다 코돈 하나</b>가 완성되어 <b>아미노산</b>이 하나씩 붙어요. 첫 3칸은 언제나 <b>개시 코돈 ATG(메티오닌)</b>예요.</li>
     <li><b>오르기</b> 버튼: 지금 바라보는 방향으로 한 칸 올라가요. <b>방향 전환</b> 버튼: 몸을 반대로 돌리면서 한 칸 올라가요. 버튼의 화살표가 실제로 갈 방향이에요.</li>
     <li>키보드: <b>← / A</b> 왼쪽 위로, <b>→ / D</b> 오른쪽 위로 (↑ W 그대로, ↓ S 방향 전환)</li>
     <li>계단이 없는 쪽으로 가면 <b>떨어져요!</b> 하지만 판마다 <b>🛡️ 실수 보호막 2개</b>가 있어서 두 번까지는 제자리에서 버텨요.</li><li>처음 20칸은 눌러야 할 버튼이 <b>하얗게 빛나요</b>.</li>
-    <li>아래에서 <b>알약(항생제·항바이러스제)</b>이 계속 차올라요. 위쪽 게이지가 다 닳으면 알약에 잡혀요. 계단을 오를수록 게이지가 차요.</li>
-    <li>높이 오를수록 알약이 빨리 차올라요. 100칸마다 몸속 다른 곳으로 이동해요.</li>
-    <li><b>⚡ ATP</b>를 모아 다른 병원균으로 바꿀 수 있어요.</li>
+    <li>아래에서 <b>뉴클레이스(핵산 분해효소)</b> 떼가 계속 차올라요. 위쪽 게이지가 다 닳으면 잡혀서 가닥이 잘려요. 계단을 오를수록 게이지가 차요.</li>
+    <li>높이 오를수록 분해효소가 빨리 차올라요. 100칸마다 DNA 복제의 다른 장소로 이동해요.</li>
+    <li>끝나면 지금까지 만든 아미노산 서열로 <b>대략적인 단백질 모형</b>을 보여줘요.</li>
+    <li><b>⚡ ATP</b>를 모아 다른 효소로 바꿀 수 있어요.</li>
   </ul>
   <div class="btns"><button class="btn" data-close>알겠어요</button></div>
 </div></section>
@@ -158,6 +174,7 @@ const AU = {ctx: null, on: !SV.mute,
   coin() { this.tone(1046, .05, 'square', .05); this.tone(1568, .1, 'square', .05, 1, .05); },
   fall() { this.tone(600, .7, 'square', .08, .15); },
   gulp() { this.noise(.6, .25, 900); for (let i = 0; i < 5; i++) this.tone(200 + i * 70, .08, 'sine', .08, 1.8, i * .07); },
+  codon(n) { const sc = [0, 4, 7, 12, 7, 4]; [0, 1, 2].forEach(i => this.tone(523 * Math.pow(2, (sc[(n + i) % 6] + i * 4) / 12), .09, 'triangle', .08, 1, i * .06)); },
   zone() { [0, 4, 7, 12].forEach((s, i) => this.tone(523 * Math.pow(2, s / 12), .14, 'square', .06, 1, i * .09)); }
 };
 
@@ -171,55 +188,97 @@ function pix(w, h, fn) { const c = document.createElement('canvas'); c.width = w
   x.putImageData(id, 0, 0); return c; }
 const disc = (put, cx, cy, rx, ry, col, shade, hi) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) { const dx = (x - cx) / rx, dy = (y - cy) / ry, d = dx * dx + dy * dy; if (d <= 1) put(x, y, shade && dx + dy > .55 ? shade : hi && dx + dy < -.75 ? hi : col); } };
 const eyes = (put, x, y) => { x += 2; for (const ex of [x, x + 4]) { put(ex, y, '#ffffff'); put(ex, y + 1, '#ffffff'); put(ex + 1, y, '#1a1020'); put(ex + 1, y + 1, '#1a1020'); } };
+// 효소 (저장된 구매 기록과 맞추려고 id는 예전 것을 그대로 씀)
 const SKINS = [
-  {id: 'flu', name: '독감 바이러스', cost: 0, desc: '돌기로 세포에 착 달라붙는 바이러스'},
-  {id: 'ecoli', name: '대장균', cost: 40, desc: '편모를 휘저으며 움직이는 막대 세균'},
-  {id: 'spore', name: '곰팡이 포자', cost: 80, desc: '어디든 날아가 자라는 곰팡이 씨앗'},
-  {id: 'amoeba', name: '아메바', cost: 120, desc: '몸 모양을 바꾸며 기어가는 원생생물'},
-  {id: 'phage', name: '박테리오파지', cost: 180, desc: '다리로 착지하는 로봇 같은 바이러스'},
-  {id: 'crown', name: '왕관 바이러스', cost: 250, desc: '왕관 모양 돌기를 두른 바이러스'},
+  {id: 'flu', name: 'DNA 중합효소', cost: 0, desc: '주형 가닥을 읽고 짝이 맞는 뉴클레오타이드를 하나씩 이어 붙이는 오른손 모양 효소'},
+  {id: 'ecoli', name: '헬리케이스', cost: 40, desc: '고리 모양으로 DNA를 감싸 두 가닥 사이의 수소 결합을 풀어 지퍼처럼 벌리는 효소'},
+  {id: 'spore', name: '프라이메이스', cost: 80, desc: '중합효소가 출발할 수 있게 짧은 RNA 프라이머를 먼저 깔아 주는 효소'},
+  {id: 'amoeba', name: 'DNA 연결효소', cost: 120, desc: '지연 가닥의 오카자키 절편 사이 틈을 풀처럼 이어 붙이는 효소 (리가아제)'},
+  {id: 'phage', name: '토포아이소머레이스', cost: 180, desc: '풀릴 때 꼬이는 DNA를 잠깐 자르고 다시 이어 꼬임을 풀어 주는 효소'},
+  {id: 'crown', name: '텔로머레이스', cost: 250, desc: '자기 RNA를 주형으로 염색체 끝 텔로미어를 늘려 주는 효소'},
 ];
 function skinSprite(id, f = 0) { // 18×18, 오른쪽을 봄
   return pix(18, 18, put => {
     const b = f ? 1 : 0;
-    if (id === 'flu') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + f * .2; put(9 + Math.cos(a) * 6.5, 10 + Math.sin(a) * 6.5, '#ffd1d9'); put(9 + Math.cos(a) * 7.6, 10 + Math.sin(a) * 7.6, '#ffd1d9'); } disc(put, 9, 10, 5.2, 5.2, '#ff5a6e', '#cf3550', '#ff9aa8'); eyes(put, 8, 8); put(11, 12, '#7a1830'); }
-    else if (id === 'ecoli') { for (let i = 0; i < 5; i++) { put(2 - i * .0, 9 + Math.round(Math.sin(i + f * 2) * 1.5), '#cdeea0'); put(1 - 0, 10 + Math.round(Math.sin(i * 1.3 + f) * 2), '#cdeea0'); } for (let x = 0; x < 4; x++) put(x, 11 + (x + b) % 2, '#cdeea0'); disc(put, 10, 11, 7, 3.6, '#7bc96f', '#54a148', '#a8e094'); eyes(put, 11, 9); put(15, 12, '#2a5a20'); }
-    else if (id === 'spore') { for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + f * .3; put(9 + Math.cos(a) * 6.6, 10 + Math.sin(a) * 6.6, i % 2 ? '#d6e6a8' : '#b8cc80'); } disc(put, 9, 10, 5.4, 5.4, '#8fa36b', '#6b7d4a', '#b5c78e'); eyes(put, 8, 8); put(11, 12, '#3a4520'); }
-    else if (id === 'amoeba') { disc(put, 8, 11 - b * .5, 6.5 + b * .5, 4.5, '#ff9ad5', '#e070b4', '#ffc4e8'); disc(put, 13, 12, 3.4 - b, 3, '#ff9ad5', '#e070b4'); disc(put, 4, 13, 2.6 + b, 2.2, '#ff9ad5', '#e070b4'); disc(put, 6, 12, 1.6, 1.4, '#b03c86'); eyes(put, 9, 9); put(12, 12, '#7a1d5a'); }
-    else if (id === 'phage') { disc(put, 9, 5, 4.2, 4.2, '#8ec8ff', '#5f95d6', '#c0e2ff'); for (let y = 9; y < 14; y++) { put(8, y, '#d0e4f8'); put(9, y, '#b6cce6'); } for (let x = 6; x < 13; x++) put(x, 13, '#5f8fc0'); const s = b ? 1 : 0; for (const [x0, dx] of [[7, -1], [11, 1]]) { put(x0 + dx, 14, '#d0e4f8'); put(x0 + dx * 2, 15 + s, '#d0e4f8'); put(x0 + dx * 3, 16, '#d0e4f8'); } eyes(put, 8, 4); }
-    else { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; put(9 + Math.cos(a) * 6.4, 10 + Math.sin(a) * 6.4, '#ffcc4d'); put(9 + Math.cos(a) * 7.4, 10 + Math.sin(a) * 7.4, '#ffe48a'); } disc(put, 9, 10, 5.4, 5.4, '#4f7be0', '#3558b8', '#86a8f0'); eyes(put, 8, 8); put(11, 12, '#1a2a60'); }
+    if (id === 'flu') { // 오른손 모양: 손바닥 + 엄지·손가락 사이로 DNA가 지나감
+      disc(put, 8, 11, 6.2, 5.6, '#7a6cff', '#5246d0', '#a89cff');
+      disc(put, 13.5, 6 - b * .5, 2.6, 3.4, '#7a6cff', '#5246d0', '#a89cff'); disc(put, 4, 5 + b * .5, 2.4, 3, '#7a6cff', '#5246d0', '#a89cff');
+      for (let y = 4; y < 9; y++) { put(8, y, 'E'); put(9, y, 'E'); } for (let x = 6; x < 12; x++) { put(x, 3 + (x % 2), x % 3 ? '#ffcc3a' : '#5fd36a'); }
+      eyes(put, 6, 10); put(10, 14, '#2a1a70');
+    } else if (id === 'ecoli') { // 고리(육량체)
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + f * .5; disc(put, 9 + Math.cos(a) * 5, 10 + Math.sin(a) * 5, 2.6, 2.6, i % 2 ? '#ffa94a' : '#ff8a2a', '#d0601a', '#ffd08a'); }
+      disc(put, 9, 10, 2.2, 2.2, '#5fd36a'); put(9, 10, '#4fa0ff'); put(8, 9, '#ffcc3a');
+      eyes(put, 6, 4);
+    } else if (id === 'spore') { // 작은 몸 + RNA 프라이머 꼬리
+      disc(put, 10, 10, 5.4, 5, '#5fd39a', '#3aa070', '#a8f0c8');
+      for (let x = 0; x < 5; x++) put(x, 12 + ((x + b) % 2), ['#ff5a6e', '#ffcc3a', '#4fa0ff', '#c77dff', '#ff5a6e'][x]);
+      eyes(put, 9, 8); put(13, 12, '#1a5a3a');
+    } else if (id === 'amoeba') { // 두 팔로 틈을 붙잡는 연결효소
+      disc(put, 9, 11, 5.6, 5, '#ff8fc8', '#d85fa0', '#ffc4e4');
+      for (let x = 2; x < 16; x++) put(x, 5 + b, x < 8 ? '#5fd36a' : x > 9 ? '#4fa0ff' : '#ffffff');
+      put(4, 7, '#ff8fc8'); put(4, 6, '#ff8fc8'); put(14, 7, '#ff8fc8'); put(14, 6, '#ff8fc8');
+      eyes(put, 7, 9); put(11, 13, '#7a1d5a');
+    } else if (id === 'phage') { // 가위 같은 턱
+      disc(put, 9, 11, 5.6, 5.2, '#4fd6e8', '#2a9ab0', '#a8f0ff');
+      for (let i = 0; i < 4; i++) { put(6 - i * .3 - b, 5 - i, '#e8eef8'); put(7 - b, 5 - i, '#c8d4e8'); put(11 + i * .3 + b, 5 - i, '#e8eef8'); put(10 + b, 5 - i, '#c8d4e8'); }
+      eyes(put, 7, 9); put(11, 13, '#1a4a5a');
+    } else { // 텔로머레이스: RNA 고리 왕관
+      for (let i = 0; i < 10; i++) { const a = Math.PI + i / 9 * Math.PI; put(9 + Math.cos(a) * 6.4, 9 + Math.sin(a) * 5.6, i % 2 ? '#ffcc3a' : '#ffe48a'); }
+      disc(put, 9, 11, 5.4, 5, '#b46cff', '#8040d0', '#d8b0ff');
+      eyes(put, 7, 9); put(11, 13, '#3a1a6a');
+    }
   });
 }
 const SPR = {}; SKINS.forEach(s => { SPR[s.id] = [skinSprite(s.id, 0), skinSprite(s.id, 1)]; });
-// 알약
+// 차오르는 뉴클레이스(핵산 분해효소) 떼 + 잘린 뉴클레오타이드 조각
 const PILLS = [];
-for (const [a, b] of [['#ff5a6e', '#ffffff'], ['#4f9cff', '#ffe066'], ['#7be08a', '#ffffff'], ['#ffb23a', '#ff6a3a'], ['#c77dff', '#ffffff'], ['#ffffff', '#4fd6c8']]) {
-  PILLS.push(pix(13, 7, put => { for (let y = 1; y < 6; y++) for (let x = 1; x < 12; x++) { const r = (x < 3 || x > 9) ? ((x === 1 || x === 11) ? (y > 1 && y < 5) : true) : true; if (r) put(x, y, x < 6.5 ? a : b); } put(3, 2, '#ffffff'); put(4, 2, '#ffffff'); }));
-}
-for (const c of ['#ffffff', '#ffd24a', '#ff9ab0', '#a8e6ff', '#ffb878']) PILLS.push(pix(9, 9, put => { disc(put, 4, 4, 3.6, 3.6, c, c === '#ffffff' ? '#d8d8e8' : null); for (let x = 2; x < 7; x++) put(x, 4, '#c8b8d8'); put(2, 2, '#ffffff'); }));
-for (const c of ['#ff6a8a', '#ffe066', '#6ad4ff']) PILLS.push(pix(7, 7, put => { disc(put, 3, 3, 2.4, 2.4, c); put(2, 2, '#ffffff'); }));
+for (const [c, d] of [['#b48cff', '#7b4fd0'], ['#9a8ab8', '#64547e'], ['#ff8ab8', '#c4508a'], ['#8ad0c4', '#4a9a8e']]) for (const open of [0, 1]) PILLS.push(pix(12, 10, put => {
+  for (let y = 0; y < 10; y++) for (let x = 0; x < 12; x++) { const dx = (x + .5 - 5.6) / 5, dy = (y + .5 - 5) / 4.2; if (dx * dx + dy * dy > 1) continue; if (open && x > 5 && Math.abs(y + .5 - 5) < (x - 5) * .75) continue; put(x, y, dx + dy > .6 ? d : c); }
+  put(5, 2, '#ffffff'); put(6, 2, '#20123a'); if (open) { put(9, 4, '#ffffff'); put(9, 6, '#ffffff'); }
+}));
+for (const c of ['#5fd36a', '#ff5a6e', '#ffcc3a', '#4fa0ff']) PILLS.push(pix(6, 6, put => { for (let y = 1; y < 5; y++) { put(2, y, c); put(3, y, c); } put(1, 1, '#ffffff'); }));
 const ATP = pix(9, 10, put => { const pts = [[5, 1], [4, 2], [5, 2], [3, 3], [4, 3], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [4, 5], [5, 5], [3, 6], [4, 6], [3, 7], [2, 8]]; for (const [x, y] of pts) put(x, y, '#ffd24a'); put(5, 4, '#fff3b0'); put(4, 3, '#fff3b0'); });
 
 /* ── 구역(몸속 여행) ── */
 const ZONES = [
-  {name: '소장 융털', sub: '영양분이 흡수되는 곳', top: '#ffb38a', bot: '#d9577a', step: ['#ffe2c8', '#f2a77e', '#c46a52'], deco: 'villi', dc: '#f58a8a'},
-  {name: '혈관 속', sub: '적혈구가 흐르는 고속도로', top: '#9e1838', bot: '#4a0820', step: ['#ffb0be', '#e05a74', '#a02a48'], deco: 'rbc', dc: '#d8323c'},
-  {name: '폐포', sub: '산소와 이산화 탄소를 바꾸는 곳', top: '#ffd0e4', bot: '#a874c8', step: ['#ffffff', '#e8c8f0', '#a87cc0'], deco: 'bubble', dc: '#fff0fa'},
-  {name: '림프절', sub: '면역 세포들의 기지', top: '#5fd4b0', bot: '#1d6a6a', step: ['#e0fff2', '#8ee0c0', '#3a9a82'], deco: 'lymph', dc: '#b0f0d8'},
-  {name: '뇌 신경', sub: '전기 신호가 번쩍이는 곳', top: '#3a2a8a', bot: '#0d0a2a', step: ['#d8d0ff', '#8a7ae8', '#4a3aa0'], deco: 'neuron', dc: '#9a8aff'},
+  {name: '복제 원점', sub: '두 가닥이 풀리기 시작하는 곳', top: '#ffb38a', bot: '#d9577a', step: ['#ffe2c8', '#f2a77e', '#c46a52'], deco: 'villi', dc: '#f58a8a'},
+  {name: '복제 분기점', sub: 'Y자로 갈라진 DNA', top: '#9e1838', bot: '#4a0820', step: ['#ffb0be', '#e05a74', '#a02a48'], deco: 'rbc', dc: '#d8323c'},
+  {name: '오카자키 절편', sub: '지연 가닥을 조각조각 잇는 곳', top: '#ffd0e4', bot: '#a874c8', step: ['#ffffff', '#e8c8f0', '#a87cc0'], deco: 'bubble', dc: '#fff0fa'},
+  {name: '텔로미어', sub: '염색체 끝을 지키는 반복 서열', top: '#5fd4b0', bot: '#1d6a6a', step: ['#e0fff2', '#8ee0c0', '#3a9a82'], deco: 'lymph', dc: '#b0f0d8'},
+  {name: '염색체 응축', sub: '실처럼 감겨 X자 염색체가 되는 곳', top: '#3a2a8a', bot: '#0d0a2a', step: ['#d8d0ff', '#8a7ae8', '#4a3aa0'], deco: 'neuron', dc: '#9a8aff'},
 ];
 const zoneOf = s => ZONES[Math.min(ZONES.length - 1, Math.floor(s / 100))];
 // 계단 블록 그림 (구역마다)
 const STEP_W = 22, STEP_H = 12, RISE = 13;
-const STEPSPR = ZONES.map(z => pix(STEP_W + 2, STEP_H + 2, put => { for (let y = 1; y <= STEP_H; y++) for (let x = 1; x <= STEP_W; x++) put(x, y, y <= 4 ? (y === 1 ? z.step[0] : z.step[0]) : (y === 5 ? z.step[2] : z.step[1])); for (let x = 3; x < STEP_W; x += 5) { put(x, 8, z.step[2]); put(x + 1, 9, z.step[2]); } put(3, 2, '#ffffff'); put(4, 2, '#ffffff'); }));
+/* ── 유전 암호 ── */
+const BASES = 'TCAG', AAS = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG';
+const aaOf = c => AAS[16 * BASES.indexOf(c[0]) + 4 * BASES.indexOf(c[1]) + BASES.indexOf(c[2])];
+const SENSE = []; for (const a of BASES) for (const b of BASES) for (const c of BASES) if (aaOf(a + b + c) !== '*') SENSE.push(a + b + c);
+// [세 글자, 이름, 나선 성향, 병풍 성향, 성질: h 소수성 · p 극성 · b 염기성(+) · a 산성(−)]
+const AA = {A: ['Ala', '알라닌', 1.42, .83, 'h'], R: ['Arg', '아르지닌', .98, .93, 'b'], N: ['Asn', '아스파라긴', .67, .89, 'p'], D: ['Asp', '아스파트산', 1.01, .54, 'a'], C: ['Cys', '시스테인', .70, 1.19, 'p'],
+  Q: ['Gln', '글루타민', 1.11, 1.10, 'p'], E: ['Glu', '글루탐산', 1.51, .37, 'a'], G: ['Gly', '글라이신', .57, .75, 'p'], H: ['His', '히스티딘', 1.00, .87, 'b'], I: ['Ile', '아이소류신', 1.08, 1.60, 'h'],
+  L: ['Leu', '류신', 1.21, 1.30, 'h'], K: ['Lys', '라이신', 1.16, .74, 'b'], M: ['Met', '메티오닌', 1.45, 1.05, 'h'], F: ['Phe', '페닐알라닌', 1.13, 1.38, 'h'], P: ['Pro', '프롤린', .57, .55, 'h'],
+  S: ['Ser', '세린', .77, .75, 'p'], T: ['Thr', '트레오닌', .83, 1.19, 'p'], W: ['Trp', '트립토판', 1.08, 1.37, 'h'], Y: ['Tyr', '타이로신', .69, 1.47, 'p'], V: ['Val', '발린', 1.06, 1.70, 'h']};
+const KCOL = {h: '#ffa64a', p: '#6fdc8c', b: '#5aa8ff', a: '#ff6a7a'}, KNAME = {h: '소수성', p: '극성', b: '염기성(+)', a: '산성(−)'};
+const BCOL = {A: '#5fd36a', T: '#ff5a6e', G: '#ffcc3a', C: '#4fa0ff'};
+const BPAL = {A: ['#d2f7c8', '#5fd36a', '#2f8a3e'], T: ['#ffd6dc', '#ff5a6e', '#b02a44'], G: ['#fff2b8', '#ffcc3a', '#b8861a'], C: ['#d4e8ff', '#4fa0ff', '#2a5fb0'], '': ['#ffffff', '#c8bce0', '#7a6a9a']};
+const GLY = {A: ['.#.', '#.#', '###', '#.#', '#.#'], T: ['###', '.#.', '.#.', '.#.', '.#.'], G: ['.##', '#..', '#.#', '#.#', '.##'], C: ['.##', '#..', '#..', '#..', '.##']};
+const STEPSPR = {}; for (const k in BPAL) { const P = BPAL[k]; STEPSPR[k] = pix(STEP_W + 2, STEP_H + 2, put => {
+  for (let y = 1; y <= STEP_H; y++) for (let x = 1; x <= STEP_W; x++) put(x, y, y <= 4 ? P[0] : y === 5 ? P[2] : P[1]);
+  put(3, 2, '#ffffff'); put(4, 2, '#ffffff');
+  if (GLY[k]) GLY[k].forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') { put(11 + i, 6 + j + 1, P[2]); put(10 + i, 6 + j, '#ffffff'); } }));
+  else for (let x = 4; x < STEP_W - 2; x += 4) put(x, 8, P[2]);
+}); }
 
 /* ── 게임 상태 ── */
 let skin = SKINS.find(s => s.id === SV.sel && SV.own.includes(s.id)) || SKINS[0];
-const G = {state: 'title', steps: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, px: 0, py: 0, camX: 0, camY: 0, t: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, lastT: 0, flash: 0, parts: []};
-function genSteps(n) { const s = G.steps; while (s.length < n) { const k = s.length; if (k < 1) { s.push({c: 0, coin: false}); continue; } const prev = s[k - 1]; let d = prev.d || 1; if (k > 1 && Math.random() < .42) d = -d; if (k < 3) d = 1; s.push({c: prev.c + d, d, coin: k > 6 && Math.random() < .14}); } }
+const G = {state: 'title', steps: [], codons: [], prot: [], fx: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, px: 0, py: 0, camX: 0, camY: 0, t: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, lastT: 0, flash: 0, parts: []};
+// 첫 코돈은 언제나 개시 코돈 ATG, 그 뒤는 종결 코돈이 아닌 61개 중에서 무작위
+function codonAt(n) { while (G.codons.length <= n) G.codons.push(G.codons.length ? SENSE[Math.random() * SENSE.length | 0] : 'ATG'); return G.codons[n]; }
+function genSteps(n) { const s = G.steps; while (s.length < n) { const k = s.length; if (k < 1) { s.push({c: 0, coin: false, b: ''}); continue; } const prev = s[k - 1]; let d = prev.d || 1; if (k > 1 && Math.random() < .42) d = -d; if (k < 3) d = 1; s.push({c: prev.c + d, d, coin: k > 6 && Math.random() < .14, b: codonAt(Math.floor((k - 1) / 3))[(k - 1) % 3]}); } }
 const stepPos = i => ({x: G.steps[i].c * (STEP_W - 4), y: -i * RISE});
 function reset() {
-  Object.assign(G, {saves: 2, steps: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, flash: 0, parts: []});
+  Object.assign(G, {saves: 2, steps: [], codons: [], prot: [], fx: [], i: 0, dir: 1, score: 0, gauge: 1, atp: 0, started: false, fall: null, gulp: 0, zone: 0, combo: 0, flash: 0, parts: []});
   genSteps(60); const p = stepPos(0); G.px = p.x; G.py = p.y; G.camX = p.x; G.camY = p.y;
 }
 function act(turn) {
@@ -239,22 +298,34 @@ function act(turn) {
   turn ? AU.turn(G.combo) : AU.step(G.combo);
   if (next.coin) { next.coin = false; G.atp++; AU.coin(); const p = stepPos(G.i); burst(p.x, p.y - 16, '#ffd24a', 6); }
   $('#score').textContent = G.score; guide();
+  if (G.i % 3 === 0) codonDone(G.i / 3 - 1); else hudCodon();
   const z = Math.floor(G.score / 100); if (z !== G.zone && z < ZONES.length) { G.zone = z; showZone(); G.gauge = Math.min(1, G.gauge + .25); }
   else if (G.score % 100 === 0 && G.score) { showZone(); G.gauge = Math.min(1, G.gauge + .25); }
 }
+function codonDone(n) {
+  const cd = G.codons[n], a = aaOf(cd), m = AA[a], p = stepPos(G.i); G.prot.push(a);
+  G.fx.push({x: p.x, y: p.y, cd, a, t: 0}); burst(p.x, p.y - 12, KCOL[m[4]], 10); AU.codon(n); hudCodon(cd, a);
+}
+function hudCodon(done, a) {
+  const k = done ? 3 : G.i % 3, cd = done || codonAt(Math.floor(G.i / 3)), e = $('#codon'); if (!e) return;
+  let h = ''; for (let j = 0; j < 3; j++) h += j < k ? `<span class="bs" style="background:${BCOL[cd[j]]}">${cd[j]}</span>` : '<span class="bs e">·</span>';
+  if (done) h += `<span class="aa">${AA[a][1]} ${AA[a][0]}</span>`; else h += `<span class="aa">아미노산 ${G.prot.length}개</span>`;
+  e.innerHTML = h;
+}
 function fallOff(nx) {
   const from = stepPos(G.i); G.fall = {x: from.x, y: from.y, vx: G.dir * 48, vy: -70, r: 0, tx: nx * (STEP_W - 4)};
-  G.state = 'dying'; G.cause = '계단이 없는 곳으로 발을 내디뎌 떨어졌어요!'; AU.fall(); setTimeout(gameOver, 1300);
+  G.state = 'dying'; G.cause = '염기가 없는 곳으로 발을 내디뎌 떨어졌어요!'; AU.fall(); setTimeout(gameOver, 1300);
 }
-function gulped() { G.state = 'dying'; G.gulp = .001; G.cause = '차오른 알약에 잡혀 퇴치됐어요!'; AU.gulp(); burst(G.px, G.py - 8, '#ffffff', 16); setTimeout(gameOver, 1300); }
-function showZone() { const z = zoneOf(G.score), e = $('#zone'); e.innerHTML = (G.score >= 500 && G.score % 100 === 0 ? `${G.score}칸 돌파!` : z.name) + `<small>${G.score >= 500 && G.score % 100 === 0 ? '알약 게이지 회복' : z.sub}</small>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); AU.zone(); }
+function gulped() { G.state = 'dying'; G.gulp = .001; G.cause = '차오른 뉴클레이스에 잡혀 가닥이 잘렸어요!'; AU.gulp(); burst(G.px, G.py - 8, '#ffffff', 16); setTimeout(gameOver, 1300); }
+function showZone() { const z = zoneOf(G.score), e = $('#zone'); e.innerHTML = (G.score >= 500 && G.score % 100 === 0 ? `${G.score}칸 돌파!` : z.name) + `<small>${G.score >= 500 && G.score % 100 === 0 ? '분해효소 게이지 회복' : z.sub}</small>`; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); AU.zone(); }
 function burst(x, y, c, n) { for (let i = 0; i < n; i++) G.parts.push({x, y, vx: (Math.random() - .5) * 90, vy: -Math.random() * 90 - 20, t: .6 + Math.random() * .3, c}); }
 function gameOver() {
   G.state = 'over'; const nb = G.score > SV.best; SV.best = Math.max(SV.best, G.score); SV.atp += G.atp; SV.runs++; save();
   $('#hud').classList.add('hidden'); $('#ctrl').classList.add('hidden'); $('#kbd').classList.add('hidden'); $('#over').classList.remove('hidden');
   $('#cause').textContent = G.cause; $('#oScore').textContent = G.score; $('#oBest').textContent = SV.best; $('#oAtp').textContent = '+' + G.atp; $('#newBest').classList.toggle('hidden', !nb);
-  $('#oTitle').textContent = G.score >= 300 ? '전설의 병원균!' : G.score >= 100 ? '대단한 증식력!' : '퇴치됐어요!';
-  if (window.BioGoal) BioGoal.result('virus-climb', G.score, {text: `${G.score}칸 · ${skin.name}`, rank: {v: BioGoal.key([[G.score, 1e5, 1]]), f: {score: G.score, skin: skin.name, zone: zoneOf(G.score).name}}});
+  $('#oTitle').textContent = G.score >= 300 ? '전설의 합성 효소!' : G.score >= 100 ? '대단한 합성 실력!' : '합성이 멈췄어요!';
+  showProtein(G.prot);
+  if (window.BioGoal) BioGoal.result('virus-climb', G.score, {text: `${G.score}칸 · 아미노산 ${G.prot.length}개 · ${skin.name}`, rank: {v: BioGoal.key([[G.score, 1e5, 1]]), f: {score: G.score, skin: skin.name, zone: zoneOf(G.score).name}}});
 }
 
 /* ── 그리기 ── */
@@ -286,7 +357,7 @@ function draw() {
   drawBg(z, camX, camY);
   // 계단
   const i0 = Math.max(0, G.i - Math.ceil(LH / RISE)), i1 = Math.min(G.steps.length - 1, G.i + Math.ceil(LH / RISE) + 2);
-  for (let i = i1; i >= i0; i--) { const p = stepPos(i), x = p.x - STEP_W / 2 - camX, y = p.y - camY; if (y < -20 || y > LH + 20) continue; L.drawImage(STEPSPR[Math.min(ZONES.length - 1, Math.floor(i / 100))], Math.round(x) - 1, Math.round(y) - 1);
+  for (let i = i1; i >= i0; i--) { const p = stepPos(i), x = p.x - STEP_W / 2 - camX, y = p.y - camY; if (y < -20 || y > LH + 20) continue; L.drawImage(STEPSPR[G.steps[i].b], Math.round(x) - 1, Math.round(y) - 1);
     if (G.steps[i].coin) L.drawImage(ATP, Math.round(x + STEP_W / 2 - 4), Math.round(y - 13 + Math.sin(G.t * 5 + i) * 1.5));
     if (i % 50 === 0 && i > 0) { L.fillStyle = '#ffffff'; L.font = 'bold 8px monospace'; L.textAlign = 'center'; L.fillText(i, Math.round(x + STEP_W / 2), Math.round(y + 10)); } }
   // 플레이어
@@ -311,9 +382,108 @@ function draw() {
   for (const p of G.parts) { L.fillStyle = p.c; L.fillRect(Math.round(p.x - camX), Math.round(p.y - camY), 2, 2); }
   if (G.flash > 0) { L.fillStyle = `rgba(255,60,90,${G.flash * .5})`; L.fillRect(0, 0, LW, LH); }
   ctx.imageSmoothingEnabled = false; ctx.drawImage(lo, 0, 0, cv.width, cv.height);
+  hiRes(camX, camY);
 }
 const SEA_RANGE = () => LH * .5;
 const seaTop = () => G.py + 4 + G.gauge * SEA_RANGE() - (G.gulp > 0 ? G.gulp * 30 : 0);
+
+
+/* ── 고해상 덧그림: 코돈 완성 효과 · 단백질 사슬 ── */
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function hiRes(camX, camY) {
+  if (G.state !== 'play' && G.state !== 'dying') return;
+  const s = cv.width / LW, u = cv.width / innerWidth;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  for (const f of G.fx) {
+    const k = f.t, al = k < 1.1 ? 1 : Math.max(0, 1 - (k - 1.1) / .4), pop = k < .12 ? .6 + k / .12 * .5 : k < .22 ? 1.1 - (k - .12) : 1;
+    const sx = (f.x - camX) * s, side = sx > cv.width / 2 ? -1 : 1, X = side > 0 ? Math.max(sx + 90 * u, cv.width * .68) : Math.min(sx - 90 * u, cv.width * .3), Y = (f.y - camY - 16) * s - k * 24 * u;
+    ctx.globalAlpha = al;
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2 * u; ctx.setLineDash([4 * u, 4 * u]); ctx.beginPath(); ctx.moveTo(sx + side * 16 * u, (f.y - camY - 8) * s); ctx.lineTo(X - side * 40 * u, Y + 10 * u); ctx.stroke(); ctx.setLineDash([]);
+    const fs = 24 * u * pop; ctx.font = `400 ${fs}px Jua, sans-serif`;
+    for (let j = 0; j < 3; j++) { const lx = X + (j - 1) * fs * .78; ctx.lineWidth = 6 * u; ctx.strokeStyle = '#20123a'; ctx.strokeText(f.cd[j], lx, Y); ctx.fillStyle = BCOL[f.cd[j]]; ctx.fillText(f.cd[j], lx, Y); }
+    const m = AA[f.a], t = `${m[1]} ${m[0]}`; ctx.font = `900 ${13 * u * pop}px 'Noto Sans KR', sans-serif`;
+    const tw = ctx.measureText(t).width + 18 * u, ty = Y + 24 * u;
+    ctx.fillStyle = KCOL[m[4]]; rr(ctx, X - tw / 2, ty - 12 * u, tw, 24 * u, 12 * u); ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#20123a'; ctx.stroke();
+    ctx.fillStyle = '#20123a'; ctx.fillText(t, X, ty + u);
+    if (f.cd === 'ATG' && G.fx.indexOf(f) === 0 && G.prot.length <= 2) { ctx.font = `900 ${11 * u}px 'Noto Sans KR', sans-serif`; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#20123a'; ctx.strokeText('개시 코돈', X, Y - 22 * u); ctx.fillStyle = '#fff'; ctx.fillText('개시 코돈', X, Y - 22 * u); }
+  }
+  ctx.globalAlpha = 1;
+  // 오른쪽: 지금까지 이어진 아미노산 사슬 (위가 최신)
+  const n = G.prot.length; if (!n) return;
+  const r = 12 * u, gap = 28 * u, x = cv.width - 28 * u, top = 128 * u, bot = cv.height - 180 * u, maxN = Math.max(2, Math.floor((bot - top) / gap) + 1), k = Math.min(n, maxN);
+  ctx.strokeStyle = '#20123a'; ctx.lineWidth = 6 * u; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + (k - 1) * gap + (n > k ? gap * .6 : 0)); ctx.stroke();
+  ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = 2.5 * u; ctx.stroke();
+  const recent = G.fx.length ? G.fx[G.fx.length - 1].t : 9;
+  for (let j = 0; j < k; j++) {
+    const a = G.prot[n - 1 - j], y = top + j * gap, rr2 = r * (j === 0 && recent < .3 ? 1 + (.3 - recent) * 1.6 : 1);
+    ctx.beginPath(); ctx.arc(x, y, rr2, 0, 6.29); ctx.fillStyle = KCOL[AA[a][4]]; ctx.fill(); ctx.lineWidth = 3 * u; ctx.strokeStyle = '#20123a'; ctx.stroke();
+    ctx.fillStyle = '#20123a'; ctx.font = `400 ${14 * u}px Jua, sans-serif`; ctx.fillText(a, x, y + u);
+  }
+  ctx.font = `900 ${11 * u}px 'Noto Sans KR', sans-serif`; ctx.lineWidth = 4 * u; ctx.strokeStyle = '#20123a'; ctx.strokeText(n + '개', x, top - 22 * u); ctx.fillStyle = '#fff'; ctx.fillText(n + '개', x, top - 22 * u);
+}
+
+/* ── 끝난 뒤: 만든 서열로 대략적인 단백질 모형 ── */
+// 아미노산 성향으로 나선(H)·병풍(E)·고리(C)를 대충 예측 (5개씩 평균)
+function predictSS(seq) {
+  const n = seq.length, ss = [];
+  for (let i = 0; i < n; i++) { let pa = 0, pb = 0, c = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { pa += AA[seq[j]][2]; pb += AA[seq[j]][3]; c++; } pa /= c; pb /= c; ss.push(pa > 1.03 && pa >= pb ? 'H' : pb > 1.05 && pb > pa ? 'E' : 'C'); }
+  for (let i = 0; i < n;) { let j = i; while (j < n && ss[j] === ss[i]) j++; if ((ss[i] === 'H' && j - i < 4) || (ss[i] === 'E' && j - i < 3)) for (let q = i; q < j; q++) ss[q] = 'C'; i = j; }
+  return ss;
+}
+const REFP = [[9, '옥시토신', '유대감·출산을 돕는 호르몬'], [29, '글루카곤', '혈당을 올리는 호르몬'], [51, '인슐린', '혈당을 낮추는 호르몬'], [76, '유비퀴틴', '버릴 단백질에 붙는 꼬리표'], [104, '사이토크롬 c', '미토콘드리아에서 전자를 나르는 단백질'],
+  [129, '라이소자임', '세균의 세포벽을 부수는 효소'], [146, '헤모글로빈 β 사슬', '적혈구에서 산소를 나르는 단백질의 한 조각'], [153, '미오글로빈', '근육에 산소를 저장하는 단백질'], [238, '녹색 형광 단백질(GFP)', '해파리에서 초록빛을 내는 단백질'], [375, '액틴', '근육 수축과 세포 골격을 이루는 단백질']];
+function showProtein(seq) {
+  const c = $('#prot'), g = c.getContext('2d'), W = c.width, H = c.height, n = seq.length;
+  g.fillStyle = '#1c1236'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (!n) {
+    g.fillStyle = '#e8dcff'; g.font = '900 30px "Noto Sans KR", sans-serif'; g.fillText('아직 아미노산이 없어요', W / 2, H / 2 - 18);
+    g.font = '700 20px "Noto Sans KR", sans-serif'; g.fillStyle = '#b8a8d8'; g.fillText('3칸만 오르면 첫 아미노산(메티오닌)이 생겨요', W / 2, H / 2 + 22);
+    $('#protInfo').innerHTML = ''; $('#protSeq').innerHTML = ''; return;
+  }
+  const ss = predictSS(seq), ul = ss.map(t => t === 'H' ? .55 : 1), U = []; let acc = .6;
+  for (let i = 0; i < n; i++) { U.push(acc + ul[i] / 2); acc += ul[i]; }
+  const Lt = acc + .6, sp = 2.6, rowLen = Math.max(3, Math.sqrt(W / H * sp * Lt) * .85), turn = Math.PI * sp / 2, per = rowLen + turn;
+  const P0 = u => { const row = Math.floor(u / per), v = u - row * per, dir = row % 2 ? -1 : 1, w = Math.sin(u * .8) * .22;
+    if (v < rowLen) return {x: dir > 0 ? v : rowLen - v, y: row * sp + w, a: dir > 0 ? 0 : Math.PI};
+    const th = (v - rowLen) / turn * Math.PI, cy = row * sp + sp / 2;
+    return dir > 0 ? {x: rowLen + Math.sin(th) * sp / 2, y: cy - Math.cos(th) * sp / 2, a: th} : {x: -Math.sin(th) * sp / 2, y: cy - Math.cos(th) * sp / 2, a: Math.PI - th}; };
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let u = 0; u <= Lt; u += .1) { const q = P0(u); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
+  const k = Math.min((W - 90) / Math.max(1, x1 - x0), (H - 90) / Math.max(1, y1 - y0), 60), ox = W / 2 - (x0 + x1) / 2 * k, oy = H / 2 - (y0 + y1) / 2 * k;
+  const P = u => { const q = P0(u); return {x: ox + q.x * k, y: oy + q.y * k, a: q.a}; };
+  const hue = i => 250 - 250 * i / Math.max(1, n - 1), col = (i, l) => `hsl(${hue(i)},85%,${l}%)`;
+  const resAt = u => { let i = 0; while (i < n - 1 && U[i + 1] - ul[i + 1] / 2 < u) i++; return i; };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  // 고리(뼈대 전체를 가는 관으로)
+  for (let u = U[0]; u < U[n - 1]; u += .08) { const a = P(u), b = P(Math.min(U[n - 1], u + .1)); g.strokeStyle = col(resAt(u), 70); g.lineWidth = Math.max(2, .26 * k); g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  for (let i = 0; i < n;) {
+    let j = i; while (j < n && ss[j] === ss[i]) j++;
+    const ua = U[i] - ul[i] / 2, ub = U[j - 1] + ul[j - 1] / 2;
+    if (ss[i] === 'E') { // 병풍: 넓은 띠 + 끝에 화살표
+      const end = P(ub), hl = .9 * k;
+      for (let u = ua; u < ub - .5; u += .06) { const a = P(u), b = P(Math.min(ub - .5, u + .08)); g.strokeStyle = col(resAt(u), 58); g.lineWidth = .85 * k; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+      const bk = P(ub - .55), ang = Math.atan2(end.y - bk.y, end.x - bk.x);
+      g.fillStyle = col(j - 1, 58); g.beginPath(); g.moveTo(end.x + Math.cos(ang) * hl * .3, end.y + Math.sin(ang) * hl * .3);
+      g.lineTo(bk.x + Math.cos(ang + 1.57) * hl * .75, bk.y + Math.sin(ang + 1.57) * hl * .75); g.lineTo(bk.x - Math.cos(ang + 1.57) * hl * .75, bk.y - Math.sin(ang + 1.57) * hl * .75); g.closePath(); g.fill();
+    } else if (ss[i] === 'H') { // 나선: 앞뒤가 보이는 꼬인 리본
+      const segs = [];
+      for (let u = ua; u < ub; u += .03) { const a = P(u), ph = (u - ua) / (3.6 * .55) * Math.PI * 2, amp = .78 * k, nx = -Math.sin(a.a), ny = Math.cos(a.a); segs.push({x: a.x + nx * amp * Math.sin(ph), y: a.y + ny * amp * Math.sin(ph), f: Math.cos(ph), i: resAt(u)}); }
+      for (const front of [false, true]) for (let q = 0; q < segs.length - 1; q++) { const A = segs[q], B = segs[q + 1]; if ((A.f > 0) !== front) continue; g.strokeStyle = col(A.i, front ? 62 : 34); g.lineWidth = (.22 + .42 * Math.abs(A.f)) * k; g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.stroke(); }
+    }
+    i = j;
+  }
+  const s0 = P(U[0]), s1 = P(U[n - 1]);
+  g.font = '900 24px "Noto Sans KR", sans-serif'; g.lineWidth = 5; g.strokeStyle = '#1c1236';
+  for (const [q, t] of [[s0, 'N'], [s1, 'C']]) { g.strokeText(t, q.x, q.y - 22); g.fillStyle = '#fff'; g.fillText(t, q.x, q.y - 22); }
+  // 설명
+  const nH = ss.filter(t => t === 'H').length, nE = ss.filter(t => t === 'E').length, nh = seq.filter(a => AA[a][4] === 'h').length, pc = v => Math.round(v / n * 100);
+  let ref = REFP[0]; for (const r of REFP) if (Math.abs(Math.log(n / r[0])) < Math.abs(Math.log(n / ref[0]))) ref = r;
+  const stop = ['TAA', 'TAG', 'TGA'][G.score % 3];
+  $('#protInfo').innerHTML = `아미노산 <b>${n}개</b> · 분자량 약 <b>${(n * .11).toFixed(1)} kDa</b><br>α 나선 <b>${pc(nH)}%</b> · β 병풍 <b>${pc(nE)}%</b> · 소수성 아미노산 <b>${pc(nh)}%</b><br>크기가 비슷한 실제 단백질: <b>${ref[1]}</b> (아미노산 ${ref[0]}개 · ${ref[2]})<br><small>모형 색: 파랑(N 말단, 시작) → 빨강(C 말단, 끝) · 종결 코돈 ${stop}로 번역이 끝났다고 가정했어요</small>`;
+  const dna = G.codons.slice(0, n).join(''), dShow = dna.length > 66 ? dna.slice(0, 66) + '…' : dna;
+  $('#protSeq').innerHTML = `DNA 5′-${[...dShow].map(b => BCOL[b] ? `<span style="color:${BCOL[b] === '#ffcc3a' ? '#c89400' : BCOL[b]}">${b}</span>` : b).join('')}${stop}-3′<br>단백질 N-` + seq.map(a => `<span style="background:${KCOL[AA[a][4]]};border-radius:3px;padding:0 1px">${a}</span>`).join('') + '-C' +
+    `<br><small style="font-family:'Noto Sans KR';font-weight:700">${Object.keys(KNAME).map(t => `<span style="background:${KCOL[t]};border-radius:3px;padding:0 4px">${KNAME[t]}</span>`).join(' ')}</small>`;
+}
 
 /* ── 루프 ── */
 let last = performance.now(), paused = false;
@@ -334,6 +504,7 @@ function frame(now) {
     if (G.gulp > 0) G.gulp += dt;
     const tx = G.fall ? G.camX : G.px, ty = G.fall ? G.camY : G.py; G.camX += (tx - G.camX) * Math.min(1, dt * 10); G.camY += (ty - G.camY) * Math.min(1, dt * 10);
     for (let i = G.parts.length - 1; i >= 0; i--) { const p = G.parts[i]; p.t -= dt; p.vy += 240 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t <= 0) G.parts.splice(i, 1); }
+    for (const f of G.fx) f.t += dt; if (G.fx.length && G.fx[0].t > 1.5) G.fx.shift();
     if (G.flash > 0) G.flash -= dt * 2;
     if (G.state === 'play' && G.gauge < .2) G.flash = Math.max(G.flash, (Math.sin(G.t * 12) > .6) ? .25 : 0);
   }
@@ -346,7 +517,7 @@ function startGame() {
   AU.init(); reset(); G.state = 'play'; paused = false; hudSaves(); setTimeout(guide, 0);
   ['#title', '#over', '#pause', '#help'].forEach(s => $(s).classList.add('hidden')); ['#hud', '#ctrl', '#kbd'].forEach(s => $(s).classList.remove('hidden'));
   $('#score').textContent = '0'; $('#bestN').textContent = SV.best; $('#atpN').textContent = SV.atp; $('#gFill').style.transform = 'scaleX(1)'; $('#gauge').classList.remove('low');
-  const e = $('#zone'); e.innerHTML = '소장 융털<small>오르기를 눌러 출발!</small>'; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
+  const e = $('#zone'); e.innerHTML = '개시 코돈 ATG<small>오르기를 눌러 출발!</small>'; hudCodon(); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
   arrows();
   if (window.BioGoal && BioGoal.show) BioGoal.show('virus-climb');
 }
