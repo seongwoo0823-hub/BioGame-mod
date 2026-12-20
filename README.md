@@ -5,7 +5,7 @@
 
 | 게임 | 장르 | 파일 |
 | --- | --- | --- |
-| BIO BEAT | 4키 리듬게임 (생명과학 노래 69곡(NEW 26곡) · 레벨 1~25 · 롱노트 콤보 · 음원 분석 채보 · 무한 모드 · 도트 아이팟 MP3 모드, OX 퀴즈) | `games/bio-beat.html` |
+| BIO BEAT | 4키 리듬게임 (생명과학 노래 92곡(NEW 49곡) · 레벨 1~25 · 롱노트 콤보 · 음원 분석 채보 · 무한 모드 · 도트 아이팟 MP3 모드, OX 퀴즈) | `games/bio-beat.html` |
 | 바이오 카트 X | 3D 카트 레이싱 (맵 16개 · 드리프트·순간/스타트 부스터·익시드 · 아이템전·스피드전·타임어택 · 맵별 아이템 캡슐 · 8인 온라인 대전) | `games/bio-kart.html` |
 | BIOTRO · 세포 포커 | 포커 덱빌딩 로그라이크 | `games/biotro.html` |
 | 셀 브롤 : 면역 대작전 | 3D 실시간 난투 (3대3 · 생존) | `games/cell-brawl.html` |
@@ -36,7 +36,7 @@ games/            게임 14종 (각각 하나의 HTML 파일)
 assets/           메인 화면 썸네일
 games/bio-tower/  바이오 타워 조각·섬·배경 그림과 충돌 형태(pieces.json). tools/bio-tower/art/ 원화(Glif로 새로 그린 그림)에서 tools/bio-tower/from_art.py로 다시 만듦
 games/cell-frontier/  세포 개척단 그림(숨은 그림 16장·덮개·지도·스프라이트). tools/cell-frontier/build.py로 다시 만듦 (숨은 그림·적·아이템은 tools/cell-frontier/art/ 원화(Glif로 새로 그린 그림)에서 from_art.py가 만듦)
-games/bio-beat/    바이오 비트 노래 음원(mp3)과 채보(json), art/cover(K-pop 앨범풍 커버 69장, 새 곡은 NEW 스티커) — tools/bio-beat/covers/의 생성기(cover.html·render.js)가 만듦. 뮤직비디오는 게임 안에서 곡마다 다른 도트 장면(SCENES)으로 그림. tools/bio-beat/make_chart.py가 음원을 분석해 하·중·상 채보를 만들고(새 곡은 `--plus`로 한 단계 어렵게, 롱노트 양은 PLUS_FIX) embed_charts.py가 게임에 넣음
+games/bio-beat/    바이오 비트 노래 음원(mp3)과 채보(json), art/cover(K-pop 앨범풍 커버 92장, 새 곡은 NEW 스티커) — tools/bio-beat/covers/의 생성기(cover.html·render.js)가 만듦. 뮤직비디오는 게임 안에서 곡마다 다른 도트 장면(SCENES)으로 그림. tools/bio-beat/make_chart.py가 음원을 분석해 하·중·상 채보를 만들고(새 곡은 `--plus`로 한 단계 어렵게, 롱노트 양은 PLUS_FIX) embed_charts.py가 게임에 넣음
 vendor/           three.js r128 (3D 게임용), Matter.js 0.19 (바이오 타워 물리), PeerJS — 모두 MIT 라이선스
 icons/            앱 아이콘
 manifest.webmanifest, sw.js   앱 설치(PWA) · 오프라인 실행
