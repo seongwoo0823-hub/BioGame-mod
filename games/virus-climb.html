@@ -20,7 +20,8 @@
 :root{--ink:#20123a;--card:#f7f3ff;--gold:#ffd24a;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#20123a;font-family:'Noto Sans KR',system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none}
-#cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#cv{position:fixed;inset:0;width:100%;height:100%;image-rendering:crisp-edges;image-rendering:pixelated}
+#hx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .hidden{display:none!important}
 button{font-family:inherit;cursor:pointer;color:inherit}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
@@ -96,7 +97,7 @@ html.is-touch #kbd{display:none}
 </style>
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv"></canvas><canvas id="hx"></canvas>
 <div id="hud" class="hidden">
   <div id="gauge"><div id="gFill"></div></div>
   <div id="score">0</div>
@@ -153,8 +154,11 @@ html.is-touch #kbd{display:none}
 'use strict';
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const cv = $('#cv'), ctx = cv.getContext('2d');
-const lo = document.createElement('canvas'), L = lo.getContext('2d');
+// 도트 화면은 작은 캔버스 그대로 두고 브라우저(GPU)가 키워서 보여 줌 — 큰 화면에서도 매 프레임 칠하는 픽셀 수가 적음
+const cv = $('#cv'), lo = cv, L = cv.getContext('2d');
+// 글자 효과는 따로 겹친 캔버스에, 바뀔 때만 다시 그림
+const hx = $('#hx'), ctx = hx.getContext('2d');
+let hxKey = '';
 let LW = 200, LH = 320;
 
 /* ── 저장 ── */
@@ -330,8 +334,8 @@ function gameOver() {
 
 /* ── 그리기 ── */
 function resize() {
-  const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const w = innerWidth, h = innerHeight, dpr = Math.max(1, Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1.6e6 / (w * h)))); // 글자 캔버스 픽셀 수 한도
+  hx.width = Math.round(w * dpr); hx.height = Math.round(h * dpr); hxKey = '';
   LH = h > w ? 300 : 240; LW = Math.max(170, Math.round(LH * w / h)); lo.width = LW; lo.height = LH;
 }
 addEventListener('resize', resize); resize();
@@ -381,7 +385,6 @@ function draw() {
   // 입자
   for (const p of G.parts) { L.fillStyle = p.c; L.fillRect(Math.round(p.x - camX), Math.round(p.y - camY), 2, 2); }
   if (G.flash > 0) { L.fillStyle = `rgba(255,60,90,${G.flash * .5})`; L.fillRect(0, 0, LW, LH); }
-  ctx.imageSmoothingEnabled = false; ctx.drawImage(lo, 0, 0, cv.width, cv.height);
   hiRes(camX, camY);
 }
 const SEA_RANGE = () => LH * .5;
@@ -391,12 +394,17 @@ const seaTop = () => G.py + 4 + G.gauge * SEA_RANGE() - (G.gulp > 0 ? G.gulp * 3
 /* ── 고해상 덧그림: 코돈 완성 효과 · 단백질 사슬 ── */
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function hiRes(camX, camY) {
-  if (G.state !== 'play' && G.state !== 'dying') return;
-  const s = cv.width / LW, u = cv.width / innerWidth;
+  const on = G.state === 'play' || G.state === 'dying';
+  // 떠 있는 효과가 없고 사슬 길이도 그대로면 다시 그리지 않음
+  const key = on ? (G.fx.length ? 'fx' + G.t : 'p' + G.prot.length) : 'off';
+  if (key === hxKey) return; hxKey = key;
+  ctx.clearRect(0, 0, hx.width, hx.height);
+  if (!on) return;
+  const s = hx.width / LW, u = hx.width / innerWidth;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const f of G.fx) {
     const k = f.t, al = k < 1.1 ? 1 : Math.max(0, 1 - (k - 1.1) / .4), pop = k < .12 ? .6 + k / .12 * .5 : k < .22 ? 1.1 - (k - .12) : 1;
-    const sx = (f.x - camX) * s, side = sx > cv.width / 2 ? -1 : 1, X = side > 0 ? Math.max(sx + 90 * u, cv.width * .68) : Math.min(sx - 90 * u, cv.width * .3), Y = (f.y - camY - 16) * s - k * 24 * u;
+    const sx = (f.x - camX) * s, side = sx > hx.width / 2 ? -1 : 1, X = side > 0 ? Math.max(sx + 90 * u, hx.width * .68) : Math.min(sx - 90 * u, hx.width * .3), Y = (f.y - camY - 16) * s - k * 24 * u;
     ctx.globalAlpha = al;
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2 * u; ctx.setLineDash([4 * u, 4 * u]); ctx.beginPath(); ctx.moveTo(sx + side * 16 * u, (f.y - camY - 8) * s); ctx.lineTo(X - side * 40 * u, Y + 10 * u); ctx.stroke(); ctx.setLineDash([]);
     const fs = 24 * u * pop; ctx.font = `400 ${fs}px Jua, sans-serif`;
@@ -410,7 +418,7 @@ function hiRes(camX, camY) {
   ctx.globalAlpha = 1;
   // 오른쪽: 지금까지 이어진 아미노산 사슬 (위가 최신)
   const n = G.prot.length; if (!n) return;
-  const r = 12 * u, gap = 28 * u, x = cv.width - 28 * u, top = 128 * u, bot = cv.height - 180 * u, maxN = Math.max(2, Math.floor((bot - top) / gap) + 1), k = Math.min(n, maxN);
+  const r = 12 * u, gap = 28 * u, x = hx.width - 28 * u, top = 128 * u, bot = hx.height - 180 * u, maxN = Math.max(2, Math.floor((bot - top) / gap) + 1), k = Math.min(n, maxN);
   ctx.strokeStyle = '#20123a'; ctx.lineWidth = 6 * u; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + (k - 1) * gap + (n > k ? gap * .6 : 0)); ctx.stroke();
   ctx.strokeStyle = '#e8dcff'; ctx.lineWidth = 2.5 * u; ctx.stroke();
   const recent = G.fx.length ? G.fx[G.fx.length - 1].t : 9;
