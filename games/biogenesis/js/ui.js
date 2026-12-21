@@ -115,7 +115,7 @@
     $('#bossName').classList.remove('on'); UI.prompt(null);
     const items = s.items.map(id => `<img title="${esc(D.ITEM[id].name)}" src="${iconURL(D.ITEM[id].shape, D.ITEM[id].color)}" alt="">`).join('');
     const z = $('#result');
-    z.innerHTML = `<div class="rbox ${win ? 'win' : 'lose'}"><div class="rt">${win ? 'CHAPTER ' + s.ch + ' CLEAR' : 'CELL LOST'}</div><h2>${win ? s.chName + ' 정화 완료!' : '세포가 소멸했다…'}</h2>
+    z.innerHTML = `<div class="rbox ${win ? 'win' : 'lose'}"><div class="rt">${win ? 'CHAPTER ' + s.ch + ' CLEAR' : 'CELL LOST'}${s.hard ? '<span class="hd">HARD</span>' : ''}</div><h2>${win ? s.chName + ' 정화 완료!' : '세포가 소멸했다…'}</h2>
       <p class="sub">${win ? (s.ch >= D.CHAPTERS.length ? '세포에서 신경까지, 몸 전체를 정화했다. 생명이 다시 깨어난다 — 모든 챕터 클리어!</p><div class="epi"><p>망각의 군주가 흩어지자, 엉켜 있던 신호가 하나씩 제자리를 찾았다.</p><p>미토콘드리아가 다시 불을 지피고, 핵은 올바른 설계도를 읽고, 붉은 강은 고요히 흐른다.</p><p>그리고 몸 어딘가에서 — 첫 번째 심장 박동이 울렸다. <b>생명의 기원이 다시 시작된다.</b></p></div><p class="sub">' + (Save.data.unlock.chloro ? '새 세포 CHLORO를 깨울 수 있다. 다른 세포로도 끝까지 가 보자!' : '') : '지금 만들어진 마지막 챕터까지 정화했다.') : '챕터 ' + s.ch + ' 「' + s.chName + '」에서 쓰러졌다. 연구소에서 세포를 강화해 다시 도전하세요.'}</p>
       <div class="rgrid"><div><small>도달</small><b>${s.ch}-${s.step + 1}</b></div><div><small>처치</small><b>${s.kills}</b></div><div><small>레벨</small><b>${s.level}</b></div><div><small>시간</small><b>${fmtT(s.time)}</b></div><div class="gene"><small>유전자 조각</small><b>+${s.genes}</b></div></div>
       <div class="ritems">${items || '<span class="none">소기관 없음</span>'}</div>${s.syn.length ? `<p class="rsyn">시너지: ${esc(s.syn.map(x => D.SYNERGIES.find(y => y.id === x).name).join(' · '))}</p>` : ''}
@@ -159,6 +159,9 @@
       z.querySelectorAll('.ch').forEach(b => b.classList.toggle('sel', +b.dataset.i === i));
     };
     z.querySelectorAll('.ch').forEach(b => click(b, () => showInfo(+b.dataset.i)));
+    const setMode = m => { Save.data.mode = m; Save.save(); $('#selMode').querySelectorAll('.mode').forEach(b => b.classList.toggle('on', b.dataset.m === m)); };
+    $('#selMode').querySelectorAll('.mode').forEach(b => click(b, () => setMode(b.dataset.m)));
+    setMode(Save.data.mode === 'hard' ? 'hard' : 'normal');
     showInfo(0); show('select');
   }
   function labScreen() {

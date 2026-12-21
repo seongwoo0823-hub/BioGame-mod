@@ -98,7 +98,7 @@
     seed = seed || ((Math.random() * 1e9) | 0);
     const char = D.CHARS.find(c => c.id === charId) || D.CHARS[0];
     const lab = Save.data.lab;
-    const R = G.R = {seed, rng: BG.rng(seed), char, chi: 0, ch: D.CHAPTERS[0], step: 0, over: 0, flame: null, crReady: false, zone: null, kills: 0, time: 0, coins: (lab.coin || 0) * 15, level: 1, xp: 0, xpNeed: 6,
+    const R = G.R = {seed, rng: BG.rng(seed), char, hard: Save.data.mode === 'hard', chi: 0, ch: D.CHAPTERS[0], step: 0, over: 0, flame: null, crReady: false, zone: null, kills: 0, time: 0, coins: (lab.coin || 0) * 15, level: 1, xp: 0, xpNeed: 6,
       items: [], syn: [], ups: [], sk: {q: 0, e: 0, r: 0}, cd: {q: 0, e: 0, dash: 0, fire: 0}, charge: 0, rerolls: 1 + (lab.reroll || 0), pendingLv: 0,
       dashes: 0, bosses: 0, hurtInBoss: false, eatCount: 0, ringT: 0, shieldT: 0, shield: false, revived: false, clone: null, events: [], genesBonus: 0, path: [],
       p: {x: 0, y: 0, vx: 0, vy: 0, r: 5, hp: 0, inv: 0, dash: 0, dx: 0, dy: 0, face: 0, aim: 0, anim: 'idle', af: 0, atkT: 0, hurtT: 0, orbA: 0}};
@@ -109,11 +109,19 @@
     AU.music(R.ch.music);
   }
 
+  // ───────── 난이도: 구역을 지날수록·챕터가 깊을수록 몬스터가 강해진다 ─────────
+  function calcDif(R) {
+    const H = R.hard, L = R.step + (R.ch.diff || 0) + (H ? 6 : 0);
+    R.dif = {L, hp: (1 + L * .12) * (H ? 1.2 : 1), spd: 1 + Math.min(.4, L * .009) + (H ? .08 : 0), agg: 1 + Math.min(.55, L * .011) + (H ? .15 : 0),
+      bsp: 1 + Math.min(.35, L * .008) + (H ? .08 : 0), cnt: (H ? 1.3 : 1), hit2: H ? L >= 14 : L >= 28, boss: (1 + R.chi * .1) * (H ? 1.5 : 1)};
+    return R.dif;
+  }
+  G.calcDif = calcDif;
   // ───────── 구역 ─────────
   function clearWorld() { enemies = []; fx = []; spawns = []; ghosts = []; props = []; portals = []; parts.clear(); texts.clear(); pbul.clear(); ebul.clear(); picks.clear(); }
   function enterZone(type) {
     const R = G.R; clearWorld();
-    R.path.push(type);
+    R.path.push(type); calcDif(R);
     const seed = (R.seed + R.step * 1013 + R.chi * 77777) | 0;
     const m = WD.gen(type, seed, R.ch.deco); WD.render(m, R.ch.theme); R.map = m;
     mini = makeMini(m);
@@ -124,7 +132,7 @@
     if (type === 'combat' || type === 'elite') {
       const n = type === 'elite' ? 2 : 3;
       for (let w = 0; w < n; w++) {
-        const list = [], cnt = Math.round((type === 'elite' ? 4 : 5) + s * 1.1 + w * 1.3);
+        const list = [], cnt = Math.round(((type === 'elite' ? 4 : 5) + s * 1.1 + w * 1.3 + R.chi * .8) * R.dif.cnt);
         for (let i = 0; i < cnt; i++) list.push({id: BG.weighted(R.ch.pool, R.rng), elite: false});
         if (s >= 1 && (w === n - 1 || R.rng() < .4)) list.push({id: BG.weighted(R.ch.special, R.rng), elite: false});
         if (type === 'elite') { const ne = 1 + (w === n - 1 ? 1 : 0) + (s >= 6 ? 1 : 0); for (let i = 0; i < ne; i++) list.push({id: BG.pick(R.ch.elites || ['prot', 'slime', 'mbreak', 'mbac'], R.rng), elite: true}); }
@@ -186,8 +194,8 @@
 
   // ───────── 적 ─────────
   function spawnEnemy(id, x, y, elite, opt = {}) {
-    const R = G.R, d = D.ENEMIES[id], hm = 1 + (R.step + (R.ch.diff || 0)) * .12;
-    const e = {uid: eid++, id, d, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: d.r * (elite ? 1.4 : 1), hp: d.hp * hm * (elite ? 2.8 : 1), spd: d.spd * (elite ? .9 : 1), elite: !!elite,
+    const R = G.R, d = D.ENEMIES[id], DF = R.dif || calcDif(R), hm = DF.hp;
+    const e = {uid: eid++, id, d, x, y, vx: 0, vy: 0, kx: 0, ky: 0, r: d.r * (elite ? 1.4 : 1), hp: d.hp * hm * (elite ? 2.8 : 1), spd: d.spd * DF.spd * (elite ? .9 : 1), elite: !!elite,
       spr: elite ? SPR.scaled(d.spr, 1.4) : d.spr, t: rnd() * 1.5, st: 'move', st_t: 0, flash: 0, slow: 0, acid: 0, poison: 0, look: 0, af: rnd() * 4, orbCd: 0, cytCd: 0, appear: .25, ...opt};
     e.maxHp = e.hp; enemies.push(e);
     if (!Save.data.codex.e[id]) Save.data.codex.e[id] = 0.5; // 발견
@@ -207,7 +215,7 @@
   G.pickBoss = pickBoss;
   function spawnBoss(id) {
     const R = G.R, B = D.BOSSES[id], c = WD.centerOpen(R.map);
-    const e = {uid: eid++, id, boss: true, B, x: c.x, y: c.y - 30, vx: 0, vy: 0, kx: 0, ky: 0, r: B.r, hp: B.hp * (1 + Math.max(0, R.step - 4) * .05), spr: B.spr, phase: 1, t: 1.2, pat: null, pt: 0, q: [], flash: 0, slow: 0, acid: 0, poison: 0, look: 0, af: 0, orbCd: 0, cytCd: 0, appear: 0, d: {r: B.r, dmg: 1, xp: B.xp}, inv: 0, spin: 0};
+    const e = {uid: eid++, id, boss: true, B, x: c.x, y: c.y - 30, vx: 0, vy: 0, kx: 0, ky: 0, r: B.r, hp: B.hp * (1 + Math.max(0, R.step - 4) * .05) * (R.dif || calcDif(R)).boss, spr: B.spr, phase: 1, t: 1.2, pat: null, pt: 0, q: [], flash: 0, slow: 0, acid: 0, poison: 0, look: 0, af: 0, orbCd: 0, cytCd: 0, appear: 0, d: {r: B.r, dmg: 1, xp: B.xp}, inv: 0, spin: 0};
     e.maxHp = e.hp; enemies.push(e); R.zone.boss = e; R.hurtInBoss = false;
     AU.play('bossIn'); G.shake = 10; BG.UI.bossIntro(B);
     if (!Save.data.codex.e[id]) Save.data.codex.e[id] = 0.5;
@@ -283,8 +291,8 @@
     const xp = (e.d.xp || 1) * (e.elite ? 4 : 1);
     dropXP(e.x, e.y, xp);
     if (e.boss) { for (let i = 0; i < 8 + R.step; i++) dropCoin(e.x + (rnd() - .5) * 40, e.y + (rnd() - .5) * 40); }
-    else if (e.elite) { for (let i = 0; i < 3; i++) dropCoin(e.x, e.y); if (rnd() < .35) picks.get({k: 'heart', x: e.x, y: e.y, vx: 0, vy: 0, t: 0}); }
-    else { if (rnd() < (e.d.coin || .2)) dropCoin(e.x, e.y); if (rnd() < .025) picks.get({k: 'heart', x: e.x, y: e.y, vx: 0, vy: 0, t: 0}); }
+    else if (e.elite) { for (let i = 0; i < 3; i++) dropCoin(e.x, e.y); if (rnd() < (G.R.hard ? .2 : .35)) picks.get({k: 'heart', x: e.x, y: e.y, vx: 0, vy: 0, t: 0}); }
+    else { if (rnd() < (e.d.coin || .2)) dropCoin(e.x, e.y); if (rnd() < (G.R.hard ? .012 : .025)) picks.get({k: 'heart', x: e.x, y: e.y, vx: 0, vy: 0, t: 0}); }
     if (!e.boss) R.charge = Math.min(1, R.charge + (R.clone ? 0 : .035 * R.st.charge * (e.elite ? 3 : 1)));
     // 특수 효과
     if (F.boom && (rnd() < .15 || (F.syn_digest && e.acid > 0))) explodeAt(e.x, e.y, 26, R.st.dmg * 1.5, '#c8ff7a');
@@ -318,7 +326,7 @@
     if (p.inv > 0 || G.state !== 'play' || G.god) return;
     if (R.shield) { R.shield = false; R.shieldT = 20; AU.play('shield'); ring(p.x, p.y, 4, 22, .3, '#8ad0ff'); p.inv = .6; return; }
     if (R.st.dodge && rnd() < R.st.dodge) { AU.play('shield'); texts.get({x: p.x, y: p.y - 14, vy: -20, str: 'MISS', col: '#d8ccff', life: .6, max: .6, scale: 1}); p.inv = .4; return; }
-    p.hp -= n; p.inv = 1.1; p.hurtT = .25; { const SK = skOf(R); if (SK && SK.onHurt) SK.onHurt(kit(), n); } { const L = ifx(R, 'onHurt'); if (L.length) { const K = kit(); for (const [h, c] of L) h.onHurt(K, n, c); } } AU.play('hurt'); shake(7); G.flash = .3; G.flashCol = '#ff2a4a';
+    p.hp -= n; p.inv = R.hard ? .85 : 1.1; p.hurtT = .25; { const SK = skOf(R); if (SK && SK.onHurt) SK.onHurt(kit(), n); } { const L = ifx(R, 'onHurt'); if (L.length) { const K = kit(); for (const [h, c] of L) h.onHurt(K, n, c); } } AU.play('hurt'); shake(7); G.flash = .3; G.flashCol = '#ff2a4a';
     if (R.zone.boss) R.hurtInBoss = true;
     if (sx !== undefined) { const a = Math.atan2(p.y - sy, p.x - sx); p.vx += Math.cos(a) * 140; p.vy += Math.sin(a) * 140; }
     burst(p.x, p.y, 10, ['#ff5a7a', '#ffffff'], 70);
@@ -334,11 +342,11 @@
   }
   function endRun(win) {
     const R = G.R; if (!R || R.ended) return; R.ended = true;
-    const genes = Math.floor(R.kills / 8) + (R.step + R.chi * 10) * 2 + R.bosses * 10 + R.genesBonus + (win ? 20 : 0);
+    const genes = Math.round((Math.floor(R.kills / 8) + (R.step + R.chi * 10) * 2 + R.bosses * 10 + R.genesBonus + (win ? 20 : 0)) * (R.hard ? 1.5 : 1));
     Save.data.genes += genes; if (win) Save.data.stats.clears++;
     Save.save();
     G.state = win ? 'clear' : 'over'; BG.paused = true; AU.music(win ? 'calm' : null); if (!win) AU.track = null;
-    BG.UI.result(win, {ch: R.ch.id, chName: R.ch.name, genes, kills: R.kills, time: R.time, level: R.level, step: R.step, items: R.items.slice(), syn: R.syn.slice(), seed: R.seed});
+    BG.UI.result(win, {hard: R.hard, ch: R.ch.id, chName: R.ch.name, genes, kills: R.kills, time: R.time, level: R.level, step: R.step, items: R.items.slice(), syn: R.syn.slice(), seed: R.seed});
     rankRecord(R, win);
   }
   // 사이트 랭킹: 깨끗하게 만든 챕터 수 → 도달 칸 → 시간이 짧은 순
@@ -347,7 +355,7 @@
     Save.data.stats.reach = Math.max(Save.data.stats.reach || 0, win ? 999 : reach); Save.save();
     if (!window.BioGoal) return;
     const cleared = win ? R.ch.id : R.ch.id - 1, sec = Math.min(35999, Math.floor(R.time));
-    const where = win ? '모든 챕터 클리어' : '챕터 ' + R.ch.id + '-' + (R.step + 1);
+    const where = (R.hard ? '하드 · ' : '') + (win ? '모든 챕터 클리어' : '챕터 ' + R.ch.id + '-' + (R.step + 1));
     setTimeout(() => BioGoal.result('biogenesis', win ? R.ch.id + 1 : R.ch.id, {
       text: where + ' · ' + R.kills + '마리 처치',
       rank: {v: BioGoal.key([[cleared, 10, 1], [R.step, 60, 1], [sec, 36000, -1]]), f: {reach: where, time: sec, kills: R.kills, char: R.char.name}}
@@ -404,11 +412,11 @@
       endPat, count: () => enemies.length, nearFloor: (x, y) => nearFloor(x, y, 0, 30),
       fx: o => { o.t = o.t || 0; fx.push(o); return o; }, hurt: hurtPlayer, part, e, ebul: ebul.live, solid: (x, y) => WD.solidAt(R.map, x, y)};
   }
-  function eshot(x, y, a, spd, o = {}) { ebul.get({x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: o.r || 3, life: o.life || 5, big: !!o.big, acc: o.acc || 0, ghost: !!o.ghost, fuse: o.fuse || 0, fuseN: o.fuseN || 0, ft: 0, fn: o.fn || null, d: o.d || null, col: o.col || null}); }
+  function eshot(x, y, a, spd, o = {}) { if (G.R && G.R.dif) spd *= G.R.dif.bsp; ebul.get({x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: o.r || 3, life: o.life || 5, big: !!o.big, acc: o.acc || 0, ghost: !!o.ghost, fuse: o.fuse || 0, fuseN: o.fuseN || 0, ft: 0, fn: o.fn || null, d: o.d || null, col: o.col || null}); }
   function bossUpdate(e, dt) {
     const R = G.R, p = R.p, P2 = e.phase === 2, toP = Math.atan2(p.y - e.y, p.x - e.x), dP = Math.hypot(p.x - e.x, p.y - e.y);
     e.look = toP; if (e.inv > 0) e.inv -= dt;
-    e.t -= dt;
+    e.t -= dt * (R.hard ? 1.15 : 1);
     if (BG.BOSSAI && BG.BOSSAI[e.id]) { const v = BG.BOSSAI[e.id](e, dt, mkK(e)); e.vx = v[0]; e.vy = v[1]; }
     else if (e.id === 'boss1') {
       if (!e.pat && e.t <= 0) { e.pat = BG.pick(P2 ? ['burst', 'charge', 'spiral', 'summon', 'burst', 'charge'] : ['burst', 'charge', 'summon', 'burst', 'charge']); e.pt = 0; e.n = 0; if (e.pat === 'summon' && enemies.length > 12) e.pat = 'burst'; }
@@ -443,14 +451,14 @@
       }
     }
     // 접촉 피해
-    if (dP < e.r + p.r - 2 && !e.hide && !(e.z > 6)) hurtPlayer(1, e.x, e.y);
+    if (dP < e.r + p.r - 2 && !e.hide && !(e.z > 6)) hurtPlayer(R.hard && e.phase === 2 ? 2 : 1, e.x, e.y);
   }
   function endPat(e, rest) { e.pat = null; e.t = rest; }
 
   // ───────── 적 AI ─────────
   function enemyUpdate(e, dt) {
     const R = G.R, p = R.p, m = R.map, dx = p.x - e.x, dy = p.y - e.y, dP = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
-    e.look = toP; e.t -= dt; e.st_t += dt;
+    e.look = toP; e.t -= dt * R.dif.agg; e.st_t += dt;
     const sp = e.spd * (e.slow > 0 ? .55 : 1);
     let mx = 0, my = 0;
     const chase = () => { if (dP < 40 || WD.los(m, e.x, e.y, p.x, p.y)) { mx = dx / (dP || 1); my = dy / (dP || 1); } else { const f = WD.flowDir(m, e.x, e.y); if (f) { mx = f.x; my = f.y; } } };
@@ -485,7 +493,7 @@
     if (e.st === 'fuse' || e.st === 'aim' || e.st === 'guard' && e.d.ai === 'ranged') { mx *= 0; my *= 0; }
     e.vx = BG.lerp(e.vx, mx * sp, .2); e.vy = BG.lerp(e.vy, my * sp, .2);
     if (e.atkT > 0) e.atkT -= dt;
-    if (e.d.dmg > 0 && dP < e.r + p.r - 1 && e.st !== 'fuse' && e.st !== 'fade') hurtPlayer(e.d.dmg, e.x, e.y);
+    if (e.d.dmg > 0 && dP < e.r + p.r - 1 && e.st !== 'fuse' && e.st !== 'fade') hurtPlayer(e.d.dmg + (e.elite && R.dif.hit2 ? 1 : 0), e.x, e.y);
   }
   function animOf(e) {
     if (e.boss) return e.pat ? 'atk' : 'walk';
@@ -941,6 +949,7 @@
     if (R.shield) { ctx.drawImage(SPR.icon('hexa', '#8ad0ff'), 6 + Math.min(10, st.maxHp) * 12, 4); }
     // 경험치
     const bw = 120, by = 6 + Math.ceil(st.maxHp / 10) * 12 + 2;
+    if (R.hard) BG.pixText(ctx, 'HARD', 6 + bw + 6, by - 1, '#ff6a85');
     ctx.fillStyle = '#0b0714'; ctx.fillRect(5, by - 1, bw + 2, 5); ctx.fillStyle = '#2a2040'; ctx.fillRect(6, by, bw, 3); ctx.fillStyle = '#c8ff7a'; ctx.fillRect(6, by, Math.round(bw * R.xp / R.xpNeed), 3);
     BG.pixText(ctx, 'LV' + R.level, 6, by + 6, '#e8ff8a');
     // 단백질
