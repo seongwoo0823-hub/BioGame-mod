@@ -941,5 +941,338 @@ const SONGS=[
 "#0a0a2a"
 ],
 "new": true
+},
+{
+"id": "naturesong",
+"ko": "자연이 들려준 노래",
+"en": "Song of Nature",
+"m": "leaf",
+"s": "dreamy",
+"p": [
+"#c8f0c8",
+"#fff0b8",
+"#a8d8ff",
+"#f0fff0",
+"#d8ffd8",
+"#3a7a4a"
+],
+"new": true
+},
+{
+"id": "lifepedigree",
+"ko": "생명의 족보",
+"en": "Family Tree of Life",
+"m": "tree",
+"s": "editorial",
+"p": [
+"#f4efe4",
+"#2a3a5a",
+"#c87a3a"
+],
+"new": true
+},
+{
+"id": "mitosisjazz",
+"ko": "세포 분열 재즈",
+"en": "Mitosis Jazz",
+"m": "divide",
+"s": "riso",
+"p": [
+"#ff7a3a",
+"#2a3a8a"
+],
+"new": true
+},
+{
+"id": "bodyharmony",
+"ko": "내 몸의 조화",
+"en": "Harmony of My Body",
+"m": "gland",
+"s": "glass",
+"p": [
+"#e0e8ff",
+"#ffb8d8",
+"#a8e0ff",
+"#c8b8ff",
+"#3a3a6a"
+],
+"new": true
+},
+{
+"id": "digestharmony",
+"ko": "소화의 하모니",
+"en": "Harmony of Digestion",
+"m": "enzyme",
+"s": "pastel",
+"p": [
+"#fff4e4",
+"#ffd0b8",
+"#ff8a6a",
+"#ffc8a0",
+"#5a3a2a"
+],
+"new": true
+},
+{
+"id": "treebreath",
+"ko": "나무의 숨 쉬는 기적",
+"en": "Miracle of a Breathing Tree",
+"m": "tree",
+"s": "dreamy",
+"p": [
+"#d8ffd0",
+"#ffe8b8",
+"#b8e8ff",
+"#f4fff0",
+"#c8f0c8",
+"#2a6a3a"
+],
+"new": true
+},
+{
+"id": "wildcountry",
+"ko": "야생의 정직한 컨트리 라이프",
+"en": "Honest Wild Country Life",
+"m": "web",
+"s": "collage",
+"p": [
+"#f0e4c8",
+"#c87a3a",
+"#6aa84a",
+"#ffd23a",
+"#3a2a1a"
+],
+"new": true
+},
+{
+"id": "ecoli8bit",
+"ko": "대장균의 8비트 에너지 절약 모드",
+"en": "E. coli 8-bit Power Save Mode",
+"m": "petri",
+"s": "pop",
+"p": [
+"#5affa0",
+"#ff5a8a",
+"#3a8aff",
+"#ffffff",
+"#1a1a2a"
+],
+"new": true
+},
+{
+"id": "greatcycle",
+"ko": "생명의 위대한 순환",
+"en": "Great Cycle of Life",
+"m": "globe",
+"s": "holo",
+"p": [
+"#b8e8ff",
+"#c8ffb8",
+"#ffe0a8",
+"#ffb8e0",
+"#a8ffe8",
+"#3a5a7a"
+],
+"new": true
+},
+{
+"id": "bloodtype",
+"ko": "혈액형 헷갈리지 마소",
+"en": "Don't Mix Up Blood Types",
+"m": "drop",
+"s": "pop",
+"p": [
+"#ff4a5a",
+"#ffe04a",
+"#4ab0ff",
+"#ffffff",
+"#2a1a2a"
+],
+"new": true
+},
+{
+"id": "dopaminenight",
+"ko": "도파민 나이트",
+"en": "Dopamine Night",
+"m": "neuron",
+"s": "neon",
+"p": [
+"#ff3ad0",
+"#3ae0ff",
+"#1a0a3a"
+],
+"new": true
+},
+{
+"id": "body36",
+"ko": "36",
+"en": "36",
+"m": "balance",
+"s": "chrome",
+"p": [
+"#ffd8c8",
+"#c8d8ff",
+"#ffb8a8"
+],
+"new": true
+},
+{
+"id": "immuneguardian",
+"ko": "면역의 수호자",
+"en": "Guardian of Immunity",
+"m": "shield",
+"s": "chrome",
+"p": [
+"#d8e8ff",
+"#ffd8a8",
+"#a8c8ff"
+],
+"new": true
+},
+{
+"id": "geneharmony",
+"ko": "유전 하모니",
+"en": "Genetic Harmony",
+"m": "dna",
+"s": "glass",
+"p": [
+"#e8e0ff",
+"#ffb8e0",
+"#a8e8ff",
+"#d0b8ff",
+"#3a3a7a"
+],
+"new": true
+},
+{
+"id": "slapfunk",
+"ko": "슬랩 펑크 그루브",
+"en": "Slap Funk Groove",
+"m": "muscle",
+"s": "pop",
+"p": [
+"#ffb84a",
+"#ff4a8a",
+"#4ad0ff",
+"#ffffff",
+"#2a1a2a"
+],
+"new": true
+},
+{
+"id": "homeostasisbeat",
+"ko": "항상성",
+"en": "Homeostasis",
+"m": "balance",
+"s": "riso",
+"p": [
+"#3ac0a0",
+"#ff5a6a"
+],
+"new": true
+},
+{
+"id": "evolutionepic",
+"ko": "진화의 대서사시",
+"en": "Epic of Evolution",
+"m": "star",
+"s": "holo",
+"p": [
+"#c8b8ff",
+"#ffb8a8",
+"#a8f0ff",
+"#ffe8a8",
+"#b8ffd0",
+"#4a3a8a"
+],
+"new": true
+},
+{
+"id": "silentxmas",
+"ko": "고요한 크리스마스",
+"en": "Silent Christmas",
+"m": "star",
+"s": "dreamy",
+"p": [
+"#e8f0ff",
+"#ffe0e8",
+"#d0f0ff",
+"#ffffff",
+"#f0e8ff",
+"#3a4a7a"
+],
+"new": true
+},
+{
+"id": "pupilcool",
+"ko": "눈동자의 쿨한 선율",
+"en": "Cool Melody of the Pupil",
+"m": "eye",
+"s": "neon",
+"p": [
+"#3ae8ff",
+"#ff8a3a",
+"#0a1a3a"
+],
+"new": true
+},
+{
+"id": "genedisco",
+"ko": "유전 디스코 볼",
+"en": "Genetic Disco Ball",
+"m": "pea",
+"s": "holo",
+"p": [
+"#ffb8f0",
+"#b8d8ff",
+"#fff0a8",
+"#a8ffd8",
+"#e0b8ff",
+"#5a3a8a"
+],
+"new": true
+},
+{
+"id": "calvinrun",
+"ko": "달려라 캘빈 회로",
+"en": "Run, Calvin Cycle",
+"m": "chloro",
+"s": "pop",
+"p": [
+"#7aff5a",
+"#ffd23a",
+"#3a8aff",
+"#ffffff",
+"#1a2a1a"
+],
+"new": true
+},
+{
+"id": "lymphdrive",
+"ko": "림프의 야간 드라이브",
+"en": "Lymph Night Drive",
+"m": "wave",
+"s": "neon",
+"p": [
+"#a85aff",
+"#3affd0",
+"#0a0a2a"
+],
+"new": true
+},
+{
+"id": "greentreemagic",
+"ko": "초록빛 트리의 마법",
+"en": "Magic of the Green Tree",
+"m": "chloro",
+"s": "pastel",
+"p": [
+"#f0fff0",
+"#c8f0c8",
+"#5ac87a",
+"#ffd8a8",
+"#2a5a3a"
+],
+"new": true
 }
 ];
