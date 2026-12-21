@@ -29,6 +29,7 @@
     'bio-orbit':     {tpl: '점수 {t}점 넘기기', t: 2000, unit: '점'},
     'cell-factory':  {tpl: '{t}번째 판(1-4)까지 별 받으며 깨기', t: 4, unit: '번째 판'},
     'love-lab':      {tpl: '엔딩 {t}개 모으기', t: 3, unit: '개'},
+    'bio-aram':      {tpl: '한 판 점수 {t}점 넘기기', t: 1500, unit: '점'},
     'bio-world':     {tpl: '최종 보스 캡시드 여왕 {t}번 물리치기', t: 1, unit: '번', fixed: true},
     'bio-hop':       {tpl: '{t}칸 이상 건너기', t: 40, unit: '칸'},
     'virus-climb':   {tpl: '계단 {t}칸 이상 오르기', t: 100, unit: '칸'},
