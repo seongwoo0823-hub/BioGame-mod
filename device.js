@@ -5,7 +5,8 @@
  *  - three.js를 쓰는 게임: 렌더러 해상도(픽셀 비율)를 기기에 맞게 제한 → 휴대폰·태블릿에서 끊김 없이
  *  - 두 손가락/두 번 탭 확대로 화면이 커져 조작이 막히는 일, 길게 눌러 생기는 메뉴·글자 선택 막기
  *  - 화면이 꺼지거나 다른 앱으로 가면 Web Audio를 쉬게 해서 배터리 절약
- *  window.BioDevice = {type, touch, portrait, maxDpr, lowPower}
+ *  - 3D 게임이 느려지면 해상도를 자동으로 낮췄다가 여유가 생기면 되돌림 (D.glScale)
+ *  window.BioDevice = {type, touch, portrait, maxDpr, lowPower, glScale, fps}
  */
 (function () {
   'use strict';
@@ -44,15 +45,62 @@
   addEventListener('orientationchange', function () { setTimeout(apply, 250); });
   if (window.visualViewport) visualViewport.addEventListener('resize', apply);
 
-  // three.js 렌더러 해상도 제한: THREE가 만들어지는 순간 가로채서 setPixelRatio를 감쌈
+  // three.js 렌더러 해상도 제한 + 자동 품질: three는 setPixelRatio·render를 렌더러 객체마다 붙이므로 만들 때 감쌈
+  function tuneGL(r) {
+    if (!r || r.__bioTuned || typeof r.setPixelRatio !== 'function') return r;
+    r.__bioTuned = 1;
+    var oSet = r.setPixelRatio, oRender = r.render;
+    r.__bioWant = r.getPixelRatio ? r.getPixelRatio() : 1;
+    // 게임이 원하는 비율(want) × 기기 상한 × 자동 배율(glScale)
+    r.setPixelRatio = function (v) { r.__bioWant = v || 1; return oSet.call(r, Math.max(0.6, Math.min(r.__bioWant, D.maxDpr) * D.glScale)); };
+    var fr = 0;
+    r.render = function (a, b) { r.__bioT = performance.now();
+      var sm = r.shadowMap;                                               // 최저 단계: 그림자를 2~3프레임에 한 번만 다시 계산
+      if (sm && sm.enabled && r.__bioAU !== false) { if (D.glTier > 0) { if (r.__bioAU === undefined) r.__bioAU = sm.autoUpdate; if (r.__bioAU) { sm.autoUpdate = false; if (++fr % (D.glTier + 1) === 0) sm.needsUpdate = true; } } else if (r.__bioAU) sm.autoUpdate = true; } if (!r.__bioReg && r.domElement && r.domElement.isConnected) { r.__bioReg = 1; GLS.push(r); autoGL(); } return oRender.call(r, a, b); };
+    if (r.__bioWant !== 1 || D.maxDpr < 1) r.setPixelRatio(r.__bioWant);
+    return r;
+  }
   function patchThree(T) {
     try {
-      if (!T || !T.WebGLRenderer || T.WebGLRenderer.__bioPatched) return !!(T && T.WebGLRenderer);
-      var proto = T.WebGLRenderer.prototype, orig = proto.setPixelRatio;
-      if (orig) proto.setPixelRatio = function (r) { return orig.call(this, Math.min(r || 1, D.maxDpr)); };
-      T.WebGLRenderer.__bioPatched = true;
+      if (!T || !T.WebGLRenderer) return false;
+      if (T.WebGLRenderer.__bioPatched) return true;
+      var Orig = T.WebGLRenderer;
+      var W = function (o) { return tuneGL(new Orig(o)); };
+      W.prototype = Orig.prototype; W.__bioPatched = true;
+      try { T.WebGLRenderer = W; } catch (e) {}                         // 모듈(import)은 바꿀 수 없음 → 게임이 BioDevice.tuneGL(렌더러)를 부름
       return true;
     } catch (e) { return true; }
+  }
+  D.tuneGL = tuneGL;
+  // 3D 품질 자동 조절: 실제 초당 프레임을 2초마다 재서 45 아래로 떨어지면 해상도를 한 단계 낮추고,
+  // 한동안 넉넉하면(58 이상) 조금씩 되돌림. 게임이 스스로 조절하면 window.BIO_GL_AUTO = false 로 끔
+  D.glScale = 1; D.glTier = 0; D.fps = 0;
+  var GLS = [], autoOn = false;
+  function applyGL() { GLS = GLS.filter(function (r) { return r.domElement && r.domElement.isConnected; }); for (var i = 0; i < GLS.length; i++) { var r = GLS[i]; try { if (r.__bioWant) r.setPixelRatio(r.__bioWant); } catch (e) {} } }
+  function autoGL() {
+    if (autoOn) return; autoOn = true;
+    var t0 = 0, n = 0, last = 0, good = 0, hold = 0, downs = 0, cap = 1, skip = 2;
+    function tick(t) {
+      requestAnimationFrame(tick);
+      if (window.BIO_GL_AUTO === false || document.hidden) { t0 = 0; return; }
+      if (!t0 || t - last > 400) { t0 = t; n = 0; last = t; return; } // 처음·멈춤·탭 전환 뒤에는 새로 잼
+      last = t; n++;
+      if (t - t0 < 2000) return;
+      var fps = n * 1000 / (t - t0); t0 = t; n = 0; D.fps = Math.round(fps);
+      var active = false; for (var i = 0; i < GLS.length; i++) if (t - (GLS[i].__bioT || 0) < 500) active = true;
+      if (!active || skip > 0) { skip--; return; }                      // 3D 화면을 그리지 않는 동안·막 시작한 직후는 건너뜀
+      if (hold > 0) hold--;
+      if (fps < 30 && D.glScale <= 0.5 && D.glTier < 2 && !hold) { D.glTier++; hold = 3; good = 0; return; }
+      if (fps >= 58 && D.glTier > 0 && !hold) { if (++good >= 3) { D.glTier--; good = 0; hold = 2; } return; }
+      if (fps < 45 && D.glScale > 0.5) {
+        D.glScale = Math.max(0.5, D.glScale * (fps < 30 ? 0.72 : 0.84)); good = 0; hold = 3; downs++;
+        if (downs >= 3) cap = Math.min(cap, D.glScale / 0.84);            // 자꾸 떨어지면 되돌릴 수 있는 최대치를 낮춰 오락가락 방지
+        applyGL();
+      } else if (fps >= 58 && D.glScale < cap && !hold) {
+        if (++good >= 3) { D.glScale = Math.min(cap, D.glScale * 1.12); good = 0; hold = 2; applyGL(); }
+      } else good = 0;
+    }
+    requestAnimationFrame(tick);
   }
   if (window.THREE) patchThree(window.THREE);
   else {

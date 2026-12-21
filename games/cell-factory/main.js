@@ -13,6 +13,7 @@ const TOP = 0.92;
 
 // ---------- 3D 기본
 const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true });
+if (window.BioDevice && BioDevice.tuneGL) BioDevice.tuneGL(renderer); // 기기별 해상도 상한 + 느려지면 자동으로 낮춤
 renderer.setPixelRatio(Math.min(window.BioDevice ? BioDevice.maxDpr : 2, devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a2b5c');

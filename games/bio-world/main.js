@@ -22,6 +22,7 @@ const loadSlot = n => { try { return JSON.parse(localStorage.getItem(SLOT_KEY(n)
 
 /* ── 렌더러 ── */
 const renderer = new THREE.WebGLRenderer({canvas: $('#cv'), antialias: !DEV.lowPower, powerPreference: 'high-performance'});
+if (window.BioDevice && BioDevice.tuneGL) BioDevice.tuneGL(renderer); // 기기별 해상도 상한 + 느려지면 자동으로 낮춤
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, DEV.maxDpr || 2, DEV.type === 'pc' ? 2 : 1.5));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
