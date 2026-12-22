@@ -101,9 +101,23 @@ function loadImg(k, src) { return new Promise((res) => { const im = new Image();
 let spritesReady = null;
 function prepBase() {
   if (spritesReady) return spritesReady;
-  spritesReady = Promise.all([loadImg('mob', 'misfold/mob.webp'), loadImg('apex', 'misfold/apex.webp')]).then(() => {
-    SPRC.items = SPR.buildItems(); SPRC.fx = SPR.buildFx();
-    hud.spr = { weapons: SPR.buildWeapons(), faces: SPR.buildFaces() };
+  const mobs = ['husk','guard','trooper','spitter','brute','gunner','knight','crawler','floater','mother','warden','queen','colossus','overmind'];
+  const wps = ['baton','pistol','shotgun','sshotgun','chaingun','launcher','plasma','sterilizer'];
+  const jobs = [
+    loadImg('mob', 'misfold/mob.webp'),
+    loadImg('apex', 'misfold/apex.webp'),
+    loadImg('items', 'misfold/assets/items.webp'),
+    loadImg('faces', 'misfold/assets/faces.webp'),
+    loadImg('tiles', 'misfold/assets/tiles.webp'),
+    loadImg('fx_boom', 'misfold/assets/fx_boom.webp'),
+    loadImg('fx_flash', 'misfold/assets/fx_flash.webp'),
+    loadImg('fx_splash', 'misfold/assets/fx_splash.webp'),
+    ...mobs.map((m) => loadImg(m, `misfold/assets/mobs/${m}.webp`)),
+    ...wps.map((w) => loadImg('wp_' + w, `misfold/assets/weapons/${w}.webp`))
+  ];
+  spritesReady = Promise.all(jobs).then(() => {
+    SPRC.items = SPR.buildItems(IMG); SPRC.fx = SPR.buildFx(IMG);
+    hud.spr = { weapons: SPR.buildWeapons(IMG), faces: SPR.buildFaces(IMG) };
   });
   return spritesReady;
 }
@@ -137,7 +151,7 @@ async function loadChapter(chIdx, inv) {
   await new Promise((r) => setTimeout(r, 30));
   const L = LV.generate(chIdx, G.diff);
   G.L = L; G.chIdx = chIdx; G.chData = DATA.CHAPTERS[chIdx];
-  world.build(L, TEXM.buildTheme(L.theme));
+  world.build(L, TEXM.buildTheme(L.theme, IMG));
   world.scene.fog.density = [0.05, 0.055, 0.045, 0.06, 0.05][chIdx];
   world.scene.fog.color.set([0x050607, 0x040604, 0x0a1016, 0x060408, 0x0c0404][chIdx]);
   world.scene.background = world.scene.fog.color.clone();

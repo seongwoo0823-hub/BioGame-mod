@@ -54,7 +54,7 @@ class SpriteBatch {
     g.setAttribute('iPos', this.aPos = mk(this.pos, 3)); g.setAttribute('iSize', this.aSize = mk(this.size, 2));
     g.setAttribute('iUV', this.aUV = mk(this.uv, 4)); g.setAttribute('iCol', this.aCol = mk(this.col, 4));
     g.instanceCount = 0;
-    this.tex = canvasTex(canvas, false); this.tex.magFilter = THREE.LinearFilter; this.tex.minFilter = THREE.LinearMipmapLinearFilter;
+    this.tex = canvasTex(canvas, false); this.tex.magFilter = THREE.NearestFilter; this.tex.minFilter = THREE.LinearMipmapLinearFilter;
     this.mat = new THREE.ShaderMaterial({
       vertexShader: SPR_VS, fragmentShader: SPR_FS,
       uniforms: { map: { value: this.tex }, uRight: { value: new THREE.Vector3(1, 0, 0) }, fogColor: { value: new THREE.Color(0) }, fogDensity: { value: 0.05 }, uAdd: { value: additive ? 1 : 0 } },
@@ -209,7 +209,7 @@ export class World {
     // 하늘
     let hasSky = false; for (let i = 0; i < N; i++) if (L.sky[i]) { hasSky = true; break; }
     if (hasSky && this.tex.sky) {
-      const st = this.tex.sky; st.wrapS = THREE.RepeatWrapping; st.repeat.set(3, 1); st.magFilter = THREE.LinearFilter;
+      const st = this.tex.sky; st.wrapS = THREE.RepeatWrapping; st.repeat.set(3, 1); st.magFilter = THREE.NearestFilter;
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(120, 120, 120, 32, 1, true), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, fog: false, depthWrite: false }));
       cyl.renderOrder = -10; this.sky = cyl; this.scene.add(cyl);
     }

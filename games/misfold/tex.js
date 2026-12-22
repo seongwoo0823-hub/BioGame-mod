@@ -292,27 +292,143 @@ const DRAW = {
   secret(g, w, h, p, th) { DRAW.wall(g, w, h, p, th); g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(31, 0, 2, 48); }
 };
 
-// 하늘 (원통형으로 감을 512×128)
+// 도트 스타일 하늘 (디더링 밴드 + 픽셀 별 + 계단식 산/시설 실루엣)
 function sky(theme) {
   return mk((g, w, h) => {
-    const top = ['#05070a', '#040806', '#0a1420', '#07060c', '#140404'][theme], bot = ['#1a2430', '#122018', '#6a8aa6', '#1a1426', '#5a1a10'][theme];
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, top); gr.addColorStop(1, bot); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const bands = [
+      ['#06090e', '#0c131d', '#15202e', '#1e2c3c', '#263648'],
+      ['#050a07', '#0a160f', '#122419', '#1c3322', '#26422b'],
+      ['#0c1826', '#182d44', '#2c4a66', '#4a6e8c', '#6e94b2'],
+      ['#07060d', '#110d1e', '#1c1530', '#2b1b3a', '#3d2238'],
+      ['#140404', '#280a08', '#42120c', '#601c10', '#802814']
+    ][theme];
+    const bh = Math.ceil(h / bands.length);
+    for (let i = 0; i < bands.length; i++) {
+      g.fillStyle = bands[i];
+      g.fillRect(0, i * bh, w, bh);
+      // 2px 바이어 디더링 경계
+      if (i > 0) {
+        g.fillStyle = bands[i - 1];
+        for (let y = i * bh; y < i * bh + 6; y += 2) {
+          for (let x = (y % 4 ? 2 : 0); x < w; x += 4) g.fillRect(x, y, 2, 2);
+        }
+      }
+    }
     const r = rng(300 + theme);
-    for (let k = 0; k < 160; k++) { g.fillStyle = `rgba(255,255,255,${r() * 0.7})`; g.fillRect(Math.floor(r() * w), Math.floor(r() * h * 0.6), 1, 1); }
-    // 구름 띠
-    for (let k = 0; k < 30; k++) { const x = r() * w, y = h * (0.4 + r() * 0.4); const gr2 = g.createRadialGradient(x, y, 0, x, y, 30 + r() * 40); gr2.addColorStop(0, theme === 4 ? 'rgba(160,40,20,0.35)' : 'rgba(180,200,220,0.18)'); gr2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr2; g.fillRect(0, 0, w, h); }
-    // 먼 산·시설 실루엣
-    g.fillStyle = theme === 2 ? '#3a4a5a' : '#0a0a0c';
-    g.beginPath(); g.moveTo(0, h);
-    for (let x = 0; x <= w; x += 8) g.lineTo(x, h - 18 - Math.abs(Math.sin(x * 0.013) * 22 + Math.sin(x * 0.051) * 8));
-    g.lineTo(w, h); g.fill();
+    for (let k = 0; k < 140; k++) {
+      g.fillStyle = r() < 0.25 ? '#ffffff' : 'rgba(220,235,255,0.6)';
+      g.fillRect(Math.floor(r() * w / 2) * 2, Math.floor(r() * h * 0.55 / 2) * 2, 2, 2);
+    }
+    // 픽셀 구름 띠
+    for (let k = 0; k < 18; k++) {
+      const cx = Math.floor(r() * w / 4) * 4, cy = Math.floor(h * (0.32 + r() * 0.36) / 2) * 2;
+      const cw = 24 + Math.floor(r() * 44) * 2;
+      g.fillStyle = theme === 4 ? 'rgba(180,55,25,0.3)' : 'rgba(200,220,240,0.14)';
+      g.fillRect(cx, cy, cw, 4); g.fillRect(cx + 8, cy - 2, cw - 16, 2); g.fillRect(cx + 4, cy + 4, cw - 8, 2);
+    }
+    // 먼 산·시설 픽셀 실루엣
+    const sil1 = theme === 2 ? '#34485a' : '#0d1014';
+    const sil2 = theme === 2 ? '#243442' : '#07080a';
+    for (let x = 0; x < w; x += 4) {
+      const mh = Math.floor((16 + Math.abs(Math.sin(x * 0.015) * 22 + Math.sin(x * 0.047) * 8)) / 2) * 2;
+      g.fillStyle = sil1; g.fillRect(x, h - mh, 4, mh);
+      const mh2 = Math.floor((10 + Math.abs(Math.cos(x * 0.021) * 14)) / 2) * 2;
+      g.fillStyle = sil2; g.fillRect(x, h - mh2, 4, mh2);
+    }
   }, 512, 128);
 }
 
+// 고퀄리티 도트 타일 아틀라스 (5x4, 128x128) 매핑 및 챕터별 색보정
+const TILE_NAMES = [
+  'wall', 'wall2', 'accent', 'door', 'floor',
+  'floor2', 'ceil', 'light', 'crate', 'flesh',
+  'comp', 'server', 'exit', 'ice', 'pillar',
+  'vent', 'lift', 'bench', 'rock', 'acid'
+];
+const THEME_TINT = [
+  { col: 'rgba(120,150,170,0.16)', mode: 'color' },
+  { col: 'rgba(90,170,80,0.22)', mode: 'color' },
+  { col: 'rgba(90,185,245,0.26)', mode: 'color' },
+  { col: 'rgba(110,90,175,0.24)', mode: 'color' },
+  { col: 'rgba(190,65,45,0.28)', mode: 'color' }
+];
+const NO_TINT = { exit: 1, ice: 1, acid: 1, flesh: 1, comp: 1, server: 1 };
+
+function sliceTile(atlas, idx, theme, name, extraFn) {
+  const S = 128;
+  const col = idx % 5, row = Math.floor(idx / 5);
+  return mk((g) => {
+    g.imageSmoothingEnabled = false;
+    g.drawImage(atlas, col * S, row * S, S, S, 0, 0, S, S);
+    if (!NO_TINT[name]) {
+      const t = THEME_TINT[theme];
+      g.save(); g.globalCompositeOperation = t.mode; g.fillStyle = t.col; g.fillRect(0, 0, S, S); g.restore();
+    }
+    if (extraFn) extraFn(g, S, S);
+  }, S, S);
+}
+
 // 텍스처 묶음 만들기: 이름 → canvas
-function buildTheme(theme) {
+function buildTheme(theme, images) {
   const p = PAL[theme];
   const out = {};
+  if (images && images.tiles) {
+    const atlas = images.tiles;
+    TILE_NAMES.forEach((n, idx) => { out[n] = sliceTile(atlas, idx, theme, n); });
+    // 챕터별 특수 변형 타일
+    out.trim = sliceTile(atlas, 2, theme, 'trim');
+    out.beam = sliceTile(atlas, 14, theme, 'beam');
+    out.secret = sliceTile(atlas, 0, theme, 'secret', (g, S) => {
+      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(S / 2 - 2, 0, 4, S - 20);
+    });
+    out.snow = sliceTile(atlas, 13, theme, 'snow', (g, S) => {
+      g.fillStyle = 'rgba(235,246,255,0.58)'; g.fillRect(0, 0, S, S);
+      const r = rng(201);
+      for (let k = 0; k < 70; k++) { g.fillStyle = k % 2 ? 'rgba(255,255,255,0.65)' : 'rgba(155,190,215,0.35)'; g.fillRect(Math.floor(r() * 64) * 2, Math.floor(r() * 64) * 2, 4, 2); }
+    });
+    // 보안 잠금 문 (도트 문 타일 위에 픽셀 보안 프레임 + 카드 리더기)
+    const lockDoor = (keyCol) => sliceTile(atlas, 3, theme, 'door', (g, S) => {
+      g.fillStyle = '#0c0e10';
+      g.fillRect(0, 0, 10, S); g.fillRect(S - 10, 0, 10, S); g.fillRect(0, 0, S, 8);
+      g.fillStyle = keyCol;
+      g.fillRect(2, 2, 6, S - 4); g.fillRect(S - 8, 2, 6, S - 4); g.fillRect(2, 2, S - 4, 4);
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.fillRect(2, 2, 2, S - 4); g.fillRect(S - 8, 2, 2, S - 4);
+      // 중앙 카드 리더기
+      g.fillStyle = '#0a0c0e'; g.fillRect(50, 72, 28, 22);
+      g.fillStyle = '#2a3038'; g.fillRect(52, 74, 24, 18);
+      g.fillStyle = keyCol; g.fillRect(56, 78, 16, 6);
+      g.fillStyle = '#ffffff'; g.fillRect(58, 80, 4, 2);
+      g.fillStyle = '#111'; g.fillRect(56, 87, 16, 2);
+    });
+    out.lockB = lockDoor('#3a7cff');
+    out.lockY = lockDoor('#ffd21a');
+    out.lockR = lockDoor('#ff3030');
+    out.bossdoor = lockDoor('#c840ff');
+    // 스위치 벽 (도트 벽 타일 + 픽셀 제어 레버)
+    const makeSwitch = (on) => sliceTile(atlas, 0, theme, 'wall', (g, S) => {
+      g.fillStyle = '#0a0c0e'; g.fillRect(36, 24, 56, 68);
+      bevel(g, 40, 28, 48, 60, '#2a3036', '#525c66', '#121518');
+      g.fillStyle = '#0a0c0e'; g.fillRect(52, 34, 24, 10);
+      g.fillStyle = on ? '#38ff6a' : '#ff3030'; g.fillRect(54, 36, 20, 6);
+      g.fillStyle = '#ffffff'; g.fillRect(56, 36, 6, 2);
+      g.fillStyle = '#141618'; g.fillRect(56, 48, 16, 34);
+      g.fillStyle = '#7a848e'; g.fillRect(60, on ? 50 : 62, 8, 20);
+      bevel(g, 52, on ? 46 : 74, 24, 10, on ? '#38d060' : '#d03838', '#ffffff', '#1a1a1a');
+    });
+    out.swoff = makeSwitch(false);
+    out.swon = makeSwitch(true);
+    // 챕터별 산성액 색조
+    if (theme >= 2) {
+      out.acid = sliceTile(atlas, 19, theme, 'acid', (g, S) => {
+        g.save(); g.globalCompositeOperation = 'hue';
+        g.fillStyle = theme === 2 ? '#20f0e0' : theme === 3 ? '#ff7a20' : '#ff2a20';
+        g.fillRect(0, 0, S, S); g.restore();
+      });
+    }
+    out.sky = sky(theme);
+    return out;
+  }
   const names = ['wall', 'wall2', 'accent', 'trim', 'floor', 'floor2', 'ceil', 'light', 'crate', 'flesh', 'comp', 'server', 'exit', 'ice', 'pillar', 'lift', 'bench', 'vent', 'rock', 'snow', 'beam', 'secret'];
   for (const n of names) out[n] = mk((g, w, h) => DRAW[n](g, w, h, p, theme));
   out.door = mk((g, w, h) => DRAW.door(g, w, h, p, theme, null));

@@ -120,7 +120,7 @@ class HUD {
     const swap = P.wSwap || 0;
     const x = W / 2 - 160 * sc + bx, y = vh - 200 * sc + by + swap * 140 * sc + 6 * sc;
     g.save();
-    g.imageSmoothingEnabled = true;
+    g.imageSmoothingEnabled = false;
     // 무기 밝기: 지금 칸 밝기
     const lv = Math.min(1, (G.playerLight || 0.6) + (P.flashT > 0 ? 0.6 : 0));
     g.filter = `brightness(${(0.45 + lv * 0.75).toFixed(2)})`;
