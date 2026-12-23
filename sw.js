@@ -1,10 +1,10 @@
 /* BIO ARCADE 서비스 워커: 처음 접속할 때 전체 게임을 저장해 두고, 이후에는 오프라인에서도 실행. */
-const VERSION = 'biogame-hub-v207-kart-look';
+const VERSION = 'biogame-hub-v208-kart-cartoon';
 const FONT_CACHE = 'bio-arcade-fonts';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
   './games/bio-beat.html', './games/bio-kart.html',
-  './games/bio-kart-x/style.css', './games/bio-kart-x/js/assets.js', './games/bio-kart-x/js/audio.js', './games/bio-kart-x/js/data.js', './games/bio-kart-x/js/fx.js', './games/bio-kart-x/js/icons.js', './games/bio-kart-x/js/input.js', './games/bio-kart-x/js/kartmeta.js', './games/bio-kart-x/js/look.js', './games/bio-kart-x/js/main.js', './games/bio-kart-x/js/maps.js', './games/bio-kart-x/js/online.js', './games/bio-kart-x/js/path.js', './games/bio-kart-x/js/physics.js', './games/bio-kart-x/js/race.js', './games/bio-kart-x/js/racing.js', './games/bio-kart-x/js/rider.js', './games/bio-kart-x/js/track.js', './vendor/three-r187/addons/loaders/GLTFLoader.js', './vendor/three-r187/addons/libs/meshopt_decoder.module.js', './vendor/three-r187/addons/utils/BufferGeometryUtils.js',
+  './games/bio-kart-x/style.css', './games/bio-kart-x/js/assets.js', './games/bio-kart-x/js/audio.js', './games/bio-kart-x/js/data.js', './games/bio-kart-x/js/fx.js', './games/bio-kart-x/js/toon.js', './games/bio-kart-x/font/jua.woff2', './games/bio-kart-x/sfx/sfx.mp3', './games/bio-kart-x/sfx/engine.wav', './games/bio-kart-x/sfx/enginebike.wav', './games/bio-kart-x/sfx/skid.wav', './games/bio-kart-x/sfx/wind.wav', './games/bio-kart-x/js/icons.js', './games/bio-kart-x/js/input.js', './games/bio-kart-x/js/kartmeta.js', './games/bio-kart-x/js/look.js', './games/bio-kart-x/js/main.js', './games/bio-kart-x/js/maps.js', './games/bio-kart-x/js/online.js', './games/bio-kart-x/js/path.js', './games/bio-kart-x/js/physics.js', './games/bio-kart-x/js/race.js', './games/bio-kart-x/js/racing.js', './games/bio-kart-x/js/rider.js', './games/bio-kart-x/js/track.js', './vendor/three-r187/addons/loaders/GLTFLoader.js', './vendor/three-r187/addons/libs/meshopt_decoder.module.js', './vendor/three-r187/addons/utils/BufferGeometryUtils.js',
   './games/biotro.html',
   './games/biotro-art.js',
   './games/bio-fighters.html', './games/bio-fighters/game.js', './games/bio-fighters/data.js', './games/bio-fighters/ui.js', './games/bio-fighters/vfx.js',

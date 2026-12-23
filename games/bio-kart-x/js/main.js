@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { setLow, instance } from './assets.js';
 import { KARTS, CHARS, PAINTS, STAT_NAMES, STAT_KEYS, combinedStats } from './data.js';
-import { MAPS } from './maps.js';
+import { MAPS, THEMES } from './maps.js';
+import { putIcons } from './icons.js';
 import { buildPath } from './path.js';
 import { preloadMapProps } from './track.js';
 import { buildRacer } from './rider.js';
-import { RaceView, fmt, esc, drawTrackPath } from './racing.js';
+import { RaceView, fmt, esc, drawTrackPath, bgmOf } from './racing.js';
 import { audio } from './audio.js';
 import { input, ACTIONS, keyName } from './input.js';
 import { NET } from './online.js';
@@ -28,6 +29,7 @@ const level = xp => Math.floor(Math.sqrt(xp / 60)) + 1;
 const lvXp = lv => (lv - 1) * (lv - 1) * 60;
 
 // ---------------------------------------------------------------- 렌더러
+putIcons();
 const canvas = $('gl');
 let renderer;
 try {
@@ -69,6 +71,11 @@ const show3d = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(36, 
   add(new THREE.CylinderGeometry(3.5, 3.6, 0.3, 64), flat('#22c7b8'), -0.4);
   add(new THREE.CylinderGeometry(4.2, 4.3, 0.3, 64), flat('#ffd23f'), -0.7);
   const fl = add(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: '#4fc487', roughness: 1, envMapIntensity: 0.4 }), -0.85); fl.rotation.x = -Math.PI / 2; fl.castShadow = false;
+  // 뒤쪽 풍경: 관중석 · 깃발 · 타이어 · 나무 · 열기구
+  [['t01_05_golgi_grandstand', -9, -13, 0.55, 1], ['t01_05_golgi_grandstand', 9, -13, -0.55, 1], ['x06_balloon', -15, -24, 0, 1.1, 8], ['x06_balloon', 17, -28, 1, 1.2, 10], ['x06_balloon', 3, -40, 2, 1.3, 14],
+    ['c01_tree', -14, -7, 0, 1], ['c01_tree', 15, -6, 1, 1.1], ['c09_bio_dome', 24, -26, 0, 1], ['c03_bio_plant', -19, -16, 0, 1.2],
+    ...[-6.5, -4.6, 4.6, 6.5].map((x, i) => [i % 2 ? 'x04_flag' : 'x05_flag_blue', x, -5.5, Math.PI * (x > 0), 0.8]), ['x03_tire_stack', -5.6, -2.5, 0, 0.9], ['x03_tire_stack', 5.6, -2.5, 0, 0.9], ['x03_tire_stack', -6.3, -1.4, 1, 0.9], ['x03_tire_stack', 6.3, -1.4, 1, 0.9],
+  ].forEach(([id, x, z, ry, s, y = 0]) => instance('props/' + id + '.glb').then(o => { const g = new THREE.Group(); g.add(o); g.position.set(x, y - 0.85, z); g.rotation.y = ry; g.scale.setScalar(s); sc.add(g); }).catch(() => {}));
   // 떠다니는 세포 풍선
   const cells = new THREE.Group(), cg = new THREE.SphereGeometry(1, 24, 16), cols = ['#ff6f91', '#ffd23f', '#4cc9f0', '#80ed99', '#c77dff'];
   for (let i = 0; i < 18; i++) {
@@ -152,6 +159,7 @@ function show(id, push = true) {
   if (push && cur && cur !== id && !['load', 'title'].includes(cur)) stack.push(cur);
   for (const s of $$('.scr')) s.classList.toggle('on', s.id === id);
   cur = id;
+  if (['title', 'lobby', 'garage', 'maps', 'room', 'online'].includes(id) && !view) audio.bgm('lobby');
   if (id === 'lobby') { stack.length = 0; renderLobby(); }
   if (id === 'garage') renderGarage();
   if (id === 'maps') renderMaps();
@@ -183,7 +191,7 @@ $$('[data-exit]').forEach(b => b.onclick = async () => {
   if (b.dataset.exit === 'hub') { if (await confirmBox('게임 목록으로 나갈까요?')) { NET.leave(); location.href = '../index.html'; } }
   else if (b.dataset.exit === 'room') { if (NET.role && !(await confirmBox(NET.role === 'host' ? '방을 닫고 나갈까요?' : '방에서 나갈까요?'))) return; leaveRoom(); }
 });
-$$('[data-back]').forEach(b => b.onclick = () => { audio.ui(); if (cur === 'online') NET.leave(); if (cur === 'garage') onComboChange(); back(); });
+$$('[data-back]').forEach(b => b.onclick = () => { audio.play('uiback'); if (cur === 'online') NET.leave(); if (cur === 'garage') onComboChange(); back(); });
 
 // ---------------------------------------------------------------- 능력치 막대
 function statsHtml(st, ref) {
@@ -218,7 +226,7 @@ $$('.lmenu button').forEach(b => b.onclick = () => {
   if (g === 'time') { mapPick = id => { S.map = id; save(); startTimeAttack(); }; show('maps'); }
   if (g === 'garage') show('garage');
 });
-$('lbStart').onclick = () => { audio.ui(); openRoom('single'); };
+$('lbStart').onclick = () => { audio.play('uiok'); openRoom('single'); };
 
 // ---------------------------------------------------------------- 차고
 let gTab = 'kart';
@@ -233,7 +241,7 @@ function renderGarage() {
     const b = document.createElement('button'); b.className = 'gi';
     const sel = gTab === 'kart' ? S.kart === it.id : gTab === 'char' ? S.char === it.id : S.paint === it.id;
     if (sel) b.classList.add('on');
-    b.innerHTML = `<span>${esc(it.name)}${it.bike ? ' 🏍' : ''}</span>`;
+    b.innerHTML = `<span>${esc(it.name)}${it.bike ? ' · 2륜' : ''}</span>`;
     if (gTab === 'paint') {
       const sw = document.createElement('i'); sw.className = 'sw';
       sw.style.background = it.id === 0 ? 'conic-gradient(#ef4444,#facc15,#22c55e,#3b82f6,#ef4444)' : PAINT_SW[it.id]; b.prepend(sw);
@@ -281,8 +289,9 @@ function drawMapMini(cv, m) {
   g.clearRect(0, 0, W, H);
   const pad = 10, sc = Math.min((W - pad * 2) / (o.x1 - o.x0), (H - pad * 2) / (o.z1 - o.z0));
   const ox = (W - (o.x1 - o.x0) * sc) / 2, oz = (H - (o.z1 - o.z0) * sc) / 2;
-  drawTrackPath(g, o.pts, (x, z) => [ox + (x - o.x0) * sc, oz + (z - o.z0) * sc], o.y0, o.y1, Math.max(2.5, W / 70));
-  g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '700 ' + Math.round(W / 22) + 'px sans-serif'; g.fillText('높이 ' + Math.round(o.y1 - o.y0) + 'm', 8, H - 8);
+  drawTrackPath(g, o.pts, (x, z) => [ox + (x - o.x0) * sc, oz + (z - o.z0) * sc], o.y0, o.y1, Math.max(3, W / 54));
+  { const t = THEMES[m.theme]; cv.style.setProperty('--s1', t.sky[0]); cv.style.setProperty('--s2', t.sky[1]); cv.style.setProperty('--gr', t.ground); }
+  g.fillStyle = '#fff'; g.strokeStyle = '#22306b'; g.lineWidth = 4; g.lineJoin = 'round'; g.font = '700 ' + Math.round(W / 22) + 'px sans-serif'; { const t = '높이 ' + Math.round(o.y1 - o.y0) + 'm'; g.strokeText(t, 8, H - 8); g.fillText(t, 8, H - 8); }
 }
 function renderMaps() {
   const g = $('mpGrid'); g.innerHTML = '';
@@ -292,7 +301,7 @@ function renderMaps() {
     const best = S.best[m.id + '_' + (mapPick ? 'speed' : S.mode)];
     b.innerHTML = `<canvas width="320" height="200"></canvas><b>${esc(m.name)}</b><span class="stars">${m.diff ? '★'.repeat(m.diff) + '☆'.repeat(5 - m.diff) : ''}${m.laps ? ` · ${m.laps}바퀴` : ''}</span><p>${esc(m.desc)}</p><div class="chips">${(m.feat || []).map(f => `<span>${esc(f)}</span>`).join('')}</div>${best ? `<span class="rec">내 기록 ${fmt(best)}</span>` : ''}`;
     const cv = b.querySelector('canvas');
-    if (m.id === 'random') { const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.font = '900 90px sans-serif'; c.textAlign = 'center'; c.fillText('?', 160, 130); }
+    if (m.id === 'random') { const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.font = '110px Jua, sans-serif'; c.textAlign = 'center'; c.lineWidth = 14; c.lineJoin = 'round'; c.strokeStyle = '#22306b'; c.strokeText('?', 160, 140); c.fillText('?', 160, 140); }
     else requestAnimationFrame(() => drawMapMini(cv, m));
     b.onclick = () => {
       audio.ui();
@@ -365,10 +374,10 @@ function renderRoom() {
   // 시작 / 준비
   const st = $('rmStart');
   if (!room.online || NET.role === 'host') { st.textContent = '시작'; st.classList.remove('ready'); }
-  else { const me = room.slots.find(s => s.pid === NET.myId); st.textContent = me && me.ready ? '준비 완료 ✓' : '준비'; st.classList.toggle('ready', !!(me && me.ready)); }
+  else { const me = room.slots.find(s => s.pid === NET.myId); st.textContent = me && me.ready ? '준비 완료' : '준비'; st.classList.toggle('ready', !!(me && me.ready)); }
 }
 $('rmStart').onclick = () => {
-  audio.ui();
+  audio.play('uiok');
   if (!room) return;
   if (room.online && NET.role === 'guest') { const me = room.slots.find(s => s.pid === NET.myId); NET.toHost({ t: 'ready', on: !(me && me.ready) }); return; }
   if (room.online && room.slots.some(s => !s.ai && !s.host && !s.ready)) { toast('아직 준비하지 않은 레이서가 있어요'); return; }
@@ -444,7 +453,7 @@ async function startRace(cfg) {
   audio.init(); audio.bgm(false);
   $('load').classList.add('on'); $('loadBar').style.width = '0%';
   const map = MAPS.find(m => m.id === cfg.map) || MAPS[0];
-  $('loadTxt').textContent = map.name;
+  $('loadTxt').textContent = map.name; audio.preload(bgmOf(map)); audio.preload('result');
   if (view) endRaceView();
   input.autoAccel = !!S.auto; input.clear();
   $('app').classList.toggle('auto', !!S.auto);
@@ -529,7 +538,7 @@ function showResult() {
   save();
   $('rsTitle').textContent = view.timeAttack ? '타임어택 결과' : place === 1 ? '우승!' : place ? `${place}위로 완주!` : '리타이어';
   $('rsMe').innerHTML = `<div><span class="big">${place ? place + '위' : '—'}</span><small>${esc(m.name)}</small></div>
-    <div><span class="big" style="color:#e5ecff">${place ? fmt(pl.finishTime) : '--:--.--'}</span><small>${newRec ? '🏆 새 기록!' : '내 최고 ' + (S.best[m.id + '_' + race.mode] ? fmt(S.best[m.id + '_' + race.mode]) : '-')}</small></div>
+    <div><span class="big" style="color:#22306b">${place ? fmt(pl.finishTime) : '--:--.--'}</span><small>${newRec ? '새 기록!' : '내 최고 ' + (S.best[m.id + '_' + race.mode] ? fmt(S.best[m.id + '_' + race.mode]) : '-')}</small></div>
     <div><span class="big" style="color:#38f2d0">+${xp}</span><small>경험치${level(S.xp) > lvBefore ? ' · 레벨 업!' : ''}</small></div>
     <div><span class="big">+${coin}</span><small>코인</small></div>`;
   $('rsTable').innerHTML = ordered.map(r => {
@@ -539,7 +548,7 @@ function showResult() {
   $('rsRetry').style.display = race.online && NET.role !== 'host' ? 'none' : '';
   $('rsRoom').style.display = view.timeAttack ? 'none' : '';
   $('rsRetry').textContent = race.online ? '대기실에서 다시' : '다시하기';
-  show('result');
+  show('result'); audio.bgm('result');
   try {
     if (window.BioGoal) {
       const mn = view.timeAttack ? '타임어택' : race.mode === 'speed' ? '스피드전' : '아이템전';
@@ -636,7 +645,7 @@ async function boot() {
   } catch (e) {}
   prefetchMap(S.map);
 }
-$('tStart').onclick = () => { audio.init(); audio.ui(); show('lobby'); };
+$('tStart').onclick = () => { audio.init(); audio.play('uiok'); show('lobby'); };
 boot();
 
 // 시험용 (개발자 도구)

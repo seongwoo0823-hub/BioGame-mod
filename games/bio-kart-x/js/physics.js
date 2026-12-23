@@ -25,29 +25,29 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   serviceBrake: 34,
   coastDrag: 1.25,
   aeroDrag: 0.0009,
-  overSpeedDecay: 1.6,        // 최고속도 넘으면 부드럽게 줄어드는 정도
+  overSpeedDecay: 1.15,       // 최고속도 넘으면 부드럽게 줄어드는 정도
 
   // 그립 주행 조향 (rad/s)
   steeringRateLow: 2.75,
-  steeringRateHigh: 1.12,
+  steeringRateHigh: 1.18,
   steeringSpeedReference: 42,
   lateralGrip: 10.5,          // 속도가 몸통을 따라가는 빠르기 (보통)
   gripScrub: 0.05,            // 그립 주행 중 미끄러짐 손실
 
   // 드리프트
   driftMinEntrySpeed: 10,
-  driftKick: 0.21,            // 진입 순간 몸통 꺾임 (rad) — 조금 더 민감하게 (0.16→0.21)
-  driftYawIn: 2.0,            // 드리프트 + 같은 방향키: 몸통 회전 (rad/s)
+  driftKick: 0.26,            // 진입 순간 몸통 꺾임 (rad) — 누르는 즉시 휙 꺾임
+  driftYawIn: 2.2,            // 드리프트 + 같은 방향키: 몸통 회전 (rad/s)
   driftYawNeutral: 1.2,       // 방향키 뗌
-  driftYawCounter: -0.7,      // 반대 방향키 (몸통을 되돌려 얕게)
-  driftLateralGrip: 2.6,      // 드리프트 중 속도가 몸통을 따라오는 빠르기 → 미끄럼 각 ≈ 몸통회전/이 값
+  driftYawCounter: -1.15,     // 반대 방향키 (몸통을 되돌려 얕게)
+  driftLateralGrip: 2.5,      // 드리프트 중 속도가 몸통을 따라오는 빠르기 → 미끄럼 각 ≈ 몸통회전/이 값
   driftMaxAngle: 0.85,        // 최대 미끄럼 각 (rad ≈ 49°)
-  driftSlipDrag: 0.32,        // 미끄럼으로 인한 감속 (× sin각 × 속도)
-  driftThrottle: 0.25,         // 드리프트 중 가속 비율
-  driftRecover: 4.0,          // 키 뗀 뒤 몸통이 펴지는 빠르기
-  driftRecoverCounter: 6.0,   // 카운터 조향 시
+  driftSlipDrag: 0.27,        // 미끄럼으로 인한 감속 (× sin각 × 속도)
+  driftThrottle: 0.32,         // 드리프트 중 가속 비율
+  driftRecover: 5.0,          // 키 뗀 뒤 몸통이 펴지는 빠르기
+  driftRecoverCounter: 8.0,   // 카운터 조향 시
   driftRecoverHold: 1.2,      // 계속 같은 방향키를 누를 때 (꼬리 길게)
-  recoverGrip: 7.5,           // 펴지는 동안 접지력
+  recoverGrip: 8.5,           // 펴지는 동안 접지력
   driftEndAngle: 0.07,        // 이 각보다 작아지면 드리프트 끝
   driftChargePerSecond: 34,
   driftChargeMax: 100,
@@ -58,16 +58,18 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   instantEarly: 0.22,         // 끝나기 전 미리 눌러도 되는 각 (rad)
   instantWindow: 0.34,        // 끝난 뒤 기회 시간 (s)
   instantPerfect: 0.14,       // 완벽 판정 (끝 순간 ± s)
-  miniBoostDuration: 0.55,
-  miniBoostPerfectDuration: 0.85,
-  miniBoostAcceleration: 30,
-  miniBoostSpeedBonus: 7,
-  miniBoostPerfectBonus: 9,
+  miniBoostDuration: 0.6,
+  miniBoostPerfectDuration: 0.95,
+  miniBoostAcceleration: 36,
+  miniBoostSpeedBonus: 8,
+  miniBoostPerfectBonus: 11,
+  miniBoostKick: 2.2,         // 터지는 순간 앞으로 툭 밀림
 
   // 니트로
-  nitroDuration: 1.65,
-  nitroAcceleration: 29,
-  nitroSpeedBonus: 12,
+  nitroDuration: 2.2,
+  nitroAcceleration: 34,
+  nitroSpeedBonus: 13,
+  nitroKick: 3.5,
   // 익시드: 게이지를 꽉 채워 켜는 큰 부스터 (최고 속도·가속이 몇 초 동안 올라감)
   exceedDuration: 5,
   exceedAcceleration: 14,
@@ -75,7 +77,7 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   boostRearmDelay: 0.12,
 
   // 공중
-  gravity: 25,
+  gravity: 27,
   jumpImpulse: 0,
   airSteeringMultiplier: 0.45,
   airLateralGrip: 0.25,
@@ -83,8 +85,8 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   // 수치 · 충돌
   fixedStep: 1 / 120,
   maxFrameDelta: 0.05,
-  wallRestitution: 0.18,
-  wallFriction: 0.72,
+  wallRestitution: 0.3,
+  wallFriction: 0.8,
 });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -370,11 +372,14 @@ export class BioKartPhysics {
     else this.state = 'driving';
   }
 
+  // 부스터가 터지는 순간 바로 튀어 나가는 힘 (달리던 방향으로)
+  _kick(v) { const s = this.speed; if (s < 1 || this.forwardSpeed < 0) return; const k = Math.min(v, Math.max(0, this.config.maxBoostSpeed - s)) / s; this.velocity.x += this.velocity.x * k; this.velocity.z += this.velocity.z * k; }
   activateExceed(duration = this.config.exceedDuration) {
     this.boost.exceedTime = duration; this.boost.exceedActive = true;
     this.lastEvents.push('exceed');
   }
   activateNitro(duration = this.config.nitroDuration) {
+    if (!this.boost.nitroActive) this._kick(this.config.nitroKick);
     this.boost.nitroTime = Math.max(this.boost.nitroTime, duration);
     this.boost.rearmTime = this.config.boostRearmDelay;
     this.lastEvents.push('nitro');
@@ -383,6 +388,7 @@ export class BioKartPhysics {
   // 순간 부스터 (perfect = 완벽 타이밍)
   activateMiniBoost(perfect = false) {
     const c = this.config;
+    this._kick(perfect ? c.miniBoostKick * 1.5 : c.miniBoostKick);
     this.boost.miniTime = Math.max(this.boost.miniTime, perfect ? c.miniBoostPerfectDuration : c.miniBoostDuration);
     this.boost.miniBonus = perfect ? c.miniBoostPerfectBonus : c.miniBoostSpeedBonus;
     this.boost.rearmTime = c.boostRearmDelay;

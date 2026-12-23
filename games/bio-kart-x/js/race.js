@@ -446,6 +446,12 @@ export class Race {
   }
 
   // ---------- 카트끼리 부딪힘
+  // 부딪혀 앞뒤로 밀림: 결승선을 넘나들면 바퀴 수도 맞춤 (안 하면 한 바퀴를 두 번 세게 됨)
+  shove(r, ds) {
+    const s0 = r.s; r.s = this.track.wrap(s0 + ds);
+    if (ds > 0 && r.s < s0) this.crossLine(r, 1); else if (ds < 0 && r.s > s0) this.crossLine(r, -1);
+    r.prevS = r.s; r.progress = r.lap * this.L + r.s;
+  }
   collide() {
     const rs = this.racers;
     for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
@@ -465,11 +471,11 @@ export class Race {
         if (!a.isRemote) A.velocity.x -= sg * 2.2 * wa; if (!b.isRemote) B.velocity.x += sg * 2.2 * wb;
       } else {
         const sg = Math.sign(ds) || 1;   // b 가 앞
-        if (!a.isRemote) a.s = this.track.wrap(a.s - sg * ps * wa); if (!b.isRemote) b.s = this.track.wrap(b.s + sg * ps * wb);
+        if (!a.isRemote) this.shove(a, -sg * ps * wa); if (!b.isRemote) this.shove(b, sg * ps * wb);
         const va = A.velocity.z, vb = B.velocity.z, imp = (va - vb) * sg;
         if (imp > 0) { if (!a.isRemote) A.velocity.z -= sg * imp * wa * 0.9; if (!b.isRemote) B.velocity.z += sg * imp * wb * 0.9; }
       }
-      if (Math.abs(A.speed - B.speed) > 6 || pd > 0.5) { a.events.push(['bump']); b.events.push(['bump']); }
+      if ((Math.abs(A.speed - B.speed) > 6 || pd > 0.5) && this.time - (a.bumpT ?? -9) > 0.4) { a.bumpT = b.bumpT = this.time; a.events.push(['bump']); b.events.push(['bump']); }
     }
   }
 

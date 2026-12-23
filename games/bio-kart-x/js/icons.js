@@ -1,7 +1,9 @@
 // 부스터 · 아이템 픽토그램 (단색 둥근 판 + 흰 그림 하나, 100×100)
 // 모양만 보고 바로 알 수 있게: 번개=부스터, 겹화살표=니트로, 세겹 화살표=익시드, 로켓=미사일 …
 const W = '#fff';
-const disc = (c1, c2) => `<defs><radialGradient id="g" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#g)"/><circle cx="50" cy="50" r="46" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3"/>`;
+const LINE = '#22306b';
+// 둥근 젤리 판 + 남색 테두리, 그림에도 테두리를 두름 (필터로 바깥을 부풀림)
+const disc = (c1, c2, id) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient><filter id="${id}f" x="-10%" y="-10%" width="120%" height="125%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.6" result="a"/><feOffset in="a" dy="2.4" result="b"/><feMerge result="m"><feMergeNode in="a"/><feMergeNode in="b"/></feMerge><feFlood flood-color="${LINE}"/><feComposite in2="m" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="50" cy="50" r="46" fill="url(#${id})" stroke="${LINE}" stroke-width="5"/><path d="M16 40a36 36 0 0 1 68 0q-34-16-68 0z" fill="#fff" fill-opacity=".45"/>`;
 export const PICTO = {
   // ATP 부스터: 번개
   atp: { bg: ['#fde047', '#f59e0b'], g: `<path d="M56 16 30 54h17l-6 30 29-41H52z" fill="${W}"/>` },
@@ -30,5 +32,18 @@ let uid = 0;
 export function pictoSvg(k) {
   const p = PICTO[k]; if (!p) return '';
   const id = 'pg' + (++uid);
-  return `<svg viewBox="0 0 100 100" aria-hidden="true">${disc(p.bg[0], p.bg[1]).replace(/id="g"/, `id="${id}"`).replace('url(#g)', `url(#${id})`)}${p.g}</svg>`;
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${disc(p.bg[0], p.bg[1], id)}<g filter="url(#${id}f)">${p.g}</g></svg>`;
 }
+// 메뉴 그림
+const M = inner => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="${LINE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${inner}</svg>`;
+export const ICON = {
+  single: M('<path d="M11 6v37" stroke-width="4"/><path d="M11 9h27v18H11z" fill="#fff"/><path d="M11 9h9v6h-9zM29 9h9v6h-9zM20 15h9v6h-9zM11 21h9v6h-9zM29 21h9v6h-9z" fill="#22306b" stroke="none"/>'),
+  online: M('<circle cx="24" cy="24" r="18" fill="#fff"/><path d="M6 24h36M24 6c-10 10-10 26 0 36M24 6c10 10 10 26 0 36"/>'),
+  time: M('<path d="M20 5h8M24 5v6M37 12l3 3" stroke-width="4"/><circle cx="24" cy="27" r="16" fill="#fff"/><path d="M24 17v10l7 4" stroke="#ff4f7f" stroke-width="4"/>'),
+  garage: M('<path d="M8 27l4-11c1-3 3-4 6-4h12c3 0 5 1 6 4l4 11z" fill="#8fd8ff"/><path d="M5 27c0-2 1-3 3-3h32c2 0 3 1 3 3v9H5z" fill="#ffd83f"/><circle cx="14" cy="37" r="5" fill="#fff"/><circle cx="34" cy="37" r="5" fill="#fff"/>'),
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" stroke="#22306b" stroke-width="1.6" stroke-linejoin="round" fill-rule="evenodd" d="M10 2h4l.6 2.8 2 .9 2.5-1.5 2.7 2.7-1.5 2.5.9 2 2.8 .6v4l-2.8 .6-.9 2 1.5 2.5-2.7 2.7-2.5-1.5-2 .9L14 22h-4l-.6-2.8-2-.9-2.5 1.5-2.7-2.7 1.5-2.5-.9-2L2 14v-4l2.8-.6.9-2-1.5-2.5 2.7-2.7 2.5 1.5 2-.9zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" stroke="#22306b" stroke-width="1.8" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg>',
+  left: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M27 6 9 20l18 14z" fill="#fff" stroke="#22306b" stroke-width="3.6" stroke-linejoin="round"/></svg>',
+  right: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 6l18 14-18 14z" fill="#fff" stroke="#22306b" stroke-width="3.6" stroke-linejoin="round"/></svg>',
+};
+export function putIcons(root = document) { for (const e of root.querySelectorAll('[data-ic]')) e.insertAdjacentHTML('afterbegin', ICON[e.dataset.ic] || ''); }

@@ -70,11 +70,16 @@ export async function instanced(path, matrices, tint) {
   for (const { geometry, material } of parts) {
     let mat = material;
     if (tint) { mat = material.clone(); mat.color = mat.color.clone().lerp(new THREE.Color(tint), 0.35); }
-    const im = new THREE.InstancedMesh(geometry, mat, matrices.length);
-    matrices.forEach((m, i) => im.setMatrixAt(i, m));
-    im.instanceMatrix.needsUpdate = true;
-    im.computeBoundingSphere();
-    grp.add(im);
+    // 무거운 소품은 구역(가로세로 180m)별로 나눠서, 화면 밖 구역은 그리지 않음
+    const tri = (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3, cells = new Map();
+    for (const m of matrices) { const e = m.elements, k = tri * matrices.length > 9000 ? Math.floor(e[12] / 180) + ',' + Math.floor(e[14] / 180) : ''; (cells.get(k) || cells.set(k, []).get(k)).push(m); }
+    for (const ms of cells.values()) {
+      const im = new THREE.InstancedMesh(geometry, mat, ms.length);
+      ms.forEach((m, i) => im.setMatrixAt(i, m));
+      im.instanceMatrix.needsUpdate = true;
+      im.computeBoundingSphere();
+      grp.add(im);
+    }
   }
   return grp;
 }

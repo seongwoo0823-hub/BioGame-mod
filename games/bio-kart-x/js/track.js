@@ -334,7 +334,7 @@ export async function buildTrack(map, opts = {}) {
       const n = Math.max(2, Math.min(9, Math.round(len / 11)));
       for (let i = 0; i < n; i++) { const s = mk.s0 + len * (0.12 + 0.76 * i / (n - 1)); put(nm + (kk > 0 ? 'r' : 'l'), s, -kk, 1.35, kk * -0.5, 1.15); if (i < n - 1 && quality !== 'low') put('x03_tire_stack', s + len * 0.38 / (n - 1), -kk, 1.1, Math.PI / 2, 1.05); }
     }
-    for (let q = -40, i = 0; q <= 64; q += 8, i++) for (const sgn of [-1, 1]) put(i % 2 ? 'x04_flag' : 'x05_flag_blue', wrapS(q), sgn, 1.0, sgn > 0 ? 0 : Math.PI);
+    for (let q = -40, i = 0; q <= 64; q += 8, i++) for (const sgn of [-1, 1]) put(i % 2 ? 'x04_flag' : 'x05_flag_blue', wrapS(q), sgn, 2.6, sgn > 0 ? 0 : Math.PI);
     if (!th.night) for (let k = 0, t = 0; k < 9 && t < 90; t++) {
       const x = minx - 30 + R() * (maxx - minx + 60), z = minz - 30 + R() * (maxz - minz + 60); if (!roadClear(x, z, 7)) continue;
       const y = maxy + 6 + R() * 34, sc = 0.9 + R() * 0.8; addProp('x06_balloon', new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28), new THREE.Vector3(sc, sc, sc))); k++;

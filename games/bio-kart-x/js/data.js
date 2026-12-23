@@ -88,14 +88,14 @@ export function physicsConfig(st) {
     maxForwardSpeed: 42 * (1 + d('spd') * 0.025),
     acceleration: 23 * (1 + d('acc') * 0.08),
     steeringRateLow: 2.75 * (1 + d('hnd') * 0.06),
-    steeringRateHigh: 1.12 * (1 + d('hnd') * 0.06),
+    steeringRateHigh: 1.18 * (1 + d('hnd') * 0.06),
     lateralGrip: 10.5 * (1 + d('hnd') * 0.05),
     driftChargePerSecond: 34 * (1 + d('drf') * 0.12),
-    driftLateralGrip: 2.6 * (1 - d('drf') * 0.04),
-    driftYawIn: 2.0 * (1 + d('hnd') * 0.04),     // 드리프트 회전 (조금 더 민감하게 1.75→2.0)
-    driftSlipDrag: 0.32 * (1 - d('drf') * 0.06),
-    nitroDuration: 1.65 * (1 + d('bst') * 0.1),
-    nitroSpeedBonus: 12 * (1 + d('bst') * 0.06),
+    driftLateralGrip: 2.5 * (1 - d('drf') * 0.04),
+    driftYawIn: 2.2 * (1 + d('hnd') * 0.04),     // 드리프트 회전 
+    driftSlipDrag: 0.27 * (1 - d('drf') * 0.06),
+    nitroDuration: 2.2 * (1 + d('bst') * 0.1),
+    nitroSpeedBonus: 13 * (1 + d('bst') * 0.06),
     jumpImpulse: 0,                 // 점프 버튼 없음 (경사대에서만 뜸)
   };
 }
