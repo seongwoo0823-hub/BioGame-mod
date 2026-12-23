@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { buildPath, frameAt } from './path.js';
 import { THEMES } from './maps.js';
 import * as A from './assets.js';
+import * as Look from './look.js';
 
 const BASES = { cytosol: -0.65, vascular: -7, garden: -2.5, neuron: -0.65, immune: -0.65, helix: -60, canyon: -24, mega: -0.65, gastric: -2.5, capsid: -70 };
 const PADS = { cytosol: 't01_03_atp_boost_pad', vascular: 't01_03_atp_boost_pad', garden: 't03_05_solar_boost_pad', neuron: 't04_05_action_potential_pad',
@@ -14,33 +15,6 @@ const ZONE_THEME = { cytosol: 'cytosol', vascular: 'vascular', garden: 'garden',
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const hashStr = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
-
-function roadTexture(th) {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = th.road; g.fillRect(0, 0, 128, 256);
-  const r = rng(7);
-  for (let i = 0; i < 1400; i++) { const v = r(); g.fillStyle = `rgba(${v > 0.5 ? 255 : 0},${v > 0.5 ? 255 : 0},${v > 0.5 ? 255 : 0},${0.03 + r() * 0.04})`; g.fillRect(r() * 128, r() * 256, 1 + r() * 2, 1 + r() * 2); }
-  // 연석 (양끝, 칸 무늬)
-  for (let k = 0; k < 4; k++) { g.fillStyle = th.curb[k % 2]; g.fillRect(0, k * 64, 9, 64); g.fillRect(119, k * 64, 9, 64); }
-  g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(11, 0, 2, 256); g.fillRect(115, 0, 2, 256);
-  g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(62, 20, 4, 90); g.fillRect(62, 148, 4, 90);
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-
-function skyMaterial(th) {
-  return new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(th.sky[0]) }, bot: { value: new THREE.Color(th.sky[1]) }, night: { value: th.night ? 1 : 0 } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform float night; varying vec3 vP;
-      float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,45.164))) * 43758.5453); }
-      void main(){ float t = clamp(vP.y * 1.4 + 0.15, 0.0, 1.0); vec3 c = mix(bot, top, pow(t, 0.8));
-        if (night > 0.5) { vec3 q = floor(vP * 260.0); float s = step(0.9975, h(q)) * smoothstep(0.0, 0.3, vP.y); c += vec3(s); }
-        gl_FragColor = vec4(c, 1.0); }`,
-  });
-}
 
 // 이 맵에 쓰이는 소품 모델 이름 모으기 (맵 설정 안의 모든 'tXX_..', 'c01_..' 같은 이름 + 부스터 패드·장애물)
 const PROP_RE = /^(t\d\d_\d\d|tr_\d\d|[a-z]\d\d)_[a-z0-9_]+$/;
@@ -67,11 +41,11 @@ export async function buildTrack(map, opts = {}) {
   const tmp = {};
 
   // ---------- 도로 / 벽 메시
-  const roadMat = new THREE.MeshStandardMaterial({ map: roadTexture(th), roughness: 0.85, metalness: 0.05 });
+  const roadMat = new THREE.MeshStandardMaterial({ map: Look.roadTex(th), roughness: 0.92, metalness: 0, envMapIntensity: 0.3 });
   const structMat = new THREE.MeshStandardMaterial({ color: th.struct, roughness: 0.7, metalness: 0.1 });
-  const wallMat = new THREE.MeshStandardMaterial({ color: th.wall, roughness: 0.5, metalness: 0.1 });
-  const glowMat = new THREE.MeshStandardMaterial({ color: th.glow, emissive: th.glow, emissiveIntensity: th.night ? 2.2 : 1.1, roughness: 0.4, side: THREE.DoubleSide });
-  const P = [[], [], [], []], I = [[], [], [], []], UV = [];   // 0 road, 1 struct, 2 wall, 3 glow
+  const wallMat = new THREE.MeshStandardMaterial({ map: Look.wallTex(th), roughness: 0.32, metalness: 0 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: th.glow, emissive: th.glow, emissiveIntensity: th.night ? 1.6 : 0.18, roughness: 0.4, side: THREE.DoubleSide });
+  const P = [[], [], [], []], I = [[], [], [], []], UV = [], UW = [];   // 0 road, 1 struct, 2 wall, 3 glow
   const vtx = (k, x, y, z) => { P[k].push(x, y, z); return P[k].length / 3 - 1; };
   const quad = (k, a, b, c, d) => I[k].push(a, b, c, a, c, d);
   const at = (i, d, u) => [S.px[i] + S.rx[i] * d + S.ux[i] * u, S.py[i] + S.ry[i] * d + S.uy[i] * u, S.pz[i] + S.rz[i] * d + S.uz[i] * u];
@@ -87,7 +61,7 @@ export async function buildTrack(map, opts = {}) {
     const wi = S.w[i], wj = S.w[j];
     // 노면
     const a = vtx(0, ...at(i, -wi, 0)), b = vtx(0, ...at(i, wi, 0)), c = vtx(0, ...at(j, wj, 0)), d = vtx(0, ...at(j, -wj, 0));
-    const v0 = (i * S.ds) / 9, v1 = ((i + 1) * S.ds) / 9;
+    const v0 = (i * S.ds) / 18, v1 = ((i + 1) * S.ds) / 18;
     UV.push(0, v0, 1, v0, 1, v1, 0, v1);
     quad(0, a, b, c, d);
     // 옆면 · 바닥
@@ -103,6 +77,7 @@ export async function buildTrack(map, opts = {}) {
         const ii = [sgn * wi, sgn * (wi + WT)], jj = [sgn * wj, sgn * (wj + WT)];
         const q = (k, dd1, dd2, u1, u2) => {
           const p1 = vtx(k, ...at(i, dd1[0], u1)), p2 = vtx(k, ...at(j, dd2[0], u1)), p3 = vtx(k, ...at(j, dd2[1], u2)), p4 = vtx(k, ...at(i, dd1[1], u2));
+          if (k === 2) { const a = i * S.ds / 5, b = (i + 1) * S.ds / 5; UW.push(a, u1 > u2 ? 1 : 0, b, u1 > u2 ? 1 : 0, b, u1 > u2 ? 0 : 1, a, u1 > u2 ? 0 : 1); }
           if (sgn > 0) quad(k, p1, p4, p3, p2); else quad(k, p1, p2, p3, p4);
         };
         q(2, [ii[0], ii[0]], [jj[0], jj[0]], 0, WH);           // 안쪽 면
@@ -123,8 +98,9 @@ export async function buildTrack(map, opts = {}) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P[k], 3));
     if (k === 0) g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+    if (k === 2) g.setAttribute('uv', new THREE.Float32BufferAttribute(UW, 2));
     g.setIndex(I[k]); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mats[k]); m.matrixAutoUpdate = false;
+    const m = new THREE.Mesh(g, mats[k]); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = k === 2;
     group.add(m);
   }
 
@@ -201,19 +177,20 @@ export async function buildTrack(map, opts = {}) {
   }
   if (!map.float) {
     const g = new THREE.PlaneGeometry((nx - 1) * TC, (nz - 1) * TC, nx - 1, nz - 1); g.rotateX(-Math.PI / 2);
-    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c1 = new THREE.Color(th.ground), c2 = new THREE.Color(th.ground2), cc = new THREE.Color();
+    const pos = g.attributes.position, col = new Float32Array(pos.count * 3), guv = g.attributes.uv, c1 = new THREE.Color(th.ground), c2 = new THREE.Color(th.ground2), cc = new THREE.Color();
     for (let k = 0; k < pos.count; k++) {
       const x = pos.getX(k) + gx0 + (nx - 1) * TC / 2, z = pos.getZ(k) + gz0 + (nz - 1) * TC / 2;
       const ix = Math.round((x - gx0) / TC), iz = Math.round((z - gz0) / TC);
       const y = H[Math.max(0, Math.min(nz - 1, iz)) * nx + Math.max(0, Math.min(nx - 1, ix))];
-      pos.setXYZ(k, x, y, z);
+      pos.setXYZ(k, x, y, z); guv.setXY(k, x / 13, z / 13);
       const n = (Math.sin(x * 0.13) * Math.cos(z * 0.11) + Math.sin(x * 0.031 + z * 0.047)) * 0.25 + 0.5;
       cc.copy(c1).lerp(c2, n); if (y < base + 0.5 && map.id === 'canyon') cc.multiplyScalar(0.75);
       col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-    const gm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
-    gm.matrixAutoUpdate = false; group.add(gm);
+    const gm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: Look.groundTex(th), roughness: 1, envMapIntensity: 0.5 }));
+    gm.receiveShadow = true; gm.matrixAutoUpdate = false;
+    if (!th.night) Look.addHills(group, th, (minx + maxx) / 2, (minz + maxz) / 2, Math.hypot(maxx - minx, maxz - minz) / 2 + 40, base); group.add(gm);
   } else if (th.night) {
     // 우주: 멀리 떠 있는 행성
     const pl = new THREE.Mesh(new THREE.SphereGeometry(260, 40, 24), new THREE.MeshStandardMaterial({ color: '#6d28d9', emissive: '#4c1d95', emissiveIntensity: 0.5, roughness: 0.9 }));
@@ -247,11 +224,11 @@ export async function buildTrack(map, opts = {}) {
   }
 
   // ---------- 하늘 · 빛 · 안개
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), skyMaterial(th)); sky.renderOrder = -1; group.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), Look.skyMat(th)); sky.renderOrder = -1; group.add(sky);
   const fog = new THREE.Fog(th.fog, 120, map.float ? 900 : 620);
   const lights = new THREE.Group();
-  lights.add(new THREE.HemisphereLight(th.sky[1], th.ground, 1.25 * th.light + (th.night ? 0.35 : 0)));
-  const sun = new THREE.DirectionalLight('#ffffff', 2.1 * th.light); sun.position.set(80, 160, 60); lights.add(sun);
+  lights.add(new THREE.HemisphereLight(th.sky[1], th.ground, 0.55 * th.light + (th.night ? 0.35 : 0)));
+  const sun = Look.makeSun(th, quality); lights.add(sun, sun.target);
   const fill = new THREE.DirectionalLight(th.glow, th.night ? 0.9 : 0.35); fill.position.set(-60, 40, -80); lights.add(fill);
   group.add(lights);
 
@@ -368,6 +345,7 @@ export async function buildTrack(map, opts = {}) {
     const wg = new THREE.Mesh(new THREE.CircleGeometry(26, 40), new THREE.MeshStandardMaterial({ color: th.pond || '#38bdf8', emissive: th.pond || '#000000', emissiveIntensity: th.pond ? 0.25 : 0, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.85 }));
     wg.rotation.x = -Math.PI / 2; wg.position.set(f.px, groundAt(f.px, f.pz) + 0.25, f.pz); group.add(wg);
   }
+  if (!th.night) Look.addClouds(group, (minx + maxx) / 2, (minz + maxz) / 2, Math.hypot(maxx - minx, maxz - minz) / 2, maxy, quality === 'low');
   if (th.clouds) {
     const cc = document.createElement('canvas'); cc.width = cc.height = 128; const g = cc.getContext('2d');
     for (let k = 0; k < 14; k++) { const gr = g.createRadialGradient(64 + (R() - 0.5) * 50, 64 + (R() - 0.5) * 30, 0, 64, 64, 30 + R() * 30); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
@@ -383,13 +361,13 @@ export async function buildTrack(map, opts = {}) {
     }
   }
   const propGroup = new THREE.Group(); group.add(propGroup);
-  await Promise.all([...propMats].map(async ([path, ms]) => { propGroup.add(await A.instanced('props/' + path + '.glb', ms)); }));
+  await Promise.all([...propMats].map(async ([path, ms]) => { const o = await A.instanced('props/' + path + '.glb', ms); if (quality !== 'low') { const cast = !/grass|grandstand|dome|pool|mountain|loop|cliff/.test(path); o.traverse(c => { if (c.isMesh) { c.castShadow = cast; c.receiveShadow = true; } }); } propGroup.add(o); }));
 
   // 미니맵용 점
   const mini = []; for (let i = 0; i < N; i += 3) mini.push([S.px[i], S.pz[i], S.py[i]]);
 
   return {
-    map, theme: th, S, L, N, group, fog, items, pads, hazards, rings, ramps, gaps, base, groundAt, mini,
+    map, theme: th, sun, S, L, N, group, fog, items, pads, hazards, rings, ramps, gaps, base, groundAt, mini,
     bounds: { minx, maxx, minz, maxz, miny, maxy },
     frame: (s, out) => frameAt(S, s, out),
     isGap(s) { s = ((s % L) + L) % L; for (const [a, b] of gaps) if (s >= a && s < b) return true; return false; },

@@ -1,10 +1,13 @@
 // 카트 + 캐릭터 조립 · 탑승 자세 · 바퀴/핸들/몸짓 움직임
 // 결과물(root)은 +Z 를 앞으로 보고, 바퀴 바닥이 y=0 에 닿습니다.
 import * as THREE from 'three';
-import { instance } from './assets.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { instance, LOW } from './assets.js';
 import { KMETA } from './kartmeta.js';
 import { KARTS, PAINTS } from './data.js';
 
+// 새로 만든 모델 (큰 머리 캐릭터 · 둥근 카트)
+const NEW_CHARS = new Set(['c01']);
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 function paintKart(obj, paint) {
@@ -23,6 +26,34 @@ function paintKart(obj, paint) {
     }
     o.material = done.get(m);
   });
+}
+
+// 재질 조각 합치기: 같은 부위 안의 여러 색을 꼭짓점 색 하나로 → 그리기 횟수를 크게 줄임
+const BK = {};
+function bakeMat(k) {
+  const key = k + (LOW ? 'L' : '');
+  if (!BK[key]) {
+    const o = { gloss: { roughness: 0.24 }, matte: { roughness: 0.6 }, metal: { roughness: 0.16, metalness: 1 } }[k];
+    BK[key] = k === 'gloss' && !LOW ? new THREE.MeshPhysicalMaterial({ ...o, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.06 }) : new THREE.MeshStandardMaterial({ ...o, vertexColors: true });
+    BK[key].name = 'bake_' + key; BK[key].userData.cached = true;
+  }
+  return BK[key];
+}
+function floats(a) { const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); return new THREE.BufferAttribute(f, n); }
+function bakeParts(root) {
+  const groups = [];
+  root.traverse(o => { const ms = o.children.filter(c => c.isMesh && !c.children.length); if (ms.length > 1) groups.push([o, ms]); });
+  for (const [o, ms] of groups) {
+    const by = {};
+    for (const m of ms) {
+      const t = m.material; if (t.transparent || t.emissive && t.emissive.getHex() && t.emissiveIntensity > 0.1) continue;
+      const k = t.metalness > 0.5 ? 'metal' : t.clearcoat > 0 || t.roughness < 0.35 ? 'gloss' : 'matte';
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', floats(m.geometry.attributes.position)); g.setAttribute('normal', floats(m.geometry.attributes.normal));
+      const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) t.color.toArray(c, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      const ix = m.geometry.index; g.setIndex(ix ? Array.from(ix.array) : [...Array(n).keys()]); m.updateMatrix(); g.applyMatrix4(m.matrix); (by[k] = by[k] || []).push([g, m]);
+    }
+    for (const k in by) { const g = mergeGeometries(by[k].map(x => x[0]), false); if (!g) continue; by[k].forEach(([q, m]) => { q.dispose(); o.remove(m); }); o.add(new THREE.Mesh(g, bakeMat(k))); }
+  }
 }
 
 // 캐릭터 관절 만들기 (모델은 부위별 덩어리라 관절 위치에 빈 축을 세워 붙임)
@@ -49,6 +80,7 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   const bike = !!kdef.bike;
   const [kart, ch] = await Promise.all([instance('karts/' + kartId + '.glb'), instance('chars/' + charId + '.glb')]);
   paintKart(kart, paint);
+  bakeParts(kart); bakeParts(ch);
   const holder = new THREE.Group();        // 모델 좌표(앞 -Z)
   holder.add(kart);
   kart.updateMatrixWorld(true);
@@ -78,7 +110,7 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   // 캐릭터 탑승
   const rig = rigCharacter(ch);
   const seat = V(meta.Seat_Cushion || meta.Rider_Seat || [0, 0.5, 0.18]);
-  const S = opts.charScale || 0.92;
+  const chibi = NEW_CHARS.has(charId), S = opts.charScale || (chibi ? 1.12 : 0.92);
   ch.scale.setScalar(S);
   if (bike) {
     ch.position.set(0, seat.y + 0.05 - 0.38 * S, seat.z + 0.05);
@@ -91,7 +123,7 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
     rig.hipL.rotation.set(1.42, 0, 0.06); rig.hipR.rotation.set(1.42, 0, -0.06);
     rig.waist.rotation.x = -0.06;
     rig.shL.rotation.set(1.18, 0, -0.38); rig.shR.rotation.set(1.18, 0, 0.38);
-    rig.shL.scale.setScalar(1.18); rig.shR.scale.setScalar(1.18);
+    if (chibi) { rig.shL.rotation.set(1.42, 0, -0.2); rig.shR.rotation.set(1.42, 0, 0.2); } else { rig.shL.scale.setScalar(1.18); rig.shR.scale.setScalar(1.18); }
     rig.neck.rotation.x = -0.04;
   }
   const base = {};

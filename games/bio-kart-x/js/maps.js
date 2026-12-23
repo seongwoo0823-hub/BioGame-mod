@@ -4,7 +4,7 @@
 //   gate:'모델' 구간 시작에 문 · tunnel:'모델' 구간 전체를 덮는 굴 · hz:[[비율, 옆, 종류]] 장애물
 //   side:['모델', 간격, 옆거리] 길가 장식 · ring: 링 부스터(통과하면 가속)
 export const THEMES = {
-  cytosol: { name: '세포질', sky: ['#8fd3ff', '#e9f7ff'], fog: '#cfeaff', ground: '#9fd8c4', ground2: '#7cc5ad', road: '#5b6475', curb: ['#ff6b8b', '#ffffff'], wall: '#e2e8f0', glow: '#5eead4', struct: '#94a3b8', light: 1.0, mega: 'c' },
+  cytosol: { name: '세포질', sky: ['#2f9bff', '#c9efff'], fog: '#c4ecff', ground: '#93e08a', ground2: '#5fcb84', road: '#93908e', curb: ['#ff4f6d', '#ffffff'], wall: '#ffffff', glow: '#22c7b8', struct: '#94a3b8', light: 1.0, mega: 'c' },
   vascular: { name: '혈관', sky: ['#3b0a1a', '#ff8a8a'], fog: '#7a1f33', ground: '#8a1e34', ground2: '#a3283f', road: '#3a2730', curb: ['#ffd1dc', '#ff3b5c'], wall: '#ffb4c2', glow: '#ff5a7a', struct: '#7f1d1d', light: 0.85, mega: 'v' },
   garden: { name: '엽록체', sky: ['#7fd1ff', '#fff6c9'], fog: '#d8f5c9', ground: '#5fae4a', ground2: '#4a943a', road: '#6b5d4a', curb: ['#facc15', '#ffffff'], wall: '#d9f99d', glow: '#bef264', struct: '#65a30d', light: 1.05, mega: 'g' },
   neuron: { name: '뉴런', sky: ['#05031a', '#2a1060'], fog: '#130a35', ground: '#140c33', ground2: '#1e1450', road: '#1b1d3a', curb: ['#22d3ee', '#a855f7'], wall: '#6366f1', glow: '#22d3ee', struct: '#312e81', light: 0.55, night: true, mega: 'n' },

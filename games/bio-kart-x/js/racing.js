@@ -1,4 +1,5 @@
 // 레이스 화면: 트랙·카트 그리기 · 카메라 · 효과 · 소리 · HUD · 미니맵
+import * as Look from './look.js';
 import * as THREE from 'three';
 import { buildTrack } from './track.js';
 import { Race } from './race.js';
@@ -38,6 +39,7 @@ export class RaceView {
     const track = this.track = await buildTrack(cfg.map, { quality: cfg.quality });
     this.root.add(track.group);
     this.scene.fog = track.fog;
+    this.scene.environment = Look.envFor(this.renderer, track.theme.sky, track.theme.ground, track.map.theme); this.scene.environmentIntensity = track.theme.night ? 0.6 : 0.75;
     this.scene.background = new THREE.Color(track.theme.fog);
     progress(0.55, '레이서 준비 중…');
     const race = this.race = new Race(track, { mode: cfg.mode, laps: cfg.laps, online: cfg.online, difficulty: cfg.difficulty });
@@ -51,6 +53,7 @@ export class RaceView {
       vis.fl = makeFlames(vis);
       vis.shadow = makeShadow(); this.root.add(vis.shadow);
       vis.spin = 0; vis.flip = 0; vis.skid = null;
+      vis.root.traverse(o => { if (o.isMesh) { o.castShadow = cfg.quality !== 'low'; o.receiveShadow = cfg.quality !== 'low'; } });
       this.root.add(vis.root);
       progress(0.55 + 0.35 * (++n / race.racers.length), '레이서 준비 중…');
     }));
@@ -87,6 +90,8 @@ export class RaceView {
 
   dispose() {
     audio.stopLoops();
+    if (this.track && this.track.sun && this.track.sun.shadow) this.track.sun.shadow.dispose();
+    this.scene.environment = null;
     this.scene.remove(this.root);
     this.root.traverse(o => {
       if (o.isInstancedMesh) o.dispose();
@@ -265,6 +270,7 @@ export class RaceView {
     cam.up.copy(C.up);
     const look = pos.clone().addScaledVector(U, 1.1).addScaledVector(Fc, 3.2);
     cam.lookAt(look);
+    Look.followSun(this.track.sun, pos.x + Fc.x * 24, pos.y, pos.z + Fc.z * 24);
     // 화면 비율 · 속도에 따른 시야각
     const asp = cam.aspect;
     let fov = 66 + Math.min(10, v / 6) + (boost ? 5 : 0);

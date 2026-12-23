@@ -10,6 +10,7 @@ import { RaceView, fmt, esc, drawTrackPath } from './racing.js';
 import { audio } from './audio.js';
 import { input, ACTIONS, keyName } from './input.js';
 import { NET } from './online.js';
+import { envFor, cloudTextures } from './look.js';
 
 const $ = id => document.getElementById(id);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -35,7 +36,7 @@ try {
   $('loadTxt').textContent = '이 기기에서는 3D 그래픽(WebGL)을 쓸 수 없어요.'; throw e;
 }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 let dprScale = 1;
 function applyQuality() {
   const base = S.quality === 'low' ? 1 : S.quality === 'mid' ? 1.35 : 2;
@@ -53,38 +54,41 @@ function resize() {
 addEventListener('resize', () => setTimeout(resize, 50));
 
 // ---------------------------------------------------------------- 쇼룸 (로비·차고 배경 3D)
+let thumbEnv = null;
 const show3d = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(36, 1, 0.1, 200), racer: null, token: 0, ang: 0.6 };
 (function buildShowroom() {
-  const sc = show3d.scene;
-  sc.background = new THREE.Color('#0b1230');
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
+  const sc = show3d.scene, env = envFor(renderer, ['#49a8ff', '#dff5ff'], '#8fdcc0', 'show');
+  sc.environment = env; sc.environmentIntensity = 0.8; thumbEnv = env;
+  // 맑은 하늘 스튜디오
+  sc.add(new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'varying vec3 p; void main(){ float t = clamp(p.y*0.8+0.4,0.,1.); vec3 c = mix(vec3(0.03,0.05,0.14), vec3(0.12,0.2,0.48), t); float r = smoothstep(0.6,0.0,length(p.xz - vec2(0.,-0.9))); c += vec3(0.1,0.5,0.6)*r*0.35; gl_FragColor = vec4(c,1.); }' }));
-  sc.add(sky);
-  // 육각 무대 + 빛나는 테두리
-  const stage = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.6, 0.35, 6), new THREE.MeshStandardMaterial({ color: '#1e2a55', metalness: 0.4, roughness: 0.35 }));
-  stage.position.y = -0.18; sc.add(stage);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.05, 8, 6), new THREE.MeshBasicMaterial({ color: '#38f2d0' }));
-  rim.rotation.x = Math.PI / 2; rim.rotation.z = Math.PI / 6; rim.position.y = 0.01; sc.add(rim);
-  const grid = new THREE.GridHelper(60, 40, '#2b3f80', '#172350'); grid.position.y = -0.36; sc.add(grid);
-  // 떠다니는 세포 방울
-  const cells = new THREE.Group(); const cg = new THREE.IcosahedronGeometry(1, 2);
-  for (let i = 0; i < 26; i++) {
-    const m = new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0.45 + Math.random() * 0.45, 0.7, 0.55), emissive: new THREE.Color().setHSL(0.5 + Math.random() * 0.3, 0.8, 0.25), transparent: true, opacity: 0.55, roughness: 0.2 }));
-    const a = Math.random() * Math.PI * 2, r = 9 + Math.random() * 18;
-    m.position.set(Math.cos(a) * r, 1 + Math.random() * 9, Math.sin(a) * r - 6); m.scale.setScalar(0.4 + Math.random() * 1.3); m.userData.v = 0.2 + Math.random() * 0.5;
+    fragmentShader: 'varying vec3 p; void main(){ vec3 d = normalize(p); vec3 c = mix(vec3(0.36,0.78,1.0), vec3(0.03,0.24,0.80), smoothstep(-0.02,0.5,d.y)); float a = atan(d.x,d.z)*12.0/3.14159; c += 0.05*smoothstep(0.45,0.55,abs(fract(a)-0.5)*2.0)*smoothstep(0.5,0.0,abs(d.y-0.1)); gl_FragColor = vec4(c,1.);\n#include <colorspace_fragment>\n }' })));
+  const flat = (c, r = 0.35) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: 0.6, clearcoatRoughness: 0.15 });
+  const add = (g, m, y) => { const o = new THREE.Mesh(g, m); o.position.y = y; o.receiveShadow = true; o.castShadow = true; sc.add(o); return o; };
+  add(new THREE.CylinderGeometry(3.0, 3.1, 0.3, 64), flat('#eef2fb', 0.5), -0.15);
+  add(new THREE.CylinderGeometry(3.5, 3.6, 0.3, 64), flat('#22c7b8'), -0.4);
+  add(new THREE.CylinderGeometry(4.2, 4.3, 0.3, 64), flat('#ffd23f'), -0.7);
+  const fl = add(new THREE.CircleGeometry(60, 64), new THREE.MeshStandardMaterial({ color: '#4fc487', roughness: 1, envMapIntensity: 0.4 }), -0.85); fl.rotation.x = -Math.PI / 2; fl.castShadow = false;
+  // 떠다니는 세포 풍선
+  const cells = new THREE.Group(), cg = new THREE.SphereGeometry(1, 24, 16), cols = ['#ff6f91', '#ffd23f', '#4cc9f0', '#80ed99', '#c77dff'];
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(cg, new THREE.MeshPhysicalMaterial({ color: cols[i % 5], roughness: 0.15, clearcoat: 1 }));
+    const a = Math.random() * Math.PI * 2, r = 17 + Math.random() * 16;
+    m.position.set(Math.cos(a) * r, 1 + Math.random() * 9, Math.sin(a) * r - 6); m.scale.setScalar(0.35 + Math.random() * 0.8); m.userData.v = 0.2 + Math.random() * 0.5;
     cells.add(m);
   }
   sc.add(cells); show3d.cells = cells;
-  sc.add(new THREE.HemisphereLight('#cfe8ff', '#202840', 1.3));
-  const key = new THREE.DirectionalLight('#ffffff', 2.2); key.position.set(4, 7, 5); sc.add(key);
-  const rimL = new THREE.DirectionalLight('#5eead4', 1.4); rimL.position.set(-5, 3, -5); sc.add(rimL);
+  cloudTextures().forEach((t, k) => { for (let i = 0; i < 5; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false })), a = (i * 3 + k + 0.4) / 15 * 6.283, z = 16 + (i * 7 + k * 3) % 11; s.scale.set(z, z / 2, 1); s.position.set(Math.cos(a) * 58, 9 + (i * 5 + k * 4) % 15, Math.sin(a) * 58); sc.add(s); } });
+  sc.add(new THREE.HemisphereLight('#dff3ff', '#7fcf9f', 0.6));
+  const key = new THREE.DirectionalLight('#fff1d6', 2.8); key.position.set(4, 7, 5); key.castShadow = true; key.shadow.mapSize.setScalar(1024); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02; sc.add(key);
   show3d.holder = new THREE.Group(); sc.add(show3d.holder);
 })();
 async function refreshShowRacer() {
   const tk = ++show3d.token;
   const r = await buildRacer(S.kart, S.char, S.paint);
   if (tk !== show3d.token) return;
+  r.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  if (show3d.racer) show3d.racer.root.traverse(o => { if (o.isMesh && /^bake_/.test(o.material.name)) o.geometry.dispose(); });
   show3d.holder.clear(); show3d.holder.add(r.root); show3d.racer = r;
 }
 function renderShowroom(dt) {
@@ -107,7 +111,7 @@ function renderShowroom(dt) {
 
 // ---------------------------------------------------------------- 작은 그림 (카트·캐릭터 썸네일)
 const thumbCache = new Map();
-const thumbScene = new THREE.Scene();
+const thumbScene = new THREE.Scene(); thumbScene.environment = thumbEnv; thumbScene.environmentIntensity = 0.8;
 thumbScene.add(new THREE.HemisphereLight('#ffffff', '#334', 1.6));
 const tl = new THREE.DirectionalLight('#fff', 2.4); tl.position.set(3, 5, 4); thumbScene.add(tl);
 const thumbCam = new THREE.PerspectiveCamera(30, 1.2, 0.1, 50);
@@ -303,7 +307,7 @@ function renderMaps() {
 // ---------------------------------------------------------------- 대기실
 const AI_NAMES = ['리보', '엔자임', '사이토', '플라즈마', '클론', '바실루스', '오가넬', '펩타이드', '뉴클레오', '라이소', '센트리올', '알파헬릭스'];
 let room = null;     // {online, map, mode, diff, slots:[{pid,name,combo,ready,ai,skill}]}
-function randomCombo() { return { kart: KARTS[Math.floor(Math.random() * KARTS.length)].id, char: CHARS[Math.floor(Math.random() * CHARS.length)].id, paint: Math.floor(Math.random() * PAINTS.length) }; }
+function randomCombo() { if (window.BKX_SAMPLE) return { kart: 'k01', char: 'c01', paint: 1 + Math.floor(Math.random() * 3) }; return { kart: KARTS[Math.floor(Math.random() * KARTS.length)].id, char: CHARS[Math.floor(Math.random() * CHARS.length)].id, paint: Math.floor(Math.random() * PAINTS.length) }; }
 function fillAI() {
   const humans = room.slots.filter(s => !s.ai);
   const want = Math.max(0, Math.min(8 - humans.length, S.ai));
