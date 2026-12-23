@@ -2,7 +2,7 @@
 import sys,importlib,json,struct
 from fin import *
 from scipy.spatial import cKDTree
-IDLE=dict(rbc=(1.15,.16,3.2),neutrophil=(.75,.07,1.6),macrophage=(.6,.16,3.0),tcell=(1.0,.14,2.2),bcell=(.7,.05,2.0),platelet=(1.5,.18,5.0),neuron=(.85,.07,2.6),stemcell=(1.0,.10,3.6),muscle=(.9,.16,2.4),fatcell=(.55,.18,2.6))
+IDLE=dict(rbc=(1.15,.16,3.2),neutrophil=(.75,.07,1.6),macrophage=(.6,.16,3.0),tcell=(1.0,.14,2.2),bcell=(.7,.05,2.0),platelet=(1.5,.18,5.0),neuron=(.85,.07,2.6),stemcell=(1.0,.10,3.6),muscle=(.9,.16,2.4),fatcell=(.55,.18,2.6),influenza=(1.1,.14,3.0),corona=(.65,.06,2.2),ecoli=(1.4,.15,3.6),staph=(.95,.17,3.0),strep=(1.1,.12,3.8),salmonella=(1.15,.15,2.8),tb=(.5,.10,1.6),hpylori=(1.2,.14,3.2),noro=(.6,.12,1.8),candida=(.7,.07,2.8))
 def quat(R):
     from scipy.spatial.transform import Rotation as Q
     return Q.from_matrix(R).as_quat()
@@ -38,8 +38,10 @@ def cull(o,V,T,Vp):
             for q in d.tolist():
                 if bv.ray_cast(s,q,1.6)[0] is None:keep[i]=True;break
     vk=np.zeros(len(V),bool);vk[T[keep].ravel()]=True;keep|=vk[T].any(1);import bmesh;b=bmesh.new();b.from_mesh(o.data);b.faces.ensure_lookup_table();bmesh.ops.delete(b,geom=[b.faces[i] for i in np.where(~keep)[0]],context='FACES');b.to_mesh(o.data);b.free();return int(keep.sum())
-def run(n,tris=15000,size=1024,spp=6):
-    md=[m for m in('h1','h2','h3','h4') if 'def %s('%n in open(m+'.py').read()][0];h,p=getattr(importlib.import_module(md),n)()
+TRI=dict(strep=21000,staph=19000,corona=18000,candida=17000)
+def run(n,tris=None,size=1024,spp=6):
+    tris=tris or TRI.get(n,15000)
+    md=[m for m in('h1','h2','h3','h4','h5','h6','h7') if os.path.exists(m+'.py') and 'def %s('%n in open(m+'.py').read()][0];h,p=getattr(importlib.import_module(md),n)()
     fr=clip(h,p,*IDLE[n][1:]);reset();sc=bpy.context.scene;EX=('ink','glow','gel')
     o,V,T,W=build(h,None,None,lambda q:q['k'] not in EX);n0=cull(o,V,T,p.solve().skin(V,W));bpy.context.view_layer.objects.active=o;o.select_set(True)
     # 겹친 점 합치고(부품 안에서) 줄이기

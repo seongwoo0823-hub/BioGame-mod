@@ -14,6 +14,16 @@ SD=dict(
  neuron=dict(head=1.50,size=1.03,ll=.54,ty=.62,at=1.12,lt=1.1),
  stemcell=dict(head=1.55,size=0.93,ll=.46,wp=.74,hang=.62,at=1.12,lt=1.12),
  muscle=dict(soft=30,head=1.50,size=1.09,ll=.50,sh=1.0,tx=1.04,ty=.72,al=.84,at=1.0,lt=1.0,hand=1.12,foot=1.0,hang=1.1),
+ influenza=dict(head=1.54,size=.96,ll=.52,wp=.80,at=1.12,lt=1.12,back=.75),
+ corona=dict(head=1.52,size=1.02,ll=.54,wp=.76,at=1.12,hang=.62),
+ ecoli=dict(head=1.56,size=.93,ll=.50,wp=.84,at=1.14,lt=1.14),
+ staph=dict(soft=30,head=1.50,size=1.08,ll=.48,sh=1.0,tx=1.04,ty=.70,al=.82,at=1.0,lt=1.0,hand=1.14,foot=1.0),
+ strep=dict(head=1.54,size=.95,ll=.52,wp=.78,at=1.12,lt=1.12,hang=1.4),
+ salmonella=dict(head=1.54,size=.94,ll=.52,wp=.76,at=1.12,lt=1.12),
+ tb=dict(soft=45,head=1.46,size=1.10,ll=.48,sh=1.0,tx=1.06,tz=1.04,ty=.70,al=.72,at=1.0,lt=1.0,hand=1.04,foot=1.0,wp=.76),
+ hpylori=dict(head=1.54,size=1.0,ll=.52,wp=.80,at=1.12,lt=1.12,hang=.66),
+ noro=dict(soft=45,head=1.46,size=1.10,ll=.48,sh=1.0,tx=1.06,ty=.70,al=.82,at=1.0,lt=1.0,hand=1.1,foot=1.0),
+ candida=dict(head=1.52,size=.95,ll=.50,wp=.76,at=1.12,lt=1.12,hang=.64),
  fatcell=dict(soft=45,head=1.52,size=1.07,ll=.50,tx=1.04,tz=1.04,ty=.72,al=.80,at=1.0,lt=1.0,hand=1.05,foot=1.0))
 def sm(d,t,v,n=10):
     """접히는 곳이 구겨지지 않게 이동량을 이웃끼리 고르게 (같은 자리의 점은 하나로)"""

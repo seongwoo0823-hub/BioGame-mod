@@ -2,7 +2,7 @@ import sys,importlib
 from fin import *
 def shot(names,out,views=('f',),w=640,H=760,s=10):
     for n in names:
-        md=[m for m in('h1','h2','h3','h4') if os.path.exists(m+'.py') and 'def %s('%n in open(m+'.py').read()][0];h,p=getattr(importlib.import_module(md),n)()
+        md=[m for m in('h1','h2','h3','h4','h5','h6','h7') if os.path.exists(m+'.py') and 'def %s('%n in open(m+'.py').read()][0];h,p=getattr(importlib.import_module(md),n)()
         reset();world();m=paintmat(h);o,V,T,W=build(h,p,m);hs=float(h.tall)*.1;hd=B3((p.R['head']@(h.HC-h.j['head'])+p.p['head'])[None])[0];print(n,'삼각형',len(T),'키',round(hs,2))
         for v in views:
             if v in'fbs':

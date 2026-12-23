@@ -149,6 +149,8 @@ class H(Hero):
                     L=np.clip(.5+p[0]/2.4,0,1);k=np.clip(u*1.1-.1,0,.8)*max(0,np.cos(a)*.35+.65);w=w0*(1-k)+k*(L*s.bw(('ulL',.6),('llL',.4 if u>.5 else 0))+(1-L)*s.bw(('ulR',.6),('llR',.4 if u>.5 else 0)))
                 wr.append(w)
             rows.append(row);W.append(wr)
+        if edge and a1-a0>6.2:   # 한 바퀴 도는 치마: 테두리는 아랫단에만
+            s.sheet(rows,np.array(W),col,mk,th=th,col2=col2);return s.cord(rows[-1][:-1],np.array(W[-1][:-1]),er,edge,'metal',closed=True,n=cols*2)
         return s.sheet(rows,np.array(W),col,mk,th=th,col2=col2,edge=edge,er=er)
     def yab(s,o,X,Yv,sz,w,col='#ffc93a',k='metal',tips='#fff3b0'):
         """Y자 항체"""
