@@ -95,12 +95,14 @@ function props(scene, colliders, avoid) {
       if (p.col) colliders.push({ x, z, r: p.col * (0.8 + 0.2), h: 99 });
     }
   }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const geos = {};
   for (const k in groups) {
-    const G = groups[k], b = propGeo(G.kind, G.v + 1);
-    const mesh = new THREE.InstancedMesh(b.geo, toon(), G.list.length), om = new THREE.InstancedMesh(b.og, OUTLINE, G.list.length);
-    G.list.forEach((o, i) => { m4.compose(new THREE.Vector3(o.x, 0, o.z), q.setFromEuler(e.set(0, o.ry, 0)), new THREE.Vector3(o.s, o.s, o.s)); mesh.setMatrixAt(i, m4); om.setMatrixAt(i, m4); });
-    mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh, om);
+    const G = groups[k], b = geos[G.kind + G.v] ||= propGeo(G.kind, G.v + 1);
+    // 하나씩 놓아 두면 batch3.js가 화면에 보이는 것만 모아 한 번에 그림
+    for (const o of G.list) for (const [geo, mat] of [[b.geo, toon()], [b.og, OUTLINE]]) {
+      const m = new THREE.Mesh(geo, mat); m.position.set(o.x, 0, o.z); m.rotation.y = o.ry; m.scale.setScalar(o.s); m.matrixAutoUpdate = false; m.updateMatrix();
+      if (mat !== OUTLINE) m.castShadow = m.receiveShadow = true; scene.add(m);
+    }
   }
 }
 

@@ -21,20 +21,34 @@ export function toon(key = 'vc', o = {}) {
 }
 export const OUTLINE = new THREE.MeshBasicMaterial({ color: '#2a1a28', side: THREE.BackSide });
 
+const LOD_D = 20;
 // 기본 도형(재사용)
 const G = {
-  sph: new THREE.SphereGeometry(1, 18, 12), sphLo: new THREE.SphereGeometry(1, 10, 7), box: new THREE.BoxGeometry(1, 1, 1),
+  sph: new THREE.SphereGeometry(1, 18, 12), sphLo: new THREE.SphereGeometry(1, 9, 6), sphMd: new THREE.SphereGeometry(1, 13, 9), box: new THREE.BoxGeometry(1, 1, 1),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 14), cone: new THREE.ConeGeometry(1, 1, 14), cap: new THREE.CapsuleGeometry(0.5, 1, 6, 12),
+  capLo: new THREE.CapsuleGeometry(0.5, 1, 2, 7), cylLo: new THREE.CylinderGeometry(1, 1, 1, 9), coneLo: new THREE.ConeGeometry(1, 1, 7),
   tor: new THREE.TorusGeometry(1, 0.25, 8, 20), ico: new THREE.IcosahedronGeometry(1, 0), dode: new THREE.DodecahedronGeometry(1, 0),
 };
 for (const k in G) if (G[k].index) G[k] = G[k].toNonIndexed();
 
+/** 똑같은 꼭짓점을 합쳐 그래픽 카드가 계산할 점 수를 줄임(모양은 그대로) */
+function weld(g) {
+  const names = Object.keys(g.attributes), F = names.map((n) => g.attributes[n].array), n = g.attributes.position.count, map = new Map(), keep = [], idx = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    let k = ''; for (const a of F) k += Math.round(a[i * 3] * 8192) + ',' + Math.round(a[i * 3 + 1] * 8192) + ',' + Math.round(a[i * 3 + 2] * 8192) + ';';
+    let j = map.get(k); if (j === undefined) { j = keep.length; map.set(k, j); keep.push(i); } idx[i] = j;
+  }
+  names.forEach((nm, q) => { const a = new Float32Array(keep.length * 3); keep.forEach((s, d) => { a[d * 3] = F[q][s * 3]; a[d * 3 + 1] = F[q][s * 3 + 1]; a[d * 3 + 2] = F[q][s * 3 + 2]; }); g.setAttribute(nm, new THREE.BufferAttribute(a, 3)); });
+  g.setIndex(new THREE.BufferAttribute(keep.length < 65536 ? new Uint16Array(idx) : idx, 1));
+}
 /** 부품을 모아 한 지오메트리로 굽는 도구 */
 export class Kit {
   constructor(o = {}) { this.parts = []; this.colMap = o.colMap || ((c) => c); this.outlineW = o.outline ?? 0.035; }
   add(geo, color, { p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0], outline = true, role = 'main' } = {}) {
+    if (geo === 'sph') { const q = typeof s === 'number' ? s : Math.max(...s); if (q < 0.07) geo = 'sphLo'; else if (q < 0.2) geo = 'sphMd'; }   // 작은 공은 면을 적게
     const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), new THREE.Vector3(...(typeof s === 'number' ? [s, s, s] : s)));
-    this.parts.push({ geo: typeof geo === 'string' ? G[geo] : geo, color: this.colMap(color, role), m, outline });
+    const lo = geo === 'sph' ? G.sphMd : geo === 'sphMd' ? G.sphLo : geo === 'sphLo' ? G.ico : geo === 'cap' ? G.capLo : geo === 'cyl' ? G.cylLo : geo === 'cone' ? G.coneLo : null;
+    this.parts.push({ lo, geo: typeof geo === 'string' ? G[geo] : geo, color: this.colMap(color, role), m, outline });
     return this;
   }
   sph(c, p, s, o = {}) { return this.add('sph', c, { p, s, ...o }); }
@@ -51,7 +65,15 @@ export class Kit {
     return this;
   }
   cheeks(p, gap, size = 0.08) { for (const k of [-1, 1]) this.add('sph', '#ff8aa0', { p: [p[0] + k * gap, p[1], p[2]], s: [size, size * 0.6, size * 0.4], outline: false, role: 'cheek' }); return this; }
+  /** 멀리서 쓸 단순한 모양을 함께 만들어 batch3.js가 거리에 따라 바꿔 그림 */
   build(o = {}) {
+    const near = this.bake(o); if (o.lod === false) return near;
+    const keep = this.parts; this.parts = keep.map((q) => (q.lo ? { ...q, geo: q.lo } : q)); const far = this.bake(o); this.parts = keep;
+    near.geo.userData.lod = [[LOD_D, far.geo], [LOD_D * 2.2, far.geo, true]];
+    if (near.og) near.og.userData.lod = [[LOD_D, far.og], [LOD_D * 2.6, null]];
+    return near;
+  }
+  bake(o = {}) {
     let n = 0, no = 0;
     for (const q of this.parts) { n += q.geo.attributes.position.count; if (q.outline) no += q.geo.attributes.position.count; }
     const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), opos = new Float32Array(no * 3);
@@ -74,9 +96,9 @@ export class Kit {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.computeBoundingSphere();
+    weld(geo); geo.computeBoundingSphere();
     let og = null;
-    if (no) { og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.BufferAttribute(opos, 3)); og.computeBoundingSphere(); }
+    if (no) { og = new THREE.BufferGeometry(); og.setAttribute('position', new THREE.BufferAttribute(opos, 3)); weld(og); og.computeBoundingSphere(); }
     return { geo, og };
   }
 }

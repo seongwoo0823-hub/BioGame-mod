@@ -1,4 +1,5 @@
 // 3D 트랙 만들기: 도로 · 벽 · 기둥 · 지형(둑) · 하늘 · 꾸미기 소품 · 장치(아이템/부스터/장애물)
+import { PropField } from './lod.js';
 import * as THREE from 'three';
 import { buildPath, frameAt } from './path.js';
 import { THEMES } from './maps.js';
@@ -27,9 +28,21 @@ export function mapPropPaths(map) {
   for (const seg of map.segs || []) if (seg.zone && ZONE_THEME[seg.zone]) want.add(PADS[ZONE_THEME[seg.zone]] || PADS.cytosol);
   return [...want];
 }
+// 도로·벽·땅은 화면을 거의 다 채우므로 반사 계산이 없는 가벼운 재질 + 하늘빛/땅빛만 더함
+function groundMat(o, th) {
+  const k = (o.envMapIntensity ?? 1), { roughness, metalness, envMapIntensity, ...rest } = o, m = new THREE.MeshLambertMaterial(rest);
+  const sky = new THREE.Color(th.sky[0]).lerp(new THREE.Color(th.sky[1]), 0.5), low = new THREE.Color(th.ground).multiplyScalar(0.75), e = (th.night ? 0.6 : 0.75) * k * 0.8;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uSkyA = { value: sky.clone().multiplyScalar(1.35 * e) }; sh.uniforms.uLowA = { value: low.clone().multiplyScalar(e) };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkyA, uLowA;')
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * mix(uLowA, uSkyA, smoothstep(-.7, .7, dot(normalize(vNormal), normalize((viewMatrix * vec4(0.,1.,0.,0.)).xyz))));\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'bkxground';
+  return m;
+}
 // 미리 받아 두기: 맵을 고르면 뒤에서 조용히 내려받아 출발 대기 시간을 줄임 (같은 약속을 다시 쓰므로 두 번 받지 않음)
 export function preloadMapProps(map) {
-  return Promise.all(mapPropPaths(map).map(p => A.merged('props/' + p + '.glb').catch(() => null)));
+  return Promise.all(mapPropPaths(map).map(p => A.lodded('props/' + p + '.glb').catch(() => null)));
 }
 
 export async function buildTrack(map, opts = {}) {
@@ -42,10 +55,11 @@ export async function buildTrack(map, opts = {}) {
   const R = rng(hashStr(map.id));
   const tmp = {};
 
+  const matte = o => groundMat(o, th);
   // ---------- 도로 / 벽 메시
-  const roadMat = new THREE.MeshStandardMaterial({ map: Look.roadTex(th), roughness: 0.92, metalness: 0, envMapIntensity: 0.3 });
-  const structMat = new THREE.MeshStandardMaterial({ color: th.struct, roughness: 0.7, metalness: 0.1 });
-  const wallMat = new THREE.MeshStandardMaterial({ map: Look.wallTex(th), roughness: 0.32, metalness: 0 });
+  const roadMat = matte({ map: Look.roadTex(th), roughness: 0.92, metalness: 0, envMapIntensity: 0.3 });
+  const structMat = matte({ color: th.struct, roughness: 0.7, metalness: 0.1 });
+  const wallMat = matte({ map: Look.wallTex(th), roughness: 0.32, metalness: 0 });
   const glowMat = new THREE.MeshStandardMaterial({ color: th.glow, emissive: th.glow, emissiveIntensity: th.night ? 1.6 : 0.18, roughness: 0.4, side: THREE.DoubleSide });
   const P = [[], [], [], []], I = [[], [], [], []], UV = [], UW = [];   // 0 road, 1 struct, 2 wall, 3 glow
   const vtx = (k, x, y, z) => { P[k].push(x, y, z); return P[k].length / 3 - 1; };
@@ -190,7 +204,7 @@ export async function buildTrack(map, opts = {}) {
       col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-    const gm = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, map: Look.groundTex(th), roughness: 1, envMapIntensity: 0.5 }));
+    const gm = new THREE.Mesh(g, matte({ vertexColors: true, map: Look.groundTex(th), roughness: 1, envMapIntensity: 0.5 }));
     gm.receiveShadow = true; gm.matrixAutoUpdate = false;
     if (!th.night) Look.addHills(group, th, (minx + maxx) / 2, (minz + maxz) / 2, Math.hypot(maxx - minx, maxz - minz) / 2 + 40, base); group.add(gm);
   } else if (th.night) {
@@ -385,13 +399,14 @@ export async function buildTrack(map, opts = {}) {
     }
   }
   const propGroup = new THREE.Group(); group.add(propGroup);
-  await Promise.all([...propMats].map(async ([path, ms]) => { const o = await A.instanced('props/' + path + '.glb', ms); if (quality !== 'low') { const cast = !/grass|grandstand|dome|pool|mountain|loop|cliff|balloon|tire/.test(path); o.traverse(c => { if (c.isMesh) { c.castShadow = cast; c.receiveShadow = true; } }); } propGroup.add(o); }));
+  const field = new PropField(quality === 'low');
+  await Promise.all([...propMats].map(async ([path, ms]) => { const hi = quality !== 'low'; propGroup.add(field.add(await A.lodded('props/' + path + '.glb'), ms, hi && !/grass|grandstand|dome|pool|mountain|loop|cliff|balloon|tire/.test(path), hi)); }));
 
   // 미니맵용 점
   const mini = []; for (let i = 0; i < N; i += 3) mini.push([S.px[i], S.pz[i], S.py[i]]);
 
   return {
-    map, theme: th, sun, S, L, N, group, fog, items, pads, hazards, rings, ramps, gaps, base, groundAt, mini,
+    map, theme: th, sun, field, S, L, N, group, fog, items, pads, hazards, rings, ramps, gaps, base, groundAt, mini,
     bounds: { minx, maxx, minz, maxz, miny, maxy },
     frame: (s, out) => frameAt(S, s, out),
     isGap(s) { s = ((s % L) + L) % L; for (const [a, b] of gaps) if (s >= a && s < b) return true; return false; },

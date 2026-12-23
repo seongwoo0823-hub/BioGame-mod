@@ -1,5 +1,6 @@
 /* 비커 감자 탈출기 · 실험실 3D 소품. level.js의 v.t에 맞춰 그림 */
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
 let sd = 5; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647;
 const FONT = '"Noto Sans KR",system-ui,sans-serif';
@@ -12,10 +13,30 @@ function woodTex(base, dark, rep) {
   }); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...rep); return t;
 }
 export function glassMat(color, o = {}) {
-  const m = new T.MeshPhysicalMaterial({color, transparent: true, opacity: .12, roughness: .04, envMapIntensity: 1.6, depthWrite: false, side: T.DoubleSide, ...o});
+  const m = new T.MeshPhysicalMaterial({color, transparent: true, opacity: .12, roughness: .04, envMapIntensity: 1.6, depthWrite: false, side: T.DoubleSide, forceSinglePass: true, ...o});
   const lo = o.lo ?? .08, hi = o.hi ?? .85;
   m.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <opaque_fragment>', `float fz=pow(1.-abs(dot(normalize(vNormal),normalize(vViewPosition))),2.4);diffuseColor.a=mix(${lo.toFixed(3)},${hi.toFixed(3)},fz);outgoingLight+=vec3(.6,.7,.74)*fz*.5;\n#include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'gl' + lo + '_' + hi; return m;
+}
+// 그림이 없는 불투명 소품을 구역(가로세로 5m)별 한 덩어리로 합침: 색·거칠기·금속 정도는 꼭짓점에 저장
+function fuse(root, fan) {
+  const bins = new Map();
+  for (const o of [...root.children]) {
+    const m = o.material; if (o === fan || !o.isMesh || o.children.length || m.type !== 'MeshStandardMaterial' || m.map || m.transparent || m.side !== T.FrontSide) continue;
+    o.updateMatrix(); const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrix); g.computeBoundingSphere();
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    g.clearGroups(); const n = g.attributes.position.count, a = new Float32Array(n * 3), b = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { a[i * 3] = m.color.r; a[i * 3 + 1] = m.color.g; a[i * 3 + 2] = m.color.b; b[i * 2] = m.roughness; b[i * 2 + 1] = m.metalness; }
+    g.setAttribute('color', new T.BufferAttribute(a, 3)); g.setAttribute('rm', new T.BufferAttribute(b, 2));
+    const c = g.boundingSphere.center, key = [Math.floor(c.x / 5), Math.floor(c.y / 5), +o.castShadow, +o.receiveShadow].join(); (bins.get(key) || bins.set(key, []).get(key)).push(g);
+    root.remove(o); o.geometry.dispose();
+  }
+  const mat = new T.MeshStandardMaterial({vertexColors: true, roughness: 1, metalness: 1});
+  mat.onBeforeCompile = q => {
+    q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 rm; varying vec2 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = rm;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;');
+  };
+  for (const [k, gs] of bins) { const g = mergeGeometries(gs, false), o = new T.Mesh(g, mat), [, , c, r] = k.split(','); o.castShadow = !!+c; o.receiveShadow = !!+r; root.add(o); gs.forEach(x => x.dispose()); }
 }
 export function buildLevel(scene, S, GOAL, H) {
   const root = new T.Group(); scene.add(root);
@@ -98,6 +119,7 @@ export function buildLevel(scene, S, GOAL, H) {
   plane(1.85, 1.8, new T.MeshBasicMaterial({color: 0x0b1416}), gx, gy + .9, -.86);
   const fan = new T.Group(); fan.position.set(gx, gy + .9, -.8); for (let i = 0; i < 5; i++) { const b = new T.Mesh(rb(.26, .72, .03, .01), steel); b.position.y = .42; b.rotation.y = .5; const q = new T.Group(); q.rotation.z = i * 1.2566; q.add(b); fan.add(q); } fan.add(new T.Mesh(new T.SphereGeometry(.13, 16, 12), dark)); root.add(fan);
   plane(1.5, .36, new T.MeshBasicMaterial({map: cv(512, 124, (g, w, h) => { g.fillStyle = '#0f8a4a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.font = `900 78px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('탈출구', w / 2, h / 2 + 4); })}), gx, gy + 2.18, -.6);
+  fuse(root, fan);
   // 움직이지 않으므로 행렬 고정
   root.traverse(o => { if (o !== fan) { o.updateMatrix(); o.matrixAutoUpdate = false; } }); fan.traverse(o => { o.matrixAutoUpdate = true; });
   return {root, fan};

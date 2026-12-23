@@ -1,6 +1,6 @@
 // 바이오 카트 X — 화면 흐름: 첫 화면 → 로비 → (차고 · 맵 선택 · 대기실 · 온라인) → 레이스 → 결과
 import * as THREE from 'three';
-import { setLow, instance } from './assets.js';
+import { setLow, instance, merged } from './assets.js';
 import { KARTS, CHARS, PAINTS, STAT_NAMES, STAT_KEYS, combinedStats } from './data.js';
 import { MAPS, THEMES } from './maps.js';
 import { putIcons } from './icons.js';
@@ -19,10 +19,12 @@ const DEV = window.BioDevice || { type: 'pc', touch: false, maxDpr: 2 };
 
 // ---------------------------------------------------------------- 저장
 const KEY = 'biokartx_save';
-const DEF = { nick: '', kart: 'k01', char: 'c01', paint: 0, mode: 'speed', map: 'cytosol', diff: 1, ai: 7, quality: DEV.type === 'phone' ? 'low' : DEV.type === 'tablet' ? 'mid' : 'high', auto: 1, cam: 1, xp: 0, coin: 300, paints: [0], best: {} };
+const DEF = { nick: '', kart: 'k01', char: 'c01', paint: 0, mode: 'speed', map: 'cytosol', diff: 1, ai: 7, quality: 'auto', auto: 1, cam: 1, xp: 0, coin: 300, paints: [0], best: {} };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = { ...DEF }; }
 if (!S.nick) S.nick = '레이서' + Math.floor(100 + Math.random() * 900);
+// 예전에는 기기 종류만 보고 품질을 저장해 두었음 → '자동'으로 한 번 옮김 (그 뒤 직접 고른 값은 그대로)
+if (!S.qv) { S.qv = 1; S.quality = 'auto'; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 save();
 const level = xp => Math.floor(Math.sqrt(xp / 60)) + 1;
@@ -33,17 +35,27 @@ putIcons();
 const canvas = $('gl');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality !== 'low', powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !(S.quality === 'low' || (S.quality === 'auto' && DEV.type === 'phone')), powerPreference: 'high-performance' });
 } catch (e) {
   $('loadTxt').textContent = '이 기기에서는 3D 그래픽(WebGL)을 쓸 수 없어요.'; throw e;
 }
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+// 자동 품질: 그래픽 칩을 보고 시작하고, 실제로 달려 본 결과(S.autoQ)를 기억해 다음 판에 씀
+const TIERS = ['low', 'mid', 'high'];
+function guessTier() {
+  let n = ''; try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); n = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) {}
+  if (DEV.type === 'phone' || DEV.lowPower || /SwiftShader|llvmpipe|Basic Render|Software/i.test(n)) return 'low';
+  if (DEV.type === 'tablet') return 'mid';
+  return /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M\d/i.test(n) ? 'high' : 'mid';
+}
+const baseTier = guessTier();
+const Q = () => S.quality !== 'auto' ? S.quality : TIERS.includes(S.autoQ) ? S.autoQ : baseTier;
 let dprScale = 1;
 function applyQuality() {
-  const base = S.quality === 'low' ? 1 : S.quality === 'mid' ? 1.35 : 2;
+  const q = Q(), base = q === 'low' ? 1 : q === 'mid' ? 1.35 : 1.75;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, base, DEV.maxDpr || 2) * dprScale);
-  setLow(S.quality === 'low');
+  setLow(q === 'low');
 }
 applyQuality();
 const camera = new THREE.PerspectiveCamera(66, 1, 0.1, 2400);
@@ -75,7 +87,7 @@ const show3d = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(36, 
   [['t01_05_golgi_grandstand', -9, -13, 0.55, 1], ['t01_05_golgi_grandstand', 9, -13, -0.55, 1], ['x06_balloon', -15, -24, 0, 1.1, 8], ['x06_balloon', 17, -28, 1, 1.2, 10], ['x06_balloon', 3, -40, 2, 1.3, 14],
     ['c01_tree', -14, -7, 0, 1], ['c01_tree', 15, -6, 1, 1.1], ['c09_bio_dome', 24, -26, 0, 1], ['c03_bio_plant', -19, -16, 0, 1.2],
     ...[-6.5, -4.6, 4.6, 6.5].map((x, i) => [i % 2 ? 'x04_flag' : 'x05_flag_blue', x, -5.5, Math.PI * (x > 0), 0.8]), ['x03_tire_stack', -5.6, -2.5, 0, 0.9], ['x03_tire_stack', 5.6, -2.5, 0, 0.9], ['x03_tire_stack', -6.3, -1.4, 1, 0.9], ['x03_tire_stack', 6.3, -1.4, 1, 0.9],
-  ].forEach(([id, x, z, ry, s, y = 0]) => instance('props/' + id + '.glb').then(o => { const g = new THREE.Group(); g.add(o); g.position.set(x, y - 0.85, z); g.rotation.y = ry; g.scale.setScalar(s); sc.add(g); }).catch(() => {}));
+  ].forEach(([id, x, z, ry, s, y = 0]) => merged('props/' + id + '.glb').then(ps => { const g = new THREE.Group(); for (const p of ps) g.add(new THREE.Mesh(p.geometry, p.material)); g.position.set(x, y - 0.85, z); g.rotation.y = ry; g.scale.setScalar(s); sc.add(g); }).catch(() => {}));
   // 떠다니는 세포 풍선
   const cells = new THREE.Group(), cg = new THREE.SphereGeometry(1, 24, 16), cols = ['#ff6f91', '#ffd23f', '#4cc9f0', '#80ed99', '#c77dff'];
   for (let i = 0; i < 18; i++) {
@@ -127,6 +139,7 @@ let thumbQ = Promise.resolve();
 function thumb(kind, id, extra) {
   const key = kind + id + (extra || '');
   if (thumbCache.has(key)) return thumbCache.get(key);
+  if (kind !== 'combo' && !window.BKX_BAKE) { const u = Promise.resolve(new URL('../thumb/' + id + '.webp', import.meta.url).href); thumbCache.set(key, u); return u; }   // 미리 만들어 둔 그림
   const p = thumbQ = thumbQ.then(async () => {
     let obj;
     if (kind === 'combo') { const [c, pt] = extra.split('|'); obj = (await buildRacer(id, c, +pt)).root; }
@@ -140,7 +153,7 @@ function thumb(kind, id, extra) {
     renderer.setRenderTarget(thumbRT); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(thumbScene, thumbCam);
     const px = new Uint8Array(240 * 200 * 4); renderer.readRenderTargetPixels(thumbRT, 0, 0, 240, 200, px);
     renderer.setRenderTarget(null); renderer.setClearColor(0x000000, 1);
-    thumbScene.remove(g);
+    thumbScene.remove(g); g.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
     const c = document.createElement('canvas'); c.width = 240; c.height = 200; const cx = c.getContext('2d'); const im = cx.createImageData(240, 200);
     for (let y = 0; y < 200; y++) im.data.set(px.subarray((199 - y) * 960, (200 - y) * 960), y * 960);
     cx.putImageData(im, 0, 0);
@@ -450,6 +463,9 @@ function prefetchMap(id) {
 let view = null, lastCfg = null;
 async function startRace(cfg) {
   lastCfg = cfg;
+  if (S.nextQ) { if (S.quality === 'auto') { S.autoQ = S.nextQ; dprScale = 1; } delete S.nextQ; save(); }
+  Object.assign(tune, { t: 0, n: 0, skip: 2, good: 0, before: 0, bad: 0, off: false, cap: 1, learn: false, from: dprScale });
+  applyQuality();
   audio.init(); audio.bgm(false);
   $('load').classList.add('on'); $('loadBar').style.width = '0%';
   const map = MAPS.find(m => m.id === cfg.map) || MAPS[0];
@@ -467,7 +483,7 @@ async function startRace(cfg) {
     skill: o.skill || 1,
   }));
   try {
-    await rv.load({ map, mode: cfg.mode, laps: cfg.laps, difficulty: cfg.diff, online, racers, quality: S.quality }, (p, t) => { $('loadBar').style.width = (p * 100).toFixed(0) + '%'; if (t) $('loadTxt').textContent = map.name + ' — ' + t; });
+    await rv.load({ map, mode: cfg.mode, laps: cfg.laps, difficulty: cfg.diff, online, racers, quality: Q() }, (p, t) => { $('loadBar').style.width = (p * 100).toFixed(0) + '%'; if (t) $('loadTxt').textContent = map.name + ' — ' + t; });
   } catch (e) { console.error(e); toast('레이스를 불러오지 못했어요'); $('load').classList.remove('on'); rv.dispose(); show(room ? 'room' : 'lobby'); return; }
   view = rv;
   rv.timeAttack = !!cfg.timeAttack;
@@ -576,7 +592,7 @@ $('rsLobby').onclick = async () => { audio.ui(); const online = view && view.rac
 let qUpd, aUpd, cUpd;
 function openSettings() {
   audio.ui();
-  qUpd = qUpd || segBind('stQ', () => S.quality, v => { const ch = S.quality !== v; S.quality = v; save(); if (ch) { dprScale = 1; applyQuality(); resize(); toast(view ? '그래픽 설정은 다음 레이스부터 모두 적용돼요' : '그래픽 설정을 바꿨어요'); } });
+  qUpd = qUpd || segBind('stQ', () => S.quality, v => { const ch = S.quality !== v; S.quality = v; delete S.autoQ; save(); if (ch) { dprScale = 1; applyQuality(); resize(); toast(view ? '그래픽 설정은 다음 레이스부터 모두 적용돼요' : '그래픽 설정을 바꿨어요'); } });
   aUpd = aUpd || segBind('stAuto', () => S.auto, v => { S.auto = +v; save(); input.autoAccel = !!S.auto; $('app').classList.toggle('auto', !!S.auto); });
   cUpd = cUpd || segBind('stCam', () => S.cam, v => { S.cam = +v; save(); if (view) view.camDist = S.cam; });
   qUpd(); aUpd(); cUpd();
@@ -613,17 +629,34 @@ function drawKeys() {
 $('stKeyReset').onclick = () => { audio.ui(); input.capture = null; input.resetKeys(); drawKeys(); keyHelp(); toast('기본 키로 되돌렸어요'); };
 
 // ---------------------------------------------------------------- 반복
-let last = performance.now(), fpsAcc = 0, fpsN = 0, slowT = 0;
+let last = performance.now(), showT = 0;
+// 느리면 해상도를 낮추고 여유가 생기면 되돌림. 낮춰도 빨라지지 않으면(배터리 절약 30프레임 등) 원래대로 돌리고 그만둠
+const tune = { t: 0, n: 0, skip: 2, good: 0, before: 0, from: 1, cap: 1, bad: 0, off: false };
+function tuneRes(raw) {
+  const T = tune; if (raw > 0.4) { T.t = T.n = 0; return; }
+  T.t += raw; T.n++; if (T.t < 1.5) return;
+  const fps = T.n / T.t; T.t = T.n = 0; T.fps = Math.round(fps);
+  if (T.skip > 0) { T.skip--; return; }
+  const set = v => { dprScale = v; applyQuality(); resize(); T.skip = 1; };
+  if (T.before) {                                         // 방금 낮춘 효과 확인
+    if (fps < T.before * 1.06) { if (++T.bad >= 2) { T.off = true; T.before = 0; set(T.from); return; } } else { T.bad = 0; T.from = dprScale; }
+    T.before = 0;
+  }
+  if (T.off) return;
+  if (fps < 50) {
+    T.good = 0;
+    if (dprScale > 0.62) { T.before = fps; if (!T.bad) T.from = dprScale; T.cap = Math.max(0.6, dprScale - 0.05); set(Math.max(0.6, dprScale * (fps < 35 ? 0.76 : 0.87))); }
+    else if (S.quality === 'auto' && fps < 42) { const i = TIERS.indexOf(Q()); if (i > 0 && !T.learn) { T.learn = true; S.nextQ = TIERS[i - 1]; } }   // 다음 판부터 한 단계 가볍게
+  } else if (fps > 57 && dprScale < T.cap - 0.02) { if (++T.good >= 4) { T.good = 0; set(Math.min(T.cap, dprScale * 1.1)); } } else T.good = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   if (view && cur !== 'load' && (cur === 'hud' || cur === 'result')) {
     view.update(dt);
     renderer.render(scene, camera);
-    // 느리면 해상도를 조금씩 낮춤
-    fpsAcc += dt; fpsN++;
-    if (fpsAcc > 2) { const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; if (fps < 40 && dprScale > 0.6) { slowT++; if (slowT >= 2) { dprScale = Math.max(0.6, dprScale - 0.12); applyQuality(); resize(); slowT = 0; } } else slowT = 0; }
-  } else if (cur !== 'load') renderShowroom(dt);
+    if (cur === 'hud' && !view.paused) tuneRes(raw); else tune.t = tune.n = 0;
+  } else if (cur !== 'load' && !document.hidden) { showT += dt; if (Q() !== 'low' || showT > 0.03) { renderShowroom(showT); showT = 0; } }   // 로비: 낮은 품질은 초당 30번
   window.FRAMES = (window.FRAMES || 0) + 1;
 }
 
@@ -649,4 +682,4 @@ $('tStart').onclick = () => { audio.init(); audio.play('uiok'); show('lobby'); }
 boot();
 
 // 시험용 (개발자 도구)
-window.BKX = { S, startRace, show, get view() { return view; }, MAPS, openRoom, NET };
+window.BKX = { S, startRace, show, get view() { return view; }, MAPS, openRoom, NET, thumb, tune, Q };

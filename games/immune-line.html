@@ -1000,7 +1000,14 @@ function pickDrop(px, py) {
 }
 function popText(txt, col) { const el = document.createElement('div'); el.className = 'pop'; el.textContent = txt; el.style.color = col; const a = $('#atpBox').getBoundingClientRect(); el.style.left = (a.left + a.width / 2) + 'px'; el.style.top = (a.bottom + 4) + 'px'; document.body.appendChild(el); setTimeout(() => el.remove(), 800); }
 /* ---------------- 아이콘: 종이 모형 사진 (카드 · 도감) ---------------- */
-const ICON = {};
+// 처음에 전부 굽지 않고(로딩이 길어짐), 메인 화면에서 틈틈이 하나씩 굽거나 화면에 필요할 때 바로 구움
+const ICON_DONE = {}, ICON = new Proxy(ICON_DONE, { get: (o, k) => o[k] || (typeof k === 'string' && (CELLS[k] || FOES[k]) ? (o[k] = iconOf(k)) : undefined) });
+let iconQ = null, iconAt = 0;
+function stepIcons(now) {   // 화면을 그리기 직전에 불러야 구운 자국이 보이지 않음
+  if (!iconQ) iconQ = [...CELL_ORDER, ...FOE_ORDER.filter(k => k !== 'sporelet')];
+  if (!iconQ.length || UI.screen === 'battle' || now - iconAt < 90) return;
+  let k; while ((k = iconQ.shift()) && ICON_DONE[k]) { /* 이미 구움 */ } if (k) ICON[k]; iconAt = performance.now();
+}
 function iconOf(key, size = 128) {
   const b = R.baker.bake(key), sc = new THREE.Scene();
   sc.add(new THREE.HemisphereLight('#fff6ec', '#a08090', 1.5));
@@ -1020,9 +1027,6 @@ function iconOf(key, size = 128) {
   out.getContext('2d').drawImage(r.domElement, 0, r.domElement.height - size, size, size, 0, 0, size, size);
   r.setScissorTest(false); r.toneMapping = tm; r.shadowMap.enabled = sh; fitView();
   return out.toDataURL('image/png');
-}
-function makeIcons() {
-  for (const k of [...CELL_ORDER, ...FOE_ORDER.filter(k => k !== 'sporelet')]) ICON[k] = iconOf(k);
 }
 
 /* =========================================================
@@ -1213,6 +1217,7 @@ function startBattle(stage, deck) {
   UI.deck = deck; UI.sel = null; UI.paused = false; UI.tut = 0; UI.ended = false;
   applyUpg();
   newBattle(stage, deck, (stage.idx || 0) * 7919 + (Date.now() % 100000));
+  for (const k of stage.endless ? FOE_ORDER : [...(stage.pool || []), stage.boss, stage.unlock, ...deck]) if (k && k !== 'sporelet') ICON[k];   // 이번 판에 나올 모형은 미리 구워 싸우는 중에 멈칫하지 않게
   buildBoard(); hudCards(); UI.waveBar(); show('battle');
   $('#stageName').textContent = stage.endless ? '무한 모드' : `${stage.id} · ${WORLDS[stage.world].name}`;
   SND.music(stage.world, true);
@@ -1401,13 +1406,14 @@ function frame(now) {
   if (UI.screen === 'title' && S.demo) { const t = now / 1000; R.world.rotation.y = Math.sin(t * 0.25) * 0.06; } else R.world.rotation.y = 0;
   if (UI.drag && UI.drag.moved && lastPt) updGhost(lastPt[0], lastPt[1]);
   R.baker.update(dt);
+  stepIcons(now);
   if (R.post) { R.post.focus.set(4.6, 0, 0); R.post.render(now / 1000); } else R.renderer.render(R.scene, R.camera);
 }
 function intro(type) { const d = FOES[type], el = $('#intro'); el.innerHTML = `<img src="${ICON[type]}" alt=""><div><small>새 병원체 발견!</small><b>${d.name}</b><span>${d.desc}</span></div>`; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
 /* ---------------- 시작 ---------------- */
 function boot() {
   try {
-    paperBg(); initRender(); makeIcons(); bindInput(); showcase(); show('title');
+    paperBg(); initRender(); bindInput(); showcase(); show('title');
     $('#loading').classList.add('off');
     $('#speedBtn').textContent = '×' + OPT.speed;
     $('#tStat').textContent = clearedCount() ? `클리어 ${clearedCount()}/25 · 무한 모드 최고 ${SAVE.endlessBest || 0}웨이브 · 🧬 ${SAVE.coin || 0}` : '면역세포를 배치해 몸속을 지키는 디펜스 게임';
