@@ -46,6 +46,10 @@
     return w ? {who: who, sid: w.sid, name: w.name} : {err: nameHint(game)};
   }
   function ready() { return /^https?:\/\//.test(SHEET.url || ''); }
+  // ---------- 전화번호 (관리자가 켠 경우에만 받음 · 관리자와 매니저만 볼 수 있음)
+  function phoneOn() { try { return !!(window.BioGoal && BioGoal.config()._phone); } catch (e) { return false; } }
+  // 휴대전화 번호 → '010-1234-5678' (틀리면 '')
+  function normPhone(v) { var d = String(v == null ? '' : v).replace(/\D/g, ''); return /^01[016789]\d{7,8}$/.test(d) ? d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4) : ''; }
 
   // ---------- 서버 요청 (GET: 읽기 · POST: 쓰기. 글자(text/plain)로 보내 브라우저 사전 확인 없이 바로 감)
   var offset = 0;   // 서버 시각 - 이 기기 시각
@@ -216,7 +220,14 @@
     if (!who) return Promise.reject(new Error(nameHint(game)));
     var R = entry.rank || {};
     var doc = {sid: who.sid, name: who.name, value: Number(R.v != null ? R.v : entry.value) || 0, text: entry.text || '', ok: !!entry.ok, cat: R.cat || '', f: R.f || {}, dev: (navigator.userAgent || '').slice(0, 80)};
-    return (isFree(game) ? Promise.resolve() : checkRoster(who.sid, who.name)).then(function () { return send('add', {game: game, doc: doc}); }).then(function (r) { cdel('top:' + game + ':'); cdel('mine:' + game + ':'); return r; });
+    var ph = entry.phone ? normPhone(entry.phone) : '';
+    if (entry.phone && !ph) return Promise.reject(new Error('전화번호는 010-1234-5678 처럼 휴대전화 번호로 적어 주세요'));
+    if (ph) doc.phone = ph;
+    return (isFree(game) ? Promise.resolve() : checkRoster(who.sid, who.name)).then(function () { return send('add', {game: game, doc: doc}); }).then(function (r) {
+      cdel('top:' + game + ':'); cdel('mine:' + game + ':');
+      if (ph && !(r && r.ph)) { r = r || {}; r.phoneLost = true; }   // 서버가 예전 버전이거나 수집이 꺼짐 → 번호는 저장 안 됨
+      return r;
+    });
   }
   function norm(x) { x.f = x.f || {}; x.cat = x.cat || ''; x.r = 2; if (x.id) x._id = x.id; return x; }
   // 게임별 기록 보정 (예전 방식으로 저장된 기록을 새 기준에 맞춤)
@@ -272,6 +283,22 @@
   function removeGame(game, onProgress) {
     return send('delgame', {game: game, pw: adminPw}).then(function (r) { cdel('top:' + game + ':'); if (onProgress) onProgress(r.done, r.done); return r; });
   }
+  // ---- 매니저 (비밀번호는 서버가 확인): 랭킹·전화번호·사은품 대상 보기만. 관리자 비밀번호로도 볼 수 있음
+  var staffPw = '';
+  function staffAuth(pw) {
+    return call('auth', {pw: pw}, true).then(function (r) {
+      var role = r && (r.role || (r.ok ? 'admin' : ''));
+      if (role) { staffPw = pw; if (role === 'admin') adminPw = pw; }
+      return role || '';
+    });
+  }
+  function staffUseAdmin() { staffPw = adminPw; return !!adminPw; }
+  function staffOut() { staffPw = ''; }
+  function needNew(e) { if (/알 수 없는 요청/.test(String(e && e.message || e))) throw new Error('랭킹 서버가 예전 버전이에요. 선생님이 새 Code.gs로 다시 배포해야 해요'); throw e; }
+  function staffTop(game) { return call('mtop', {game: game, pw: staffPw || adminPw}, true).then(function (l) { l = (l || []).map(norm); return FIX[game] ? FIX[game](l) : l; }, needNew); }
+  function staffGifts() { return call('gifts', {pw: staffPw || adminPw}, true).then(function (l) { return (l || []).map(norm); }, needNew); }
+  function staffPhones() { return call('phones', {pw: staffPw || adminPw}, true).catch(needNew); }
+  function delPhones() { return send('delphones', {pw: adminPw}).catch(needNew); }
   // 성공 기준·랭킹/사은품/토너먼트 게임 (선생님이 바꾼 값) — 모든 기기 공용
   function loadGoalConfig() {
     if (!ready()) return Promise.resolve(null);
@@ -308,7 +335,8 @@
 
   window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, normName: normName, validName: validName, isFree: isFree, nameHint: nameHint, checkWho: checkWho, splitWho: splitWho, sidLabel: sidLabel, whoLabel: whoLabel, normSid: normSid, errMsg: errMsg, now: now,
     loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, auth: auth, setAdmin: setAdmin, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame,
-    tourGet: tourGet, tourAdd: tourAdd, sha256hex: sha256hex, makeRoster: makeRoster, rosterHas: rosterHas, checkRoster: checkRoster, curRoster: curRoster};
+    tourGet: tourGet, tourAdd: tourAdd, phoneOn: phoneOn, normPhone: normPhone,
+    staffAuth: staffAuth, staffUseAdmin: staffUseAdmin, staffOut: staffOut, staffTop: staffTop, staffGifts: staffGifts, staffPhones: staffPhones, delPhones: delPhones, sha256hex: sha256hex, makeRoster: makeRoster, rosterHas: rosterHas, checkRoster: checkRoster, curRoster: curRoster};
   // 시작할 때 공용 설정을 받아 적용
   if (ready()) loadGoalConfig().then(function (cfg) { if (cfg && window.BioGoal) BioGoal.setConfig(cfg); if (window.onBioGoalCfg) window.onBioGoalCfg(); });
 })();

@@ -110,6 +110,7 @@ i[data-ic] svg.pg,i svg.pg{width:1em;height:1em;vertical-align:0}
 .admlist{display:flex;flex-direction:column;gap:5px;max-height:46vh;overflow:auto}
 .admlist .ar{display:grid;grid-template-columns:34px 1fr auto auto;gap:8px;align-items:center;padding:7px 10px;border-radius:10px;background:var(--soft);font-size:13.5px}
 .admlist .ar small{color:var(--dim)}
+.mlist .ar{grid-template-columns:34px 1fr auto}.mlist .tel{font-weight:800;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}.mlist .tel.no{color:var(--dim);font-weight:500}.mlist .gm{color:var(--gift);font-weight:700}
 .admlist .ar button,.btn.danger{border:1px solid rgba(255,120,130,.5);background:rgba(255,80,100,.16);color:#ff8a96;border-radius:9px;padding:5px 10px;font-weight:700}
 .admchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;max-height:50vh;overflow:auto}
 .admchk label{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:10px;background:var(--soft);font-size:14px;font-weight:600;cursor:pointer}
@@ -394,7 +395,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
       <button type="button" role="tab" data-filter="casual">캐주얼 <b id="nCasual"></b></button>
     </nav>
     <div class="chips"><button class="chip" type="button" data-mark="rank" id="chipRank" hidden><i data-ic="trophy"></i>랭킹 게임</button><button class="chip" type="button" data-mark="gift" id="chipGift" hidden><i data-ic="gift"></i>사은품 게임</button></div>
-    <div class="sum" title="게임마다 정해진 목표 점수를 넘긴 수"><i data-ic="target"></i>목표 달성 <b id="heroGoal">0 / 12</b><button class="mini" id="goalReset" type="button" aria-label="목표 달성 기록 초기화">초기화</button><button class="mini" id="goalEdit" type="button" aria-label="관리자 모드 (선생님용)">관리자 모드</button></div>
+    <div class="sum" title="게임마다 정해진 목표 점수를 넘긴 수"><i data-ic="target"></i>목표 달성 <b id="heroGoal">0 / 12</b><button class="mini" id="goalReset" type="button" aria-label="목표 달성 기록 초기화">초기화</button><button class="mini" id="goalEdit" type="button" aria-label="관리자 모드 (선생님용)">관리자 모드</button><button class="mini" id="mgrBtn" type="button" aria-label="매니저 모드 (랭킹·전화번호·사은품 대상 보기)">매니저</button></div>
   </div>
 
   <a class="resume" id="resume" hidden>
@@ -438,7 +439,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         <span id="gPwMsg" style="color:#fca5a5;font-size:13px"></span>
       </div>
       <div id="gEditor" hidden style="display:flex;flex-direction:column;gap:8px">
-        <div class="seg rseg" id="admTabs"><button type="button" class="on" data-at="goal">성공 기준</button><button type="button" data-at="rank">랭킹 기록 관리</button><button type="button" data-at="ron">랭킹 적용 게임</button><button type="button" data-at="gift">사은품 적용 게임</button><button type="button" data-at="tour">토너먼트 게임</button><button type="button" data-at="roster">학생 명단</button></div>
+        <div class="seg rseg" id="admTabs"><button type="button" class="on" data-at="goal">성공 기준</button><button type="button" data-at="rank">랭킹 기록 관리</button><button type="button" data-at="ron">랭킹 적용 게임</button><button type="button" data-at="gift">사은품 적용 게임</button><button type="button" data-at="tour">토너먼트 게임</button><button type="button" data-at="phone">전화번호</button><button type="button" data-at="roster">학생 명단</button></div>
         <div data-ap="goal" style="display:flex;flex-direction:column;gap:8px">
           <div id="gRows" style="display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto"></div>
           <div class="sw"><button class="btn ghost" type="button" id="gDefault">처음 값으로</button><button class="btn" type="button" id="gSave">저장</button></div>
@@ -469,11 +470,37 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
           <div style="display:flex;gap:8px"><input id="rosTest" class="fld" placeholder="이름 확인: 20800 홍길동" autocomplete="off" style="flex:1;min-width:0"><button class="btn ghost" type="button" id="rosTestBtn">확인</button></div>
           <span id="rosMsg" style="font-size:12.5px;color:var(--dim)"></span>
         </div>
+        <div data-ap="phone" hidden style="display:flex;flex-direction:column;gap:8px">
+          <span style="font-size:13px;color:var(--dim);line-height:1.6">켜면 랭킹에 보낼 때 학번·이름과 함께 <b style="color:var(--ink)">휴대전화 번호</b>와 수집 동의를 받아요 (선생님은 적지 않아도 돼요). 번호는 랭킹 화면에 나오지 않고 <b style="color:var(--ink)">관리자와 매니저만</b> 볼 수 있어요.</span>
+          <div id="phNow" class="rosnow">불러오는 중…</div>
+          <div class="sw"><button class="btn ghost" type="button" id="phView">전화번호·사은품 대상 보기</button><button class="btn" type="button" id="phToggle">켜기</button></div>
+          <div class="sw"><span>사은품을 다 나눠 준 뒤에는 번호를 지워 주세요.</span><button class="btn danger" type="button" id="phDel">전화번호 모두 지우기</button></div>
+          <span id="phMsg" style="font-size:12.5px;color:var(--dim)"></span>
+        </div>
         <div data-ap="gift" hidden style="display:flex;flex-direction:column;gap:8px">
           <span style="font-size:13px;color:var(--dim)">켠 게임에서 목표를 달성하면 결과 창에 🎁 사은품 대상 안내와 확인 코드가 나오고, 메인 화면 카드에 🎁 표시가 붙어요.</span>
           <div id="admGift" class="admchk"></div>
           <div class="sw"><button class="btn ghost" type="button" data-allgift="0">모두 끄기</button><button class="btn" type="button" id="admGiftSave">저장</button></div>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="mgrModal" hidden role="dialog" aria-modal="true" aria-labelledby="mgrTitle">
+  <div class="sheet wide">
+    <header><span id="mgrTitle">매니저 모드</span><button class="ib" type="button" data-mclose aria-label="닫기"><i data-ic="x"></i></button></header>
+    <div class="bd">
+      <div id="mLock" style="display:flex;flex-direction:column;gap:10px">
+        <span>랭킹·전화번호·사은품 대상을 볼 수 있어요. 매니저 비밀번호를 입력하세요.</span>
+        <div style="display:flex;gap:8px"><input id="mPw" type="password" inputmode="numeric" autocomplete="off" class="fld" placeholder="비밀번호"><button class="btn" id="mPwOk" type="button">확인</button></div>
+        <span id="mPwMsg" style="color:#fca5a5;font-size:13px"></span>
+      </div>
+      <div id="mView" hidden style="display:flex;flex-direction:column;gap:8px">
+        <div class="seg rseg" id="mTabs"><button type="button" class="on" data-mt="gift">🎁 사은품 대상</button><button type="button" data-mt="rank">랭킹</button><button type="button" data-mt="phone">전화번호</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><select id="mGame" class="fld" style="flex:1;min-width:160px" hidden></select><input id="mFind" class="fld" placeholder="학번·이름·번호 찾기" autocomplete="off" style="flex:1;min-width:140px"><button class="btn ghost" type="button" id="mReload">새로 불러오기</button></div>
+        <div id="mList" class="admlist mlist"></div>
+        <span id="mMsg" style="font-size:12.5px;color:var(--dim)"></span>
       </div>
     </div>
   </div>
@@ -772,7 +799,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   document.getElementById('gPw').addEventListener('keydown',e=>{if(e.key==='Enter')unlock();});
   document.getElementById('gDefault').addEventListener('click',()=>fillRows({}));
   document.getElementById('gSave').addEventListener('click',async()=>{
-    const old=BioGoal.config(),cfg={};if(old._rankOff)cfg._rankOff=old._rankOff;if(old._gift)cfg._gift=old._gift;if(old._tour)cfg._tour=old._tour;
+    const old=BioGoal.config(),cfg={};Object.keys(old||{}).forEach(k=>{if(k[0]==='_')cfg[k]=old[k];});
     gRows.querySelectorAll('[data-gid]').forEach(i=>{const v=Math.round(+i.value);if(v>0&&v!==BioGoal.DEFAULTS[i.dataset.gid])cfg[i.dataset.gid]=v;});
     BioGoal.setConfig(cfg);
     if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){toast('시트에 저장하지 못했어요: '+BioRank.errMsg(e));return;}
@@ -785,7 +812,8 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     if(t==='rank'){const sel=document.getElementById('admGame');if(!sel.options.length)sel.innerHTML=Object.keys(BioGoal.GOALS).map(id=>`<option value="${id}">${esc(NAME[id]||id)}</option>`).join('');admLoad();}
     if(t==='ron'||t==='gift')admChecks(t);
     if(t==='tour')tourChecks();
-    if(t==='roster')rosShow();}
+    if(t==='roster')rosShow();
+    if(t==='phone')phShow();}
   document.querySelectorAll('#admTabs button').forEach(b=>b.addEventListener('click',()=>{tone('tap');admTab(b.dataset.at);}));
   async function admLoad(){
     const id=document.getElementById('admGame').value,L=document.getElementById('admList');
@@ -903,6 +931,64 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   gModal.querySelectorAll('[data-gclose]').forEach(b=>b.addEventListener('click',()=>{gModal.hidden=true;}));
   gModal.addEventListener('click',e=>{if(e.target===gModal)gModal.hidden=true;});
 
+
+  // ---------- 관리자: 전화번호 수집 켜기/끄기 · 지우기 ----------
+  const phMsg=t=>{document.getElementById('phMsg').textContent=t;};
+  function phShow(){const on=!!(BioGoal.config()||{})._phone;
+    document.getElementById('phNow').innerHTML=on?'✅ 전화번호 받는 중 <small style="color:var(--dim);font-weight:500">— 학생은 랭킹에 보낼 때 번호를 꼭 적어야 해요</small>':'⚪ 꺼짐 — 학번과 이름만 받아요';
+    document.getElementById('phToggle').textContent=on?'끄기':'켜기';}
+  document.getElementById('phToggle').addEventListener('click',async()=>{
+    const cfg=Object.assign({},BioGoal.config()),on=!cfg._phone;if(on)cfg._phone=1;else delete cfg._phone;
+    if(on&&!confirm('랭킹에 보낼 때 학생 전화번호를 받을까요?\n번호는 관리자와 매니저만 볼 수 있어요.'))return;
+    BioGoal.setConfig(cfg);if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){phMsg('저장하지 못했어요: '+BioRank.errMsg(e));return;}
+    phShow();phMsg(on?'켰어요. 다른 기기에는 몇 분 안에 적용돼요.':'껐어요. 이미 받은 번호는 지우기 전까지 남아 있어요.');toast(on?'전화번호 받기를 켰어요':'전화번호 받기를 껐어요');});
+  document.getElementById('phDel').addEventListener('click',async()=>{
+    if(prompt("받은 전화번호를 모두 지워요 (랭킹 기록은 그대로). 정말이면 '번호 삭제'라고 입력하세요")!=='번호 삭제')return;
+    phMsg('지우는 중…');try{const r=await BioRank.delPhones();phMsg(`전화번호 ${r.done}개를 지웠어요`);}catch(e){phMsg('지우지 못했어요: '+BioRank.errMsg(e));}});
+  document.getElementById('phView').addEventListener('click',()=>{if(window.BioRank&&BioRank.staffUseAdmin()){gModal.hidden=true;openMgr(true);}});
+
+  // ---------- 매니저 모드: 랭킹 · 전화번호 · 사은품 대상 보기만 (비밀번호는 서버가 확인) ----------
+  const mModal=document.getElementById('mgrModal'),mList=document.getElementById('mList'),mGame=document.getElementById('mGame'),mFind=document.getElementById('mFind');
+  const mMsg=t=>{document.getElementById('mMsg').textContent=t;};
+  let mTab='gift',mRows=[],mOk=false;
+  const telH=p=>p?`<span class="tel">${esc(p)}</span>`:'<span class="tel no">번호 없음</span>';
+  const when=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${('0'+d.getHours()).slice(-2)}:${('0'+d.getMinutes()).slice(-2)}`;};
+  function openMgr(pre){tone('tap');mModal.hidden=false;
+    if(pre||mOk){mOk=true;document.getElementById('mLock').hidden=true;document.getElementById('mView').hidden=false;mSet(mTab);return;}
+    document.getElementById('mLock').hidden=false;document.getElementById('mView').hidden=true;document.getElementById('mPw').value='';document.getElementById('mPwMsg').textContent='';setTimeout(()=>document.getElementById('mPw').focus(),50);}
+  async function mUnlock(){
+    const pw=document.getElementById('mPw').value,m=document.getElementById('mPwMsg');
+    if(!(window.BioRank&&BioRank.ready())){m.textContent='랭킹 서버가 설정되지 않았어요.';return;}
+    m.textContent='확인하는 중…';let role='';
+    try{role=await BioRank.staffAuth(pw);}catch(e){m.textContent='확인하지 못했어요: '+BioRank.errMsg(e);return;}
+    if(!role){m.textContent='비밀번호가 맞지 않아요. (서버를 새 Code.gs로 다시 배포했는지도 확인해 주세요)';return;}
+    m.textContent='';mOk=true;document.getElementById('mLock').hidden=true;document.getElementById('mView').hidden=false;mSet('gift');}
+  function mSet(t){mTab=t;document.querySelectorAll('#mTabs button').forEach(b=>b.classList.toggle('on',b.dataset.mt===t));
+    mGame.hidden=t!=='rank';if(t==='rank'&&!mGame.options.length)mGame.innerHTML=Object.keys(BioGoal.GOALS).map(id=>`<option value="${id}">${esc(NAME[id]||id)}</option>`).join('');
+    mLoad();}
+  async function mLoad(){
+    mList.innerHTML='<div class="rempty">불러오는 중…</div>';mMsg('');
+    try{mRows=mTab==='rank'?await BioRank.staffTop(mGame.value):mTab==='gift'?await BioRank.staffGifts():await BioRank.staffPhones();mDraw();}
+    catch(e){mRows=[];mList.innerHTML='<div class="rempty">불러오지 못했어요<br><small>'+esc(BioRank.errMsg(e))+'</small></div>';}}
+  function mDraw(){
+    const q=mFind.value.trim().replace(/\s+/g,''),hit=r=>!q||(String(r.sid)+String(r.name)+String(r.phone||'').replace(/-/g,'')+(NAME[r.game]||'')).replace(/\s+/g,'').includes(q.replace(/-/g,''));
+    let rows=mRows.filter(hit);
+    if(mTab==='rank'){const seen={};rows=rows.filter(r=>{const k=r.sid+' '+r.name+'|'+r.cat;if(seen[k])return false;seen[k]=1;return true;});}
+    if(!rows.length){mList.innerHTML=`<div class="rempty">${mRows.length?'찾는 사람이 없어요':mTab==='gift'?'아직 사은품 대상이 없어요<br><small>사은품을 켠 게임에서 목표를 달성하고 랭킹에 보낸 기록이 여기에 나와요</small>':mTab==='phone'?'받은 전화번호가 없어요':'이 게임에는 기록이 없어요'}</div>`;mMsg('');return;}
+    mList.innerHTML=rows.map((r,i)=>mTab==='phone'
+      ?`<div class="ar"><b>${i+1}</b><span><b>${esc(BioRank.sidLabel(r.sid))} ${esc(r.name)}</b> <small>${esc((r.games||[]).map(g=>NAME[g]||g).join(', '))} · ${when(r.t)}</small></span>${telH(r.phone)}</div>`
+      :`<div class="ar"><b>${i+1}</b><span><b>${esc(BioRank.sidLabel(r.sid))} ${esc(r.name)}</b>${mTab==='gift'?` <span class="gm">${esc(NAME[r.game]||r.game)}</span>`:''} <small>${esc(r.cat?r.cat+' · ':'')}${esc(r.text||'')} · ${when(r.t)}</small></span>${telH(r.phone)}</div>`).join('');
+    const np=rows.filter(r=>r.phone).length;
+    mMsg(mTab==='gift'?`사은품 대상 ${rows.length}명 (게임마다 처음 달성한 기록) · 번호 있음 ${np}명`:mTab==='rank'?`${rows.length}명 · 번호 있음 ${np}명 · 같은 사람은 가장 좋은 기록만`:`${rows.length}명 · 사람마다 가장 최근에 적은 번호`);}
+  document.getElementById('mgrBtn').addEventListener('click',()=>openMgr(false));
+  document.getElementById('mPwOk').addEventListener('click',mUnlock);
+  document.getElementById('mPw').addEventListener('keydown',e=>{if(e.key==='Enter')mUnlock();});
+  document.querySelectorAll('#mTabs button').forEach(b=>b.addEventListener('click',()=>{tone('tap');mSet(b.dataset.mt);}));
+  mGame.addEventListener('change',mLoad);document.getElementById('mReload').addEventListener('click',mLoad);mFind.addEventListener('input',mDraw);
+  // 창을 닫으면 목록을 지우고, 다음에 열 때 다시 비밀번호를 물음 (다른 사람이 같은 기기로 보지 못하게)
+  const mClose=()=>{mModal.hidden=true;mOk=false;mRows=[];mList.innerHTML='';mFind.value='';if(window.BioRank)BioRank.staffOut();};
+  mModal.querySelectorAll('[data-mclose]').forEach(b=>b.addEventListener('click',mClose));
+  mModal.addEventListener('click',e=>{if(e.target===mModal)mClose();});
 
   // ---------- 랭킹 보기 (구글 시트) ----------
   const btnRank=document.getElementById('btnRank'),rModal=document.getElementById('rankModal');

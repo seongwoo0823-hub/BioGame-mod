@@ -3,13 +3,16 @@
  *     scores : 게임 랭킹 기록 (한 판 = 한 줄)
  *     tour   : 토너먼트 참가·기록 (회차 key 별)
  *     config : 관리자 설정 (성공 기준·랭킹/사은품/토너먼트 게임) — A2 칸에 JSON
+ *     phones : 랭킹 등록 때 받은 전화번호 (관리자·매니저 비밀번호로만 읽을 수 있음, 랭킹 화면에는 안 나감)
  *   관리자 비밀번호: [프로젝트 설정 → 스크립트 속성]에 ADMIN_PW 를 넣으면 그 값, 없으면 1211
+ *   매니저 비밀번호: 스크립트 속성 MANAGER_PW, 없으면 7890 (랭킹·전화번호·사은품 대상 보기만 가능)
  *   배포: [배포 → 새 배포 → 웹 앱] 실행 사용자 '나', 액세스 '모든 사용자' → 나온 주소(…/exec)를 rank.js 의 SHEET.url 에
  */
 var COLS = {
   scores: ['id', 'game', 'sid', 'name', 'value', 'text', 'ok', 't', 'cat', 'f', 'dev'],
   tour:   ['id', 'key', 'sid', 'name', 'cat', 'value', 'text', 't', 'f', 'dev'],
-  config: ['cfg', 't']
+  config: ['cfg', 't'],
+  phones: ['id', 'rid', 'game', 'sid', 'name', 'phone', 't']
 };
 // 순위 기준이 value 하나로 정해지지 않는 게임은 사람별로 줄이지 않고 그대로 보냄
 var RAW = {'bio-pyramid': 1};
@@ -36,7 +39,12 @@ function handle_(p) {
     case 'cfg':     return cfg_();
     case 'tour':    return tour_(String(p.keys || '').split(',').filter(Boolean).slice(0, 12).map(key_));
     case 'tadd':    return tadd_(p);
-    case 'auth':    return {ok: pwOk_(p.pw)};
+    case 'auth':    var ro = role_(p.pw); return {ok: ro === 'admin', role: ro};
+    // 매니저·관리자 (전화번호·사은품 대상 보기)
+    case 'mtop':    staff_(p.pw); return withPhone_(list_('scores').filter(function (r) { return r.game === game_(p.game); }).sort(byValue_).slice(0, 3000));
+    case 'gifts':   staff_(p.pw); return gifts_();
+    case 'phones':  staff_(p.pw); return phoneList_();
+    case 'delphones': auth_(p.pw); return delPhones_();
     // 관리자
     case 'all':     auth_(p.pw); return list_('scores').filter(function (r) { return r.game === game_(p.game); }).sort(byValue_).slice(0, 3000);
     case 'del':     auth_(p.pw); return del_(function (r) { return (p.ids || []).indexOf(r.id) >= 0; });
@@ -86,8 +94,23 @@ function fsid_(game, s) { if (!FREE_[game]) return sid_(s); s = String(s || '');
 function fname_(game, s) { if (!FREE_[game]) return name_(s); s = String(s || '').trim(); if (!/^[^<>]{1,12}$/.test(s)) throw new Error('이름은 1~12자예요'); return s; }
 function num_(v) { v = Number(v); if (!isFinite(v)) throw new Error('기록 숫자가 이상해요'); return v; }
 function f_(f) { var s = JSON.stringify(f && typeof f === 'object' ? f : {}); if (s.length > 1500) throw new Error('세부 기록이 너무 길어요'); return s; }
-function pwOk_(pw) { var want = PropertiesService.getScriptProperties().getProperty('ADMIN_PW') || '1211'; return String(pw || '') === want; }
+// 비밀번호를 계속 틀리면(10분에 30번) 잠시 막음 — 짧은 숫자 비밀번호를 하나씩 넣어 보는 것을 막기 위해
+function tries_(bad) {
+  var C = CacheService.getScriptCache(), n = Number(C.get('pwbad') || 0);
+  if (n >= 30) throw new Error('비밀번호를 너무 많이 틀렸어요. 10분 뒤에 다시 해 주세요');
+  if (bad) C.put('pwbad', String(n + 1), 600);
+}
+function role_(pw) {
+  pw = String(pw || ''); if (!pw) return '';
+  tries_(false);
+  var P = PropertiesService.getScriptProperties();
+  if (pw === (P.getProperty('ADMIN_PW') || '1211')) return 'admin';
+  if (pw === (P.getProperty('MANAGER_PW') || '7890')) return 'manager';
+  tries_(true); return '';
+}
+function pwOk_(pw) { return role_(pw) === 'admin'; }
 function auth_(pw) { if (!pwOk_(pw)) throw new Error('관리자 비밀번호가 맞지 않아요'); }
+function staff_(pw) { if (!role_(pw)) throw new Error('매니저 비밀번호가 맞지 않아요'); }
 
 // ---------- 랭킹
 function top_(game) {
@@ -111,15 +134,59 @@ function add_(p) {
   if (!FREE_[game]) rosterCheck_(sid, name);
   var o = {id: Utilities.getUuid(), game: game, sid: txt_(sid), name: txt_(name), value: num_(d.value),
     text: txt_(String(d.text || '').slice(0, 200)), ok: !!d.ok, t: Date.now(), cat: txt_(String(d.cat || '').slice(0, 40)), f: txt_(f_(d.f)), dev: txt_(String(d.dev || '').slice(0, 80))};
+  // 전화번호: 관리자가 켠 경우에만 받음 (학생은 꼭 적어야 하고, 선생님은 적지 않아도 됨)
+  var ph = phone_(d.phone), pon = !!cfg_()._phone;
+  if (pon && !ph && sid !== '00000') throw new Error('전화번호를 적어 주세요 (사은품 연락용)');
   append_('scores', o);
+  if (pon && ph) append_('phones', {id: Utilities.getUuid(), rid: o.id, game: game, sid: txt_(sid), name: txt_(name), phone: txt_(ph), t: o.t});
   CacheService.getScriptCache().remove('top:' + game);
-  return {id: o.id, t: o.t};
+  return {id: o.id, t: o.t, ph: pon && ph ? 1 : 0, pon: pon ? 1 : 0};
+}
+// 휴대전화 번호: 숫자만 남겨 010-1234-5678 꼴로. 비어 있으면 ''
+function phone_(v) {
+  var d = String(v == null ? '' : v).replace(/\D/g, ''); if (!d) return '';
+  if (!/^01[016789]\d{7,8}$/.test(d)) throw new Error('전화번호는 010-1234-5678 처럼 휴대전화 번호로 적어 주세요');
+  return d.slice(0, 3) + '-' + d.slice(3, d.length - 4) + '-' + d.slice(-4);
+}
+// ---------- 전화번호 (관리자·매니저만)
+function phoneRows_() {
+  var s = sheet_('phones'), n = s.getLastRow(), H = COLS.phones;
+  if (n < 2) return [];
+  return s.getRange(2, 1, n - 1, H.length).getValues().map(function (r, i) {
+    var o = {_row: i + 2}; H.forEach(function (h, j) { o[h] = String(r[j] == null ? '' : r[j]); }); o.t = Number(o.t) || 0; return o;
+  });
+}
+// 기록마다 그 기록과 함께 받은 번호, 없으면 같은 사람의 가장 최근 번호
+function withPhone_(rows) {
+  var byRid = {}, byWho = {};
+  phoneRows_().forEach(function (p) { byRid[p.rid] = p.phone; var k = p.sid + ' ' + p.name; if (!byWho[k] || byWho[k].t < p.t) byWho[k] = p; });
+  return rows.map(function (r) { r = clean_(r); var w = byWho[r.sid + ' ' + r.name]; r.phone = byRid[r.id] || (w ? w.phone : ''); return r; });
+}
+// 사은품 대상: 사은품을 켠 게임에서 목표를 달성하고 랭킹에 보낸 기록 (사람·게임마다 가장 먼저 달성한 기록)
+function gifts_() {
+  var g = cfg_()._gift || {}, seen = {};
+  var rows = list_('scores').filter(function (r) { return r.ok && g[r.game]; }).sort(function (a, b) { return a.t - b.t; })
+    .filter(function (r) { var k = r.game + '|' + r.sid + ' ' + r.name; if (seen[k]) return false; seen[k] = 1; return true; });
+  return withPhone_(rows).sort(function (a, b) { return b.t - a.t; }).slice(0, 3000);
+}
+// 사람별 최근 번호 목록
+function phoneList_() {
+  var m = {};
+  phoneRows_().forEach(function (p) { var k = p.sid + ' ' + p.name; if (!m[k]) m[k] = {sid: p.sid, name: p.name, phone: p.phone, t: p.t, n: 0, games: {}}; var o = m[k]; o.n++; o.games[p.game] = 1; if (p.t >= o.t) { o.t = p.t; o.phone = p.phone; } });
+  return Object.keys(m).map(function (k) { var o = m[k]; o.games = Object.keys(o.games); return o; }).sort(function (a, b) { return b.t - a.t; });
+}
+function delPhones_() {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try { var s = sheet_('phones'), n = s.getLastRow(); if (n >= 2) { if (n < s.getMaxRows()) s.deleteRows(2, n - 1); else s.getRange(2, 1, n - 1, COLS.phones.length).clearContent(); } return {done: Math.max(0, n - 1)}; }
+  finally { lock.releaseLock(); }
 }
 function del_(match) {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     var s = sheet_('scores'), rows = list_('scores').filter(match), games = {};
     rows.sort(function (a, b) { return b._row - a._row; }).forEach(function (r) { s.deleteRow(r._row); games[r.game] = 1; });
+    var ids = {}; rows.forEach(function (r) { ids[r.id] = 1; });
+    if (rows.length) { var ps = sheet_('phones'); phoneRows_().filter(function (p) { return ids[p.rid]; }).sort(function (a, b) { return b._row - a._row; }).forEach(function (p) { ps.deleteRow(p._row); }); }
     Object.keys(games).forEach(function (g) { CacheService.getScriptCache().remove('top:' + g); });
     return {done: rows.length, fail: 0};
   } finally { lock.releaseLock(); }
