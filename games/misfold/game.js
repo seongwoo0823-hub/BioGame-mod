@@ -622,9 +622,11 @@ function viewDir(yaw, pit, da, db) {
   const y = yaw + (da || 0), p = pit + (db || 0);
   return [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
 }
+// 조준점 색 표시용: 자동 조준이 꺼져 있어도 조준선 위의 적을 찾음
+function autoAimSight(P) { const o = OPT.autoaim; OPT.autoaim = true; autoAim(P); OPT.autoaim = o; }
 // 수직 자동 조준
 function autoAim(P) {
-  if (!OPT.autoaim) return null;
+  if (!OPT.autoaim) { G.aimMob = null; return null; }
   let best = null, bd = 1e9;
   const ex = P.x, ey = P.y + P.eyeH, ez = P.z;
   for (const m of G.mobs) {
@@ -1249,6 +1251,7 @@ function update(dt) {
   G.time += dt; G.stats.time += dt;
   G.hitMarkT = Math.max(0, G.hitMarkT - dt);
   updatePlayer(dt);
+  G.aimT = (G.aimT || 0) - dt; if (G.aimT <= 0) { G.aimT = 0.1; if (!G.player.dead) autoAimSight(G.player); }
   world.tickFlow(dt);
   const P = G.player;
   let awake = 0;

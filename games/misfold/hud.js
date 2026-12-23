@@ -67,10 +67,19 @@ class HUD {
     }
     // --- 조준점 ---
     if (G.state === 'play' && P && !P.dead && G.opt.cross) {
-      const cx = W / 2, cy = vh / 2, s = 6 * this.dpr, gap = 3 * this.dpr + (P.spreadKick || 0) * 30 * this.dpr;
-      g.strokeStyle = G.aimMob ? 'rgba(255,80,60,0.95)' : 'rgba(220,255,220,0.8)'; g.lineWidth = Math.max(1, this.dpr * 1.2);
-      g.beginPath(); g.moveTo(cx - gap - s, cy); g.lineTo(cx - gap, cy); g.moveTo(cx + gap, cy); g.lineTo(cx + gap + s, cy); g.moveTo(cx, cy - gap - s); g.lineTo(cx, cy - gap); g.moveTo(cx, cy + gap); g.lineTo(cx, cy + gap + s); g.stroke();
-      if (G.hitMarkT > 0) { g.strokeStyle = `rgba(255,255,255,${G.hitMarkT * 4})`; const k = 10 * this.dpr; g.beginPath(); g.moveTo(cx - k, cy - k); g.lineTo(cx - k / 2, cy - k / 2); g.moveTo(cx + k, cy - k); g.lineTo(cx + k / 2, cy - k / 2); g.moveTo(cx - k, cy + k); g.lineTo(cx - k / 2, cy + k / 2); g.moveTo(cx + k, cy + k); g.lineTo(cx + k / 2, cy + k / 2); g.stroke(); }
+      // 화면 크기에 맞춘 크기, 검은 테두리 + 밝은 선 + 가운데 점 → 어떤 배경·총 그림 위에서도 보임
+      const cx = Math.round(W / 2), cy = Math.round(vh / 2), u = Math.max(this.dpr, Math.min(W, vh) / 360);
+      const s = 7 * u, gap = 4 * u + (P.spreadKick || 0) * 40 * u, lw = Math.max(1.5, 1.6 * u);
+      const col = G.aimMob ? '#ff4030' : '#d8ffd0';
+      const arms = () => { g.beginPath(); g.moveTo(cx - gap - s, cy); g.lineTo(cx - gap, cy); g.moveTo(cx + gap, cy); g.lineTo(cx + gap + s, cy); g.moveTo(cx, cy - gap - s); g.lineTo(cx, cy - gap); g.moveTo(cx, cy + gap); g.lineTo(cx, cy + gap + s); g.stroke(); };
+      g.save(); g.lineCap = 'square';
+      g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = lw + 2 * u; arms();
+      g.strokeStyle = col; g.lineWidth = lw; arms();
+      const d = Math.max(1.5, 1.4 * u);
+      g.fillStyle = 'rgba(0,0,0,0.85)'; g.fillRect(cx - d - u, cy - d - u, (d + u) * 2, (d + u) * 2);
+      g.fillStyle = col; g.fillRect(cx - d, cy - d, d * 2, d * 2);
+      if (G.hitMarkT > 0) { g.strokeStyle = `rgba(255,255,255,${Math.min(1, G.hitMarkT * 6)})`; g.lineWidth = lw; const k = 13 * u, k2 = 7 * u; g.beginPath(); g.moveTo(cx - k, cy - k); g.lineTo(cx - k2, cy - k2); g.moveTo(cx + k, cy - k); g.lineTo(cx + k2, cy - k2); g.moveTo(cx - k, cy + k); g.lineTo(cx - k2, cy + k2); g.moveTo(cx + k, cy + k); g.lineTo(cx + k2, cy + k2); g.stroke(); }
+      g.restore();
     }
     // --- 보스 체력 ---
     if (G.bossBar && G.bossBar.hp > 0) {
