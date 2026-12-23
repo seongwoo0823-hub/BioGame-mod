@@ -1,5 +1,6 @@
 // 레이스 화면: 트랙·카트 그리기 · 카메라 · 효과 · 소리 · HUD · 미니맵
 import * as Look from './look.js';
+import { toonU } from './toon.js';
 import * as THREE from 'three';
 import { buildTrack } from './track.js';
 import { Race } from './race.js';
@@ -41,6 +42,7 @@ export class RaceView {
     this.scene.fog = track.fog;
     this.scene.environment = Look.envFor(this.renderer, track.theme.sky, track.theme.ground, track.map.theme); this.scene.environmentIntensity = track.theme.night ? 0.6 : 0.75;
     this.scene.background = new THREE.Color(track.theme.fog);
+    { const th = track.theme; toonU.sky.value.set(th.night ? '#c9c4ff' : '#ffffff').lerp(new THREE.Color(th.sky[1]), 0.35); toonU.low.value.set(th.ground).lerp(new THREE.Color('#ffffff'), 0.15); toonU.amb.value = th.night ? 0.75 : 0.42; }
     progress(0.55, '레이서 준비 중…');
     const race = this.race = new Race(track, { mode: cfg.mode, laps: cfg.laps, online: cfg.online, difficulty: cfg.difficulty });
     cfg.racers.forEach(o => race.add(o));

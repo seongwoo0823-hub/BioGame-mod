@@ -88,7 +88,7 @@ async function refreshShowRacer() {
   const r = await buildRacer(S.kart, S.char, S.paint);
   if (tk !== show3d.token) return;
   r.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-  if (show3d.racer) show3d.racer.root.traverse(o => { if (o.isMesh && /^bake_/.test(o.material.name)) o.geometry.dispose(); });
+  if (show3d.racer) show3d.racer.root.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
   show3d.holder.clear(); show3d.holder.add(r.root); show3d.racer = r;
 }
 function renderShowroom(dt) {

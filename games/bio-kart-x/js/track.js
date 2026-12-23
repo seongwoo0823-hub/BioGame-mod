@@ -10,7 +10,7 @@ const PADS = { cytosol: 't01_03_atp_boost_pad', vascular: 't01_03_atp_boost_pad'
   immune: 't01_03_atp_boost_pad', helix: 't01_03_atp_boost_pad', canyon: 't03_05_solar_boost_pad', mega: 't04_05_action_potential_pad',
   ribosome: 't01_03_atp_boost_pad', nephron: 't01_03_atp_boost_pad', marrow: 't04_05_action_potential_pad', alveoli: 't01_03_atp_boost_pad',
   cardiac: 't01_03_atp_boost_pad', gastric: 't03_05_solar_boost_pad', cortex: 't04_05_action_potential_pad', capsid: 't04_05_action_potential_pad' };
-const GATE_IN = { t01_01_dna_start_gate: 4.44, t02_02_valve_gate: 2.98, t03_02_stomata_gate: 3.55, t04_01_synapse_portal_gate: 4.43, t05_01_antibody_y_gate: 4.19 };
+const GATE_IN = { t01_01_dna_start_gate: 4.43, t02_02_valve_gate: 4.43, t03_02_stomata_gate: 4.43, t04_01_synapse_portal_gate: 4.43, t05_01_antibody_y_gate: 4.43 };
 const ZONE_THEME = { cytosol: 'cytosol', vascular: 'vascular', garden: 'garden', neuron: 'neuron', immune: 'immune' };
 
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
@@ -22,6 +22,8 @@ export function mapPropPaths(map) {
   const want = new Set([PADS[map.id] || PADS.cytosol, 't02_03_rbc_bumper_cluster', 't05_03_virus_hazard_mine']);
   const walk = o => { if (typeof o === 'string') { if (PROP_RE.test(o)) want.add(o); } else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') Object.values(o).forEach(walk); };
   walk(map);
+  const nt = THEMES[map.theme].night; for (const e of nt ? ['x02_corner_night_l', 'x02_corner_night_r'] : ['x01_corner_sign_l', 'x01_corner_sign_r', 'x06_balloon']) want.add(e);
+  for (const e of ['x03_tire_stack', 'x04_flag', 'x05_flag_blue']) want.add(e);
   for (const seg of map.segs || []) if (seg.zone && ZONE_THEME[seg.zone]) want.add(PADS[ZONE_THEME[seg.zone]] || PADS.cytosol);
   return [...want];
 }
@@ -234,6 +236,7 @@ export async function buildTrack(map, opts = {}) {
 
   // ---------- 소품 배치 (먼저 모든 모델을 한꺼번에 받음 → 하나씩 기다리지 않음)
   await preloadMapProps(map);
+  const wrapS = s => ((s % L) + L) % L;
   const segAt = (seg, frac) => { const m = S.marks.find(mm => mm.seg === seg); return m ? m.s0 + (m.s1 - m.s0) * frac : 0; };
   const propMats = new Map();   // path → matrices
   const addProp = (path, m) => { if (!propMats.has(path)) propMats.set(path, []); propMats.get(path).push(m); };
@@ -301,7 +304,7 @@ export async function buildTrack(map, opts = {}) {
       const s = s0 + len * fr, w = frameAt(S, s, tmp).w; const path = zoneTheme ? PADS[zoneTheme] || PADS.cytosol : PADS[map.id];
       pads.push({ s, d: dl * w * 0.7, path });
       const b = await propSize(path); const sc = 2.6 / Math.max(0.5, b.max.x - b.min.x);
-      addProp(path, frameMatrix(s, dl * w * 0.7, -b.max.y * sc + 0.06, 0, sc));
+      addProp(path, frameMatrix(s, dl * w * 0.7, -b.max.y * sc + 0.17, 0, sc));
     }
     for (const fr of seg.ring || []) {
       const s = s0 + len * fr; rings.push({ s, d: 0 });
@@ -314,6 +317,27 @@ export async function buildTrack(map, opts = {}) {
       const path = type === 'bumper' ? 't02_03_rbc_bumper_cluster' : 't05_03_virus_hazard_mine';
       const b = await propSize(path), sc = type === 'bumper' ? 1.0 : 0.85;
       addProp(path, frameMatrix(s, d, -b.min.y * sc - (type === 'mine' ? 0.25 : 0), type === 'bumper' ? Math.PI / 2 : 0, sc));
+    }
+  }
+  // 커브 바깥쪽 화살 표지판 · 타이어 더미, 출발 직선 깃발, 하늘 풍선
+  {
+    const free = (s, x, y, z) => { let ok = true; const i0 = Math.round(s / S.ds); near(x, z, 14, i => { const di = Math.abs(i - i0) % N; if (Math.min(di, N - di) * S.ds > 26 && Math.hypot(S.px[i] - x, S.pz[i] - z) < S.w[i] + 2.6 && Math.abs(S.py[i] - y) < 9) ok = false; }); return ok; };
+    const put = (path, s, sgn, off, yaw, sc = 1, up = 0) => {
+      const f = frameAt(S, s, tmp); if (f.f & (1 | 2 | 8) || f.uy < 0.8) return;
+      const d = sgn * (f.w + off); if (!free(s, f.px + f.rx * d, f.py, f.pz + f.rz * d)) return;
+      addProp(path, frameMatrix(s, d, up, yaw, sc));
+    };
+    const nm = th.night ? 'x02_corner_night_' : 'x01_corner_sign_';
+    for (const mk of S.marks) {
+      const seg = mk.seg; if (!seg.turn || Math.abs(seg.turn) < 45 || seg.tunnel || seg.loop) continue;
+      const len = mk.s1 - mk.s0, r = seg.turn > 0 ? 1 : -1, kk = Math.sign(frameAt(S, mk.s0 + len * 0.5, tmp).k) || r;
+      const n = Math.max(2, Math.min(9, Math.round(len / 11)));
+      for (let i = 0; i < n; i++) { const s = mk.s0 + len * (0.12 + 0.76 * i / (n - 1)); put(nm + (kk > 0 ? 'r' : 'l'), s, -kk, 1.35, kk * -0.5, 1.15); if (i < n - 1 && quality !== 'low') put('x03_tire_stack', s + len * 0.38 / (n - 1), -kk, 1.1, Math.PI / 2, 1.05); }
+    }
+    for (let q = -40, i = 0; q <= 64; q += 8, i++) for (const sgn of [-1, 1]) put(i % 2 ? 'x04_flag' : 'x05_flag_blue', wrapS(q), sgn, 1.0, sgn > 0 ? 0 : Math.PI);
+    if (!th.night) for (let k = 0, t = 0; k < 9 && t < 90; t++) {
+      const x = minx - 30 + R() * (maxx - minx + 60), z = minz - 30 + R() * (maxz - minz + 60); if (!roadClear(x, z, 7)) continue;
+      const y = maxy + 6 + R() * 34, sc = 0.9 + R() * 0.8; addProp('x06_balloon', new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 6.28), new THREE.Vector3(sc, sc, sc))); k++;
     }
   }
   // 흩뿌린 소품 (길에서 떨어진 곳)
@@ -361,7 +385,7 @@ export async function buildTrack(map, opts = {}) {
     }
   }
   const propGroup = new THREE.Group(); group.add(propGroup);
-  await Promise.all([...propMats].map(async ([path, ms]) => { const o = await A.instanced('props/' + path + '.glb', ms); if (quality !== 'low') { const cast = !/grass|grandstand|dome|pool|mountain|loop|cliff/.test(path); o.traverse(c => { if (c.isMesh) { c.castShadow = cast; c.receiveShadow = true; } }); } propGroup.add(o); }));
+  await Promise.all([...propMats].map(async ([path, ms]) => { const o = await A.instanced('props/' + path + '.glb', ms); if (quality !== 'low') { const cast = !/grass|grandstand|dome|pool|mountain|loop|cliff|balloon|tire/.test(path); o.traverse(c => { if (c.isMesh) { c.castShadow = cast; c.receiveShadow = true; } }); } propGroup.add(o); }));
 
   // 미니맵용 점
   const mini = []; for (let i = 0; i < N; i += 3) mini.push([S.px[i], S.pz[i], S.py[i]]);

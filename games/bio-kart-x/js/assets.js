@@ -4,12 +4,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { bakeGeo, isGlow, toonMat, toonCfg } from './toon.js';
+
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 export const BASE = new URL('../models/', import.meta.url).href;
 export let LOW = false;                       // 낮은 품질: 반짝이 재질 → 일반 재질
-export function setLow(v) { LOW = !!v; }
+export function setLow(v) { LOW = toonCfg.low = !!v; }
 
 export function loadGLB(path) {
   if (!cache.has(path)) {
@@ -37,37 +39,23 @@ export async function instance(path) {
   return o;
 }
 
-// 재질별로 한 덩어리로 합친 형태 → [{geometry, material}] (소품을 많이 깔 때 InstancedMesh 용)
-const mergedCache = new Map();
+// 한 덩어리로 합친 형태 → [{geometry, material}] : 불투명 = 카툰 재질 하나(색은 꼭짓점에 구움) · 빛나는 부분 = 하나
+const mergedCache = new Map(), glowMats = {};
+export function glowMat(k = 'v') { return glowMats[k] || (glowMats[k] = Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true }), { name: 'propglow', userData: { cached: true } })); }
 export async function merged(path) {
   if (mergedCache.has(path)) return mergedCache.get(path);
   const p = (async () => {
     const src = await loadGLB(path);
     if (!src) return [];
     src.updateMatrixWorld(true);
-    const byMat = new Map();
+    const solid = [], glow = [];
     src.traverse(c => {
       if (!c.isMesh) return;
-      let g = c.geometry.clone();
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
-      // 양자화된 속성을 일반 실수로 (합치기 위해)
-      for (const k of ['position', 'normal']) {
-        const a = g.attributes[k];
-        if (a && (a.isInterleavedBufferAttribute || a.normalized || !(a.array instanceof Float32Array))) {
-          const f = new Float32Array(a.count * 3);
-          for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
-          g.setAttribute(k, new THREE.BufferAttribute(f, 3));
-        }
-      }
-      if (!g.attributes.normal) g.computeVertexNormals();
-      g.applyMatrix4(c.matrixWorld);
-      if (g.index) g = g.toNonIndexed();
-      const m = simpleMat(c.material);
-      if (!byMat.has(m)) byMat.set(m, []);
-      byMat.get(m).push(g);
+      const gl = isGlow(c.material), g = bakeGeo(c, c.matrixWorld);
+      if (gl) { const a = g.attributes.color.array; for (let i = 0; i < a.length; i++) a[i] = Math.min(1, a[i] * 1.25 + 0.08); g.deleteAttribute('kind'); glow.push(g); } else solid.push(g);
     });
     const out = [];
-    for (const [m, gs] of byMat) { const g = gs.length > 1 ? mergeGeometries(gs, false) : gs[0]; if (g) { g.computeBoundingSphere(); g.userData.cached = true; out.push({ geometry: g, material: m }); } }
+    for (const [gs, m] of [[solid, toonMat(THREE.FrontSide, true)], [glow, glowMat()]]) if (gs.length) { const g = gs.length > 1 ? mergeGeometries(gs, false) : gs[0]; g.computeBoundingSphere(); g.userData.cached = true; out.push({ geometry: g, material: m }); }
     return out;
   })();
   mergedCache.set(path, p);
