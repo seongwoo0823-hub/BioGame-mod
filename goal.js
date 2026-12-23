@@ -33,6 +33,7 @@
     'misfold':       {tpl: '한 판 점수 {t}점 넘기기', t: 15000, unit: '점'},
     'bio-world':     {tpl: '최종 보스 캡시드 여왕 {t}번 물리치기', t: 1, unit: '번', fixed: true},
     'bio-hop':       {tpl: '{t}칸 이상 건너기', t: 40, unit: '칸'},
+    'potato-climb': {tpl: '{t}cm 이상 오르기', t: 300, unit: 'cm'},
     'virus-climb':   {tpl: '계단 {t}칸 이상 오르기', t: 100, unit: '칸'},
     'bio-fighters':  {tpl: '아케이드에서 상대 {t}명 이기기', t: 3, unit: '명'},
     'cell-ten':      {tpl: '2분 안에 세포 {t}개 터뜨리기', t: 50, unit: '개'},

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script src="../device.js"></script>
+<script src="../icons.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>비커 감자 탈출기 · 도가니 집게로 오르기</title>
+<meta name="theme-color" content="#24343a">
+<link rel="manifest" href="../manifest.webmanifest?v=2">
+<link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon-v2.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet">
+<script>if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{}));</script>
+<script type="importmap">{"imports":{"three":"../vendor/three-r187/three.module.js","three/addons/":"../vendor/three-r187/addons/"}}</script>
+<style>
+:root{--ink:#1d2b30;--paper:#f6f1e4;--amber:#e9a13b;--red:#c23b3b;color-scheme:light;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fa3a8;font-family:'Noto Sans KR',system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+button{font-family:inherit;cursor:pointer;color:inherit;touch-action:manipulation}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#alt{position:absolute;left:calc(14px + var(--sal));top:calc(12px + var(--sat));background:var(--paper);border-radius:6px;padding:8px 14px 9px;box-shadow:0 2px 10px rgba(20,35,40,.3)}
+#alt b{font-family:Jua,sans-serif;font-weight:400;font-size:clamp(30px,6vmin,44px);line-height:1;font-variant-numeric:tabular-nums}
+#alt i{font-style:normal;font-weight:700;font-size:15px;margin-left:3px}
+#alt div{font-size:13px;font-weight:700;margin-top:3px;color:#4c5d63;white-space:nowrap}
+#alt #z{color:var(--red)}
+#pBtn{pointer-events:auto;position:absolute;right:calc(14px + var(--sar));top:calc(12px + var(--sat));height:44px;padding:0 16px;border:0;border-radius:6px;background:var(--paper);font-weight:900;font-size:15px;box-shadow:0 2px 10px rgba(20,35,40,.3)}
+#bite{pointer-events:auto;position:absolute;right:calc(22px + var(--sar));bottom:calc(26px + var(--sab));width:clamp(86px,20vmin,116px);aspect-ratio:1;border:0;border-radius:50%;padding:0;touch-action:none;background:conic-gradient(var(--amber) calc(var(--g,1)*360deg),rgba(29,43,48,.55) 0);box-shadow:0 3px 14px rgba(20,35,40,.35)}
+#bite span{position:absolute;inset:8px;border-radius:50%;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Jua,sans-serif;font-size:clamp(21px,5vmin,28px);line-height:1.1}
+#bite small{font-family:'Noto Sans KR',sans-serif;font-weight:700;font-size:11px;color:#5b6a70}
+#bite.on span{background:var(--amber)}#bite.cd span{color:#94a0a4}
+#toast{position:absolute;left:50%;bottom:calc(30px + var(--sab));transform:translate(-50%,12px);width:max-content;max-width:min(520px,calc(100vw - 32px));background:rgba(29,43,48,.9);color:#fff;font-weight:700;font-size:clamp(14px,2.4vmin,17px);line-height:1.5;padding:10px 16px;border-radius:6px;opacity:0;transition:.3s;word-break:keep-all;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (pointer:coarse){#toast{bottom:auto;top:calc(112px + var(--sat))}}
+@media (pointer:fine){#bite{width:84px}#bite span{font-size:20px}}
+.scr{position:fixed;inset:0;z-index:10;display:flex;padding:calc(20px + var(--sat)) calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal))}
+#load{align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#fff;background:#24343a}
+#title{align-items:center;justify-content:flex-start;pointer-events:none}
+.box{pointer-events:auto;background:var(--paper);border-radius:10px;padding:26px 28px 24px;width:min(390px,100%);box-shadow:0 10px 40px rgba(20,35,40,.4);max-height:100%;overflow:auto}
+#title .box{margin-left:clamp(0px,6vw,90px)}
+h1{font-family:Jua,sans-serif;font-weight:400;font-size:clamp(34px,7vmin,50px);line-height:1.08;margin:0 0 8px;word-break:keep-all}
+h2{font-family:Jua,sans-serif;font-weight:400;font-size:30px;margin:0 0 6px}
+p{margin:0 0 16px;font-size:15px;line-height:1.6;font-weight:500;word-break:keep-all;color:#3d4d53}
+#tBest,#pInfo,#eS{font-weight:700;font-size:14px;color:#4c5d63;min-height:0;margin-bottom:12px}#tBest:empty{display:none}
+.btn{display:block;width:100%;min-height:50px;border:0;border-radius:8px;background:var(--red);color:#fff;font-weight:900;font-size:17px;margin-top:9px}
+.btn.sub{background:#dcd6c4;color:var(--ink)}
+.row{display:flex;gap:9px}.row .btn{min-height:44px;font-size:14px}
+.btn:hover{filter:brightness(1.06)}.btn:active{transform:translateY(1px)}.btn:focus-visible,#pBtn:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#pause,#end{align-items:center;justify-content:center;background:rgba(29,43,48,.5)}
+#eH{font-family:Jua,sans-serif;font-size:62px;line-height:1.05;color:var(--red)}
+#eF{border-top:2px solid #dcd6c4;padding-top:12px}
+@media (orientation:portrait){#title{align-items:flex-end;justify-content:center}#title .box{margin:0}}
+@media (max-height:460px){.box{padding:16px 20px}h1{font-size:30px}p{margin-bottom:8px;font-size:14px;line-height:1.45}.btn{min-height:44px;margin-top:7px}#eH{font-size:42px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hud" class="hidden">
+  <div id="alt"><b id="h">0</b><i>cm</i><div id="z">실험대 바닥</div><div><span id="t">00:00</span> · <span id="m">최고 0cm</span></div></div>
+  <button id="pBtn" type="button">멈춤</button>
+  <button id="bite" type="button" aria-label="집게로 물기"><span>물기<small id="bk">1.6초</small></span></button>
+  <div id="toast" role="status"></div>
+</div>
+<div id="load" class="scr">감자를 비커에 담는 중</div>
+<div id="title" class="scr hidden"><div class="box">
+  <h1>비커 감자 탈출기</h1>
+  <p>비커에 빠진 감자 인간이 도가니 집게 하나로 실험실을 기어올라요. 떨어지면 떨어진 곳에서 다시 올라가야 해요.</p>
+  <div id="tBest"></div>
+  <button class="btn hidden" id="cont" type="button">이어하기</button>
+  <button class="btn" id="start" type="button">시작하기</button>
+  <div class="row"><button class="btn sub snd" type="button">소리 켜짐</button><button class="btn sub hub" type="button">메인 화면</button></div>
+</div></div>
+<div id="pause" class="scr hidden"><div class="box">
+  <h2>잠깐 멈춤</h2><div id="pInfo"></div>
+  <button class="btn" id="resume" type="button">계속하기</button>
+  <button class="btn sub" id="giveup" type="button">여기서 끝내고 기록 남기기</button>
+  <div class="row"><button class="btn sub" id="pTitle" type="button">저장하고 나가기</button><button class="btn sub snd" type="button">소리 켜짐</button></div>
+</div></div>
+<div id="end" class="scr hidden"><div class="box">
+  <h2 id="eT">도전 끝</h2><div id="eH">0cm</div><div id="eS"></div><p id="eF"></p>
+  <button class="btn" id="again" type="button">다시 도전</button>
+  <div class="row"><button class="btn sub" id="eTitle" type="button">처음 화면</button><button class="btn sub hub" type="button">메인 화면</button></div>
+</div></div>
+<script type="module" src="potato-climb/main.js"></script>
+<script src="../goal.js"></script>
+<script src="../rank.js"></script>
+<script src="../ilog.js"></script>
+</body>
+</html>
