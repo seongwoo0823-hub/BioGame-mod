@@ -113,7 +113,7 @@ def muscle():
     h.boots(1.30,'#8d2a26',BK,BK,GD,toe=GD,fat=1.05)
     h.skinmesh();p=Pose(h);p.rot('spine',(1,0,0),6).rot('chest',(1,0,0),6).rot('chest',(0,1,0),-10).rot('head',(1,0,0),-10).rot('head',(0,1,0),8)
     p.aim('L','arm',(.88,-.42,.30),(-.10,.72,.75),grip=(-.95,.1,.2),fd=(-.05,.75,.65),curl=86);p.aim('R','arm',(-.80,-.62,.20),(-.15,-.25,.95),grip=(.95,.15,.15),fd=(.05,-.2,1),curl=86)
-    p.aim('L','leg',(.40,-.86,.42),(.12,-.97,-.22));p.aim('R','leg',(-.42,-.91,-.05),(-.18,-.95,-.28));p.foot={'L':rot((0,1,0),.35),'R':rot((0,1,0),-.6)}
+    p.aim('L','leg',(.30,-.93,.25),(.10,-.98,-.12));p.aim('R','leg',(-.32,-.94,-.02),(-.14,-.98,-.14));p.foot={'L':rot((0,1,0),.35),'R':rot((0,1,0),-.6)}
     return h,p.ground()
 def fatcell():
     b=Body({**mac('male',wt='max',mus='average')},head=1.18,hand=1.6,foot=1.75,sh=1.55,leg=.72,scale=1.10)
@@ -125,7 +125,7 @@ def fatcell():
     f=h.front(y-1.4,0,.0);h.ball(f+[0,0,.02],(.16,.22,.08),h.bw('spine'),'#d88a30','skin',10,6)   # 배꼽
     wy=h.Y('hip',.35,'spine');ny=h.Y('neck')
     # 샅바 + 새끼줄 허리띠 + 앞치마
-    h.pants(wy+.1,.62,WH,.15);A=np.linspace(0,2*pi,40,endpoint=False);yy=wy+.15
+    h.pants(wy+.6,.62,WH,.17);A=np.linspace(0,2*pi,40,endpoint=False);yy=wy+.15
     ring=[];r_=h.P[(np.abs(h.y-yy)<.30)&(h.w('hip','spine','chest','ulL','ulR')>.6)];an=np.arctan2(r_[:,0],r_[:,2]-j['hip'][2]);rad=np.hypot(r_[:,0],r_[:,2]-j['hip'][2])
     for a in A:q=np.abs((an-a+pi)%(2*pi)-pi)<.25;ring.append((a,(rad[q].max() if q.any() else 2.3)+.20))
     rr=np.array([r for _,r in ring]);rr=(np.roll(rr,1)+rr+np.roll(rr,-1))/3
@@ -154,6 +154,6 @@ def fatcell():
         for q in(-.85,.75):h.plate([(-.8,-.18),(.8,-.18),(.8,.18),(-.8,.18)],.5,w,'#5a341c','leather',o=c+d*q*k+[0,-.46,0],X=sd,Yv=d,bev=.04)
         for s in(-1,1):h.cord([c+sd*s*1.0+d*-.35*k+[0,.05,0],c+sd*s*.75+d*.2*k+[0,.80,0],c+d*.75*k+[0,.78,0],c+d*1.1*k+[0,.1,0]],w,.12,RD,'cloth')
     h.skinmesh();p=Pose(h);p.rot('spine',(1,0,0),4).rot('head',(0,0,1),-4)
-    p.aim('L','arm',(.88,-.30,.40),(.20,.35,.90),grip=(-.2,.95,.1),fd=(-.05,.85,.5),curl=10);p.aim('R','arm',(-.90,-.42,.20),(-.35,-.50,.80),grip=(.4,.1,.9),fd=(-.2,-.25,.95),curl=22)
-    p.aim('L','leg',(.55,-.80,.30),(.10,-.98,-.12));p.aim('R','leg',(-.55,-.82,.15),(-.12,-.98,-.14));p.foot={'L':rot((0,1,0),.45),'R':rot((0,1,0),-.55)}
+    p.aim('L','arm',(.92,-.30,.15),(.75,.30,.60),grip=(-.2,.95,.1),fd=(-.05,.85,.5),curl=10);p.aim('R','arm',(-.90,-.42,.20),(-.35,-.50,.80),grip=(.4,.1,.9),fd=(-.2,-.25,.95),curl=22)
+    p.aim('L','leg',(.36,-.92,.18),(.10,-.99,-.06));p.aim('R','leg',(-.36,-.93,.08),(-.12,-.99,-.06));p.foot={'L':rot((0,1,0),.45),'R':rot((0,1,0),-.55)}
     return h,p.ground()

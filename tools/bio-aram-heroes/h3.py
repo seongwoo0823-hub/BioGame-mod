@@ -18,7 +18,7 @@ def bcell():
     # 넓은 소매
     for x,sg in(('L',1),('R',-1)):
         h.shell(h.F_arm(x,.15,1.75),.12,T,'cloth',3);a,e=j['la'+x],j['ha'+x];d=nz(e-a);u=nz(np.cross(d,[0,0,1]));u=u if u[1]>0 else -u;v=np.cross(d,u)
-        rows=[[a+d*(1.0+t*(np.linalg.norm(e-a)-1.25))+(u*np.cos(p)*(1 if np.cos(p)>0 else 1+2.1*t*t)+v*np.sin(p))*(.55+.42*t) for p in np.linspace(0,2*pi,25)] for t in np.linspace(0,1,7)];h.sheet(rows,h.bw('lt'+x),T,col2=TD,edge=GD,er=.08)
+        rows=[[a+d*(1.0+t*(np.linalg.norm(e-a)-1.25))+(u*np.cos(p)*(1 if np.cos(p)>0 else 1+1.0*t*t)+v*np.sin(p))*(.55+.24*t) for p in np.linspace(0,2*pi,25)] for t in np.linspace(0,1,7)];h.sheet(rows,h.bw('lt'+x),T,col2=TD,edge=GD,er=.08)
         w=h.bw(('ua'+x,.55),('cl'+x,.45));h.dome(j['ua'+x]+np.array([sg*.12,.18,0]),(sg*.6,.8,0),(0,0,1),(.98,.95,.75),w,GD,ang=1.3,rim=WH,rimr=.07);h.yab(j['ua'+x]+np.array([sg*.55,.75,0]),(0,0,1),(sg*.6,.8,0),.62,w,GD,tips=GL)
     # 목장식
     h.lathe([(.95,-.42),(1.45,-.55),(1.25,-.15),(.86,.12),(.80,.05)],h.bw(('chest',.6),('neck',.4)),GD,'metal',o=(0,ny-.05,j['neck'][2]),seg=28);h.ball(h.front(ny-.72,0,.30),.26,h.bw('chest'),GL,'glow',12,8)
@@ -31,14 +31,14 @@ def bcell():
     h.cord([S(a,.66-.30*abs(np.sin(a/2)),1.13) for a in np.linspace(0,2*pi,34,endpoint=False)],h.bw('head'),.11,GD,closed=True);h.yab(S(0,.68,1.20),(1,0,0),(0,1,.12),1.05,h.bw('head'),GD,tips=GL)
     for s in(-1,1):h.yab(S(s*.95,.55,1.18),nz((.35,0,-s*.9)),nz((s*.75,.8,-.1)),.62,h.bw('head'),GD,tips=GL)
     # 등 뒤 항체 후광
-    c=np.array([0,h.Y('neck')+.7,j['chest'][2]-2.3]);R=2.75;h.lathe([(R,.09),(R+.12,0),(R,-.09),(R-.12,0),(R,.09)],h.bw('chest'),GD,'metal',o=c,d=(0,0,1),seg=48)
+    c=np.array([0,h.HC[1]+.1,h.HC[2]-2.0]);R=2.05;h.lathe([(R,.09),(R+.12,0),(R,-.09),(R-.12,0),(R,.09)],h.bw('head'),GD,'metal',o=c,d=(0,0,1),seg=48)
     for i in range(7):
-        a=(i-3)*.62;d=np.array([np.sin(a),np.cos(a),0]);h.yab(c+d*(R+.55),(np.cos(a),-np.sin(a),0),d,1.0 if i%2 else .75,h.bw('chest'),GD,tips=GL)
+        a=(i-3)*.62;d=np.array([np.sin(a),np.cos(a),0]);h.yab(c+d*(R+.55),(np.cos(a),-np.sin(a),0),d,.80 if i%2 else .62,h.bw('head'),GD,tips=GL)
     h.boots(1.5,TD,GD,trim=GD)
     L,Dh,Th,N,w=ystaff(h,'R',5.6,5.0,GD);h.yab(L(0,5.4),nz(Dh),Th,2.0,w,GD,tips=GL);h.ball(L(0,6.3),.46,w,T,'glow',16,10)
     for q in(-.6,.6,4.4,4.8,-5.4):h.ball(L(0,q),(.24,.24,.24),w,WH if abs(q)<1 else GD,'metal',12,7)
     h.skinmesh();p=Pose(h);p.rot('spine',(0,0,1),4).rot('chest',(0,0,1),-6).rot('head',(0,0,1),-6).rot('head',(0,1,0),8)
-    p.aim('R','arm',(-.72,-.58,.32),(-.45,.35,.80),grip=(-.12,.99,.06),fd=(.2,0,1),curl=80);p.aim('L','arm',(.75,-.60,.25),(.62,.22,.75),grip=(-.4,.3,.85),fd=(.55,.35,.75),curl=22)
+    p.aim('R','arm',(-.90,-.36,.22),(-.62,.30,.72),grip=(-.12,.99,.06),fd=(.2,0,1),curl=80);p.aim('L','arm',(.92,-.36,.12),(.80,.20,.55),grip=(-.4,.3,.85),fd=(.55,.35,.75),curl=22)
     p.aim('L','leg',(.14,-.98,.10),(.05,-.99,-.08));p.aim('R','leg',(-.12,-.98,.0),(-.06,-.99,-.12));p.foot={'L':rot((0,1,0),.2),'R':rot((0,1,0),-.3)}
     return h,p.ground()
 def platelet():

@@ -66,7 +66,7 @@ class H(Hero):
     def bulk(s_,*a):pass
     def horn(s,K,w,col,k='skin',n=16,**kw):
         """끝이 둥근 뿔·촉수: K=[(점,굵기)...]"""
-        K=[(np.array(p,float),r) for p,r in K];e,r=K[-1];d=nz(e-K[-2][0]);K=K+[(e+d*r*.62,r*.80),(e+d*r*.95,r*.42),(e+d*r*1.04,.02)];return s.loft([(*p,r,r,2) for p,r in K],w,col,k,n=n,**kw)
+        K=[(np.array(p,float),r) for p,r in K];e,r=K[-1];d=nz(e-K[-2][0]);K=K+[(e+d*r*.62,r*.80),(e+d*r*.95,r*.42),(e+d*r*1.04,.02)];return s.loft([(*p,r,r,2) for p,r in K],w,col,k,n=n,pt=True,**kw)
     def pants(s,wy,to,col,off=.08,k='cloth',sm=1):
         f=np.minimum(wy-s.y,np.maximum(to-np.where(s.x>0,s.tl['L'],s.tl['R']),-9));return s.shell(np.minimum(f,(s.bodyw-.5)*2),off,col,k,sm)
     def boots(s,top,col,sole='#2a1c1c',cuff=None,trim=None,off=.13,heel=.0,bk='leather',toe=None,fat=1.,legc=None):
@@ -115,7 +115,7 @@ class H(Hero):
                 e=(j+1)%sg;P,Q,R_,U=i*sg+j,i*sg+e,i*sg+sg+e,i*sg+sg+j;T+=[(P,R_,Q),(P,U,R_),(S+P,S+Q,S+R_),(S+P,S+R_,S+U)]
         for j in range(sg):
             e=(j+1)%sg;P,Q=mm*sg+j,mm*sg+e;T+=[(P,S+P,Q),(Q,S+P,S+Q)]
-        s.add(V,T,w,col,k)
+        s.add(V,T,w,col,k)['rg']=1
         if rim:s.cord(np.array(V[mm*sg:mm*sg+sg]),w,rimr,rim,'metal',closed=True)
         return s
     def grip(s,x,out=.34):

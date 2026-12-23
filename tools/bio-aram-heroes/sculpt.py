@@ -130,12 +130,12 @@ class Hero:
             wp2=np.concatenate([np.repeat(wp,m,0),wp[:1],wp[-1:]])
         else:wp2=np.repeat(wp,m,0)
         s.add(V,T,wp2,col,k);return s
-    def loft(s,keys,w,col,k='cloth',side=(1,0,0),n=None,m=12,flat=False,col2=None,cap=True):
+    def loft(s,keys,w,col,k='cloth',side=(1,0,0),n=None,m=12,flat=False,col2=None,cap=True,pt=False):
         """keys:(x,y,z,반폭,반두께,각짐) 단면을 이어 덩어리로. w 하나 또는 키마다"""
         K=np.array(keys,float);n=n or max(6,3*len(K));q=cr(K,n);q[:,3:5]=np.maximum(q[:,3:5],.004);p=q[:,:3];tn=np.gradient(p,axis=0);tn/=np.linalg.norm(tn,axis=1,keepdims=True)+1e-9;S=nz(side);V=[]
         W=np.asarray(w,float);W=np.tile(W,(n,1)) if W.ndim==1 else np.stack([np.interp(np.linspace(0,1,n),np.linspace(0,1,len(W)),W[:,i]) for i in range(W.shape[1])],1)
         for i in range(n):
-            a=S-tn[i]*(S@tn[i]);a=nz(a);b=np.cross(tn[i],a);e=2/np.clip(q[i,5],1.2,9)
+            a=S-tn[i]*(S@tn[i]);a=nz(a);S=a if pt else S;b=np.cross(tn[i],a);e=2/np.clip(q[i,5],1.2,9)
             for t in np.linspace(0,2*pi,m,endpoint=False):
                 c,z=np.cos(t),np.sin(t);V.append(p[i]+a*np.sign(c)*abs(c)**e*q[i,3]+b*np.sign(z)*abs(z)**e*q[i,4])
         T=[]
@@ -163,7 +163,7 @@ class Hero:
         for i in range(len(pr)-1):
             for q in range(seg):
                 e=(q+1)%seg;A,B,D,E=i*seg+q,i*seg+e,i*seg+seg+e,i*seg+seg+q;T+=[(A,D,B),(A,E,D)]
-        s.add(V,T,w,np.array(C),k,flat);return s
+        s.add(V,T,w,np.array(C),k,flat)['rg']=1;return s
     def ball(s,o,r,w,col,k='cloth',seg=14,m=9,R=None,col2=None):
         r=np.array([r]*3 if np.isscalar(r) else r,float);V=[];T=[];C=[]
         for i in range(m+1):
@@ -173,7 +173,7 @@ class Hero:
         for i in range(m):
             for q in range(seg):
                 e=(q+1)%seg;A,B,D,E=i*seg+q,i*seg+e,i*seg+seg+e,i*seg+seg+q;T+=[(A,B,D),(A,D,E)]
-        s.add(V,T,w,np.array(C),k);return s
+        s.add(V,T,w,np.array(C),k)['rg']=1;return s
     def plate(s,poly,th,w,col,k='metal',o=(0,0,0),X=(1,0,0),Yv=(0,1,0),bev=.25,curve=0,rim=None,rimr=.05,flat=True,sub=1,edge=None):
         """평면 다각형(반시계)을 두께 th 판으로. bev=가장자리 경사 비율, curve=X방향으로 휘는 정도"""
         X=nz(X);Yv=np.asarray(Yv,float);Yv=nz(Yv-X*(Yv@X));Z=np.cross(X,Yv);p=np.array(poly,float)
@@ -186,7 +186,7 @@ class Hero:
         from mathutils import Vector
         tr=np.array(tessellate_polygon([[Vector((x,y,0)) for x,y in pi_]]))
         q1=pi_[tr[:,1]]-pi_[tr[:,0]];q2=pi_[tr[:,2]]-pi_[tr[:,0]];ar=q1[:,0]*q2[:,1]-q1[:,1]*q2[:,0];tr=np.where((ar<0)[:,None],tr[:,::-1],tr);T+=[tr+m,tr[:,::-1]+2*m]
-        C=np.concatenate([np.tile(hx(edge if edge is not None else col),(m,1)),np.tile(hx(col),(2*m,1))]);s.add(V,np.concatenate(T),w,C,k,flat)
+        C=np.concatenate([np.tile(hx(edge if edge is not None else col),(m,1)),np.tile(hx(col),(2*m,1))]);s.add(V,np.concatenate(T),w,C,k,flat)['rg']=1
         if rim:s.cord(to3(p,0.),w,rimr,rim,'metal',closed=True)
         return s
     # ---- 얼굴 ----
@@ -250,6 +250,7 @@ class Hero:
     def skinmesh(s):
         s.orient()
         t=BT[~s.cov[BT].all(1)];us=np.unique(t);m=-np.ones(13380,int);m[us]=np.arange(len(us));s.parts.insert(0,dict(v=s.P[us],t=m[t],w=s.W[us],c=s.vc[us],k='skin',flat=False,name='body'))
+        if s.id in __import__('sd').SD:__import__('sd').sdify(s)
     def hf(s,x):
         """손 기준: 손바닥 중심, D,N,T"""
         D,N,T=s.b.hand(s.j,x) if False else s.b.hand(x);c=(s.j['f1'+x]*.72+s.j['ha'+x]*.28);return c,D,N,T
