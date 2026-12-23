@@ -77,9 +77,10 @@
   D.glScale = 1; D.glTier = 0; D.fps = 0;
   var GLS = [], autoOn = false;
   function applyGL() { GLS = GLS.filter(function (r) { return r.domElement && r.domElement.isConnected; }); for (var i = 0; i < GLS.length; i++) { var r = GLS[i]; try { if (r.__bioWant) r.setPixelRatio(r.__bioWant); } catch (e) {} } }
+  D.applyGL = applyGL;
   function autoGL() {
     if (autoOn) return; autoOn = true;
-    var t0 = 0, n = 0, last = 0, good = 0, hold = 0, downs = 0, cap = 1, skip = 2;
+    var t0 = 0, n = 0, last = 0, good = 0, hold = 0, downs = 0, cap = 1, skip = 2, probe = null, vain = 0, rest = 0;
     function tick(t) {
       requestAnimationFrame(tick);
       if (window.BIO_GL_AUTO === false || document.hidden) { t0 = 0; return; }
@@ -90,10 +91,18 @@
       var active = false; for (var i = 0; i < GLS.length; i++) if (t - (GLS[i].__bioT || 0) < 500) active = true;
       if (!active || skip > 0) { skip--; return; }                      // 3D 화면을 그리지 않는 동안·막 시작한 직후는 건너뜀
       if (hold > 0) hold--;
+      if (rest > 0) { rest--; return; }
+      // 해상도를 낮췄는데도 빨라지지 않으면(저전력 모드 30fps 고정, CPU가 바쁜 경우) 흐려지기만 하므로 원래대로 돌림
+      if (probe && --probe.wait <= 0) {
+        if (fps < probe.fps * 1.1) { if (++vain >= 2) { D.glScale = Math.max(D.glScale, Math.min(cap, probe.from)); cap = Math.max(cap, D.glScale); vain = 0; probe = null; rest = 150; hold = 0; applyGL(); return; } }
+        else { vain = 0; probe.from = 0; }
+        if (probe) probe.wait = 1e9;
+      }
       if (fps < 30 && D.glScale <= 0.5 && D.glTier < 2 && !hold) { D.glTier++; hold = 3; good = 0; return; }
       if (fps >= 58 && D.glTier > 0 && !hold) { if (++good >= 3) { D.glTier--; good = 0; hold = 2; } return; }
-      if (fps < 45 && D.glScale > 0.5) {
-        D.glScale = Math.max(0.5, D.glScale * (fps < 30 ? 0.72 : 0.84)); good = 0; hold = 3; downs++;
+      if (fps < 45 && D.glScale > 0.5 && !hold) {
+        probe = {fps: fps, wait: 2, from: vain && probe && probe.from ? probe.from : D.glScale};
+        D.glScale = Math.max(0.5, D.glScale * (fps < 30 ? 0.72 : 0.84)); good = 0; hold = 2; downs++;
         if (downs >= 3) cap = Math.min(cap, D.glScale / 0.84);            // 자꾸 떨어지면 되돌릴 수 있는 최대치를 낮춰 오락가락 방지
         applyGL();
       } else if (fps >= 58 && D.glScale < cap && !hold) {

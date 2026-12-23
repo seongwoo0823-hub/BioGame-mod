@@ -17,6 +17,7 @@ if (window.BioDevice && BioDevice.tuneGL) BioDevice.tuneGL(renderer); // 기기�
 renderer.setPixelRatio(Math.min(window.BioDevice ? BioDevice.maxDpr : 2, devicePixelRatio || 1, 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#3a2b5c');
+if (window.BioBatch) BioBatch(renderer, scene, {THREE}); // 같은 모양은 묶어서 한 번에 그림
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 const hemi = new THREE.HemisphereLight('#ffffff', '#9a8fc8', 1.5); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#ffffff', 1.9); sun.position.set(-4, 10, 7); scene.add(sun);

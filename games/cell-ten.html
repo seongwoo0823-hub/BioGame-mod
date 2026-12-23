@@ -3,6 +3,7 @@
 <head>
 <script src="../device.js"></script>
 <meta charset="utf-8">
+<script src="../icons.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>셀 텐 · 세포 숫자 더해 10 만들기</title>
 <meta name="theme-color" content="#10142a">
@@ -262,18 +263,35 @@ function record() {
 }
 
 /* ───────── 그리기 ───────── */
+// 매 프레임 똑같은 배경·세포(숫자 포함)는 미리 그려 두고 붙이기만 함
+let BACK = {}, TILE = {}, bakeKey = '';
+function bakeReset() { const k = [W, H, DPR, L.cs, L.ox, L.oy, L.cols, L.rows, FONT_OK].join(); if (k !== bakeKey) { bakeKey = k; BACK = {}; TILE = {}; } }
+let FONT_OK = 0; if (document.fonts && document.fonts.ready) { document.fonts.ready.then(() => FONT_OK++); document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => FONT_OK++); }
+function back(board) {
+  if (BACK[board]) return BACK[board];
+  const c = document.createElement('canvas'); c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); const x2 = c.getContext('2d'); x2.setTransform(DPR, 0, 0, DPR, 0, 0);
+  x2.fillStyle = '#10142a'; x2.fillRect(0, 0, W, H); x2.fillStyle = 'rgba(120,140,255,.06)';
+  for (let y = 0; y < H; y += 24) for (let x = (y / 24 % 2) * 12; x < W; x += 24) x2.fillRect(x, y, 3, 3);
+  if (board) {
+    const cs = L.cs, bw = cs * L.cols, bh = cs * L.rows;
+    x2.fillStyle = '#0a0d20'; x2.fillRect(L.ox - 6, L.oy - 6, bw + 12, bh + 12); x2.strokeStyle = '#3a4480'; x2.lineWidth = 3; x2.strokeRect(L.ox - 6, L.oy - 6, bw + 12, bh + 12);
+    x2.fillStyle = 'rgba(255,255,255,.025)'; for (let cy = 0; cy < L.rows; cy++) for (let cx = 0; cx < L.cols; cx++) if ((cx + cy) % 2) x2.fillRect(L.ox + cx * cs, L.oy + cy * cs, cs, cs);
+  }
+  return (BACK[board] = c);
+}
+function tile(v, fr, sc, bold) {
+  const k = v * 2 + fr; if (TILE[k]) return TILE[k];
+  const c = document.createElement('canvas'); c.width = c.height = Math.max(1, Math.round(sc * DPR)); const x2 = c.getContext('2d'); x2.setTransform(c.width / sc, 0, 0, c.width / sc, 0, 0); x2.imageSmoothingEnabled = false;
+  x2.drawImage(SPR[v][fr], 0, 0, sc, sc); x2.font = Math.round(sc * .56) + 'px DotGothic16, monospace'; x2.textAlign = 'center'; x2.textBaseline = 'middle'; x2.fillStyle = '#1a1230';
+  const tx = Math.round(sc * .49), ty = sc * .555; x2.fillText(DIGS[v], tx, ty); x2.fillText(DIGS[v], tx + bold, ty); return (TILE[k] = c);
+}
 function draw(ts) {
+  bakeReset();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.imageSmoothingEnabled = false;
-  // 배경: 배양 접시 + 도트 격자
-  ctx.fillStyle = '#10142a'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(120,140,255,.06)';
-  for (let y = 0; y < H; y += 24) for (let x = (y / 24 % 2) * 12; x < W; x += 24) ctx.fillRect(x, y, 3, 3);
+  ctx.drawImage(back(false), 0, 0, W, H);
   if (G.state === 'title' || !G.b.length) { drawTitleCells(ts); return; }
   const cs = L.cs, bw = cs * L.cols, bh = cs * L.rows;
-  ctx.fillStyle = '#0a0d20'; ctx.fillRect(L.ox - 6, L.oy - 6, bw + 12, bh + 12);
-  ctx.strokeStyle = '#3a4480'; ctx.lineWidth = 3; ctx.strokeRect(L.ox - 6, L.oy - 6, bw + 12, bh + 12);
-  ctx.fillStyle = 'rgba(255,255,255,.025)';
-  for (let cy = 0; cy < L.rows; cy++) for (let cx = 0; cx < L.cols; cx++) if ((cx + cy) % 2) ctx.fillRect(L.ox + cx * cs, L.oy + cy * cs, cs, cs);
+  ctx.drawImage(back(true), 0, 0, W, H);
   const sc = Math.round(cs * .92), pad = (cs - sc) / 2, tt = ts / 1000;
   const showSel = G.sel && G.state === 'play', ok = showSel && G.sum === 10;
   ctx.font = Math.round(sc * .56) + 'px DotGothic16, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const bold = Math.max(1, Math.round(sc / 36));
@@ -282,8 +300,7 @@ function draw(ts) {
     const [cx, cy] = cellXY(i), fr = Math.sin(tt * 2.2 + i * 1.7 + G.phase) > 0 ? 1 : 0;
     const x = L.ox + cx * cs + pad, y = L.oy + cy * cs + pad, inSel = showSel && G.selSet && G.selSet.has(i);
     const yy = Math.round(y - (inSel ? Math.max(1, cs / 16) : 0));
-    ctx.drawImage(SPR[G.b[i]][fr], Math.round(x), yy, sc, sc);
-    ctx.fillStyle = '#1a1230'; const tx = Math.round(x + sc * .49), ty = yy + sc * .555; ctx.fillText(DIGS[G.b[i]], tx, ty); ctx.fillText(DIGS[G.b[i]], tx + bold, ty);
+    ctx.drawImage(tile(G.b[i], fr, sc, bold), Math.round(x), yy, sc, sc);
     if (inSel) { ctx.fillStyle = ok ? 'rgba(93,255,176,.28)' : 'rgba(255,255,255,.16)'; ctx.fillRect(L.ox + cx * cs, L.oy + cy * cs, cs, cs); }
   }
   ctx.textBaseline = 'alphabetic';

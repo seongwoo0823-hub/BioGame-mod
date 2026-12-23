@@ -30,7 +30,8 @@ function hitSound(kind, v, mat) {
 const cvs = $('#gl'), low = touch && Math.min(screen.width, screen.height) < 500;
 const rn = new T.WebGLRenderer({canvas: cvs, antialias: true, powerPreference: 'high-performance'});
 rn.toneMapping = T.ACESFilmicToneMapping; rn.toneMappingExposure = 1.02; rn.shadowMap.enabled = true; rn.shadowMap.type = T.PCFShadowMap;
-let pr = Math.min(devicePixelRatio || 1, low ? 1.75 : 2);
+if (window.BioDevice && BioDevice.tuneGL) BioDevice.tuneGL(rn);      // 느려지면 해상도를 자동으로 낮췄다 되돌림
+const pr = Math.min(devicePixelRatio || 1, low ? 1.5 : 1.75);
 const sc = new T.Scene(); sc.background = new T.Color(0x8fa3a8);
 { // 반사용 간단한 방
   const r = new T.Scene(), box = (c, i, x, y, z, w, h, d) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({color: new T.Color(c).multiplyScalar(i), side: T.DoubleSide})); m.position.set(x, y, z); r.add(m); };
@@ -100,18 +101,22 @@ document.querySelectorAll('.hub').forEach(b => b.onclick = () => { keepRun(); lo
 const sndUI = () => document.querySelectorAll('.snd').forEach(b => { b.textContent = save.sound ? '소리 켜짐' : '소리 꺼짐'; }); document.querySelectorAll('.snd').forEach(b => b.onclick = () => { audio(); save.sound = !save.sound; if (mg) mg.gain.value = save.sound ? .5 : 0; store(); sndUI(); }); sndUI();
 let toastT = 0, hintAt = -1; const toast = (t, ms) => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); };
 // ---------- 한 프레임
-let tPrev = performance.now(), hudN = 0, clock = 0, slow = 0, fr = 0;
+let tPrev = performance.now(), hudN = 0, clock = 0, gOld = '', rest = 0;
 function events() {
   for (const e of sim.ev) {
     if (e[0] === 'bite') { ping(1250, .16, .09, 'square'); noise(2600, .22, .06); burst(sim.tx, sim.ty, 9, .8); if (navigator.vibrate && touch) navigator.vibrate(14); }
     else if (e[0] === 'unbite') noise(1700, .08, .05); else { hitSound(e[0], e[1], e[2]); if (e[0] === 'land' && e[1] > 4) { shake = Math.min(.12, e[1] * .012); burst(sim.x, sim.y + .05, 8, .7); } else if (e[0] === 'tip' && e[1] > 5) burst(sim.tx, sim.ty, 3, .5); }
   } sim.ev.length = 0;
 }
+// 처음 보이는 순간 멈칫하지 않게: 모든 소품의 셰이더·그림·모양을 시작 전에 그래픽 장치로 올려 둠
+async function warm() {
+  const off = []; sc.traverse(o => { if (o.isMesh) { if (o.frustumCulled) { off.push(o); o.frustumCulled = false; } const m = o.material; if (m.map) rn.initTexture(m.map); } });
+  try { await Promise.race([rn.compileAsync(sc, cam), new Promise(r => setTimeout(r, 4000))]); rn.render(sc, cam); } catch (e) { console.warn(e); }
+  off.forEach(o => { o.frustumCulled = true; });
+}
 function frame(now) {
   requestAnimationFrame(frame); if (!pl) return;
   const raw = (now - tPrev) / 1000, dt = clamp(raw, 0, .05); tPrev = now; clock += dt;
-  // 느린 기기는 해상도를 낮춤
-  if (state === 'play' && raw < .5) { fr++; slow += raw; if (fr >= 90) { if (slow / fr > .027 && pr > 1) { pr = Math.max(1, pr - .35); resize(); } fr = 0; slow = 0; } }
   if (state === 'play') {
     if (mouse.on) { v3.set(sim.x, sim.y + C.sy, 0).project(cam); const k = pxPerM(); aim[0] = (mouse.x - (v3.x + 1) / 2 * W) / k; aim[1] = -(mouse.y - (1 - v3.y) / 2 * HH) / k; }
     sim.setAim(aim[0], aim[1]);
@@ -128,7 +133,7 @@ function frame(now) {
       }
       if (sim.y < 1 && !save.clear) { const i = HINTS.findIndex(h => sim.x >= h[0] && sim.x < h[1]); if (i !== hintAt && i >= 0) { hintAt = i; toast(HINTS[i][3], 7000); } }
       if (hudN++ % 6 === 0) { $('#h').textContent = cm(sim.y); $('#z').textContent = zoneAt(sim.y); $('#t').textContent = fmtT(time); $('#m').textContent = `최고 ${cm(maxY)}cm`; if (hudN % 600 === 1) keepRun(); }
-      const g = sim.bite > 0 ? sim.bite / C.biteT : 1 - clamp(sim.cd / C.biteCd, 0, 1); bb.style.setProperty('--g', g.toFixed(3)); bb.classList.toggle('on', sim.bite > 0); bb.classList.toggle('cd', sim.cd > 0);
+      const g = sim.bite > 0 ? sim.bite / C.biteT : 1 - clamp(sim.cd / C.biteCd, 0, 1); const gs = g.toFixed(2) + (sim.bite > 0) + (sim.cd > 0); if (gs !== gOld) { gOld = gs; bb.style.setProperty('--g', g.toFixed(2)); bb.classList.toggle('on', sim.bite > 0); bb.classList.toggle('cd', sim.cd > 0); }
     }
   }
   const k = clamp(acc / H, 0, 1), L = (a, b) => a + (b - a) * k, x = L(prev[0], sim.x), y = L(prev[1], sim.y), tx = L(prev[2], sim.tx), ty = L(prev[3], sim.ty);
@@ -139,8 +144,9 @@ function frame(now) {
   cam.position.set(cx.x + sx, cx.y + .35 + sy, d); cam.lookAt(cx.x + sx, cx.y + sy, 0); cam.updateMatrixWorld();
   const q = .5, lx = Math.round(cx.x / q) * q, ly = Math.round(cx.y / q) * q; sun.position.set(lx + 4.2, ly + 9, 8); sun.target.position.set(lx, ly, 0); sun.target.updateMatrixWorld();
   fan.rotation.z -= dt * 5;
-  for (let i = 0; i < PN; i++) { const p = pv[i]; if (p[3] <= 0) continue; p[3] -= dt; p[1] -= 4 * dt; pp[i * 3] += p[0] * dt; pp[i * 3 + 1] += p[1] * dt; pp[i * 3 + 2] += p[2] * dt; if (p[3] <= 0) pp[i * 3 + 1] = -99; } pg.attributes.position.needsUpdate = true;
+  let live = 0; for (let i = 0; i < PN; i++) { const p = pv[i]; if (p[3] <= 0) continue; live = 1; p[3] -= dt; p[1] -= 4 * dt; pp[i * 3] += p[0] * dt; pp[i * 3 + 1] += p[1] * dt; pp[i * 3 + 2] += p[2] * dt; if (p[3] <= 0) pp[i * 3 + 1] = -99; } if (live) pg.attributes.position.needsUpdate = true;
+  if (state === 'pause' || state === 'end') { if (rest++ > 20 && rest % 6) return; } else rest = 0;   // 멈춘 화면은 가끔만 그림
   rn.render(sc, cam);
 }
-demo(); loadPlayer(window.PC_GLB || new URL('./gamja.glb', import.meta.url).href).then(p => { pl = p; sc.add(p.root); state = 'title'; show('#load', false); show('#title', true); titleUI(); requestAnimationFrame(frame); }).catch(e => { $('#load').textContent = '불러오지 못했어요. 새로고침해 주세요.'; console.error(e); });
+demo(); loadPlayer(window.PC_GLB || new URL('./gamja.glb', import.meta.url).href).then(async p => { pl = p; sc.add(p.root); await warm(); tPrev = performance.now(); state = 'title'; show('#load', false); show('#title', true); titleUI(); requestAnimationFrame(frame); }).catch(e => { $('#load').textContent = '불러오지 못했어요. 새로고침해 주세요.'; console.error(e); });
 if (/[?&]debug/.test(location.search)) window.__pc = {get sim() { return sim; }, aim, rn, get state() { return state; }, begin, finish, mouse, put(x, y) { sim = new Sim(world, x, y); prev = [x, y, sim.tx, sim.ty]; peak = y; cx.set(x, y + 1, 0); }, cx};

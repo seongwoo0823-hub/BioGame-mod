@@ -2,7 +2,9 @@
 // 결과물(root)은 +Z 를 앞으로 보고, 바퀴 바닥이 y=0 에 닿습니다.
 import * as THREE from 'three';
 import { instance } from './assets.js';
-import { bakeToon } from './toon.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { bakeToon, lineMat, toonMat, toonCfg } from './toon.js';
+import { lighter, lodReady } from './lod.js';
 import { KMETA } from './kartmeta.js';
 import { KARTS, PAINTS } from './data.js';
 
@@ -44,6 +46,46 @@ function rigCharacter(ch) {
   return R;
 }
 
+// ---------- 그리기 줄이기
+// 안 움직이는 차체 부품을 한 덩어리로 (부품마다 따로 그리지 않음)
+function fuse(root, lines, w) {
+  const inv = root.matrixWorld.clone().invert(), ms = [];
+  root.traverse(o => { if (o.isMesh && o.userData.baked) ms.push(o); });
+  if (ms.length < 2) return;
+  const g = mergeGeometries(ms.map(m => m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))), false); if (!g) return;
+  for (const m of ms) {
+    const l = m.parent && [...m.children, ...m.parent.children].find(c => c.userData.line && c.geometry === m.geometry);
+    if (l) { l.removeFromParent(); lines.splice(lines.indexOf(l), 1); }
+    m.geometry.dispose(); m.geometry = NONE; m.layers.disableAll(); m.userData.baked = false;       // 자식(유리·불빛)은 남김
+  }
+  const b = new THREE.Mesh(g, toonMat()); b.userData.baked = true; root.add(b);
+  if (!toonCfg.low) { const l = new THREE.Mesh(g, lineMat(w)); l.userData.line = true; root.add(l); lines.push(l); }
+}
+const NONE = new THREE.BufferGeometry(); NONE.userData.cached = true;
+// 멀리서 보는 모습: 카트와 캐릭터를 통째로 한 덩어리 + 단순화. 그림자도 이것 하나로 만듦
+const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); ghost.userData.cached = true; ghost.name = 'ghost';
+const inset = new THREE.MeshDepthMaterial(); inset.name = 'inset'; inset.userData.cached = true;      // 그림자용은 살짝 안쪽으로 (제 몸에 얼룩지지 않게)
+inset.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= normal * 0.035;'); };
+function farModel(holder, lines) {
+  holder.updateMatrixWorld(true);
+  const inv = holder.matrixWorld.clone().invert(), near = [];
+  holder.traverse(o => { if (o.isMesh && o.userData.baked) near.push(o); });
+  const full = mergeGeometries(near.map(m => m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))), false);
+  full.computeBoundingSphere();
+  const g = lighter(full, 0.009), body = new THREE.Mesh(g, ghost); body.userData.baked = true; body.customDepthMaterial = inset; body.name = 'far';
+  holder.add(body);
+  let line = null; if (!toonCfg.low) { line = new THREE.Mesh(g, lineMat(0.017)); line.userData.line = true; line.visible = false; holder.add(line); }
+  let far = null, ln = null;
+  return { body, setFar(f, showLine) {
+    if (far !== f) {
+      far = f; body.material = f ? toonMat() : ghost; body.visible = f || body.castShadow; body.receiveShadow = false;
+      for (const m of near) if (f) m.layers.disableAll(); else m.layers.enable(0);
+      ln = null;
+    }
+    if (ln !== showLine) { ln = showLine; for (const l of lines) l.visible = showLine && !f; if (line) line.visible = showLine && f; }
+  } };
+}
+
 export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   const meta = KMETA[kartId] || KMETA.k01;
   const kdef = KARTS.find(k => k.id === kartId) || KARTS[0];
@@ -77,6 +119,8 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   const sw = kart.getObjectByName('Steering_Wheel');
   if (sw) { const p = new THREE.Group(); p.position.copy(V(meta.Steering_Wheel)); holder.add(p); p.updateMatrixWorld(true); p.attach(sw); steerWheel = p; }
 
+  if (opts.race) fuse(kart, lines, 0.017);
+
   // 캐릭터 탑승
   const rig = rigCharacter(ch);
   const seat = V(meta.Seat_Cushion || meta.Rider_Seat || [0, 0.5, 0.18]);
@@ -106,6 +150,7 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   holder.rotation.y = Math.PI;              // 앞을 +Z 로
   holder.position.y = -ground;
   const root = new THREE.Group();
+  let lod = null; if (opts.race) { await lodReady; lod = farModel(holder, lines); }
   root.add(holder);
   // 불꽃 위치를 root 좌표로
   const flameRoot = flames.map(p => new THREE.Vector3(-p.x, p.y - ground, -p.z));
@@ -142,5 +187,5 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
     holder.rotation.z = -L * 0.12;
     holder.rotation.x = (s.accel || 0) * -0.03;
   }
-  return { root, holder, kart, ch, rig, wheels, lines, flames: flameRoot, update, bike, length: 2.6 };
+  return { root, holder, kart, ch, rig, wheels, lines, flames: flameRoot, update, lod, bike, length: 2.6 };
 }

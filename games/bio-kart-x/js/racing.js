@@ -53,12 +53,13 @@ export class RaceView {
     // 카트 모델
     let n = 0;
     await Promise.all(race.racers.map(async (r, i) => {
-      const vis = await buildRacer(r.kart, r.char, r.paint);
+      const vis = await buildRacer(r.kart, r.char, r.paint, { race: true });
       r.visual = vis; r.color = RACER_COL[i % RACER_COL.length];
       vis.fl = makeFlames(vis);
       vis.shadow = makeShadow(); this.root.add(vis.shadow);
       vis.spin = 0; vis.flip = 0; vis.skid = null; vis.lv = 0; vis.tr = null;
-      vis.root.traverse(o => { if (o.isMesh) { o.castShadow = cfg.quality !== 'low'; o.receiveShadow = cfg.quality !== 'low'; } });
+      vis.root.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = cfg.quality !== 'low'; } });
+      vis.lod.body.castShadow = cfg.quality !== 'low'; vis.lod.setFar(false, true);
       this.root.add(vis.root);
       progress(0.55 + 0.35 * (++n / race.racers.length), '레이서 준비 중…');
     }));
@@ -130,6 +131,7 @@ export class RaceView {
     this.handleEvents();
     this.updateVisuals(dt);
     this.updateCamera(dt);
+    this.camera.updateMatrixWorld(); this.track.field.update(this.camera, !dt);
     this.updateFx(dt);
     this.updateSound();
     this.updateHud(dt);
@@ -225,7 +227,7 @@ export class RaceView {
       if (near && fx.magnet > 0 && r.magTarget && r.magTarget._pos) for (let k = cnt(40); k > 0; k--) { const u = Math.random(), a = r.magTarget._pos; P.emit(a.x + (pos.x - a.x) * u + rnd(0.8), a.y + (pos.y - a.y) * u + 0.8 + rnd(0.6), a.z + (pos.z - a.z) * u + rnd(0.8), (pos.x - a.x) * 1.5, 0, (pos.z - a.z) * 1.5, k % 2 ? '#ff4f6e' : '#4f9bff', 0.2, 0.2, 0, { tile: T.STREAK, add: 0.8, stretch: 0.12 }); }
       if (r.finished && !r.dnf && r.place <= 3 && near) for (let k = cnt(16); k > 0; k--) { const w = at(rnd(4), 3.4, rnd(4)); P.emit(w.x, w.y, w.z, vx * 0.9 + rnd(2), 1 + rnd(2), vz * 0.9 + rnd(2), ['#ff4f6e', '#ffd21f', '#3fc0ff', '#6fe05a', '#c07bff'][k % 5 ? Math.floor(Math.random() * 5) : 0], 0.26, 1.3, 4, { tile: T.PAPER, rot: Math.random() * 6, vr: rnd(14), drag: 0.8 }); }
       // 테두리 선은 가까운 카트만 (멀면 안 보이므로 그리지 않음)
-      const lnOn = near && pos.distanceToSquared(camPos) < 58 * 58; if (vis.lnOn !== lnOn) { vis.lnOn = lnOn; for (const l of vis.lines) l.visible = lnOn; }
+      const d2 = pos.distanceToSquared(camPos), fr = this.low ? 17 : 24; vis.isFar = r !== race.player && d2 > (vis.isFar ? fr * fr : (fr + 3) * (fr + 3)); vis.lod.setFar(vis.isFar, d2 < 58 * 58);
       r._pos = r._pos || V3(); r._pos.copy(pos);
     }
     // 아이템 상자: 통통 튀며 돌고, 다시 나올 때 뿅 커짐
@@ -472,7 +474,7 @@ export class RaceView {
     $('fogfx').style.opacity = pl.fx.fog > 0 ? Math.min(1, pl.fx.fog) * 0.92 : 0;
     // 이름표
     this.updateLabels();
-    this.drawMini();
+    if (!dt || (this.miniN = (this.miniN | 0) + 1) % 3 === 0) this.drawMini();
     if (this.noteT > 0) { this.noteT -= dt; if (this.noteT <= 0) $('hNote').classList.remove('on'); }
   }
   msg(text, sub = '', cls = '') { const b = $('hMsg'); b.textContent = text; b.className = ''; void b.offsetWidth; b.className = cls; if (sub !== undefined) { $('hSub').textContent = sub; this.hudCache.hSubtextContent = sub; } }

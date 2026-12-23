@@ -45,6 +45,8 @@ export function lineMat(w = 0.02, color = '#1b1a2e') {
   if (!M[k]) {
     M[k] = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide }); M[k].name = 'toonline'; M[k].userData.cached = true;
     M[k].onBeforeCompile = sh => {
+      sh.uniforms.uW = { value: w };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uW;');
       sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `
         #ifndef USE_INSTANCING
         vec3 nn = normalize(normalMatrix * normal);
@@ -52,9 +54,9 @@ export function lineMat(w = 0.02, color = '#1b1a2e') {
         vec3 nn = normalize(normalMatrix * mat3(instanceMatrix) * normal);
         #endif
         #include <project_vertex>
-        float dd = -mvPosition.z; mvPosition.xyz += nn * ${w.toFixed(4)} * clamp(dd * .16, .55, 2.2) * (1. - smoothstep(45., 70., dd)); gl_Position = projectionMatrix * mvPosition;`);
+        float dd = -mvPosition.z; mvPosition.xyz += nn * uW * clamp(dd * .16, .55, 2.2) * (1. - smoothstep(45., 70., dd)); gl_Position = projectionMatrix * mvPosition;`);
     };
-    M[k].customProgramCacheKey = () => 'bkxline' + w;
+    M[k].customProgramCacheKey = () => 'bkxline';
   }
   return M[k];
 }

@@ -46,4 +46,4 @@ export const ICON = {
   left: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M27 6 9 20l18 14z" fill="#fff" stroke="#22306b" stroke-width="3.6" stroke-linejoin="round"/></svg>',
   right: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M13 6l18 14-18 14z" fill="#fff" stroke="#22306b" stroke-width="3.6" stroke-linejoin="round"/></svg>',
 };
-export function putIcons(root = document) { for (const e of root.querySelectorAll('[data-ic]')) e.insertAdjacentHTML('afterbegin', ICON[e.dataset.ic] || ''); }
+export function putIcons(root = document) { for (const e of root.querySelectorAll('[data-ki]')) e.insertAdjacentHTML('afterbegin', ICON[e.dataset.ki] || ''); }

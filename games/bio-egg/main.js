@@ -6,7 +6,7 @@ import { buildWorld, buildBase, baseFrame, toWorld, toLocal, slotPos, incuPos, P
 
 const $ = (s) => document.querySelector(s);
 const rnd = Math.random, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
-const SLOT_ON = new THREE.MeshToonMaterial({ color: '#d4ecc6' }), SLOT_OFF = new THREE.MeshToonMaterial({ color: '#efe9de', transparent: true, opacity: 0.55 });
+const SLOT_ON = new THREE.MeshToonMaterial({ color: '#d4ecc6' }), SLOT_OFF = new THREE.MeshToonMaterial({ color: '#efe9de', transparent: true, opacity: 0.55 }); SLOT_OFF.userData.batch = true;
 const PETBY = Object.fromEntries(PETS.map((p) => [p.id, p])), EGGBY = Object.fromEntries(EGGS.map((e) => [e.id, e])), MUTBY = Object.fromEntries(MUTS.map((m) => [m.id, m]));
 const TRAILBY = Object.fromEntries(TRAILS.map((t) => [t.id, t]));
 const SAVE_KEY = 'bioEggThief1', PREF_KEY = 'bioEggPrefs';
@@ -47,6 +47,7 @@ renderer.setPixelRatio(dpr);
 renderer.shadowMap.enabled = prefs.q !== 'low';
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
+if (window.BioBatch) BioBatch(renderer, scene, { THREE }); // 같은 모양은 묶어서 한 번에 그림
 { const c = document.createElement('canvas'); c.width = 2; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#6ec0ee'); gr.addColorStop(0.55, '#a8dcf4'); gr.addColorStop(1, '#e6f6fb'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
 scene.fog = new THREE.Fog('#cdeefa', 110, 260);
 const camera = new THREE.PerspectiveCamera(55, 1, 0.4, 600);

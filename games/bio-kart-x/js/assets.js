@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { bakeGeo, isGlow, toonMat, toonCfg } from './toon.js';
+import { lighter, lodReady } from './lod.js';
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
@@ -62,26 +63,11 @@ export async function merged(path) {
   return p;
 }
 
-// 같은 소품 여러 개 → 재질마다 InstancedMesh 하나
-export async function instanced(path, matrices, tint) {
-  const parts = await merged(path);
-  const grp = new THREE.Group();
-  if (!matrices.length) return grp;
-  for (const { geometry, material } of parts) {
-    let mat = material;
-    if (tint) { mat = material.clone(); mat.color = mat.color.clone().lerp(new THREE.Color(tint), 0.35); }
-    // 무거운 소품은 구역(가로세로 180m)별로 나눠서, 화면 밖 구역은 그리지 않음
-    const tri = (geometry.index ? geometry.index.count : geometry.attributes.position.count) / 3, cells = new Map();
-    for (const m of matrices) { const e = m.elements, k = tri * matrices.length > 9000 ? Math.floor(e[12] / 180) + ',' + Math.floor(e[14] / 180) : ''; (cells.get(k) || cells.set(k, []).get(k)).push(m); }
-    for (const ms of cells.values()) {
-      const im = new THREE.InstancedMesh(geometry, mat, ms.length);
-      ms.forEach((m, i) => im.setMatrixAt(i, m));
-      im.instanceMatrix.needsUpdate = true;
-      im.computeBoundingSphere();
-      grp.add(im);
-    }
-  }
-  return grp;
+// 소품의 정밀도 3단계 (한 번만 만들고 계속 씀)
+const lodCache = new Map();
+export function lodded(path) {
+  if (!lodCache.has(path)) lodCache.set(path, Promise.all([merged(path), lodReady]).then(([ps]) => ps.map(p => { const g0 = lighter(p.geometry, 0.0012), g1 = lighter(p.geometry, 0.007); return { material: p.material, lods: [g0, g1, lighter(p.geometry, 0.025)] }; })));
+  return lodCache.get(path);
 }
 
 export function bbox(o) { return new THREE.Box3().setFromObject(o); }
