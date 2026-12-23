@@ -332,6 +332,9 @@ body.lowfx .tfan img{animation:none}
 .dkn{font-size:21px;color:#fff}.dkn small{font-size:13px;color:var(--dim)}
 .dkd{font-size:15px;color:#d8d4ee;line-height:1.3;min-height:40px}
 .dkdots{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}.dkdots i{width:7px;height:7px;border-radius:4px;background:#4a4470;cursor:pointer;transition:width .15s}
+.chlist{display:flex;flex-direction:column;gap:5px;max-height:60vh;overflow:auto;padding-right:4px}
+.chrow{flex:0 0 auto;display:block;width:100%;text-align:left;border-radius:8px;padding:6px 10px;border-left:6px solid var(--cc);background:#241e3c;line-height:1.25}
+.chrow:hover{background:#3a3260}.chrow .chn{display:block;font-size:19px}.chrow small{color:var(--dim);font-size:14px}
 </style>
 <link rel="manifest" href="../manifest.webmanifest?v=2">
 <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-v2-32.png">
@@ -387,6 +390,7 @@ body.lowfx .tfan img{animation:none}
     <div class="tmenu">
       <button class="btn big blue" id="tNew">새 게임</button>
       <button class="btn big green" id="tCont" hidden>이어하기</button>
+      <button class="btn big orange" id="tChal">챌린지</button>
       <button class="btn big" id="tColl">조커 · 덱 도감</button>
       <button class="btn big" id="tHelp">게임 방법</button>
       <button class="btn big" id="tOpt">옵션</button>
@@ -776,6 +780,7 @@ const FINALS=[
  {id:'verdant',n:'만성 염증',d:'조커를 1장 판매하기 전까지 모든 카드가 디버프됩니다',col:'#3ab86a',g:'leaf',fin:1},
  {id:'crimson',n:'자가 면역',d:'핸드마다 무작위 조커 1장이 비활성화됩니다',col:'#d0203a',g:'heart',fin:1},
  {id:'cerulean',n:'신경 마비',d:'항상 카드 1장이 강제로 선택됩니다',col:'#2a8ae8',g:'bolt',fin:1},
+ {id:'sepsis',n:'패혈증',d:'핸드를 플레이할 때마다 남은 덱 맨 위 카드 3장이 버려집니다',col:'#b0342a',g:'drop',fin:1},
 ];
 const BOSS_BY={};[...BOSSES,...FINALS].forEach(b=>BOSS_BY[b.id]=b);
 
@@ -1229,6 +1234,26 @@ const DECKS=[
  {id:'stem',n:'줄기세포 덱',col:'#3fb8a0',d:'무작위 일반 조커 1장과 네거티브 희귀 조커 1장으로 시작\n상점 리롤 비용 +$1'},
 ];
 const DK={};DECKS.forEach(d=>DK[d.id]=d);
+/* ---------- 챌린지 (바이오트로 고유 규칙) ---------- */
+const FLUSHY=new Set(['flush','sflush','fhouse','ffive']);
+const CHALS=[
+ {id:'resist',n:'항생제 내성',col:'#c0503a',d:'상점과 공생 팩에 조커가 나오지 않음\n무작위 희귀 조커 2장(영구)으로 시작',f:{noJoker:1},set:()=>{const u=JOKERS.filter(j=>j.rar===2&&!NO_ETERNAL.has(j.id));for(let i=0;i<2;i++){const J=newJoker(pick(u).id);J.et=1;G.jokers.push(J);}}},
+ {id:'clone',n:'단일 클론',col:'#5a5ad0',d:'52장 모두 {S} 문양으로 시작\n플러시 계열 족보를 플레이하면 그 족보 레벨 -1',f:{flushDecay:1},deck:(r,s)=>newCard(r,'S')},
+ {id:'starve',n:'기아 상태',col:'#a8803a',d:'이자를 받지 않고, 남은 핸드 보상도 없음\n시작 자금 {$$25}',f:{noInterest:1,noHandMoney:1},set:()=>{G.money=25;}},
+ {id:'senesce',n:'세포 노화',col:'#8a8a9a',d:'손패 11장으로 시작\n앤티가 오를 때마다 손패 -1 (최소 5장)',f:{senesce:1},set:()=>{G.hs=11;}},
+ {id:'immuno',n:'면역 억제',col:'#7a3ab0',d:'모든 보스 블라인드가 최종 보스 중에서 나옴\n시작 자금 {$+$10}',f:{finalBoss:1},set:()=>{G.money+=10;}},
+ {id:'protein',n:'단백질 결핍',col:'#c08a4a',d:'그림 카드(J·Q·K)와 A가 없는 36장으로 시작\n라운드마다 {c+1 핸드}',f:{},deck:(r,s)=>r>=11?null:newCard(r,s),set:()=>{G.baseHands++;}},
+ {id:'hypoxia',n:'산소 부족',col:'#3a8ac0',d:'라운드마다 핸드 2회 · 버리기 6회\n손패 10장',f:{},set:()=>{G.baseHands=2;G.baseDisc=6;G.hs=10;}},
+ {id:'viral',n:'바이러스 감염',col:'#2a9a7a',d:'상점·팩에서 얻는 모든 조커가 소멸성\n(5라운드 뒤 디버프) · 시작 자금 {$+$6}',f:{perishAll:1},set:()=>{G.money+=6;}},
+ {id:'unicell',n:'단세포 생물',col:'#d0a020',d:'조커 슬롯 1칸\n소모품 슬롯 4칸 · 시작 자금 {$+$6}',f:{},set:()=>{G.jSlots=1;G.cSlots=4;G.money+=6;}},
+ {id:'cancer',n:'무한 증식',col:'#d03a6a',d:'점수 계산된 카드가 덱에 1장씩 복제됨\n라운드마다 버리기 0회',f:{cloneOnPlay:1,noDiscard:1}},
+ {id:'glassm',n:'유리 세포막',col:'#7ad0e8',d:'덱의 모든 카드가 유리 카드로 시작',f:{},deck:(r,s)=>newCard(r,s,'glass')},
+ {id:'precise',n:'정밀 의학',col:'#3fae58',d:'항상 카드 5장을 플레이해야 함\n스트레이트·플러시가 Lv.3에서 시작',f:{must5:1},set:()=>{G.lv.straight.lv=3;G.lv.flush.lv=3;}},
+ {id:'vaccine',n:'백신 실험',col:'#e07a2a',d:'상점에 시약·소기관 카드와 그 팩이 나오지 않음\n보스를 이길 때마다 무작위 족보 2개 레벨 +1',f:{noCons:1,bossLevel:1}},
+];
+const CHB={};CHALS.forEach(c=>CHB[c.id]=c);
+const chal=k=>!!G&&!!G.ch&&!!CHB[G.ch]&&!!CHB[G.ch].f[k];
+function chalDone(){try{return JSON.parse(localStorage.getItem('biotroChal')||'[]');}catch(e){return [];}}
 const deckOn=id=>!!G&&(G.dk||'basic')===id;
 const STAKES=[
  {n:'흰색 판돈',col:'#f0f0f0',d:'기본 난이도'},
@@ -1270,7 +1295,7 @@ function mkCons(kind,id,neg){
   G.cons.push({uid:uid(),id:id||pick(pool).id,neg:neg?1:0});return true;
 }
 
-function newRun(st,dk){
+function newRun(st,dk,ch){
   UID=1;
   G={v:2,ante:1,round:0,money:4,deck:[],draw:[],hand:[],played:[],packHand:null,jokers:[],cons:[],vouchers:[],tags:[],lv:{},
     blind:0,bst:['','',''],boss:null,bossSeen:[],skipTags:[],voucherOffer:null,voucherBought:false,dirUsed:false,
@@ -1278,14 +1303,15 @@ function newRun(st,dk){
     stake:st||1,baseHands:4,baseDisc:(st||1)>=5?2:3,hs:8,jSlots:5,cSlots:2,shopSlots:2,sort:'rank',juggle:0,verdant:false,disabledJ:null,houseFirst:false,fishFlip:false,
     shop:null,reroll:5,freeRR:0,pack:null,packQueue:[],packFrom:'shop',lastCon:null,lastHand:null,cash:null,flags:{},rv:null,
     st:{hands:0,discUnused:0,skips:0,best:0,planets:0,tarots:0,planetSet:[]},won:false,over:false};
-  G.dk=DK[dk]?dk:'basic';
+  G.dk=DK[dk]?dk:'basic';G.ch=CHB[ch]?ch:null;if(G.ch){G.stake=1;G.baseDisc=3;G.dk='basic';}
   for(const s of SUITS)for(let r=2;r<=14;r++){
+    if(G.ch&&CHB[G.ch].deck){const c=CHB[G.ch].deck(r,s);if(c)G.deck.push(c);continue;}
     if(G.dk==='anucle'&&r>=11&&r<=13)continue;
     if(G.dk==='hetero')G.deck.push(newCard(r,s==='C'?'S':s==='D'?'H':s));
     else if(G.dk==='mutant')G.deck.push(newCard(2+Math.floor(R()*13),pick(SUITS)));
     else G.deck.push(newCard(r,s));}
   HANDS.forEach(h=>G.lv[h.id]={lv:1,played:0});
-  applyDeck();
+  applyDeck();if(G.ch&&CHB[G.ch].set)CHB[G.ch].set();
   rollRV();setupAnte();
   const S=stats();S.runs++;saveStats(S);
 }
@@ -1306,12 +1332,13 @@ function applyDeck(){
 function setupAnte(){G.blind=0;G.bst=['','',''];G.boss=pickBoss();G.skipTags=[rollTag(),rollTag()];G.voucherOffer=rollVoucher();G.voucherBought=false;G.dirUsed=false;
   const S=stats();if(G.ante>S.bestAnte){S.bestAnte=G.ante;saveStats(S);}uMax('ante',G.ante);uBlind('small');uBlind('big');uBlind(G.boss);}
 function pickBoss(){
-  if(G.ante%8===0&&G.ante>0){const f=FINALS.filter(b=>b.id!==G.boss);return pick(f).id;}
+  if((G.ante%8===0&&G.ante>0)||chal('finalBoss')){const f=FINALS.filter(b=>b.id!==G.boss);return pick(f).id;}
   let pool=BOSSES.filter(b=>b.min<=Math.max(1,G.ante)&&!G.bossSeen.includes(b.id)&&b.id!==G.boss);
   if(!pool.length){G.bossSeen=[];pool=BOSSES.filter(b=>b.min<=Math.max(1,G.ante)&&b.id!==G.boss);}
   const b=pick(pool);G.bossSeen.push(b.id);return b.id;
 }
-function rollTag(){const t=pick(TAGS.filter(t=>(t.min||1)<=Math.max(1,G.ante)));const o={id:t.id};if(t.id==='orbital')o.hand=pick(HANDS.filter(h=>!h.hidden)).id;return o;}
+const TAG_BAN={noJoker:['buffoon','topup','rare','uncommon','neg','foil','holo','poly'],noCons:['charm','meteor','ethereal','orbital']};
+function rollTag(){const ban=[];for(const k in TAG_BAN)if(chal(k))ban.push(...TAG_BAN[k]);const t=pick(TAGS.filter(t=>(t.min||1)<=Math.max(1,G.ante)&&!ban.includes(t.id)));const o={id:t.id};if(t.id==='orbital')o.hand=pick(HANDS.filter(h=>!h.hidden)).id;return o;}
 const vOK=v=>!G.vouchers.includes(v.id)&&(!v.req||(G.vouchers.includes(v.req)&&uUnlocked(v.id)));
 // 살 수 있는 바우처를 모두 산 경우 빈 배지만 계속 등장
 function rollVoucher(ex){const pool=VOUCHERS.filter(v=>vOK(v)&&v.id!==ex);return pool.length?pick(pool).id:'blank';}
@@ -1409,7 +1436,7 @@ async function startRound(){
   G.inRound=true;G.phase='play';G.round++;G.bossOff=false;
   G.req=blindReq(G.blind);G.score=0;
   G.hands=Math.max(1,G.baseHands+sumJ('hands'));G.discards=Math.max(0,G.baseDisc+sumJ('disc'));
-  if(bossOn('water'))G.discards=0;if(bossOn('needle'))G.hands=1;
+  if(bossOn('water')||chal('noDiscard'))G.discards=0;if(bossOn('needle'))G.hands=1;
   G.discUsed=0;G.handsRound=[];G.first=true;G.mouth=null;G.verdant=bossOn('verdant');G.disabledJ=null;G.houseFirst=bossOn('house');G.fishFlip=false;
   G.deck.forEach(c=>{c.sel=false;c.fd=false;c.forced=false;});
   G.draw=shuffle(G.deck.slice());G.hand=[];G.played=[];
@@ -1519,6 +1546,7 @@ async function playHand(){
   if(BUSY||!G||G.phase!=='play')return;
   const sel=G.hand.filter(c=>c.sel);if(!sel.length)return;
   if(bossOn('psychic')&&sel.length<5){toast('오량체: 반드시 카드 5장을 플레이해야 합니다');return;}
+  if(chal('must5')&&sel.length<5&&G.hand.length+0>=5){toast('정밀 의학: 반드시 카드 5장을 플레이해야 합니다');return;}
   BUSY=true;clearUI();
   G.hand=G.hand.filter(c=>!c.sel);G.played=sel;sel.forEach(c=>{c.sel=false;c.fd=false;c.forced=false;});
   G.hands--;G.st.hands++;uBump('played',sel.length);
@@ -1532,6 +1560,8 @@ async function playHand(){
   if(bossOn('ox')&&ev.type===mp){G.money=Math.min(G.money,0);bossPop('$0');bossTrig=true;}
   if(bossOn('arm')&&G.lv[ev.type].lv>1){G.lv[ev.type].lv--;bossPop(HI[ev.type].n+' 레벨 -1');bossTrig=true;}
   if(bossOn('tooth')){G.money-=sel.length;bossPop('-$'+sel.length);bossTrig=true;}
+  if(chal('flushDecay')&&FLUSHY.has(ev.type)&&G.lv[ev.type].lv>1){G.lv[ev.type].lv--;toast('단일 클론: '+HI[ev.type].n+' 레벨 -1');}
+  if(bossOn('sepsis')&&G.draw.length){const k=G.draw.splice(-Math.min(3,G.draw.length));bossPop('덱 위 '+k.length+'장 버림');bossTrig=true;}
   if(bossOn('flint')||bossOn('psychic')||ev.scoring.some(debuffed))bossTrig=true;
   renderSide();
   let total=0,kill=new Set();
@@ -1543,6 +1573,7 @@ async function playHand(){
   const broken=[...kill];
   for(const c of ev.scoring){if(c.enh==='glass'&&!debuffed(c)&&chance(1,4)){pop(EL('c'+c.id),'깨짐!','t');sfx('glass');markExit('c'+c.id,'shatter');broken.push(c);await sleep(200);}}
   if(broken.length)destroyCards(broken);
+  if(chal('cloneOnPlay')){const cl=ev.scoring.filter(c=>!broken.includes(c)&&G.deck.includes(c)).map(cloneCard);cl.forEach(addToDeck);if(cl.length)pop($('#deckImg'),'+'+cl.length+' 증식','t');}
   sel.forEach(c=>{c.pa=G.ante;});
   G.first=false;
   await sleep(420);
@@ -1585,7 +1616,7 @@ async function winRound(saved){
   BUSY=true;clearUI();sfx(G.blind===2?'bossWin':'win');bigText(saved?'골수 덕분에 생존!':'블라인드 클리어!','#7aff9a');blindBlast(G.blind===2);sweepToDeck(G.hand);
   G.bst[G.blind]='done';
   const items=[[blindDef(G.blind).n+' 클리어'+(blindReward(G.blind)?'':' (빨간색 판돈: 보상 없음)'),blindReward(G.blind)]];
-  const hv=deckOn('chloro')?2:1;if(G.hands>0)items.push([`남은 핸드 ${G.hands}개 ($${hv}씩)`,G.hands*hv]);
+  const hv=deckOn('chloro')?2:1;if(G.hands>0&&!chal('noHandMoney'))items.push([`남은 핸드 ${G.hands}개 ($${hv}씩)`,G.hands*hv]);
   if(deckOn('chloro')&&G.discards>0)items.push([`남은 버리기 ${G.discards}회 ($1씩)`,G.discards]);
   const mime=cntJ('mime');let gold=0;
   for(const c of G.hand){if(debuffed(c))continue;const reps=1+(c.seal==='red'?1:0)+mime;
@@ -1595,7 +1626,7 @@ async function winRound(saved){
   G.jokers.forEach((J,i)=>{const r=resolveJ(i);if(!r||!r.d.endRound||G.disabledJ===J.uid)return;if(r.J!==J&&!r.d.cp)return;const m=r.d.endRound(r.J);if(m>0)items.push([JD[J.id].n+(r.J!==J?' (복사)':''),m]);});
   for(const J of G.jokers){if(J.rent)items.push([JD[J.id].n+' 대여료',-3]);if(J.per>0){J.per--;if(J.per===0){J.perished=1;}}}
   const cap=G.vouchers.includes('moneytree')?20:G.vouchers.includes('seed')?10:5,base=Math.floor(Math.max(0,G.money)/5);
-  const interest=deckOn('chloro')?0:Math.min(cap,base)+cntJ('tomoon')*base;
+  const interest=(deckOn('chloro')||chal('noInterest'))?0:Math.min(cap,base)+cntJ('tomoon')*base;
   if(interest>0)items.push([`이자 ($5당 $1, 최대 $${cap})`,interest]);
   G.intRun=base>=cap?(G.intRun||0)+1:0;uMax('intRun',G.intRun);
   G.st.discUnused+=G.discards;G.juggle=0;
@@ -1615,14 +1646,17 @@ function cashOut(){
     for(const J of G.jokers){const f=JD[J.id].bossBeaten;if(f)f(J);}
     const inv=G.tags.filter(t=>t.id==='invest').length;if(inv){G.money+=25*inv;G.tags=G.tags.filter(t=>t.id!=='invest');toast(`투자 태그: +$${25*inv}`);}
     const wasFinal=G.ante===8&&!G.won;
+    if(chal('bossLevel')){const hs=shuffle(HANDS.filter(h=>!h.hidden||G.lv[h.id].played>0).map(h=>h.id)).slice(0,2);hs.forEach(h=>levelUp(h,1,true));toast('백신 실험: '+hs.map(h=>HI[h].n).join('·')+' 레벨 +1');}
     G.ante++;setupAnte();
+    if(chal('senesce')&&G.hs>5){G.hs--;toast('세포 노화: 손패 -1');}
+    if(wasFinal&&G.ch){G.won=true;const d=chalDone();if(!d.includes(G.ch)){d.push(G.ch);try{localStorage.setItem('biotroChal',JSON.stringify(d));}catch(e){}}openShop();render();save();showWin();return;}
     if(wasFinal){window.BioGoal&&BioGoal.result('biotro',8,btRank(8,'앤티 8 클리어!'));G.won=true;const S=stats();S.wins++;S.stakeWin=Math.max(S.stakeWin||0,stake());saveStats(S);openShop();render();save();showWin();return;}
   }else G.blind++;
   openShop();render();save();
 }
 function btRank(a,txt){const b=isFinite(G.st&&G.st.best)?Math.floor(G.st.best):0,o={text:(txt||'앤티 '+a)+' · 최고 핸드 '+fmt(b)+'점',rank:{v:BioGoal.key([[a,100,1],[Math.min(b,9e12),1e13,1]]),f:{ante:a,score:b}}};if(txt)o.ok=true;return o;}
 function gameOver(){
-  G.over=true;G.phase='over';window.BioGoal&&BioGoal.result('biotro',G.ante,btRank(G.ante));sfx('lose');shake(7);flash('#c0203a',.4,700);{const b=ctr($('#scoreBox'));burst(b.x,b.y,40,CG.red,{sp:260,life:.9});}
+  G.over=true;G.phase='over';if(!G.ch)window.BioGoal&&BioGoal.result('biotro',G.ante,btRank(G.ante));sfx('lose');shake(7);flash('#c0203a',.4,700);{const b=ctr($('#scoreBox'));burst(b.x,b.y,40,CG.red,{sp:260,life:.9});}
   try{localStorage.removeItem('biotroRun');}catch(e){}
   const mp=mostPlayed();
   modal(`<h2 style="color:var(--mult)">게임 오버</h2>
@@ -1696,14 +1730,14 @@ function genJokerId(rar){
   let pool=JOKERS.filter(j=>ok(j)&&!owned.has(j.id));if(!pool.length)pool=JOKERS.filter(ok);
   return pick(pool).id;
 }
-function rollStickers(id){const o={};if(stake()>=4&&!NO_ETERNAL.has(id)&&R()<.3)o.et=1;if(stake()>=7&&!o.et&&R()<.3)o.per=5;if(stake()>=8&&R()<.3)o.rent=1;return o;}
+function rollStickers(id){const o={};if(chal('perishAll')){o.per=5;return o;}if(stake()>=4&&!NO_ETERNAL.has(id)&&R()<.3)o.et=1;if(stake()>=7&&!o.et&&R()<.3)o.per=5;if(stake()>=8&&R()<.3)o.rent=1;return o;}
 function rollEdition(){const m=G.vouchers.includes('glow')?4:G.vouchers.includes('hone')?2:1,x=R();if(x<.003)return 'neg';if(x<.003+.003*m)return 'poly';if(x<.003+.017*m)return 'holo';if(x<.003+.037*m)return 'foil';return null;}
 const jPrice=(id,ed)=>disc(JD[id].cost+(ed?EDS[ed].cost:0));
 function randomCard(fancy){const c=newCard(2+Math.floor(R()*13),pick(SUITS));
   if(fancy){if(R()<.4)c.enh=pick(Object.keys(ENH));const e=R();if(e<.03)c.ed='poly';else if(e<.08)c.ed='holo';else if(e<.15)c.ed='foil';if(R()<.2)c.seal=pick(SEAL_IDS);}return c;}
 function shopItem(){
   const v=G.vouchers,tw=v.includes('tarott')?32:v.includes('tarotm')?9.6:4,pw=v.includes('planett')?32:v.includes('planetm')?9.6:4;
-  const opts=[['joker',20],['tarot',tw],['planet',pw]];if(v.includes('magic'))opts.push(['card',4]);
+  const opts=[];if(!chal('noJoker'))opts.push(['joker',20]);if(!chal('noCons'))opts.push(['tarot',tw],['planet',pw]);if(v.includes('magic')||!opts.length)opts.push(['card',4]);
   const k=wpick(opts,x=>x[1])[0];
   if(k==='joker'){const id=genJokerId(),ed=rollEdition(),sk=rollStickers(id);return {kind:'joker',id,ed,sk,price:sk.rent?1:jPrice(id,ed)};}
   if(k==='tarot')return {kind:'tarot',id:pick(TAROTS).id,price:disc(3)};
@@ -1711,7 +1745,7 @@ function shopItem(){
   return {kind:'planet',id:pick(planetPool()).id,price:hasJ('astro')?0:disc(3)};
 }
 function genPack(){
-  const pk=wpick([['standard',4],['arcana',4],['celestial',4],['buffoon',1.2],['spectral',deckOn('virus')?3.5:.6]],x=>x[1])[0];
+  const pk=wpick([['standard',4],['arcana',chal('noCons')?0:4],['celestial',chal('noCons')?0:4],['buffoon',chal('noJoker')?0:1.2],['spectral',chal('noCons')?0:deckOn('virus')?3.5:.6]],x=>x[1])[0];
   const size=wpick([['normal',4],['jumbo',2],['mega',.5]],x=>x[1])[0];
   return {kind:'pack',pk,size,price:pk==='celestial'&&hasJ('astro')?0:disc(PSIZE[size].cost)};
 }
@@ -2309,7 +2343,7 @@ function modal(html){$('#mbox').innerHTML=html;$('#modal').classList.remove('hid
 function closeModal(){$('#modal').classList.add('hidden');}
 function runInfo(){
   if(!G)return;const rows=HANDS.filter(h=>!h.hidden||G.lv[h.id].played>0).reverse().map(h=>{const v=handVal(h.id);return `<tr><td>${h.n}</td><td><span class="lv">lv.${G.lv[h.id].lv}</span></td><td class="cmv"><b class="chips">${fmt(v.c)}</b> × <b class="mult">${fmt(v.m)}</b></td><td style="color:var(--dim)">${G.lv[h.id].played}회</td></tr>`;}).join('');
-  modal(`<h2>런 정보</h2><p style="text-align:center"><b style="color:${(DK[G.dk]||DK.basic).col};font-weight:400">■ ${(DK[G.dk]||DK.basic).n}</b> · <b style="color:${STAKES[stake()-1].col};font-weight:400">● ${STAKES[stake()-1].n}</b><br><small class="tdim">${fmtDesc((DK[G.dk]||DK.basic).d).replace(/<br>/g,' · ')}</small></p><table class="htab"><tr><th>족보</th><th>레벨</th><th>칩 × 배수</th><th>플레이</th></tr>${rows}</table>
+  modal(`<h2>런 정보</h2><p style="text-align:center"><b style="color:${(DK[G.dk]||DK.basic).col};font-weight:400">■ ${(DK[G.dk]||DK.basic).n}</b> · <b style="color:${STAKES[stake()-1].col};font-weight:400">● ${STAKES[stake()-1].n}</b>${G.ch?`<br><b style="color:${CHB[G.ch].col};font-weight:400">★ 챌린지: ${CHB[G.ch].n}</b> <small class="tdim">${fmtDesc(CHB[G.ch].d).replace(/<br>/g,' · ')}</small>`:''}<br><small class="tdim">${fmtDesc((DK[G.dk]||DK.basic).d).replace(/<br>/g,' · ')}</small></p><table class="htab"><tr><th>족보</th><th>레벨</th><th>칩 × 배수</th><th>플레이</th></tr>${rows}</table>
     <h3>바우처 (보유 ${new Set(G.vouchers).size}/${VOUCHERS.length})</h3><div class="vgrid">${voucherRows()}</div>
     <h3>대기 중인 태그</h3><div class="vlist">${G.tags.length?G.tags.map(t=>`<span>${TAG_BY[t.id].n}</span>`).join(''):'<span>없음</span>'}</div>
     <div class="mb"><button class="btn" data-m="deck">덱 보기</button><button class="btn blue" data-m="close">닫기</button></div>`);
@@ -2330,6 +2364,7 @@ function helpModal(){
   <p>점수 계산 순서: ① 족보의 기본 칩·배수 → ② 점수 계산되는 카드마다 랭크 칩(2~10은 숫자, J·Q·K 10, A 11)과 강화·인장·에디션, 그리고 \'카드마다\' 발동하는 조커 → ③ 손에 남은 카드마다 발동하는 효과 → ④ 그 외 조커를 왼쪽부터 차례로 (+배수 조커는 왼쪽, ×배수 조커는 오른쪽에 두는 게 유리해요) → ⑤ 천문대 바우처</p>
   <p>카드에는 <b>강화</b>(영양·촉매·줄기세포·유리·키틴·화석·ATP·돌연변이), <b>인장</b>(황금·붉은·파란·보라), <b>에디션</b>(포일·홀로그래픽·폴리크롬)이 붙을 수 있어요. 같은 종류를 다시 붙이면 기존 효과를 덮어써요.</p>
   <p>앤티마다 <b>스몰 → 빅 → 보스</b> 블라인드가 나와요. 스몰·빅은 건너뛰고 태그를 받을 수 있고, 보스는 특별한 방해 효과가 있어요. <b>앤티 8</b>의 보스를 이기면 승리, 그 뒤로는 무한 모드!</p>
+  <p><b>챌린지</b>에서는 특별한 규칙(조커 금지, 손패 노화, 카드 증식 등) 13가지로 앤티 8에 도전할 수 있어요. 챌린지 기록은 랭킹에 올라가지 않아요.</p>
   <p>라운드가 끝나면 상점에서 <b>조커</b>, <b>소기관 카드</b>(족보 레벨 업), <b>시약 카드</b>(카드 강화·변환), 부스터 팩, 바우처를 살 수 있어요. 남은 핸드 1개당 $1, 보유 금액 $5당 이자 $1을 받아요.</p>
   <p>조커와 손패는 끌어서 순서를 바꿀 수 있어요. 키보드 <b>Enter</b>로 핸드 플레이.</p>
   <h3>족보 (기본 칩 × 배수, 레벨업 증가치)</h3><table class="htab">${rows}</table>
@@ -2352,6 +2387,7 @@ $('#modal').addEventListener('click',e=>{
   const ct=e.target.closest('[data-ctab]');if(ct){COLL_SEL=null;sfx('click');collModal(ct.dataset.ctab);return;}
   const cj=e.target.closest('[data-cj]');if(cj){COLL_SEL=cj.dataset.cj;sfx('hover');const sc=$('#mbox .cbody')?$('#mbox .cbody').scrollTop:0;collModal('j');const nb=$('#mbox .cbody');if(nb)nb.scrollTop=sc;return;}
   const dkb=e.target.closest('[data-deck],[data-deckat]');if(dkb){const i=DECKS.findIndex(d=>d.id===DK_SEL),n=DECKS.length;const ni=dkb.dataset.deckat!=null?+dkb.dataset.deckat:(i+(+dkb.dataset.deck)+n)%n;DK_SEL=DECKS[ni].id;try{localStorage.setItem('biotroDeck',DK_SEL);}catch(err){}sfx('click');stakeModal();return;}
+  const chb=e.target.closest('[data-chal]');if(chb){if(localStorage.getItem('biotroRun')&&!confirm('저장된 런이 있어요. 챌린지를 시작하면 사라집니다. 계속할까요?'))return;startNew(1,'basic',chb.dataset.chal);toast('챌린지: '+CHB[chb.dataset.chal].n);return;}
   const sk=e.target.closest('[data-stake]');if(sk){STK_SEL=+sk.dataset.stake;try{localStorage.setItem('biotroStake',STK_SEL);}catch(err){}sfx('click');stakeModal();return;}
   const sp=e.target.closest('[data-sp]');if(sp){OPT.speed=+sp.dataset.sp;saveOpt();optModal();return;}
   const fx=e.target.closest('[data-fx]');if(fx){OPT.fx=+fx.dataset.fx;saveOpt();applyFxOpt();if(!fxOn())setFlame(0);sfx('click');optModal();return;}
@@ -2372,7 +2408,7 @@ function showTitle(){
   const f=$('#tfan');f.innerHTML='';[[14,'S'],[13,'H'],[12,'C'],[11,'D'],[10,'S']].forEach(([r,s],i)=>{const im=new Image();im.src=i===2?jokerURL('mad'):cardURL({r,s,enh:i===4?'gold':null});im.style.left=(i*80+10)+'px';im.style.top=(Math.abs(i-2)*8+8)+'px';im.style.transform=`rotate(${(i-2)*7}deg)`;f.appendChild(im);});
 }
 function hideTitle(){$('#title').classList.add('hidden');ST.classList.remove('ttl');}
-function startNew(st,dk){closeModal();newRun(st,dk);$('#deckImg').src=backURL();hideTitle();clearHandName();$('#rScore').textContent='0';render();save();sfx('select');}
+function startNew(st,dk,ch){closeModal();newRun(st,dk,ch);$('#deckImg').src=backURL();hideTitle();clearHandName();$('#rScore').textContent='0';render();save();sfx('select');}
 function continueRun(){if(!load()){toast('저장된 게임이 없습니다');return;}$('#deckImg').src=backURL();hideTitle();clearHandName();if(G.phase==='over'){showTitle();return;}render();sfx('select');}
 
 /* =========================================================
@@ -2562,6 +2598,14 @@ function stakeModal(){
   modal(`<h2>덱 선택</h2>${deckRow}<h3 style="margin:10px 0 4px">판돈</h3><div style="display:flex;flex-direction:column;gap:4px">${rows}</div>
    <div class="mb"><button class="btn big blue" data-m="go">${D.n} · ${STAKES[STK_SEL-1].n}으로 시작</button><button class="btn big" data-m="close">취소</button></div>`);
 }
+function chalModal(){
+  const done=chalDone();
+  const rows=CHALS.map((c,i)=>`<button data-chal="${c.id}" class="chrow" style="--cc:${c.col}"><span class="chn"><b>${i+1}. ${c.n}</b>${done.includes(c.id)?' <span class="gold">✔ 클리어</span>':''}</span><small>${fmtDesc(c.d).replace(/<br>/g,' · ')}</small></button>`).join('');
+  modal(`<h2>챌린지 <small style="font-size:16px;color:var(--dim)">${done.length}/${CHALS.length} 클리어</small></h2>
+   <p style="text-align:center;font-size:15px;color:var(--dim);margin:0 0 6px">특별한 규칙으로 앤티 8을 넘기는 도전 · 기본 세포 덱 · 흰색 판돈<br>챌린지 기록은 사이트 랭킹에 올라가지 않아요</p>
+   <div class="chlist">${rows}</div><div class="mb"><button class="btn big" data-m="close">닫기</button></div>`);
+}
+$('#tChal').onclick=()=>{auInit();sfx('click');chalModal();};
 $('#tCont').onclick=()=>{auInit();continueRun();};$('#tColl').onclick=()=>{auInit();sfx('click');collModal('j');};
 let COLL_TAB='j',COLL_SEL=null;
 function collModal(tab){COLL_TAB=tab||COLL_TAB;
