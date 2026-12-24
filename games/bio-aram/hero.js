@@ -70,5 +70,7 @@
     return { root, bones, tick, height: meta.top * 0.1 };
   }
 
-  window.BioHero = { load, make, setBase(v) { base = v; } };
+  // 이번 판에 안 나오는 영웅은 그래픽 메모리에서 내림 (휴대폰에서 여러 판 해도 쌓이지 않게)
+  function free(id) { const p = cache[id]; if (!p) return; delete cache[id]; p.then(o => { const seen = new Set(), go = (v, d) => { if (!v || typeof v !== 'object' || seen.has(v) || d > 3) return; seen.add(v); if (typeof v.dispose === 'function') { if (v.map) v.map.dispose(); v.dispose(); return; } Object.values(v).forEach(k => go(k, d + 1)); }; go(o, 0); }, () => {}); }
+  window.BioHero = { load, make, free, setBase(v) { base = v; } };
 })();

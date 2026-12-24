@@ -7,6 +7,7 @@
   const col = c => c instanceof T.Color ? c : new T.Color(c);
 
   /* ---------- 모형 합치기 도구 (world.js 도 함께 씀) ---------- */
+  const SNOW = new T.Color('#b4c6e0'), cx = new T.Color();
   function merge(list) {
     let nv = 0, ni = 0; const L = [];
     for (const it of list) { let g = it.g; const n = g.attributes.position.count; L.push(it); nv += n; ni += g.index ? g.index.count : n; }
@@ -19,7 +20,8 @@
         const t = (gp.getY(i) - y0) / yh;
         p.fromBufferAttribute(gp, i).applyMatrix4(m); P[(v + i) * 3] = p.x; P[(v + i) * 3 + 1] = p.y; P[(v + i) * 3 + 2] = p.z;
         p.fromBufferAttribute(gn, i).applyMatrix3(nm).normalize(); N[(v + i) * 3] = p.x; N[(v + i) * 3 + 1] = p.y; N[(v + i) * 3 + 2] = p.z;
-        C[(v + i) * 3] = a.r + (b.r - a.r) * t; C[(v + i) * 3 + 1] = a.g + (b.g - a.g) * t; C[(v + i) * 3 + 2] = a.b + (b.b - a.b) * t; A[v + i] = it.a || 0;
+        cx.copy(a).lerp(b, t); if (it.snow !== undefined) { const k = clamp((p.y - .45) * 5, 0, 1) * clamp((P[(v + i) * 3 + 1] - it.snow) * 4 + .5, 0, 1); cx.lerp(SNOW, k); } if (it.sh) cx.multiplyScalar(1 - it.sh * (1 - t));
+        C[(v + i) * 3] = cx.r; C[(v + i) * 3 + 1] = cx.g; C[(v + i) * 3 + 2] = cx.b; A[v + i] = it.a || 0;
       }
       if (g.index) for (let i = 0; i < g.index.count; i++) I[k++] = g.index.getX(i) + v; else for (let i = 0; i < n; i++) I[k++] = v + i;
       v += n;
@@ -73,19 +75,21 @@
 
   /* ---------- 입자: 인스턴싱 한 번 ---------- */
   const PMAX = 1100, PS = []; let pGeo, pMesh, aPos, aDat, aVel, aCol;
+  // 여러 스킬이 한곳에 겹치면 빛을 조금 낮춰, 하얗게 뭉치지 않고 영웅이 보이게 함
+  const DIM = { value: 1 };
   function initParticles() {
     const g = pGeo = new T.InstancedBufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const at = n => { const a = new T.InstancedBufferAttribute(new Float32Array(PMAX * n), n); a.setUsage(T.DynamicDrawUsage); return a; };
     g.setAttribute('iPos', aPos = at(3)); g.setAttribute('iDat', aDat = at(4)); g.setAttribute('iVel', aVel = at(3)); g.setAttribute('iCol', aCol = at(4));
     const m = new T.ShaderMaterial({
-      uniforms: { map: { value: atlas() } }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
+      uniforms: { map: { value: atlas() }, dim: DIM }, transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
       vertexShader: `attribute vec3 iPos,iVel;attribute vec4 iDat,iCol;varying vec2 u;varying vec4 c;varying float ad;
         void main(){float cell=mod(iDat.z,100.);ad=step(100.,iDat.z);vec2 q=position.xy;vec4 mv=viewMatrix*vec4(iPos,1.);
         if(iDat.w>0.){vec2 d=(viewMatrix*vec4(iVel,0.)).xy;float l=length(d);d=l>1e-4?d/l:vec2(0,1);q=vec2(q.x,q.y*iDat.w);q=vec2(d.y*q.x+d.x*q.y,-d.x*q.x+d.y*q.y);}
         else{float s=sin(iDat.y),k=cos(iDat.y);q=vec2(k*q.x-s*q.y,s*q.x+k*q.y);}
         mv.xy+=q*iDat.x;mv.z+=min(iDat.x*.45,1.6);gl_Position=projectionMatrix*mv;vec2 f=vec2(position.x+.5,.5-position.y);u=vec2((mod(cell,4.)+f.x)/4.,1.-(floor(cell/4.)+f.y)/4.);c=iCol;}`,
-      fragmentShader: `uniform sampler2D map;varying vec2 u;varying vec4 c;varying float ad;void main(){vec4 t=texture2D(map,u);float a=t.a*c.a;if(a<.004)discard;vec3 k=c.rgb*t.rgb;k=mix(k,vec3(1.),ad*pow(t.a,4.)*.5);gl_FragColor=vec4(k*a,a*(1.-ad*.7));}`
+      fragmentShader: `uniform sampler2D map;uniform float dim;varying vec2 u;varying vec4 c;varying float ad;void main(){vec4 t=texture2D(map,u);float a=t.a*c.a;if(a<.004)discard;vec3 k=c.rgb*t.rgb;k=mix(k,vec3(1.),ad*pow(t.a,4.)*.5);gl_FragColor=vec4(k*a*mix(1.,dim,ad),a*(1.-ad*.7));}`
     });
     pMesh = new T.Mesh(g, m); pMesh.frustumCulled = false; pMesh.renderOrder = 30; scene.add(pMesh); g.instanceCount = 0;
   }
@@ -122,9 +126,9 @@
 
   /* ---------- 셰이더 재질 ---------- */
   const VS = `varying vec2 u;varying vec3 n,w,vv;void main(){u=uv;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;n=normalize(mat3(modelMatrix)*normal);vv=normalize(cameraPosition-p.xyz);gl_Position=projectionMatrix*viewMatrix*p;}`;
-  const HEAD = `uniform float p,t,k,sd;uniform vec3 a,b;varying vec2 u;varying vec3 n,w,vv;` + NOISE;
+  const HEAD = `uniform float p,t,k,sd,dim;uniform vec3 a,b;varying vec2 u;varying vec3 n,w,vv;` + NOISE;
   // out: 색·알파·가산 정도
-  const OUT = `if(A<.004)discard;gl_FragColor=vec4(C*A,A*(1.-AD));}`;
+  const OUT = `if(A<.004)discard;gl_FragColor=vec4(C*A*mix(1.,dim,AD),A*(1.-AD));}`;
   const FS = {
     // 바닥 충격파: 바깥 테 + 안쪽으로 끌리는 결
     ring: `void main(){vec2 q=u*2.-1.;float r=length(q),an=atan(q.y,q.x);float R=.98*(1.-pow(1.-p,2.6));float ns=fb(vec2(an*5.+sd,r*3.-t*2.));float d=R-r;
@@ -163,7 +167,7 @@
   function mat(type, c1, c2, k, map) {
     const L = POOL[type] || (POOL[type] = []); let m = L.pop();
     if (!m) {
-      m = new T.ShaderMaterial({ uniforms: { p: { value: 0 }, t: { value: 0 }, k: { value: 1 }, sd: { value: 0 }, a: { value: new T.Color() }, b: { value: new T.Color() }, map: { value: null } }, vertexShader: VSX[type] || VS, fragmentShader: HEAD + FS[type],
+      m = new T.ShaderMaterial({ uniforms: { dim: DIM, p: { value: 0 }, t: { value: 0 }, k: { value: 1 }, sd: { value: 0 }, a: { value: new T.Color() }, b: { value: new T.Color() }, map: { value: null } }, vertexShader: VSX[type] || VS, fragmentShader: HEAD + FS[type],
         transparent: true, depthWrite: type === 'gem' || type === 'grow', side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
       m._t = type;
     }
@@ -304,6 +308,7 @@
     for (let i = live.length - 1; i >= 0; i--) {
       const o = live[i]; o.t += dt; if (o.t >= o.L) { kill(o); live.splice(i, 1); continue; } const u = o.t / o.L, U = o.m.material.uniforms; if (U) { U.p.value = u; U.t.value = time; } if (o.up) o.up(o.m, u, dt);
     }
+    let n = 0; for (const o of live) { const c = o.m.scale.x; if (o.t < o.L * .8) n += c > 2.4 ? 1.5 : .7; } const dg = Math.max(.42, Math.min(1, 1.12 - n * .024)); DIM.value += (dg - DIM.value) * Math.min(1, dt * 14);
     stepParticles(dt);
   }
   function clear() { live.forEach(kill); live.length = 0; later.length = 0; while (PS.length) FREE.push(PS.pop()); }
