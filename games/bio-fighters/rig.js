@@ -165,6 +165,25 @@ vec4 w=modelMatrix*vec4(transformed,1.); w.xz-=L.xz/L.y*max(w.y,0.)*.75; w.y=.01
   const cl = (x, a, b) => (x < a ? a : x > b ? b : x);
   const mixV = (o, a, b, u) => { for (let i = 0; i < NK; i++) o[i] = a[i] + (b[i] - a[i]) * u; return o; };
 
+  /* ── 자연스러운 관절 ──
+     1) 순서: 골반 → 허리 → 어깨 → 손발 순으로 힘이 전달되게 부위마다 시간을 어긋나게 섞음
+     2) 호: 손은 어깨, 발은 골반 관절을 중심으로 둥글게 움직임(직선으로 가로지르지 않음)
+     3) 용수철: 부위마다 무게가 다른 감쇠 용수철로 따라가 끊김 없이 이어지고 끝에서 살짝 넘쳤다 돌아옴
+     4) 디딤발: 바닥을 짚은 발은 세계에 고정, 몸이 멀어지면 한 발씩 들어 옮김 */
+  const LEAD = new Float32Array(NK).fill(1), OM = new Float32Array(NK).fill(62), ZE = new Float32Array(NK).fill(1), ANG = ['by', 'bp', 'br', 'hw'].map((k) => IX[k]);
+  const grp = (ks, l, o, z) => ks.forEach((k) => { LEAD[IX[k]] = l; OM[IX[k]] = o; ZE[IX[k]] = z; });
+  grp(['hx', 'hy', 'hz', 'hw', 'hp', 'hr'], 1.45, 58, 0.92); grp(['by', 'bp', 'br'], 1, 95, 1); grp(['sw', 'sp', 'sr'], 1.22, 50, 0.78); grp(['nw', 'np', 'nr'], 1.1, 34, 0.7); grp(['Lx', 'Ly', 'Lz', 'Rx', 'Ry', 'Rz'], 1, 78, 0.8); grp(['lx', 'ly', 'lz', 'rx', 'ry', 'rz'], 1.12, 84, 0.95); grp(['lw', 'lp', 'rw', 'rp'], 1.2, 60, 0.9); grp(['gx', 'gy', 'gz', 'qx', 'qy', 'qz'], 1, 62, 0.8); grp(['ex', 'ey', 'ez', 'cx', 'cy', 'cz', 'kx', 'kz'], 1.1, 46, 1);
+  const LIMB = [['L', 0.17, 0.5, 0], ['R', -0.17, 0.5, 0], ['l', 0.09, -0.02, 1], ['r', -0.09, -0.02, 1]].map((q) => ({ x: IX[q[0] + 'x'], y: IX[q[0] + 'y'], z: IX[q[0] + 'z'], cx: q[1], cy: q[2], leg: q[3] }));
+  function flow(o, a, b, u, tuck) {
+    for (let i = 0; i < NK; i++) { const w = u * LEAD[i]; o[i] = a[i] + (b[i] - a[i]) * (w > 1 ? 1 : w); }
+    for (const q of LIMB) {
+      if (q.leg && a[q.y] < 0.14 && b[q.y] < 0.14) continue; const w = Math.min(1, u * LEAD[q.x]); if (w <= 0 || w >= 1) continue;
+      let ax = a[q.x] - q.cx - a[IX.hx], ay = a[q.y] - q.cy - a[IX.hy], az = a[q.z] - a[IX.hz], bx = b[q.x] - q.cx - b[IX.hx], by = b[q.y] - q.cy - b[IX.hy], bz = b[q.z] - b[IX.hz]; const la = Math.hypot(ax, ay, az) || 1e-4, lb = Math.hypot(bx, by, bz) || 1e-4, d = (ax * bx + ay * by + az * bz) / la / lb; if (d > 0.995 || d < -0.9) continue;
+      const th = Math.acos(d), si = Math.sin(th), k1 = Math.sin((1 - w) * th) / si / la, k2 = Math.sin(w * th) / si / lb, L = (la + (lb - la) * w) * (1 - (tuck || 0) * (q.leg ? 0.2 : 0.1) * Math.sin(w * Math.PI));
+      o[q.x] = (ax * k1 + bx * k2) * L + q.cx + o[IX.hx]; o[q.y] = Math.max(0, (ay * k1 + by * k2) * L + q.cy + o[IX.hy]); o[q.z] = (az * k1 + bz * k2) * L + o[IX.hz];
+    } return o;
+  }
+
   /* ── 3D 인물 ── */
   function make(p, c) {
     const { meta } = p, root = new T.Group(), CHD = window.BF_DATA.CH[c]; const J = {}, idx = {}; meta.joints.forEach((n, i) => { idx[n] = i; });
@@ -188,7 +207,7 @@ vec4 w=modelMatrix*vec4(transformed,1.); w.xz-=L.xz/L.y*max(w.y,0.)*.75; w.y=.01
       const ax = V().crossVectors(D, N).normalize(), tt = V(meta.tt[x][0], meta.tt[x][1], meta.tt[x][2]).multiplyScalar(0.1).sub(RP['t1' + x]).normalize();
       limb[x] = { l1: a.length(), l2: b.length(), qa: fz(a, r0, Q()).invert(), qb: fz(b, r0, Q()).invert(), L1: la.length(), L2: lb.length(), Qa: fz(la, lr, Q()).invert(), Qb: fz(lb, V().crossVectors(lb, z), Q()).invert(), hq, ax, ta: V().crossVectors(tt, N).normalize(), tb: V().crossVectors(tt, N.clone().addScaledVector(Th, -0.5)).normalize() };
     }
-    const ankle = RP.ftL.y; const WQ = {}, WP = {}; for (const n of meta.joints) { WQ[n] = Q(); WP[n] = V(); }
+    const HD = (RP.hip.y - RP.ulL.y) / S; const ankle = RP.ftL.y; const WQ = {}, WP = {}; for (const n of meta.joints) { WQ[n] = Q(); WP[n] = V(); }
     const eu = new T.Euler(), qA = Q(), qB = Q(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), v5 = V(), Bq = Q(), hipC = V(), up = V(0, 1, 0);
     const E = (y, x, z) => qA.setFromEuler(eu.set(x * RAD, y * RAD, z * RAD, 'YXZ'));
     const par = {}; meta.joints.forEach((n, i) => { par[n] = meta.parent[i] < 0 ? null : meta.joints[meta.parent[i]]; });
@@ -228,11 +247,11 @@ vec4 w=modelMatrix*vec4(transformed,1.); w.xz-=L.xz/L.y*max(w.y,0.)*.75; w.y=.01
     const near = (v, k, to) => { const i = IX[k]; while (v[i] - to > 200) v[i] -= 360; while (v[i] - to < -200) v[i] += 360; };
     const snap = (key) => { if (Z.key !== key) { Z.key = key; Z.n++; Z.age = 0; from.set(cur); norm(from); return true; } return false; };
     function one(a, t, st_, ac, rc, first) {   // 한 타격 동작
-      const wT = Math.max(2, st_ * 0.52); if (t < wT) mixV(out, from, a.w, ease.o(t / wT)); else if (t < st_) mixV(out, a.w, a.h, ease.i((t - wT) / (st_ - wT)) * 0.55 + (t - wT) / (st_ - wT) * 0.45);
-      else { const e = t - st_, hold = Math.min(ac, 3) + 1; if (e <= hold) out.set(a.h); else { const pT = a.p ? Math.max(5, rc * 0.36) : 2; if (a.p && e < hold + pT) mixV(out, a.h, a.p, ease.o((e - hold) / pT)); else { const s = hold + (a.p ? pT : 0), u = cl((e - s) / Math.max(4, ac + rc - s), 0, 1); tmp.set(G0); tmp[IX.by] = a.end || 0; tmp[IX.bp] = a.endp || 0; mixV(out, a.p || a.h, tmp, ease.io(u)); } } }
+      const wT = Math.max(2, st_ * 0.52); if (t < wT) flow(out, from, a.w, ease.o(t / wT), 1); else if (t < st_) flow(out, a.w, a.h, ease.i((t - wT) / (st_ - wT)) * 0.5 + (t - wT) / (st_ - wT) * 0.5, 1);
+      else { const e = t - st_, hold = Math.min(ac, 3) + 1; if (e <= hold) out.set(a.h); else { const pT = a.p ? Math.max(5, rc * 0.36) : 2; if (a.p && e < hold + pT) flow(out, a.h, a.p, ease.o((e - hold) / pT), 0); else { const s = hold + (a.p ? pT : 0), u = cl((e - s) / Math.max(4, ac + rc - s), 0, 1); tmp.set(G0); tmp[IX.by] = a.end || 0; tmp[IX.bp] = a.endp || 0; flow(out, a.p || a.h, tmp, ease.io(u), 1); } } }
     }
     function update(f, g, dt) {
-      const m = f.mv, t = Math.max(0, f.t - 1 + (g.al === undefined ? 1 : g.al)); Z.clock += dt; const key = f.st + (m ? m.id : '') + (f.st === 'hit' || f.st === 'block' || f.st === 'air' ? '#' + f.hs + (f.st === 'air' ? (f.tb ? 1 : 0) : '') : f.st === 'atk' ? '@' + (f.landed0 ? 1 : 0) : ''); const re = t < Z.last && (f.st === 'atk' || f.st === 'hit' || f.st === 'block' || f.st === 'dash' || f.st === 'bdash'); if (re) Z.key = ''; Z.last = t; snap(key); let sm = 0;   // sm>0 이면 목표로 부드럽게 다가감
+      const m = f.mv, t = Math.max(0, f.t - 1 + (g.al === undefined ? 1 : g.al)) + (f.st === 'atk' || f.st === 'raA' ? 1.5 : 0); Z.clock += dt; const key = f.st + (m ? m.id : '') + (f.st === 'hit' || f.st === 'block' || f.st === 'air' ? '#' + f.hs + (f.st === 'air' ? (f.tb ? 1 : 0) : '') : f.st === 'atk' ? '@' + (f.landed0 ? 1 : 0) : ''); const re = t < Z.last && (f.st === 'atk' || f.st === 'hit' || f.st === 'block' || f.st === 'dash' || f.st === 'bdash'); if (re) Z.key = ''; Z.last = t; snap(key); let sm = 0;   // sm>0 이면 목표로 부드럽게 다가감
       const go = (p, k) => { out.set(p); sm = k; }, br = Math.sin(Z.clock * 3.4);
       switch (f.st) {
         case 'atk': {
@@ -252,8 +271,8 @@ vec4 w=modelMatrix*vec4(transformed,1.); w.xz-=L.xz/L.y*max(w.y,0.)*.75; w.y=.01
         case 'dash': case 'run': case 'walkF': case 'walkB': case 'ss': case 'bdash': {
           const run = f.st === 'run' || f.st === 'dash'; tmp.set(run ? pose('dash') : f.st === 'bdash' ? pose('bdash') : G0); if (run && st.g) { for (const k of ['Rx', 'Ry', 'Rz', 'gx', 'gy', 'gz']) tmp[IX[k]] = G0[IX[k]]; }
           if (f.st === 'bdash') { const u = cl(t / 20, 0, 1), h = Math.sin(u * Math.PI) * 0.08; tmp[IX.hy] += h * 0.6; tmp[IX.ly] = Math.sin(cl(u * 1.4, 0, 1) * Math.PI) * 0.12; tmp[IX.ry] = Math.sin(cl(u * 1.4 - 0.4, 0, 1) * Math.PI) * 0.10; tmp[IX.rz] -= 0.1 * Math.sin(u * Math.PI); }
-          else if (f.st === 'ss') { const u = cl(t / 22, 0, 1), s = f.ss; const h = Math.sin(u * Math.PI); tmp[IX.br] = (s > 0 ? 1 : -1) * 9 * h * (f.i ? -1 : 1); tmp[IX.ly] = Math.max(0, Math.sin(u * Math.PI * 2)) * 0.14; tmp[IX.ry] = Math.max(0, -Math.sin(u * Math.PI * 2)) * 0.14; tmp[IX.hy] -= 0.06 * h; tmp[IX.lx] += 0.12 * h; tmp[IX.rx] -= 0.05 * h; }
-          else { Z.walk += dt * (run ? 11.5 : Math.abs(f.vf) > 2.2 ? 8.6 : 6.2) * (f.vf < 0 ? -1 : 1); const a = run ? 0.42 : 0.17, hgt = run ? 0.26 : 0.09, s = Math.sin(Z.walk), c_ = Math.cos(Z.walk); const lz = G0[IX.lz], rz = G0[IX.rz]; if (run) { tmp[IX.lz] = 0.05 + a * s; tmp[IX.rz] = 0.05 - a * s; tmp[IX.ly] = Math.max(0, c_) * hgt; tmp[IX.ry] = Math.max(0, -c_) * hgt; tmp[IX.lp] = 26 * Math.max(0, c_); tmp[IX.rp] = 26 * Math.max(0, -c_); tmp[IX.rw] = -10; tmp[IX.lw] = 4; tmp[IX.hy] += Math.abs(s) * 0.05 - 0.02; tmp[IX.sw] += s * 12; if (!st.g) { tmp[IX.Lz] = 0.25 - s * 0.24; tmp[IX.Rz] = 0.2 + s * 0.24; } } else { tmp[IX.lz] = lz + a * s; tmp[IX.rz] = rz + a * Math.sin(Z.walk + 2.4); tmp[IX.ly] = Math.max(0, c_) * hgt; tmp[IX.ry] = Math.max(0, Math.cos(Z.walk + 2.4)) * hgt; tmp[IX.hy] += Math.sin(Z.walk * 2) * 0.012; } }
+          else if (f.st === 'ss') { const u = cl(t / 22, 0, 1), s = f.ss; const h = Math.sin(u * Math.PI); tmp[IX.br] = (s > 0 ? 1 : -1) * 9 * h * (f.i ? -1 : 1); tmp[IX.hy] -= 0.07 * h; }
+          else { Z.walk += dt * (run ? cl(Math.abs(f.vf) / 0.44, 7.5, 14) : Math.abs(f.vf) > 2.2 ? 8.6 : 6.2) * (f.vf < 0 ? -1 : 1); const a = run ? 0.42 : 0.17, hgt = run ? 0.26 : 0.09, s = Math.sin(Z.walk), c_ = Math.cos(Z.walk); const lz = G0[IX.lz], rz = G0[IX.rz]; if (run) { tmp[IX.lz] = 0.05 + a * s; tmp[IX.rz] = 0.05 - a * s; tmp[IX.ly] = Math.max(0, c_) * hgt; tmp[IX.ry] = Math.max(0, -c_) * hgt; tmp[IX.lp] = 26 * Math.max(0, c_); tmp[IX.rp] = 26 * Math.max(0, -c_); tmp[IX.rw] = -10; tmp[IX.lw] = 4; tmp[IX.hy] += Math.abs(s) * 0.05 - 0.02; tmp[IX.sw] += s * 12; if (!st.g) { tmp[IX.Lz] = 0.25 - s * 0.24; tmp[IX.Rz] = 0.2 + s * 0.24; } } else { tmp[IX.hz] += f.vf > 0 ? 0.03 : -0.02; tmp[IX.sp] += f.vf > 0 ? 4 : -2; } }
           out.set(tmp); sm = 26; break;
         }
         case 'jsq': go(pose('jsq'), 40); break; case 'jump': go(pose('jump'), 18); break; case 'land': go(pose('jsq'), 30); break;
@@ -266,11 +285,42 @@ vec4 w=modelMatrix*vec4(transformed,1.); w.xz-=L.xz/L.y*max(w.y,0.)*.75; w.y=.01
         case 'intro': go(pose('intro1'), 12); break;
         default: {
           if (g && g.phase === 'intro' && g.round === 1) { const k = g.pt, d = f.i ? 82 : 0; if (k > 4 + d && k < 78 + d) { go(k < 34 + d ? pose('intro1') : pose(WIN[CHD.st]), 11); break; } }
-          const bo = Math.sin(Z.clock * 5.2 + f.i); go(G0, 15); out[IX.hy] += bo * 0.011 * (f.hp < 50 ? 1.8 : 1) - 0.006; out[IX.Ly] += br * 0.012; out[IX.Ry] += Math.sin(Z.clock * 3.4 + 0.8) * 0.012; out[IX.hx] += Math.sin(Z.clock * 2.6) * 0.012; out[IX.sp] += br * 1.4; if (f.hp > 0 && f.hp < 50) { out[IX.sp] += 6; out[IX.np] += 5; }
+          const bo = Math.sin(Z.clock * 5.2 + f.i), wt = Math.sin(Z.clock * 1.7 + f.i * 2); go(G0, 15); out[IX.hx] += wt * 0.022; out[IX.hr] += wt * 1.6; out[IX.hw] += Math.sin(Z.clock * 2.6 + 1) * 1.8; out[IX.sw] -= Math.sin(Z.clock * 2.6 + 0.4) * 2.4; out[IX.sr] -= wt * 1.8; out[IX.Lz] += Math.cos(Z.clock * 3.4) * 0.014; out[IX.Rz] += Math.cos(Z.clock * 3.4 + 0.8) * 0.014; out[IX.hy] += bo * 0.011 * (f.hp < 50 ? 1.8 : 1) - 0.006; out[IX.Ly] += br * 0.012; out[IX.Ry] += Math.sin(Z.clock * 3.4 + 0.8) * 0.012; out[IX.hx] += Math.sin(Z.clock * 2.6) * 0.012; out[IX.sp] += br * 1.4; if (f.hp > 0 && f.hp < 50) { out[IX.sp] += 6; out[IX.np] += 5; }
         }
       }
-      Z.age += dt; if (sm) { if (Z.age < dt * 1.5) { for (const k of ['by', 'bp', 'br']) near(cur, k, out[IX[k]]); } const u = 1 - Math.exp(-sm * dt); mixV(cur, cur, out, u); } else cur.set(out);
-      solve(cur);
+      // 맞는 순간 목과 허리에 힘을 실어 주기
+      if (Z.n !== Z.hn) { Z.hn = Z.n; if (f.st === 'hit' || f.st === 'raV') { const q = f.hs & 1 ? 1 : -1, p = f.hitLv === 'm' ? 1 : -1; vel[IX.np] += p * 520; vel[IX.nw] += q * 620; vel[IX.nr] += q * 240; vel[IX.sp] += p * 300; vel[IX.sw] += q * 260; vel[IX.Lz] += 1.6; vel[IX.Rz] += 1.2; } else if (f.st === 'block') { vel[IX.sp] -= 180; vel[IX.Lz] -= 1.8; vel[IX.Rz] -= 1.8; vel[IX.hy] -= 0.5; } else if (f.st === 'land') { vel[IX.hy] -= 1.4; vel[IX.sp] += 160; } }
+      for (const i of ANG) { const d = cur[i] - out[i]; if (d > 200 || d < -200) cur[i] -= Math.round(d / 360) * 360; }
+      const nS = Math.max(1, Math.ceil(dt * 120)), h = dt / nS, wk = sm ? cl(sm * 1.9 / 62, 0.2, 1.1) : 1;
+      for (let i = 0; i < NK; i++) { const w = OM[i] * wk, k = w * w * h, c = 1 / (1 + 2 * ZE[i] * w * h + k * h); let x = cur[i], v = vel[i]; const T_ = out[i]; for (let n = 0; n < nS; n++) { v = (v + k * (T_ - x)) * c; x += v * h; } cur[i] = x; vel[i] = v; }
+      if (cur[IX.ly] < 0) cur[IX.ly] = 0; if (cur[IX.ry] < 0) cur[IX.ry] = 0; Z.age += dt;
+      shown.set(cur); feet(f, dt); solve(shown);
+    }
+    /* 디딤발 */
+    const vel = new Float32Array(NK), shown = Float32Array.from(G0), FT = [0, 1].map((i) => ({ on: 0, x: 0, z: 0, w: 0, u: 1, sx: 0, sz: 0, sw: 0, T: 0.15, lift: 0.06, X: IX[i ? 'rx' : 'lx'], Y: IX[i ? 'ry' : 'ly'], Z: IX[i ? 'rz' : 'lz'], W: IX[i ? 'rw' : 'lw'], P: IX[i ? 'rp' : 'lp'] })), RV = { x: 0, z: 0, vx: 0, vz: 0, on: 0 };
+    const FREE_ = { air: 1, splat: 1, down: 1, wake: 1, jump: 1, crumple: 1, run: 1, dash: 1, bdash: 1, held: 1, jsq: 0 }, wrap = (a) => ((a + 540) % 360 + 360) % 360 - 180;
+    function feet(f, dt) {
+      const px = root.position.x, pz = root.position.z, yaw = root.rotation.y, c_ = Math.cos(yaw), s_ = Math.sin(yaw), P = shown; if (dt > 0) { const jump = Math.hypot(px - RV.x, pz - RV.z) > 0.6; if (jump || !RV.on) { RV.vx = RV.vz = 0; FT[0].on = FT[1].on = 0; } else { const k = Math.min(1, dt * 18); RV.vx += ((px - RV.x) / dt - RV.vx) * k; RV.vz += ((pz - RV.z) / dt - RV.vz) * k; } RV.on = 1; RV.x = px; RV.z = pz; }
+      const by = wrap(P[IX.by]), free = FREE_[f.st] || f.y > 0.02 || Math.abs(P[IX.bp]) > 14 || Math.abs(by) > 14, walk = f.st === 'walkF' || f.st === 'walkB' || f.st === 'ss', atk = f.st === 'atk' || f.st === 'raA', spd = Math.hypot(RV.vx, RV.vz), ld = walk ? 0.13 : atk ? 0.03 : 0.05;
+      let best = null, bd = 0;
+      for (const F of FT) {
+        const lx = P[F.X] * S, lz = P[F.Z] * S; F.dx = px + lx * c_ + lz * s_; F.dz = pz - lx * s_ + lz * c_; F.dw = yaw / RAD + P[F.W]; F.air = free || P[F.Y] > 0.03; if (F.air) { F.on = 0; continue; }
+        if (!F.on) { F.on = 1; F.x = F.dx; F.z = F.dz; F.w = F.dw; F.u = 1; }
+        F.tx = F.dx + RV.vx * ld; F.tz = F.dz + RV.vz * ld; if (F.u < 1) continue; const e = Math.hypot(F.tx - F.x, F.tz - F.z) + Math.abs(wrap(F.dw - F.w)) * 0.0035; if (e > bd) { bd = e; best = F; }
+      }
+      const other = best ? FT[best === FT[0] ? 1 : 0] : null, thr = walk ? 0.10 : atk ? 0.07 : 0.055;
+      if (best && bd > thr && (!other.on || other.u >= 1 || (bd > 0.34 && other.u > 0.45)) && !(other && other.air && !free && bd < 0.3)) { best.u = 0; best.sx = best.x; best.sz = best.z; best.sw = best.w; best.T = atk ? 0.085 : walk ? cl(0.2 - spd * 0.022, 0.11, 0.18) : 0.15; best.lift = Math.min(0.13, 0.035 + bd * 0.16); }
+      for (const F of FT) {
+        if (!F.on) continue; let y = 0, pk = 0;
+        if (F.u < 1) { F.u = Math.min(1, F.u + dt / F.T); const e = F.u * F.u * (3 - 2 * F.u); F.x = F.sx + (F.tx - F.sx) * e; F.z = F.sz + (F.tz - F.sz) * e; F.w = F.sw + wrap(F.dw - F.sw) * e; y = Math.sin(F.u * Math.PI) * F.lift; pk = Math.sin(Math.min(1, F.u * 1.5) * Math.PI) * 24; }
+        let ex = F.x - F.dx, ez = F.z - F.dz; const L = Math.hypot(ex, ez), mx = 0.42; if (L > mx) { ex *= mx / L; ez *= mx / L; F.x = F.dx + ex; F.z = F.dz + ez; } const w = wrap(F.w - F.dw); if (Math.abs(w) > 38) F.w = F.dw + Math.sign(w) * 38;
+        P[F.X] += (ex * c_ - ez * s_) / S; P[F.Z] += (ex * s_ + ez * c_) / S; P[F.Y] += y / S; P[F.W] += cl(w, -38, 38); P[F.P] += pk;
+        const back = (P[F.Z] - P[IX.hz]) + 0.34; if (back < 0 && y === 0) P[F.P] = Math.max(P[F.P], cl(-back * 130, 0, 40)); // 뒤로 많이 남은 발은 뒤꿈치를 듦
+      }
+      if (free) return;
+      // 골반: 디딘 발 쪽으로 무게를 싣고, 보폭에 맞춰 돌고 낮아짐
+      const l = FT[0], r = FT[1], ly = P[IX.ly], ry = P[IX.ry]; P[IX.hx] += cl((ly - ry) * -0.12, -0.04, 0.04); if (walk) { const d = cl((P[IX.lz] - G0[IX.lz]) - (P[IX.rz] - G0[IX.rz]), -0.4, 0.4); P[IX.hw] -= d * 20; P[IX.sw] += d * 26; P[IX.hr] += cl((ly - ry) * 40, -4, 4); }
+      const reach = (limb.L.L1 + limb.L.L2) * 0.985; for (const F of FT) { if (!F.on) continue; const hx = P[F.X] - P[IX.hx] - (F === l ? 0.09 : -0.09), hz = P[F.Z] - P[IX.hz], hh = (hx * hx + hz * hz) * S * S, up_ = P[F.P] > 0 ? Math.sin(P[F.P] * RAD) * 0.11 * S : 0, m = (Math.sqrt(Math.max(0.05, reach * reach - hh)) + ankle * 0.98 + up_ + P[F.Y] * S) / S + HD; if (P[IX.hy] > m) P[IX.hy] = m; }
     }
     function place(f, dt, jit) { root.position.set(f.x + (jit || 0) * f.fz, f.y, f.z - (jit || 0) * f.fx); root.rotation.y = Math.atan2(f.fx, f.fz); const inAir = f.st === 'air' || f.st === 'splat'; if (inAir) { const r = Math.atan2(-f.dx, -f.dz); root.rotation.y = f.st === 'splat' ? Math.atan2(f.fx, f.fz) : r; } else if (f.st === 'down' && f.dx !== undefined) root.rotation.y = Math.atan2(-f.dx, -f.dz); }
     const pt = (n, v) => { v.copy(WP[n]); return root.localToWorld(v); };
@@ -280,5 +330,5 @@ vec4 w=modelMatrix*vec4(transformed,1.); w.xz-=L.xz/L.y*max(w.y,0.)*.75; w.y=.01
     function dispose() { [body, ink, shd, glow].forEach((m) => m.dispose()); skel.dispose && skel.dispose(); }
     solve(cur); return { root, bones, J, U, OU, SU, update, place, solve, pt, tip, WL, col, c2, dispose, meshes, height: meta.top * 0.1, S, cur, poseTest(k, w) { const a = A[k] ? anim(k)[w || 'h'] : pose(k); solve(a); }, G0, c };
   }
-  window.BF_RIG = { load, make, free, A, O, LIGHT, KEYS };
+  window.BF_RIG = { flow, load, make, free, A, O, LIGHT, KEYS };
 })();
