@@ -18,7 +18,7 @@ export function toonGeo(list) {
   return mergeGeometries(gs, false);
 }
 const cache = new Map();
-function toon(key, make, line = 0.014) {
+export function toon(key, make, line = 0.014) {
   if (!cache.has(key)) { const g = toonGeo(make()); g.userData.cached = true; cache.set(key, g); }
   const g = cache.get(key), m = new THREE.Mesh(g, toonMat()); m.userData.baked = true;
   if (line && !toonCfg.low) { const l = new THREE.Mesh(g, lineMat(line)); l.userData.line = true; m.add(l); }

@@ -4,7 +4,7 @@ import { setLow, instance, merged } from './assets.js';
 import { KARTS, CHARS, PAINTS, STAT_NAMES, STAT_KEYS, STAT_MAX, combinedStats } from './data.js';
 import { MAPS, THEMES } from './maps.js';
 import { putIcons } from './icons.js';
-import { buildPath } from './path.js';
+import { buildLayout } from './layout.js';
 import { preloadMapProps } from './track.js';
 import { buildRacer } from './rider.js';
 import { RaceView, fmt, esc, drawTrackPath, bgmOf } from './racing.js';
@@ -58,6 +58,7 @@ function guessTier() {
 const baseTier = guessTier();
 const Q = () => S.quality !== 'auto' ? S.quality : TIERS.includes(S.autoQ) ? S.autoQ : baseTier;
 let dprScale = 1;
+const REC = '_2';   // 코스 개편 뒤 기록만 비교(옛 코스 기록은 저장에 남겨 둠)
 function applyQuality() {
   const q = Q(), base = q === 'low' ? 1 : q === 'mid' ? 1.35 : 1.75;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, base, DEV.maxDpr || 2) * dprScale);
@@ -303,11 +304,11 @@ let mapPick = null;
 const miniCache = new Map();
 function mapMini(m) {
   if (miniCache.has(m.id)) return miniCache.get(m.id);
-  const P = buildPath(m), pts = [];
+  const Y = buildLayout(m), P = Y.S, pts = [], br = Y.branches.filter(b => !b.fly).map(b => { const a = []; for (let i = b.ga; i <= b.gb; i += 3) a.push([b.S.px[i], b.S.pz[i], b.S.py[i]]); return a; }), fly = Y.branches.filter(b => b.fly).map(b => [[b.S.px[0], b.S.pz[0]], [b.S.px[b.S.N - 1], b.S.pz[b.S.N - 1]]]);
   for (let i = 0; i < P.N; i += 3) pts.push([P.px[i], P.pz[i], P.py[i]]);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const [x, z, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const o = { pts, x0, x1, z0, z1, y0, y1, L: P.L };
+  for (const [x, z, y] of [...pts, ...br.flat()]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const o = { pts, br, fly, x0, x1, z0, z1, y0, y1, L: P.L };
   miniCache.set(m.id, o); return o;
 }
 function drawMapMini(cv, m) {
@@ -315,23 +316,32 @@ function drawMapMini(cv, m) {
   g.clearRect(0, 0, W, H);
   const pad = 10, sc = Math.min((W - pad * 2) / (o.x1 - o.x0), (H - pad * 2) / (o.z1 - o.z0));
   const ox = (W - (o.x1 - o.x0) * sc) / 2, oz = (H - (o.z1 - o.z0) * sc) / 2;
-  drawTrackPath(g, o.pts, (x, z) => [ox + (x - o.x0) * sc, oz + (z - o.z0) * sc], o.y0, o.y1, Math.max(3, W / 54));
+  const mp = (x, z) => [ox + (x - o.x0) * sc, oz + (z - o.z0) * sc], lw = Math.max(3, W / 54);
+  for (const b of o.br) drawTrackPath(g, b, mp, o.y0, o.y1, lw * 0.6, true);
+  drawTrackPath(g, o.pts, mp, o.y0, o.y1, lw);
+  // 대포 길: 점선 화살표
+  for (const [a, b] of o.fly) { const [x0, y0] = mp(...a), [x1, y1] = mp(...b); for (const [c, w] of [['#22306b', lw * 1.1], ['#ff5fb0', lw * 0.6]]) { g.strokeStyle = c; g.lineWidth = w; g.setLineDash([lw * 1.6, lw * 1.6]); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } g.setLineDash([]); g.fillStyle = '#ff5fb0'; g.strokeStyle = '#22306b'; g.lineWidth = 2; g.beginPath(); g.arc(x0, y0, lw * 0.9, 0, 7); g.fill(); g.stroke(); }
   { const t = THEMES[m.theme]; cv.style.setProperty('--s1', t.sky[0]); cv.style.setProperty('--s2', t.sky[1]); cv.style.setProperty('--gr', t.ground); }
   g.fillStyle = '#fff'; g.strokeStyle = '#22306b'; g.lineWidth = 4; g.lineJoin = 'round'; g.font = '700 ' + Math.round(W / 22) + 'px sans-serif'; { const t = '높이 ' + Math.round(o.y1 - o.y0) + 'm'; g.strokeText(t, 8, H - 8); g.fillText(t, 8, H - 8); }
 }
+// 맵 목록은 아이템전용 · 스피드전용으로 나눠 보여 줌 (어느 맵이든 두 방식 모두 달릴 수 있음)
+let mpTab = null; const MTYPE = { item: '아이템전 맵', speed: '스피드전 맵' };
 function renderMaps() {
   const g = $('mpGrid'); g.innerHTML = '';
-  const all = [...MAPS, { id: 'random', name: '랜덤 맵', desc: MAPS.length + '개 맵 중 하나를 무작위로 골라요.', feat: ['?'], diff: 0 }];
+  if (!mpTab) mpTab = mapPick ? 'speed' : (room ? room.mode : S.mode) === 'speed' ? 'speed' : 'item';
+  $$('#mpTabs button').forEach(b => { b.classList.toggle('on', b.dataset.v === mpTab); b.onclick = () => { audio.ui(); mpTab = b.dataset.v; renderMaps(); g.scrollTop = 0; }; });
+  const LIST = MAPS.filter(m => mpTab === 'all' || m.type === mpTab);
+  const all = [...LIST, { id: 'random', name: '랜덤 맵', desc: LIST.length + '개 맵 중 하나를 무작위로 골라요.', feat: ['?'], diff: 0 }];
   for (const m of all) {
     const b = document.createElement('button'); b.className = 'mcard' + (S.map === m.id ? ' on' : '');
-    const best = S.best[m.id + '_' + (mapPick ? 'speed' : S.mode)];
-    b.innerHTML = `<canvas width="320" height="200"></canvas><b>${esc(m.name)}</b><span class="stars">${m.diff ? '★'.repeat(m.diff) + '☆'.repeat(5 - m.diff) : ''}${m.laps ? ` · ${m.laps}바퀴` : ''}</span><p>${esc(m.desc)}</p><div class="chips">${(m.feat || []).map(f => `<span>${esc(f)}</span>`).join('')}</div>${best ? `<span class="rec">내 기록 ${fmt(best)}</span>` : ''}`;
+    const best = S.best[m.id + '_' + (mapPick ? 'speed' : S.mode) + REC];
+    b.innerHTML = `<canvas width="320" height="200"></canvas>${m.type ? `<i class="mtype ${m.type}">${MTYPE[m.type]}</i>` : ''}<b>${esc(m.name)}</b><span class="stars">${m.diff ? '★'.repeat(m.diff) + '☆'.repeat(5 - m.diff) : ''}${m.laps ? ` · ${m.laps}바퀴` : ''}</span><p>${esc(m.desc)}</p><div class="chips">${(m.feat || []).map(f => `<span>${esc(f)}</span>`).join('')}</div>${best ? `<span class="rec">내 기록 ${fmt(best)}</span>` : ''}`;
     const cv = b.querySelector('canvas');
     if (m.id === 'random') { const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.font = '110px Jua, sans-serif'; c.textAlign = 'center'; c.lineWidth = 14; c.lineJoin = 'round'; c.strokeStyle = '#22306b'; c.strokeText('?', 160, 140); c.fillText('?', 160, 140); }
     else requestAnimationFrame(() => drawMapMini(cv, m));
     b.onclick = () => {
       audio.ui();
-      const id = m.id === 'random' ? MAPS[Math.floor(Math.random() * MAPS.length)].id : m.id;
+      const id = m.id === 'random' ? LIST[Math.floor(Math.random() * LIST.length)].id : m.id;
       if (mapPick) { const f = mapPick; mapPick = null; f(id); return; }
       S.map = id; save(); if (room) { room.map = id; syncRoom(); } back(); prefetchMap(id);
     };
@@ -383,7 +393,7 @@ const rmFairUpd = segBind('rmFair', () => room ? room.fair | 0 : 0, v => { if (!
 const isHostish = () => room && (!room.online || NET.role === 'host');
 $('rmAiM').onclick = () => { if (!isHostish()) return; audio.ui(); S.ai = Math.max(0, Math.min(S.ai, room.slots.filter(s => s.ai).length) - 1); save(); fillAI(); syncRoom(); };
 $('rmAiP').onclick = () => { if (!isHostish()) return; audio.ui(); S.ai = Math.min(7, room.slots.filter(s => s.ai).length + 1); save(); fillAI(); syncRoom(); };
-$('rmMapBtn').onclick = () => { if (!isHostish()) { toast('맵은 방장이 골라요'); return; } audio.ui(); mapPick = null; show('maps'); };
+$('rmMapBtn').onclick = () => { if (!isHostish()) { toast('맵은 방장이 골라요'); return; } audio.ui(); mapPick = null; mpTab = null; show('maps'); };
 $('rmShop').onclick = () => { audio.ui(); show('shop'); };
 $('rmGarage').onclick = () => { audio.ui(); show('garage'); };
 function renderRoom() {
@@ -579,11 +589,11 @@ function showResult() {
   const lvBefore = level(S.xp);
   S.xp += xp; S.coin += coin;
   let newRec = false;
-  if (place) { const k = m.id + '_' + race.mode; if (!S.best[k] || pl.finishTime < S.best[k]) { S.best[k] = pl.finishTime; newRec = true; } }
+  if (place) { const k = m.id + '_' + race.mode + REC; if (!S.best[k] || pl.finishTime < S.best[k]) { S.best[k] = pl.finishTime; newRec = true; } }
   save();
   $('rsTitle').textContent = view.timeAttack ? '타임어택 결과' : place === 1 ? '우승!' : place ? `${place}위로 완주!` : '리타이어';
   $('rsMe').innerHTML = `<div><span class="big">${place ? place + '위' : '—'}</span><small>${esc(m.name)}</small></div>
-    <div><span class="big" style="color:#22306b">${place ? fmt(pl.finishTime) : '--:--.--'}</span><small>${newRec ? '새 기록!' : '내 최고 ' + (S.best[m.id + '_' + race.mode] ? fmt(S.best[m.id + '_' + race.mode]) : '-')}</small></div>
+    <div><span class="big" style="color:#22306b">${place ? fmt(pl.finishTime) : '--:--.--'}</span><small>${newRec ? '새 기록!' : '내 최고 ' + (S.best[m.id + '_' + race.mode + REC] ? fmt(S.best[m.id + '_' + race.mode + REC]) : '-')}</small></div>
     <div><span class="big" style="color:#38f2d0">+${xp}</span><small>경험치${level(S.xp) > lvBefore ? ' · 레벨 업!' : ''}</small></div>
     <div class="rcoin${coin ? ' got' : ''}"><span class="big"><i class="ci"></i>+${coin}</span><small>${coinWhy}</small></div>`;
   if (coin) setTimeout(() => audio.play('gauge'), 500);
@@ -683,9 +693,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   if (view && cur !== 'load' && (cur === 'hud' || cur === 'result')) {
+    if (cur === 'hud' && !view.paused) tuneRes(raw); else tune.t = tune.n = 0;   // 크기를 바꾸면 화면이 지워지므로 그리기 전에
     view.update(dt);
     renderer.render(scene, camera);
-    if (cur === 'hud' && !view.paused) tuneRes(raw); else tune.t = tune.n = 0;
   } else if (fxOpen) { if (shop.fx.active) shop.renderFx(dt); }
   else if (cur !== 'load' && !document.hidden) { showT += dt; if (Q() !== 'low' || showT > 0.03) { renderShowroom(showT); showT = 0; } }   // 로비: 낮은 품질은 초당 30번
   window.FRAMES = (window.FRAMES || 0) + 1;

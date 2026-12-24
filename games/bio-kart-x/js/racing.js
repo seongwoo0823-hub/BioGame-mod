@@ -18,7 +18,7 @@ const rnd3 = k => (Math.random() - 0.5) * k;
 const fmt = t => { if (!(t > 0)) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return String(m).padStart(2, '0') + ':' + s.toFixed(2).padStart(5, '0'); };
 export { fmt };
 // 맵 분위기에 맞는 배경음악
-export const bgmOf = m => /neuron|cave|space/.test(m.theme) ? 'night' : /immune|canyon|factory|kidney|acid|brain/.test(m.theme) ? 'funk' : 'race';
+export const bgmOf = m => /neuron|cave|space|retina|abyss/.test(m.theme) ? 'night' : /immune|canyon|factory|kidney|acid|brain|gut/.test(m.theme) ? 'funk' : 'race';
 
 // 아이템 그림: 픽토그램 (icons.js)
 export const itemSvg = k => pictoSvg(k);
@@ -131,7 +131,7 @@ export class RaceView {
     this.handleEvents();
     this.updateVisuals(dt);
     this.updateCamera(dt);
-    this.camera.updateMatrixWorld(); this.track.field.update(this.camera, !dt);
+    this.camera.updateMatrixWorld(); this.track.field.update(this.camera, !dt); this.track.moversFx.update(race.time, this.camera.position); this.track.land.update(race.time + 20, this.camera.position);
     this.updateFx(dt);
     this.updateSound();
     this.updateHud(dt);
@@ -141,7 +141,7 @@ export class RaceView {
 
   // 카트 위치 · 방향 (도로 틀 기준)
   placeOf(r, pos, F, U, T, R) {
-    const f = this.track.frame(r.s, this.tmpF);
+    const f = this.track.at(r, this.tmpF);
     const d = r.d, y = r.y, h = r.heading;
     U.set(f.ux, f.uy, f.uz); T.set(f.tx, f.ty, f.tz); R.set(f.rx, f.ry, f.rz);
     pos.set(f.px + f.rx * d + f.ux * y, f.py + f.ry * d + f.uy * y, f.pz + f.rz * d + f.uz * y);
@@ -176,7 +176,7 @@ export class RaceView {
       vis.fl.set(bk, t, kind, dt);
       // 그림자 (도로 위)
       const sh = vis.shadow;
-      if (fx.fall > 0) sh.visible = false; else {
+      if (fx.fall > 0 || r.fly) sh.visible = false; else {
         sh.visible = true;
         sh.position.set(f.px + f.rx * r.d + f.ux * 0.04, f.py + f.ry * r.d + f.uy * 0.04, f.pz + f.rz * r.d + f.uz * 0.04);
         sh.quaternion.copy(q).multiply(q2.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
@@ -235,9 +235,9 @@ export class RaceView {
     if (this.boxes.body.visible) {
       const { ground, solid, pop } = this.boxes, m = new THREE.Matrix4(), s1 = new THREE.Vector3(), qf = new THREE.Quaternion();
       race.items.forEach((b, i) => {
-        const f = this.track.frame(b.s, this.tmpF2);
+        const f = this.track.at(b, this.tmpF2);
         pop[i] = b.alive ? Math.min(1, pop[i] + dt * 2.6) : 0;
-        const k = pop[i], sc = k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.1 * (k - 1) ** 3 + 1.1 * (k - 1) ** 2, h = Math.sin(t * 3 + i * 0.9), y = 1.3 + h * 0.13;
+        const k = pop[i], sc = k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.1 * (k - 1) ** 3 + 1.1 * (k - 1) ** 2, h = Math.sin(t * 3 + i * 0.9), y = 1.3 + h * 0.13 + (b.y ? b.y - 0.9 : 0);
         X.set(f.rx, f.ry, f.rz); U.set(f.ux, f.uy, f.uz); T3.crossVectors(X, U); M.makeBasis(X, U, T3); qf.setFromRotationMatrix(M);
         pos.set(f.px + f.rx * b.d + f.ux * y, f.py + f.ry * b.d + f.uy * y, f.pz + f.rz * b.d + f.uz * y);
         q.copy(qf).multiply(q2.setFromEuler(new THREE.Euler(Math.sin(t * 1.7 + i) * 0.18, t * 1.5 + i * 0.7, Math.cos(t * 1.4 + i) * 0.16)));
@@ -252,7 +252,7 @@ export class RaceView {
       let m = this.projMeshes.get(o);
       if (!m) { m = make(); this.projMeshes.set(o, m); this.root.add(m); }
       live.add(o);
-      const f = this.track.frame(o.s, this.tmpF2);
+      const f = this.track.at(o, this.tmpF2);
       m.position.set(f.px + f.rx * o.d + f.ux * y, f.py + f.ry * o.d + f.uy * y, f.pz + f.rz * o.d + f.uz * y);
       U.set(f.ux, f.uy, f.uz); T3.set(f.tx, f.ty, f.tz); X.crossVectors(U, T3);
       M.makeBasis(X, U, T3); m.quaternion.setFromRotationMatrix(M);
@@ -282,7 +282,7 @@ export class RaceView {
     let k = 0, col = '#ffffff', warn = null;
     if (pl && pl.phys) { const b = pl.phys.boost, v = pl.speed; k = b.exceedActive ? 1 : b.nitroActive ? 0.85 : b.miniActive ? 0.6 : Math.max(0, (v - 38) / 30); if (b.exceedActive) col = '#ffd6fb'; else if (b.nitroActive) col = '#dff4ff'; if (pl.fx.fall > 0) k = 0; }
     this.lines.set(this.paused ? 0 : k, t, col);
-    if (pl) for (const pr of race.projectiles) if (pr.type === 'missile' && pr.target === pl && pr.owner !== pl) { const d = race.wrapDelta(pl.s, pr.s); if (d > -4 && d < 130 && (!warn || d < warn)) warn = d; }
+    if (pl) for (const pr of race.projectiles) if (pr.type === 'missile' && pr.target === pl && pr.owner !== pl) { const d = this.track.rel(pl, pr); if (d > -4 && d < 130 && (!warn || d < warn)) warn = d; }
     this.target.visible = warn !== null && !!pl._pos;
     if (this.target.visible) { this.target.position.copy(pl._pos).addScaledVector(this.cam.up, 0.9); this.target.quaternion.copy(this.camera.quaternion); this.target.userData.tick(t, warn < 35); this.warnT = (this.warnT || 0) - dt; if (this.warnT <= 0) { this.warnT = warn < 35 ? 0.14 : 0.34; audio.play('lock', { vol: 0.6 }); } }
   }
@@ -382,6 +382,14 @@ export class RaceView {
           case 'block': audio.play('shieldbreak', { vol: 0.7 }); this.note({ missile: '미사일', bubble: '버블', peel: '바닥 조각', mine: '지뢰', shock: '쇼크', fog: '안개' }[v] + ' 막기 성공!'); break;
           case 'pet': { const w = { guard: ['shield', '펫이 실드를 씌워 줬어요!'], feed: ['item', '펫이 아이템을 가져왔어요!'], after: ['nitro', '다시 튀어 나가요!'], keep: ['gauge', '아이템이 그대로 남았어요!'], back: ['shock', '되갚기 성공!'] }[v]; audio.play(w[0], { vol: 0.8 }); this.note(w[1]); break; }
           case 'shieldbreak': audio.play('shieldbreak'); this.note('실드가 막았어요!'); break;
+          case 'fork': this.note((v.name || '지름길') + '!'); audio.play('gauge', { vol: 0.7 }); break;
+          case 'cannon': this.note((v.name || '대포') + ' 발사!'); audio.play('explode', { vol: 0.8 }); audio.play('nitro'); this.flash('#ffffff'); this.shake = 0.9; break;
+          case 'cannonland': audio.play('land'); audio.play('pad'); this.flash('#ffe27a'); this.shake = 0.5; break;
+          case 'spring': audio.play('jump', { rate: 1.35 }); audio.play('bubble', { vol: 0.5, rate: 1.4 }); break;
+          case 'geyser': audio.play('jump', { rate: 0.8 }); audio.play('bubble', { vol: 0.8 }); this.note('솟아올랐어요!'); this.shake = 0.5; break;
+          case 'knock': audio.play('hit'); audio.play('bump'); this.shake = 0.8; this.note({ gate: '문에 부딪혔어요!', pend: '추에 맞았어요!', walk: '앞을 보고 달려요!', roll: '굴러온 공에 부딪혔어요!', spin: '막대에 걸렸어요!' }[v] || '부딪혔어요!'); break;
+          case 'squash': audio.play('land'); this.note('납작해졌어요!'); break;
+          case 'goo': audio.play('slip', { vol: 0.6 }); this.note('끈끈이! 부스터로 뚫고 나가요'); break;
           case 'use': audio.play({ missile: 'missile', bubble: 'shoot', peel: 'drop', mine: 'drop', shield: 'shield', magnet: 'magnet' }[v] || 'ui'); break;
         }
         else if (seen && (type === 'hit' || type === 'nitro')) audio.play(type === 'hit' ? 'hit' : 'nitro', { vol: this.volAt(r) * 0.5 });
@@ -405,6 +413,13 @@ export class RaceView {
           case 'bump': P.pop(pos, T.POW, '#ffd21f', 1.8, 0.2, { up: 0.6 }); P.burst(pos, ['#ffffff', '#ffd21f'], 5, 6, 0.34, 0.45, { tile: T.STAR }); break;
           case 'driftstart': P.burst(tail(), '#ffffff', 5, 3, 0.6, 0.45, { tile: T.PUFF, up: -0.4, grow: 2, grav: -1, drag: 2 }); break;
           case 'jump': this.waves.add(pos, q, '#ffffff', 6, 0.4); P.burst(pos, '#ffffff', 8, 5, 0.7, 0.5, { tile: T.PUFF, up: 0.1, lift: 0, grow: 2, grav: 0, drag: 3 }); break;
+          case 'cannon': v.hitT = race.time; this.boom(pos, q, ['#ffffff', '#ffe25a'], 1.2); P.burst(pos, ['#ffffff', '#e6e9f5'], this.low ? 8 : 20, 9, 1.1, 0.8, { tile: T.PUFF, grow: 2.4, grav: -1, drag: 2 }); break;
+          case 'cannonland': this.waves.add(pos, q, '#ffe25a', 11, 0.5); P.burst(pos, ['#ff5f8f', '#ffd23f', '#4fd1c5', '#ffffff'], this.low ? 8 : 20, 10, 0.4, 0.8, { tile: T.PAPER, up: 0.4 }); break;
+          case 'spring': v.hitT = race.time; this.waves.add(pos, q, '#ff8fb8', 7, 0.4); P.burst(pos, ['#ff8fb8', '#ffffff', '#ffe25a'], this.low ? 6 : 14, 7, 0.4, 0.6, { tile: T.STAR, up: 0.2 }); break;
+          case 'geyser': P.burst(pos, ['#bff0ff', '#ffffff', this.tfx.drop], this.low ? 8 : 20, 10, 0.4, 0.8, { tile: T.DROP, up: 0.2 }); break;
+          case 'knock': P.pop(pos, T.POW, '#ffd21f', 3, 0.28, { up: 0.6 }); P.burst(pos, ['#ffd21f', '#ffffff'], 10, 8, 0.42, 0.6, { tile: T.STAR }); this.waves.add(pos, q, '#ffd21f', 5, 0.35); break;
+          case 'squash': this.waves.add(pos, q, '#ffffff', 9, 0.45); P.burst(pos, ['#ffffff', '#dcd8ea'], this.low ? 6 : 14, 8, 0.8, 0.6, { tile: T.PUFF, up: 0.1, grow: 2, drag: 3 }); break;
+          case 'goo': P.burst(pos, [this.tfx.drop, '#d8ff9a'], 10, 5, 0.4, 0.5, { tile: T.DROP, up: 0.1 }); break;
           case 'land': this.waves.add(pos, q, '#ffffff', 7, 0.4); P.burst(pos, ['#ffffff', '#e6e9f5'], this.low ? 6 : 14, 7, 0.75, 0.5, { tile: T.PUFF, up: 0.1, lift: 0, grow: 2.2, grav: 0, drag: 3.5 }); break;
           case 'respawn': P.pop(pos, T.RING, '#8fe9ff', 3, 0.4, { add: 0.6, grow: 2 }); P.burst(pos, ['#8fe9ff', '#ffffff'], 12, 5, 0.4, 0.6, { tile: T.TWINKLE, add: 0.7, grav: -2 }); break;
           case 'draft': P.burst(pos, '#e8fbff', 8, 5, 0.18, 0.35, { tile: T.STREAK, add: 1, stretch: 0.2 }); break;
@@ -532,6 +547,7 @@ export class RaceView {
     const ox = (S - (x1 - x0) * sc) / 2, oz = (S - (z1 - z0) * sc) / 2;
     this.mini = { map: (x, z) => [ox + (x - x0) * sc, oz + (z - z0) * sc] };
     const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    for (const b of tr.miniB) drawTrackPath(g, b, this.mini.map, y0, y1, 4, true);
     drawTrackPath(g, pts, this.mini.map, y0, y1, 7);
     this.miniBg = c;
   }
@@ -540,7 +556,7 @@ export class RaceView {
     g.clearRect(0, 0, 180, 180); g.drawImage(this.miniBg, 0, 0);
     const race = this.race;
     for (const r of race.racers.slice().sort((a, b) => (a === race.player) - (b === race.player))) {
-      const f = this.track.frame(r.s, this.tmpF2);
+      const f = this.track.at(r, this.tmpF2);
       const [x, y] = this.mini.map(f.px + f.rx * r.d, f.pz + f.rz * r.d);
       const me = r === race.player;
       g.beginPath(); g.arc(x, y, me ? 8 : 5, 0, Math.PI * 2);
@@ -553,11 +569,11 @@ export class RaceView {
 export function esc(t) { return String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 // 맵 모양 그리기 (높을수록 따뜻한 색, 위에 지나가는 길이 위로 그려짐)
-export function drawTrackPath(g, pts, map, y0, y1, lw) {
+export function drawTrackPath(g, pts, map, y0, y1, lw, open) {
   // 몇 점씩 묶어 높이 순서로 그림 → 위로 지나가는 다리가 위에 보임
   const n = pts.length, CH = 10, chunks = [];
   for (let i = 0; i < n; i += CH) {
-    const c = []; for (let k = 0; k <= CH && i + k <= n; k++) c.push(pts[(i + k) % n]);
+    const c = []; for (let k = 0; k <= CH && i + k <= (open ? n - 1 : n); k++) c.push(pts[(i + k) % n]);
     chunks.push({ c, y: c.reduce((a, p) => a + p[2], 0) / c.length });
   }
   chunks.sort((a, b) => a.y - b.y);
@@ -568,6 +584,7 @@ export function drawTrackPath(g, pts, map, y0, y1, lw) {
     g.strokeStyle = '#22306b'; g.lineWidth = lw + 4.5; g.stroke();
     g.strokeStyle = `hsl(${205 - tt * 165},${60 + tt * 40}%,${90 - tt * 22}%)`; g.lineWidth = lw; g.stroke();
   }
+  if (open) return;
   // 출발선
   const [sx, sy] = map(pts[0][0], pts[0][1]);
   g.fillStyle = '#fff'; g.fillRect(sx - 4, sy - 4, 8, 8); g.strokeStyle = '#000'; g.lineWidth = 1.5; g.strokeRect(sx - 4, sy - 4, 8, 8);

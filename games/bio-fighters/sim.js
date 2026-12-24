@@ -309,7 +309,7 @@
 
   function grabStep(g, f, o) {
     const cg = f.cg, win = cg ? 12 : 20, t = f.t; o.x = f.x + f.fx * 0.62; o.z = f.z + f.fz * 0.62; o.y = 0;
-    if (t <= win) { const b = o.buf; const aiB = o.ai && t === 10 && rnd(g) < o.ai.lv * 0.55; if ((b && b.b & (cg ? B.TH | B.LP | B.RP : ATKB)) || aiB) { o.buf = null; set(f, 'brk'); set(o, 'brk'); ev(g, 'break', { x: (f.x + o.x) / 2, z: (f.z + o.z) / 2 }); f.mv = null; return; } }
+    if (t <= win) { const b = o.buf; const aiB = o.ai && t === 10 && rnd(g) < o.ai.lv * (cg ? 0.5 : 0.7); if ((b && b.b & (cg ? B.TH | B.LP | B.RP : ATKB)) || aiB) { o.buf = null; set(f, 'brk'); set(o, 'brk'); ev(g, 'break', { x: (f.x + o.x) / 2, z: (f.z + o.z) / 2 }); f.mv = null; return; } }
     const H = cg ? [30, 46, 62] : [34, 58]; const n = H.indexOf(t);
     if (n >= 0) { const d = Math.max(1, Math.round(f.mv.dmg * CH[f.c].pw * (f.rage ? 1.1 : 1) * (g.dmgK && g.dmgK[f.i] || 1) / H.length)); o.hp = Math.max(0, o.hp - d); g.freeze = 7; f.combo++; f.landed++; f.comboDmg += d; ev(g, 'hit', { i: f.i, x: o.x, y: 1.2, z: o.z, d, lv: 'm', heavy: true, an: 'grab', id: f.mv.id, fx: f.mv.fx, sig: f.mv.sig, n: 0, last: n === H.length - 1, thr: 1, ko: o.hp <= 0 }); }
     if (t >= H[H.length - 1] + 1) { o.dx = f.fx; o.dz = f.fz; o.kb = 4.5; o.vy = 3.6; o.y = 0.5; o.juggle = 9; o.kind = 'kd'; set(o, 'air'); f.combo = 0; f.comboDmg = 0; f.mv = null; set(f, 'brk'); f.t = 6; }
@@ -329,51 +329,127 @@
     if (g.mode === 'train') { const free = FREE[f.st] && o.combo === 0; if (g.opt.regen && free) { f.rg = (f.rg || 0) + 1; if (f.rg > 50) { f.hp = Math.min(HP, f.hp + 4); if (f.hp > HP * RAGE) f.rage = false; } } else f.rg = 0; if (f.hp < 1) f.hp = 1; if (g.opt.infHeat) { f.heatUsed = false; f.rageUsed = false; f.rage = true; } }
   }
 
-  /* ── 컴퓨터 상대 ── lv 0~1 */
-  function mkAI(lv) { return { lv, w: 0, b: 0, n: 0, plan: null, seen: null, dec: null, m: null }; }
-  const J1 = ['df1', '1', '2', 'f2'], wrand = (g, L) => { let s = 0; for (const q of L) s += q[1]; let r = rnd(g) * s; for (const q of L) { r -= q[1]; if (r <= 0) return q[0]; } return L[0][0]; };
-  let think = function (g, f, o, A) {
-    const a = f.ai, lv = a.lv, T = CH[f.c].t, F = f.i ? B.l : B.r, K = f.i ? B.r : B.l, d = A.d; let b = 0, m = null; const free = FREE[f.st];
-    if (a.w > 0) a.w--;
-    const om = o.st === 'atk' ? o.mv : null;
-    // 막기: 상대 공격을 보고 판단(단계가 낮으면 늦거나 틀림)
-    if (om && !om.air && om.lv !== 't') {
-      if (a.seen !== om || a.seenT > o.t) { a.seen = om; const slow = om.st >= 19, p = 0.18 + lv * 0.72; a.dec = rnd(g) < p ? (om.lv === 'l' ? (rnd(g) < (slow ? 0.25 + lv * 0.7 : lv * 0.55) ? 'lo' : 'hi') : om.lv === 'm' ? (rnd(g) < 0.92 ? 'hi' : 'lo') : 'hi') : null; if (a.dec && lv > 0.45 && rnd(g) < 0.10 * lv && om.w < 0.5 && om.st > 14) a.dec = 'ss'; } a.seenT = o.t;
-      const near = d < om.r + 1.1 + (om.mv || 0) * 0.6; if (near && o.t > Math.max(2, 12 - lv * 10) && o.t < om.st + om.ac + 2 && free) {
-        if (a.dec === 'ss' && o.t < 8) return { b: 0, m: null, ss: 1 }; if (a.dec === 'hi') return { b: K, m: null }; if (a.dec === 'lo') return { b: K | B.d, m: null };
-        if (!a.dec && o.t < om.st) return { b: 0, m: null };
-      }
-      // 후딜 응징
-      if (o.t >= om.st + om.ac && free) { const left = total(om) - o.t; if (left > 12 && d < 1.45 && rnd(g) < 0.05 + lv * 0.5) return { b: 0, m: left > 16 ? 'df2' : left > 13 ? '4' : '1' }; }
+  /* ── 컴퓨터 상대 ── lv 0(입문)~1(고수)
+     사람처럼 반응 시간이 있고, 단계가 오를수록 막기·딜레이 캐치·공중 콤보·심리전이 정확해짐. 상대 버릇(하단·잡기·막기·앉기)도 라운드를 넘어 기억함 */
+  function mkAI(lv) { return { lv, w: 0, b: 0, seen: null, seenT: 0, dec: null, jc: [], jk: -1, def: 0, was: '', acc: 0, me: { l: 1, m: 3, h: 3, t: 1, bk: 3, cr: 1, n: 4 } }; }
+  const wrand = (g, L) => { let s = 0; for (const q of L) s += Math.max(0, q[1]); let r = rnd(g) * s; for (const q of L) { r -= Math.max(0, q[1]); if (r <= 0) return q[0]; } return L[0][0]; };
+  const LISTS = {};   // 캐릭터별 기술 묶음(한 번만 만듦)
+  function lists(c) {
+    if (LISTS[c]) return LISTS[c]; const T = CH[c].t, base = [], ws = [], ff = [];
+    for (const id in T) { const m = T[id]; if (m.air || m.lv === 't' || id.indexOf(',') > 0 || id === 'hb' || id === 'hs' || id === 'ra' || id === 'wu3' || id === 'wu4' || id.slice(0, 2) === 'ss') continue; (id.slice(0, 2) === 'ws' ? ws : id.slice(0, 2) === 'ff' ? ff : base).push(m); }
+    return (LISTS[c] = { base, ws, ff });
+  }
+  const reach = (m) => m.r + 0.2 + (m.mv || 0) * 0.7 * m.st / (0.7 * m.st + m.ac);
+  const usable = (f, id) => id === 'ra' ? f.rage && !f.rageUsed : id === 'hs' ? f.heat > 0 : id === 'hb' ? !f.heatUsed : true;
+  // 남은 틱(left) 안에 닿는 가장 좋은 응징기
+  function punish(f, o, left, d, deep) {
+    const T = CH[f.c].t, L = lists(f.c); let best = null, bs = 0; const wsOk = f.st === 'crouch' || f.wsT < 9;
+    const C = L.base.concat(wsOk ? L.ws : [], f.st === 'dash' || f.st === 'run' || left > 22 ? L.ff : []); if (usable(f, 'hs')) C.push(T.hs); if (usable(f, 'ra')) C.push(T.ra);
+    for (const m of C) {
+      if (m.st >= left - 1 || d > (d > 1.12 ? reach(m) : m.r + 0.2)) continue; if (m.lv === 'h' && o.mv && (o.mv.crouch || o.mv.crush === 'h')) continue;
+      let v = m.dmg; if (m.ht === 'L') v += deep ? 42 : 12; else if (m.ht === 'spin') v += 26; else if (m.ht === 'tb') v += 12; else if (typeof m.ht === 'number' && m.nx) { let b = 0; for (const q in m.nx) { const n = T[m.nx[q]]; if (n.st <= m.rc + m.ht) b = Math.max(b, n.dmg); } v += b; }
+      if (m.rage) v = o.hp <= 62 ? 90 : 30; if (m.smash) v -= f.heat > 200 ? 14 : 0; if (o.hp <= m.dmg * CH[f.c].pw) v += 60 - m.st;
+      if (v > bs) { bs = v; best = m; }
     }
-    if (f.st === 'block') { a.w = Math.min(a.w, Math.round(8 - lv * 7)); return { b: a.dec === 'lo' ? K | B.d : K, m: null }; }
-    if (f.st === 'atk') { const mm = f.mv; if (mm.nx && f.hit && f.t === mm.st + mm.ac) { const L = Object.values(mm.nx); if (rnd(g) < 0.35 + lv * 0.5) return { b: 0, m: L[Math.floor(rnd(g) * L.length)] }; } return { b: 0, m: null }; }
-    if (f.st === 'down') { if (f.t > 26 + (1 - lv) * 26 && rnd(g) < 0.12) return { b: rnd(g) < 0.5 ? K : B.u, m: rnd(g) < 0.22 ? (rnd(g) < 0.5 ? 'wu3' : 'wu4') : null }; return { b: 0, m: null }; }
-    if (!free) return { b: 0, m: null };
+    return best;
+  }
+  // 공중 콤보 계획: 높이·거리·회수 시간을 앞날까지 따져 피해가 가장 큰 순서를 찾음
+  function juggle(f, o, d, depth) {
+    const T = CH[f.c].t, L = lists(f.c), jw = 1 / Math.sqrt(CH[o.c].wt); const C = L.base.filter((m) => m.lv !== 'l' || m.r > 1.3); if (f.st === 'dash' || f.st === 'run' || d > 1.25) C.push(...L.ff); if (f.wsT < 9) C.push(...L.ws); if (usable(f, 'hs')) C.push(T.hs); if (usable(f, 'ra')) C.push(T.ra);
+    const go = (s, dep, only) => {
+      let bv = 0, bl = []; const gr = G * (1 + 0.085 * s.jg);
+      for (const m of only || C) {
+        const n = s.wait + m.st, t = n * DT; let y = s.y, dd = s.d;
+        if (s.sp > 0) { if (n > s.sp) continue; } else { y = s.y + s.vy * t - gr * t * t / 2; dd += s.kb * t; if (y < 0.12) continue; }
+        if (y > 1.9 || (m.lv === 'h' && y < 0.36 && !s.sp) || (m.lv === 'l' && y > 0.65)) continue; if (dd > (dd > 1.12 ? reach(m) - 0.06 : m.r + 0.14)) continue;
+        const w = m.hits ? 0.86 : 1, tb = m.ht === 'tb' && !s.tb; let v = m.dmg * s.sc * w; if (m.rage) v = o.hp <= 70 ? 200 : 40; else if (m.smash) v -= f.heat > 240 ? 12 : 0;
+        let l = [m.id]; if (dep > 1 && !m.rage && !m.smash) {
+          const e = m.ht, N = { y: Math.max(0.08, y), jg: s.jg + (m.hits ? m.hits.length : 1), tb: s.tb || tb, sc: Math.max(0.28, s.sc * 0.84 * (m.hits ? 0.9 : 1)), d: Math.min(dd, Math.max(0.95, dd - (m.mv || 0) * 0.6)), sp: 0 };
+          N.vy = (tb ? 6 : e === 'ws' ? 3.4 : e === 'L' ? 4.7 : e === 'trip' ? 1.6 / jw : 3.9) * jw; N.kb = tb ? 2 : e === 'ws' ? 7.5 : e === 'L' ? 1.5 : e === 'trip' ? 1.8 : typeof e === 'string' ? 4.4 : 2.2;
+          N.wait = (m.hits ? 2 : m.ac) + m.rc; const a = go(N, dep - 1); let r = a; if (m.nx) { N.wait = m.ac + 1; const b = go(N, dep - 1, Object.values(m.nx).map((q) => T[q])); if (b.v > a.v) r = b; } v += r.v; l = l.concat(r.l);
+        }
+        if (v > bv) { bv = v; bl = l; }
+      }
+      return { v: bv, l: bl };
+    };
+    return go({ y: o.y, vy: o.vy, kb: o.st === 'splat' ? 0 : o.kb, d, jg: o.juggle, tb: o.tb, sc: f.sc, wait: 0, sp: o.st === 'splat' ? 56 - o.t : 0 }, depth, null).l;
+  }
+  let think = function (g, f, o, A) {
+    const a = f.ai, lv = a.lv, T = CH[f.c].t, F = f.i ? B.l : B.r, K = f.i ? B.r : B.l, d = A.d, me = a.me; const free = FREE[f.st], hit = (p) => rnd(g) < p, no = { b: 0, m: null }, go = (m, b) => ({ b: b || 0, m });
+    if (a.w > 0) a.w--; if (a.def > 0) a.def--; const om = o.st === 'atk' ? o.mv : null;
+    // 상대 버릇 기억(오래된 것은 조금씩 잊음)
+    if (o.st !== a.was) { if (o.st === 'block') { me.bk++; if (o.crouchBlk) me.cr += 1.5; } else if (o.st === 'crouch') me.cr++; else if (o.st === 'hit') me.n++; if (me.bk + me.cr + me.n > 26) { me.bk *= 0.7; me.cr *= 0.7; me.n *= 0.7; } a.was = o.st; }
+    // 막기: 새 공격이 보이면 한 번 판단
+    if (om && !om.air) {
+      if (a.seen !== om || a.seenT > o.t) {
+        a.seen = om; me[om.lv === 's' ? 'm' : om.lv]++; if (me.l + me.m + me.h + me.t > 30) { me.l *= 0.7; me.m *= 0.7; me.h *= 0.7; me.t *= 0.7; }
+        const low = me.l / (me.l + me.m + me.h), p = 0.24 + lv * 0.72; a.dec = null;
+        if (om.lv === 't') { if (hit(lv * 0.42 + 0.3 * lv * Math.min(1, me.t / 8)) && om.st >= 12) a.dec = 'duck'; }
+        else if (hit(p)) a.dec = om.lv === 'l' ? (hit((om.st >= 19 ? 0.18 + lv * 0.62 : lv * 0.42) + lv * Math.max(0, low - 0.2) * 0.7) ? 'lo' : 'hi') : om.lv === 'm' ? (hit(0.88 + lv * 0.11) ? 'hi' : 'lo') : 'hi';
+        if (a.dec === 'hi' && lv > 0.4 && free) { if (om.lv === 'h' && om.st >= 13 && !om.nx && hit(0.42 * lv)) a.dec = 'duck'; else if (om.w < 0.5 && !om.home && om.st > 14 && hit(0.2 * lv)) a.dec = 'ss'; else if (om.lv !== 'l' && om.st > 16 && f.hp > 45 && hit(0.12 * lv)) a.dec = 'arm'; }
+      }
+      a.seenT = o.t; const see = Math.max(3, 13 - lv * 9), near = d < om.r + 1.0 + (om.mv || 0) * 0.7;
+      if (free && near && o.t < om.st + om.ac && o.t >= see) {
+        // 느린 기술은 발동 전에 끊기
+        if (lv > 0.35 && !om.armor && o.t <= see + 2 && om.st - o.t > 11 && d < 1.35 && hit(0.3 * lv)) { const p = punish(f, o, om.st - o.t, d, true); if (p && !p.rage) return go(p.id); }
+        if (a.dec === 'ss' && o.t < om.st - 4) return { b: 0, m: null, ss: hit(0.5) ? 1 : -1 }; if (a.dec === 'arm' && o.t < om.st - 7) return go(T.sF.armor ? 'sF' : 'b2');
+        if (a.dec === 'duck') return go(null, B.d); if (a.dec === 'hi') return go(null, K); if (a.dec === 'lo') return go(null, K | B.d); if (o.t < om.st) return no;
+      }
+      // 딜레이 캐치: 막았거나 헛친 뒤 남은 틈에 닿는 가장 좋은 기술
+      if (free && o.t >= om.st + om.ac && !(om.nx && o.next)) {
+        const left = total(om) - o.t; if (a.pt !== om || a.pq > o.t) { a.pt = om; a.pk = hit(0.12 + lv * 0.86); } a.pq = o.t;
+        if (a.pk && left > 11) { const p = punish(f, o, left, d, lv > 0.3); if (p) { a.pk = false; if (lv < 0.3 && p.ht === 'L') return go('1'); return go(p.id); } if (left > 17 && d < 2.9 && f.st !== 'dash' && f.st !== 'run' && lv > 0.4) return { b: F, m: null, dash: 1 }; if (left > 14) return go(null, F); }
+      }
+    }
+    if (f.st === 'block') { a.w = Math.min(a.w, Math.round(7 - lv * 7)); return go(null, a.dec === 'lo' ? K | B.d : K); }
+    // 연속기 잇기: 맞았으면 이어지는 것, 막혔으면 하단·중단을 섞거나 멈춤
+    if (f.st === 'atk') {
+      const mm = f.mv; if (!mm.nx && !f.hit) return no; const at = mm.st + mm.ac;
+      if (f.t === at && f.hit && mm.nx) {
+        const L = Object.values(mm.nx).map((q) => T[q]); if (o.st === 'air' || o.st === 'splat') { if (a.jc.length && L.some((m) => m.id === a.jc[0])) return go(a.jc.shift()); return no; }
+        if (o.st === 'hit') { const N = L.filter((m) => typeof mm.ht === 'number' && m.st <= mm.rc + mm.ht); if (N.length && hit(0.35 + lv * 0.63)) { N.sort((p, q) => q.dmg - p.dmg); return go((hit(lv) ? N[0] : N[Math.floor(rnd(g) * N.length)]).id); } }
+        else if (o.st === 'block' && hit(0.42 - lv * 0.1)) { const cr = o.crouchBlk || me.cr > me.bk; const S = L.map((m) => [m.id, m.lv === 'l' ? (cr ? 0.4 : 2.4) : m.lv === 'm' ? (cr ? 2.6 : 1) : 0.6]); return go(wrand(g, S)); }
+      }
+      if (f.t === total(mm) - 1 && o.st === 'block' && mm.bl < -4) a.def = 8 + Math.round(lv * 10); return no;
+    }
+    if (f.st === 'down') { if (f.t > 26 + (1 - lv) * 24 && hit(0.10 + 0.1 * lv)) { const r = rnd(g), close = d < 1.7; if (close && r < 0.2) return go(hit(0.5) ? 'wu3' : 'wu4'); return r < 0.5 ? go(null, K) : r < 0.85 ? go(null, B.u) : go(null, F); } return no; }
+    if (!free) return no;
     // 공중 콤보
     if (o.st === 'air' || o.st === 'splat') {
-      if (o.st === 'air' && o.y < 0.25 && o.vy < 0) return { b: K, m: null };
-      if (d > 1.35) return { b: F, m: null }; if (rnd(g) > 0.15 + lv * 0.75) return { b: 0, m: null }; if (o.juggle >= 1 && !o.tb && o.y > 0.4) { const s = T.sB.ht === 'tb' ? 'sB' : T.sU.ht === 'tb' ? 'sU' : null; if (s && rnd(g) < 0.5) return { b: 0, m: s }; }
-      if (o.juggle >= 3) return { b: 0, m: wrand(g, [['f3', 2], ['sN', 1.5 * lv + 0.3], ['sF', 1.2], ['ff2', 1]]) }; return { b: 0, m: J1[Math.floor(rnd(g) * 3)] };
+      const key = o.juggle * 2 + (o.st === 'splat' ? 1 : 0) + f.landed * 100; if (a.jk !== key) { a.jk = key; a.jok = hit(0.3 + lv * 0.7); }
+      if (!a.jok) return d > 1.35 ? go(null, F) : no; if (f.st === 'bdash') return no;
+      a.jc = juggle(f, o, d, lv < 0.3 ? 1 : lv < 0.6 ? 2 : 3); if (a.jc.length) return go(a.jc.shift());
+      if (o.y < 0.4 && o.vy < 0) return go(null, d > 1.6 ? F : 0); if (d > 1.15) return f.st === 'dash' || f.st === 'run' || d < 1.4 ? go(null, F) : { b: F, m: null, dash: 1 }; return no;
     }
-    if (o.st === 'crumple' && d < 1.4) return { b: 0, m: rnd(g) < lv ? 'df2' : 'f3' };
-    if (o.st === 'down' || o.st === 'wake') { if (d < 1.1) return { b: K, m: null }; if (d > 1.7) return { b: F, m: null }; if (o.st === 'down' && rnd(g) < 0.02 + 0.03 * lv && d < 1.4) return { b: 0, m: 'd4' }; return { b: 0, m: null }; }
-    if (a.w > 0) return { b: a.b, m: null };
+    if (o.st === 'crumple' && o.t < 44) { if (d > 1.3) return go(null, F); if (a.jk !== -2) { a.jk = -2; a.jok = hit(0.3 + lv * 0.7); } return go(a.jok ? (o.hp <= 62 && usable(f, 'ra') ? 'ra' : 'df2') : 'f3'); }
+    // 쓰러진 상대: 바닥 치기, 또는 일어나는 때에 맞춰 중단·하단·잡기 중 하나
+    if (o.st === 'down') { if (o.t > 8 && o.t < 40 && d < 1.45 && hit(0.02 + 0.07 * lv)) return go('d4'); if (d > 1.55) return go(null, F); if (d < 1.0) return go(null, K); return no; }
+    if (o.st === 'wake') {
+      if (a.ok !== g.tick - o.t) { a.ok = g.tick - o.t; a.om = hit(0.25 + lv * 0.6) ? wrand(g, [['d4', 1.6 + (me.bk > me.cr ? 1 : 0)], ['df2', 0.8 + lv], ['f3', 1.6], ['th', 1.3], ['ff3', 0.8], ['sD', 1], ['df1', 1.4]]) : null; }
+      if (a.om) { const m = T[a.om]; if (28 - o.t <= m.st) { const id = a.om; a.om = null; if (d < reach(m)) return go(id); } } if (d > 1.4) return go(null, F); return go(null, a.om ? 0 : K);
+    }
+    // 불리할 때는 막거나 피함
+    if (a.def > 0 && lv > 0.2) { if (f.st !== 'ss' && a.def > 6 && hit(0.05 * lv)) return hit(0.5) ? { b: 0, m: null, ss: hit(0.5) ? 1 : -1 } : { b: K, m: null, bd: 1 }; return go(null, K); }
+    if (a.w > 0) return go(null, a.b);
+    if (f.st === 'ss' && f.t > 9 && d < 1.6) return go(hit(0.6) ? 'ss2' : 'ss4');
     // 새로 정함
-    const slow = Math.round((1 - lv) * 34); a.b = 0;
-    if (f.rage && !f.rageUsed && d < 1.7 && rnd(g) < 0.05 + lv * 0.12) return { b: 0, m: 'ra' };
-    if (!f.heatUsed && lv > 0.25 && d < 1.7 && rnd(g) < 0.05 * lv) return { b: 0, m: 'hb' };
-    if (f.heat > 0 && d < 1.9 && (f.heat < 120 || rnd(g) < 0.05)) return { b: 0, m: 'hs' };
-    if (d > 3.4) { a.b = F; a.w = 14 + Math.floor(rnd(g) * 16); if (rnd(g) < 0.2 * lv && T.sN.r > 3 && d < 4.2) return { b: 0, m: 'sN' }; if (rnd(g) < 0.35) return { b: F, m: null, dash: 1 }; return { b: a.b, m: null }; }
-    if (d > 1.75) {
-      const r = rnd(g); if (r < 0.40) { a.b = F; a.w = 8 + Math.floor(rnd(g) * 10); } else if (r < 0.52) { a.b = K; a.w = 10 + slow; } else if (r < 0.60) return { b: 0, m: null, ss: rnd(g) < 0.5 ? 1 : -1 }; else if (r < 0.62 + 0.26 * lv + 0.06) { a.w = 10 + slow; return { b: 0, m: wrand(g, [['sF', 3], ['ff3', 1.4], ['ff2', 2], ['ff4', 1.4], [T.sN.r > 1.9 ? 'sN' : 'f3', 1.6], [T.sD.r > 1.6 ? 'sD' : 'f3', 1]]) }; } else a.w = 8 + slow; return { b: a.b, m: null };
+    const slow = Math.round((1 - lv) * (1 - lv) * 34); a.b = 0; const cr = o.st === 'crouch' || (o.st === 'block' && o.crouchBlk), stun = o.st === 'block' || o.st === 'hit' ? o.stun - o.t : 0;
+    if (usable(f, 'ra') && d < 1.7 && hit(o.hp <= 62 ? 0.03 + lv * 0.10 : 0.01 + (1 - lv) * 0.05)) return go('ra');
+    if (usable(f, 'hb') && lv > 0.2 && d < 1.7 && hit((f.hp < HP * 0.65 ? 0.10 : 0.04) * lv)) return go('hb');
+    if (f.heat > 0 && d < 2.1 && (f.heat < 90 || (o.hp <= 44 && hit(0.12)))) return go('hs');
+    if (d > 3.2) { if (T.sN.r > 3 && d < 4.2 && hit(0.12 + 0.2 * lv)) return go('sN'); a.b = F; a.w = 8 + Math.floor(rnd(g) * 10); if (hit(0.35 + 0.25 * lv)) return { b: F, m: null, dash: 1 }; return go(null, F); }
+    if (d > 1.75) {   // 중거리: 간격을 재다가 파고들거나, 헛치기를 유도
+      const far = T.sN.r > 1.9, r = rnd(g), at = 0.26 + 0.2 * lv; if (f.st === 'dash' || f.st === 'run') return go(d < 2.0 ? wrand(g, [['ff2', 2], ['ff3', 1.6], ['ff1', 2], ['ff4', 1.2], ['th', d < 1.35 ? 1.5 : 0], ['df1', d < 1.5 ? 2 : 0]]) : null, F);
+      if (r < at) { a.w = 4 + slow; const S = [['sF', 1.4 - 0.7 * lv], ['ff3', 1.5], ['ff2', 1.2], ['ff4', 1.2], ['f3', 1.6], [far ? 'sN' : 'f3', far ? 1.6 : 0], [T.sD.r > 1.6 ? 'sD' : 'f3', 1.2]].filter((q) => d < reach(T[q[0]]) + 0.05); if (S.length) return go(wrand(g, S)); return { b: F, m: null, dash: 1 }; }
+      if (r < at + 0.30) { a.b = F; a.w = 5 + Math.floor(rnd(g) * 8); return go(null, F); } if (r < at + 0.40) return { b: 0, m: null, ss: hit(0.5) ? 1 : -1 }; if (r < at + 0.47 && lv > 0.4) return { b: K, m: null, bd: 1 }; a.b = K; a.w = 6 + slow; return go(null, K);
     }
-    const r = rnd(g), agg = 0.42 + lv * 0.38;
-    if (r < agg) {
-      a.w = 6 + slow; const cr = o.st === 'crouch' || (o.st === 'block' && o.crouchBlk);
-      return { b: 0, m: cr ? wrand(g, [['df2', 2 + 2 * lv], ['sB', 1], ['f3', 2], ['b2', 1], ['ws2', 1]]) : wrand(g, [['1', 5], ['2', 2], ['df1', 4], ['3', 2], ['4', 1.5], ['d3', 2 + lv], ['d4', 1.2], ['db3', 1.4], ['df2', 0.8 + lv], ['f2', 1.2], ['f4', 1.2], ['b1', 1], ['b2', 0.8], ['th', 1.6 + lv], [T.sB.lv === 't' ? 'sB' : 'b4', 1.2], ['sN', 1.4], ['sD', 1.3], ['sF', 1], ['sU', 0.4 + 0.5 * lv], ['u4', 0.5]]) };
+    const agg = 0.36 + lv * 0.34 + (stun > 3 ? 0.18 : 0) + (o.hp < 40 ? 0.08 : 0) + (g.time < 600 && f.hp < o.hp ? 0.2 : 0), r = rnd(g);
+    if (r < agg) {   // 붙었을 때: 상대가 서서 막으면 하단·잡기, 앉으면 중단 띄우기
+      a.w = 3 + slow; const s = me.bk / (me.bk + me.n), c = me.cr / (me.bk + me.cr + 1), risk = o.hp < 35 ? 0.4 : 1; const Q = stun > 2;
+      if (cr) return go(wrand(g, [['df2', 2 + 3 * lv], ['df1', 1.5], ['f3', 1.5], ['b2', 0.6], ['sU', lv], ['3', 1.2]]));
+      return go(wrand(g, [['1', Q ? 3 : 4.5], ['2', 1.4], ['df1', 4], ['3', 1.6], ['4', 1 - 0.5 * c], ['df4', 1.4], ['f1', 1], ['d3', (1.2 + 2.2 * s) * (0.6 + 0.6 * lv)], ['db3', 0.8 + 1.8 * s], ['d4', (0.5 + 1.2 * s) * risk], ['sD', (0.5 + 1.2 * s) * risk * (T.sD.bl > -16 ? 1.4 : 0.8)], ['th', d < 1.3 ? (1 + 3 * s) * (0.5 + lv) * (1 - 0.6 * c) : 0], [T.sB.lv === 't' ? 'sB' : 'b4', (0.6 + s) * (d < 1.4 ? 1 : 0)], ['df2', (0.5 + 2.6 * c) * risk], ['ws2', f.wsT < 9 ? 1.5 : 0], ['f2', 0.8], ['b1', 0.8], ['b2', o.hp < 40 ? 1 : 0.5], ['sN', 1.1 - 0.4 * lv], ['f4', 0.9], ['df3', 1.2], ['u4', 0.3 + 0.6 * c]]));
     }
-    if (r < agg + 0.16) { a.b = K; a.w = 10 + slow; } else if (r < agg + 0.24) return { b: 0, m: null, ss: rnd(g) < 0.5 ? 1 : -1 }; else if (r < agg + 0.30) return { b: K, m: null, bd: 1 }; else { a.w = 6 + slow; if (rnd(g) < 0.3) a.b = K | B.d; } return { b: a.b, m: null };
+    if (r < agg + 0.18) { a.b = hit(0.75 - 0.3 * me.l / (me.l + me.m + me.h)) ? K : K | B.d; a.w = 5 + slow; return go(null, a.b); } if (r < agg + 0.26) return { b: 0, m: null, ss: hit(0.5) ? 1 : -1 }; if (r < agg + 0.34) return { b: K, m: null, bd: 1 }; a.w = 3 + slow; if (lv > 0.3) a.b = K; return go(null, a.b);
   };
   // think 가 돌려주는 ss/dash/bd 를 이동으로 바꿈
   const think0 = think;

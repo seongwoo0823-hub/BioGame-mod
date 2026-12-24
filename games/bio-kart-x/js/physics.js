@@ -378,7 +378,12 @@ export class BioKartPhysics {
     this.boost.exceedTime = duration; this.boost.exceedActive = true;
     this.lastEvents.push('exceed');
   }
-  activateNitro(duration = this.config.nitroDuration) {
+// 도로 틀이 a 만큼 돌았을 때 방향·속도도 같이 돌림 (갈림길을 드나들 때)
+  turnFrame(a) {
+    const c = Math.cos(a), s = Math.sin(a), vx = this.velocity.x, vz = this.velocity.z;
+    this.velocity.x = vx * c + vz * s; this.velocity.z = -vx * s + vz * c; this.heading += a;
+  }
+    activateNitro(duration = this.config.nitroDuration) {
     if (!this.boost.nitroActive) this._kick(this.config.nitroKick);
     this.boost.nitroTime = Math.max(this.boost.nitroTime, duration);
     this.boost.rearmTime = this.config.boostRearmDelay;

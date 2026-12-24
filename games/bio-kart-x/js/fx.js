@@ -322,6 +322,10 @@ export const THEME_FX = {
   heart:    { sc: '#fb7185', cols: ['#ffffff', '#fecdd3', '#fde047'], ring: '#fecdd3', boom: ['#e11d48', '#fecdd3'], mis: ['#e11d48', '#ffffff'], drop: '#be123c', bub: '#fecdd3' },
   acid:     { sc: '#d9f99d', cols: ['#a3e635', '#facc15', '#14532d'], ring: '#facc15', boom: ['#a3e635', '#fef08a'], mis: ['#4d7c0f', '#facc15'], drop: '#bef264', bub: '#ecfccb' },
   brain:    { sc: '#f5d0fe', cols: ['#e879f9', '#ffffff', '#a855f7'], ring: '#f0abfc', boom: ['#e879f9', '#ffffff'], mis: ['#a855f7', '#f0abfc'], drop: '#e879f9', bub: '#f5d0fe' },
+  gut:      { sc: '#ffd6a8', cols: ['#ff5f8f', '#ffe25a', '#4fd1c5', '#c98bff'], ring: '#ffffff', boom: ['#ff7a2f', '#ffe25a'], mis: ['#ff5f8f', '#ffe25a'], drop: '#ffb52e', bub: '#ffd6ec' },
+  frost:    { sc: '#dff3ff', cols: ['#4fb4ff', '#ffffff', '#ff5f8f'], ring: '#ffffff', boom: ['#7fd0ff', '#ffffff'], mis: ['#2f7dff', '#ffffff'], drop: '#8fdcff', bub: '#e6f7ff' },
+  retina:   { sc: '#ff8fe0', cols: ['#ff3fc8', '#38f0ff', '#ffe25a'], ring: '#38f0ff', boom: ['#ff3fc8', '#38f0ff'], mis: ['#ff3fc8', '#38f0ff'], drop: '#ff3fc8', bub: '#ffc2f2' },
+  abyss:    { sc: '#7fffe4', cols: ['#4fffd8', '#ffd23f', '#38b0ff'], ring: '#ffd23f', boom: ['#4fffd8', '#ffd23f'], mis: ['#ffd23f', '#4fffd8'], drop: '#4fffd8', bub: '#c9fff2' },
   space:    { sc: '#93c5fd', cols: ['#818cf8', '#38bdf8', '#f8fafc'], ring: '#38bdf8', boom: ['#818cf8', '#f8fafc'], mis: ['#334155', '#38bdf8'], drop: '#818cf8', bub: '#c7d2fe' },
 };
 export const themeFx = key => THEME_FX[key] || THEME_FX.cytosol;
