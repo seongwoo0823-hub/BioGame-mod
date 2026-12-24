@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>칼바람 영웅 도감</title>
+<meta name="claude:search" content="세포 10종과 병원균 10종을 의인화한 3D 게임 영웅 모델을 돌려 보는 화면. 위에서 편을 고르고 아래 얼굴을 눌러 영웅을 고르고, 끌어서 돌리고, 전체 줄 세우기로 크기를 비교한다. 카툰풍 AOS 챔피언 뷰어, 캐릭터 도감.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Gowun+Dodum&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color:#fff;font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;background:var(--c,#7a1f2b);transition:background .5s}
+#stage{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#info{position:fixed;left:clamp(16px,4vw,56px);top:clamp(14px,5vh,56px);width:min(350px,38vw);pointer-events:none;text-shadow:0 1px 8px #0005}
+h1{word-break:keep-all;font:400 clamp(34px,4.6vw,56px)/1.02 "Do Hyeon",sans-serif;margin:0 0 6px}
+#role{font-size:17px;margin:0 0 14px}
+dl{margin:0;display:grid;gap:9px}dt{font:400 18px/1.2 "Do Hyeon",sans-serif}dd{margin:0;font-size:15px;line-height:1.45}
+#rail{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;overflow-x:auto;padding:12px max(12px,calc(50vw - 480px)) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(#0000,#0007)}
+#rail button{flex:none;width:78px;padding:0;border:0;border-radius:14px;background:#0005;color:#fff;font:400 14px/1.2 "Do Hyeon",sans-serif;cursor:pointer;overflow:hidden}
+#rail button[hidden]{display:none}#rail img{display:block;width:78px;height:70px;object-fit:cover}
+#rail span{display:block;padding:5px 2px 7px;white-space:nowrap}
+#rail button[aria-pressed=true]{background:#fff;color:#1c1420}
+#top{position:fixed;right:16px;top:16px;display:grid;gap:8px;justify-items:end}
+#team{display:flex;padding:4px;border-radius:22px;background:#0005}#team button{min-height:40px;padding:0 16px;border:0;border-radius:20px;background:none;color:#fff;font:400 17px "Do Hyeon",sans-serif;cursor:pointer}#team button[aria-pressed=true]{background:#fff;color:#1c1420}
+#all{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:#fff;color:#1c1420;font:400 17px "Do Hyeon",sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid #ffe27a;outline-offset:2px}
+#wait{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);font:400 20px "Do Hyeon",sans-serif}
+@media(max-width:700px){#info{width:auto;right:16px;top:14px}h1{font-size:34px}#role{margin-bottom:8px;font-size:15px;max-width:56vw;word-break:keep-all}
+ dl{position:fixed;left:16px;right:16px;bottom:128px;gap:4px}dl div{display:flex;gap:8px;align-items:baseline}dt{flex:none;font-size:15px}dd{font-size:13px;line-height:1.35}#rail button,#rail img{width:70px}#rail button{font-size:13px}#rail img{height:62px}}
+@media(max-width:700px){#team button{padding:0 12px;font-size:16px}#all{padding:0 14px;font-size:16px}#role{max-width:44vw}h1.long{font-size:26px;margin-top:6px}}
+@media(max-height:420px){#top{grid-auto-flow:column;top:8px}dl{gap:3px}dd{font-size:13px}#rail img{height:40px}#rail button,#rail img{width:64px}#rail button{font-size:13px}#info{top:8px}#role{margin-bottom:4px}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<section id="info" aria-live="polite"><h1>적혈구</h1><p id="role"></p><dl></dl></section>
+<div id="top"><div id="team" role="group" aria-label="편 고르기"><button type="button" aria-pressed="true">세포</button><button type="button" aria-pressed="false">병원균</button></div><button id="all" type="button">모두 줄 세우기</button></div>
+<div id="wait">불러오는 중</div>
+<nav id="rail" aria-label="영웅 고르기"></nav>
+<script src="../../vendor/three.min.js"></script>
+<script src="hero.js"></script>
+<script>
+{
+const H = [
+ ['rbc','적혈구','#8e2430','기동형 딜러 · 쉬지 않는 산소 배달부',[['쌍둥이 원반 칼날','가운데가 오목한 적혈구 모양'],['방울 배낭','몸 구석구석 나르는 산소'],['고글과 말총머리','혈관을 달리는 속도']]],
+ ['neutrophil','호중구','#4a3a78','근접 탱커 · 가장 먼저 달려오는 노기사',[['방패의 보라 문장','여러 갈래로 나뉜 핵'],['반짝이는 점','세포 속 살균 과립'],['낡은 망토와 수염','짧고 굵게 싸우는 백전노장']]],
+ ['macrophage','대식세포','#5a4a8c','거대 탱커 · 뭐든 삼키는 먹보',[['등의 촉수','먹이를 붙잡는 위족'],['비치는 배','삼킨 세균이 그대로 보임'],['맨발과 물약 띠','느긋한 거인의 전리품']]],
+ ['tcell','살해 T세포','#1d3a5c','근접 암살자 · 표적만 노리는 그림자',[['두 갈래 쌍검','항원을 알아보는 T세포 수용체'],['허리의 청록 병','감염 세포를 뚫는 퍼포린'],['두건과 복면','조용히 다가가는 사냥꾼']]],
+ ['bcell','B세포','#0f5d5c','원거리 마법사 · 항체를 부리는 사제',[['Y자 지팡이와 후광','B세포가 만드는 항체'],['황금 머리장식','한 번 만난 적을 기억하는 지혜'],['긴 청록 예복','멀리서 싸우는 마법사']]],
+ ['platelet','혈소판','#a5601c','근접 서포터 · 작지만 야무진 수리공',[['돌기 안전모','활성화되면 뾰족해지는 혈소판'],['붕대 배낭과 망치','상처를 막는 피브린 그물'],['작은 키','가장 작은 혈액 세포']]],
+ ['neuron','신경세포','#2b3488','원거리 마법사 · 번개를 다루는 천재',[['가지 머리카락','신호를 받는 가지돌기'],['마디 꼬리','말이집으로 감싼 축삭'],['손의 번개 구슬','시냅스로 튀는 전기 신호']]],
+ ['stemcell','줄기세포','#a24f7e','원거리 서포터 · 무엇이든 될 수 있는 새싹',[['구슬 지팡이','여러 세포로 나뉜 상실배'],['여러 색 머리와 꽃잎 치마','아직 정해지지 않은 가능성'],['머리 위 새싹','이제 막 자라는 세포']]],
+ ['muscle','근육세포','#7c2a1e','근접 전사 · 주먹이 먼저 나가는 투사',[['온몸의 줄무늬','가로무늬근의 섬유 결'],['피스톤 주먹','수축과 이완의 힘'],['챔피언 띠','한 번도 지지 않은 자존심']]],
+ ['fatcell','지방세포','#a8741a','초중량 탱커 · 푸근한 황금 장사',[['등의 황금 방울','세포를 가득 채운 기름방울'],['꿀 어깨와 큰 배','충격을 받아 내는 쿠션'],['새끼줄 띠와 나막신','밀리지 않는 씨름꾼']]],
+ ['influenza','인플루엔자','#43388f','근접 암살자 · 겨울마다 돌아오는 얼음 펑크',[['어깨의 삼각·버섯 돌기','표면의 HA와 NA 단백질'],['얼음 닭벼슬과 털깃','추운 계절에 도는 독감'],['쌍둥이 얼음 단검','해마다 모습을 바꾸는 변이']]],
+ ['corona','코로나바이러스','#7c1a40','원거리 마법사 · 왕관을 쓴 여왕',[['돌기 왕관','왕관처럼 둘러선 스파이크 단백질'],['바이러스 지휘봉','둥근 몸과 곤봉 모양 돌기'],['떠도는 새끼 바이러스','빠르게 퍼지는 복제']]],
+ ['ecoli','대장균','#2f6a34','원거리 딜러 · 산성총을 멘 폭주족',[['등에서 뻗는 가닥','헤엄치는 데 쓰는 편모'],['고슴도치 머리','온몸을 덮은 짧은 섬모'],['캡슐 모양 산성통','막대처럼 길쭉한 몸']]],
+ ['staph','황색포도상구균','#8a4a12','근접 전사 · 포도송이 갱단의 두목',[['포도송이 머리와 주먹','뭉쳐 자라는 둥근 세균'],['온통 황금색','황색 색소를 만드는 성질'],['금목걸이와 두목 띠','늘 무리 지어 다니는 갱단']]],
+ ['strep','연쇄상구균','#1d4f8a','원거리 마법사 · 사슬을 돌리는 무희',[['구슬 양갈래 머리','한 줄로 이어 자라는 세균'],['몸을 감도는 고리','끊어지지 않는 사슬'],['사슬 철퇴','길게 늘어나는 연쇄 공격']]],
+ ['salmonella','살모넬라균','#8a3a1c','근접 암살자 · 밥상을 노리는 도적',[['달걀껍데기 모자','덜 익힌 달걀로 옮는 식중독'],['커다란 포크','음식을 타고 들어오는 길'],['허리의 편모 꼬리','빠르게 파고드는 움직임']]],
+ ['tb','결핵균','#3a3440','초중량 탱커 · 무너지지 않는 요새 기사',[['성탑 투구와 벽돌 갑옷','두꺼운 세포벽'],['흘러내리는 밀랍','겉을 감싼 왁스 성분'],['성채 철퇴와 촛불','오래 숨어 버티는 끈기']]],
+ ['hpylori','헬리코박터','#8f2560','근접 전사 · 위벽을 뚫는 드릴 기사',[['드릴 창과 말린 머리','나선 모양으로 꼬인 몸'],['뒤쪽에 모인 가닥','한쪽 끝에 몰린 편모'],['연두색 보석','위산을 버티게 하는 효소']]],
+ ['noro','노로바이러스','#16545e','근접 탱커 · 수정으로 된 거인',[['다면체 갑옷과 주먹','정이십면체 모양의 껍질'],['등의 큰 수정','씻어도 잘 버티는 단단함'],['얼음빛 결정 머리','추운 철에 도는 장염']]],
+ ['candida','칸디다균','#5d4787','원거리 마법사 · 포자를 뿌리는 버섯 마녀',[['버섯 갓 모자','세균이 아니라 곰팡이 무리'],['가지 친 지팡이','길게 뻗는 균사'],['떠다니는 포자','조용히 퍼지는 번식']]]
+];
+const ORDER = [[4, 1, 8, 5, 6, 3, 0, 7, 2, 9], [4, 8, 0, 3, 2, 6, 5, 1, 7, 9]], SHORT = { corona: '코로나', staph: '포도상구균', noro: '노로' }, side = () => cur < 10 ? 0 : 1;
+const $ = q => document.querySelector(q), stage = $('#stage');
+const ren = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: /shot/.test(location.search) });
+ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); stage.append(ren.domElement);
+const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(26, 1, .1, 60);
+sc.add(new THREE.AmbientLight(0xffffff, .82)); const L = new THREE.DirectionalLight(0xfff2dc, .32); L.position.set(2, 4, 5); sc.add(L);
+const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .13 })); disc.rotation.x = -Math.PI / 2; disc.position.y = -.012; sc.add(disc);
+const shc = document.createElement('canvas'); shc.width = shc.height = 128; const g = shc.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(20,8,30,.6)'); gr.addColorStop(1, 'rgba(20,8,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+const shT = new THREE.CanvasTexture(shc), pivot = new THREE.Group(); sc.add(pivot);
+const shadow = r => { const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = -.006; return m; };
+let live = [], cur = 0, lineup = false, yaw = .35, pitch = .1, zoom = 1, vy = 0, seq = 0, drag = null;
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function fit() {
+  const w = innerWidth, h = innerHeight, narrow = w <= 700; ren.setSize(w, h); cam.aspect = w / h;
+  if (lineup) { cam.userData = { d: Math.max(11.2 / Math.tan(.227) / 2 / cam.aspect, 6), y: .8, x: 0 }; }
+  else { const wide = narrow ? 1.95 : 2.7; cam.userData = { d: Math.max(narrow ? 5.2 : h <= 420 ? 6 : 4.9, wide / 2 / Math.tan(.227) / cam.aspect), y: narrow ? .6 : h <= 420 ? .56 : .74, x: narrow ? 0 : -.42 * Math.min(1, cam.aspect / 1.6) }; }
+  cam.updateProjectionMatrix();
+}
+function text() {
+  const h = H[cur]; document.body.style.setProperty('--c', lineup ? ['#3d3560', '#4a2a3c'][side()] : h[2]);
+  $('h1').textContent = lineup ? ['세포 영웅 10명', '병원균 10명'][side()] : h[1]; $('h1').classList.toggle('long', !lineup && h[1].length > 5); $('#role').textContent = lineup ? '같은 비율로 나란히 세운 모습' : h[3];
+  $('dl').replaceChildren(...(lineup ? [] : h[4]).map(([a, b]) => { const d = document.createElement('div'), t = document.createElement('dt'), e = document.createElement('dd'); t.textContent = a; e.textContent = b; d.append(t, e); return d; }));
+  document.querySelectorAll('#rail button').forEach((b, i) => { b.hidden = (i < 10 ? 0 : 1) !== side(); b.setAttribute('aria-pressed', !lineup && i === cur); }); document.querySelectorAll('#team button').forEach((b, i) => b.setAttribute('aria-pressed', i === side())); $('#all').textContent = lineup ? '한 명씩 보기' : '모두 줄 세우기';
+}
+async function show() {
+  const my = ++seq; text(); fit(); yaw = lineup ? 0 : .35; pitch = .1; zoom = 1; $('#wait').textContent = '불러오는 중'; $('#wait').hidden = false;
+  const want = lineup ? H.map((_, i) => i).filter(i => (i < 10 ? 0 : 1) === side()) : [cur];
+  try {
+    let n = 0; const ps = await Promise.all(want.map(i => BioHero.load(H[i][0]).then(p => { if (my === seq && lineup) $('#wait').textContent = `불러오는 중 ${++n}/${want.length}`; return p; })));
+    if (my !== seq) return; pivot.clear(); live = ps.map((p, k) => { const m = BioHero.make(p); if (lineup) { const o = ORDER[side()].indexOf(k); m.root.position.set((o - 4.5) * .98 , 0, o % 2 ? -.75 : .25); } const s = shadow(.62); s.position.x = m.root.position.x; s.position.z = m.root.position.z; pivot.add(m.root, s); return m; });
+    disc.scale.setScalar(lineup ? 5.6 : 1.15); $('#wait').hidden = true;
+  } catch (e) { if (my === seq) $('#wait').textContent = '모델을 불러오지 못했어요. 새로 고쳐 주세요.'; }
+}
+$('#rail').replaceChildren(...H.map((h, i) => { const b = document.createElement('button'), im = new Image(), s = document.createElement('span'); b.type = 'button'; im.src = `heroes/${h[0]}-face.jpg`; im.alt = ''; s.textContent = SHORT[h[0]] || h[1]; b.append(im, s); b.onclick = () => { cur = i; lineup = false; show(); }; return b; }));
+document.querySelectorAll('#team button').forEach((b, i) => b.onclick = () => { if (side() !== i) { cur = i * 10 + cur % 10; $('#rail').scrollLeft = 0; show(); } });
+$('#all').onclick = () => { lineup = !lineup; show(); };
+const el = ren.domElement, pts = new Map();
+el.onpointerdown = e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); vy = 0; };
+el.onpointermove = e => { const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1];
+  if (pts.size === 2) { const o = [...pts].find(q => q[0] !== e.pointerId)[1], a = Math.hypot(p[0] - o[0], p[1] - o[1]), b = Math.hypot(e.clientX - o[0], e.clientY - o[1]); zoom = Math.min(2.6, Math.max(.7, zoom * b / Math.max(a, 1))); }
+  else { yaw += dx * .009; vy = dx * .009; pitch = Math.min(.9, Math.max(-.15, pitch + dy * .005)); } pts.set(e.pointerId, [e.clientX, e.clientY]); };
+el.onpointerup = el.onpointercancel = e => pts.delete(e.pointerId);
+el.addEventListener('wheel', e => { e.preventDefault(); zoom = Math.min(2.6, Math.max(.7, zoom * Math.exp(-e.deltaY * .001))); }, { passive: false });
+addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { cur = side() * 10 + (cur % 10 + (e.key === 'ArrowRight' ? 1 : 9)) % 10; lineup = false; show(); } });
+addEventListener('resize', fit);
+const T0 = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame); if (!pts.size) { yaw += vy; vy *= .93; } const t = (now - T0) / 1000, u = cam.userData; if (!still || t < .1) live.forEach((m, i) => m.tick(t + i * .37));
+  pivot.rotation.y = yaw; const d = u.d / zoom, y = u.y + (zoom - 1) * .45 * (zoom > 1), x = u.x / zoom; cam.position.set(x, y + Math.sin(pitch) * d, Math.cos(pitch) * d); cam.lookAt(x, y, 0); ren.render(sc, cam);
+}
+window.view = (o) => { if ('yaw' in o) yaw = o.yaw; if ('zoom' in o) zoom = o.zoom; if ('pitch' in o) pitch = o.pitch; };
+show(); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
