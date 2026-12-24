@@ -1,0 +1,10 @@
+const fs=require('fs');module.exports=async p=>{await p.goto(p.url0);await p.waitForFunction(()=>document.querySelector('#loading').classList.contains('hidden'),null,{timeout:60000});
+await p.ev(async()=>{G.mode='x';await Promise.all([...CHAR_IDS,...Object.keys(MON)].map(loadModel));});
+const d=await p.ev(()=>{const N=480,cv=document.createElement('canvas');const r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,preserveDrawingBuffer:true});r.setSize(N,N,false);const out={};
+const sc=new THREE.Scene(),cm=new THREE.PerspectiveCamera(20,1,.05,100);sc.add(new THREE.HemisphereLight('#ffffff','#a898b8',.68));const l=new THREE.DirectionalLight('#fff',.55);l.position.set(-1.5,2.4,3);sc.add(l);
+const snap=(id,o,c,s,fit)=>{sc.add(o);const D=s*fit/2/Math.tan(10*Math.PI/180);cm.position.set(c.x,c.y+D*.04,c.z+D);cm.lookAt(c);r.render(sc,cm);out[id]=cv.toDataURL('image/png');sc.remove(o)};
+for(const id of PICS){ if(CHARS[id]){const H=BSRig.human(id);setHumanWeapon(H,'rifle');H.root.rotation.y=.35;for(let i=0;i<40;i++)H.update(.03,{pitch:0,ground:true});if(H.gun)H.gun.visible=false;const h=HMAN[id];snap(id,H.root,new V3(0,h*.76,0),h*.66,1);H.dispose()}
+else if(MON[id]){const g=BSGerm.make(id);g.root.rotation.y=.35;for(let i=0;i<40;i++)g.update(.03,{ground:!MON[id].fly});const h=g.h;snap(id,g.root,new V3(0,h*(id==='boss'?.52:.53),0),h*({phage:1.05,boss:1.15}[id]||1.22),1);g.dispose()}
+else{const k=id==='grenade'?'petri':id==='melee'?'scalpel':id,g=BSTools.get(k,'vm'),q=new THREE.Group();const b=new THREE.Box3().setFromObject(g),c=b.getCenter(new V3());g.position.sub(c);q.add(g);const w=new THREE.Group();w.add(q);if(k==='petri'){q.rotation.x=.95}else q.rotation.set(0,Math.PI/2+.0,0);w.rotation.set(.18,-.25,k==='petri'?-.2:.38);const s=new THREE.Box3().setFromObject(w).getSize(new V3());snap(id,w,new V3(),Math.max(s.x,s.y),1.06)}}
+return out});
+fs.mkdirSync(__dirname+'/pic',{recursive:true});for(const k in d)fs.writeFileSync(__dirname+'/pic/'+k+'.png',Buffer.from(d[k].split(',')[1],'base64'));console.log(Object.keys(d).join(' '))};
