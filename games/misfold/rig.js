@@ -25,10 +25,46 @@ function parse(buf) {
   });
   return { meta, geos, cut: {} };
 }
+/* 멀리 있거나 그림자를 그릴 때 쓰는 간단한 면: 가까운 꼭짓점끼리(같은 뼈) 묶어 면 번호만 뒤에 덧붙임 */
+function coarse(g, cell) {
+  const P = g.attributes.position.array, K = g.attributes.skinIndex.array, I = g.index.array, n = P.length / 3, rep = new Uint32Array(n), M = new Map(), seen = new Set(), out = [];
+  for (let i = 0; i < n; i++) { const k = (Math.floor(P[i * 3] / cell) + 128) + 256 * ((Math.floor(P[i * 3 + 1] / cell) + 128) + 256 * ((Math.floor(P[i * 3 + 2] / cell) + 128) + 256 * K[i * 4])), r = M.get(k); if (r === undefined) { M.set(k, i); rep[i] = i; } else rep[i] = r; }
+  for (let i = 0; i < I.length; i += 3) { const a = rep[I[i]], b = rep[I[i + 1]], c = rep[I[i + 2]]; if (a === b || b === c || a === c) continue; const lo = Math.min(a, b, c), hi = Math.max(a, b, c), k = (lo * 65536 + a + b + c - lo - hi) * 65536 + hi; if (seen.has(k)) continue; seen.add(k); out.push(a, b, c); }
+  const A = new I.constructor(I.length + out.length); A.set(I); A.set(out, I.length); g.setIndex(new T.BufferAttribute(A, 1)); g.setDrawRange(0, I.length); g.userData.full = I.length; g.userData.lod = out.length;
+}
+const lodOn = function () { const g = this.geometry; if (g.userData.lod) g.setDrawRange(g.userData.full, g.userData.lod); }, lodOff = function () { const g = this.geometry; if (g.userData.lod) g.setDrawRange(0, g.userData.full); }, farOn = function () { if (this.userData.far) lodOn.call(this); };
+/* 피부: 젖은 번들거림, 가장자리 빛, 맞을수록 번지는 피, 꿈틀대는 핏줄 */
+export const skinT = { value: 0 };
+/* 무늬는 작은 타일 그림 한 장에서 읽음(R 얼룩, G 잔무늬, B 핏줄) */
+const NZ = (() => { const n = 256, d = new Uint8Array(n * n * 4), lat = (c, q) => { const a = new Float32Array(c * c); let s = q * 7919 + 13; for (let i = 0; i < a.length; i++) { s = (s * 16807) % 2147483647; a[i] = (s % 10007) / 10007; } return (x, y) => { x *= c / n; y *= c / n; const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), p = (a_, b) => a[((b + c) % c) * c + (a_ + c) % c]; return (p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - v) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * v; }; }, A = [lat(4, 1), lat(8, 2), lat(16, 3), lat(32, 4), lat(9, 5), lat(18, 6)];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const o = (y * n + x) * 4; d[o] = 255 * (A[0](x, y) * 0.5 + A[1](x, y) * 0.3 + A[2](x, y) * 0.2); d[o + 1] = 255 * (A[2](x, y) * 0.5 + A[3](x, y) * 0.5); const v = 1 - Math.abs((A[4](x, y) * 0.7 + A[5](x, y) * 0.3) * 2 - 1); d[o + 2] = 255 * cl((v - 0.84) / 0.13, 0, 1); d[o + 3] = 255; }
+  const t = new T.DataTexture(d, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })();
+function skin(m, o) {
+  const U = m.userData.u = { uB: { value: 0 }, uBC: { value: new T.Color(o.blood || 0x3a0303) }, uRim: { value: new T.Color(o.rim || 0x2a3a40) }, uWet: { value: o.wet === undefined ? 1 : o.wet }, uT: skinT, uNz: { value: NZ }, uS: { value: Math.random() * 40 }, uL: { value: o.lump || 0 }, uG: { value: o.gore || 0 } };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; varying float vL; uniform float uS,uL,uT;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vO=position; { vec3 q=position*vec3(15.,12.,16.)+uS; float a=sin(q.x+sin(q.y*.7))*sin(q.y+sin(q.z*.8))*sin(q.z+uS), b=sin(q.x*2.3+1.)*sin(q.y*2.1+uS)*sin(q.z*2.6); vL=smoothstep(.12,.75,a)+.35*max(0.,b); transformed+=objectNormal*(vL*.026+b*.004+.004*sin(uT*2.6+q.y*.35)*vL)*uL; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; varying float vL; uniform float uB,uWet,uT,uS,uL,uG; uniform vec3 uBC,uRim; uniform sampler2D uNz;').replace('void main() {', 'float hgt; float gBl; float gSo; void main() {').replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      vec3 nz=texture2D(uNz,vMapUv*3.+uS).rgb, n3=texture2D(uNz,vMapUv*13.).rgb; float n1=nz.r+(n3.g-.5)*.22, lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+      
+      #ifdef USE_BUMPMAP
+      float drip=texture2D(uNz,vec2(vO.x*3.1+vO.z*2.3+uS,vO.y*.35)).g;
+      #else
+      float drip=nz.g;
+      #endif
+      float zz=0., sore=smoothstep(.60,.72,n1+vL*.10)*uG, dirt=(smoothstep(.40,.70,n3.r*.5+drip*.5)*.55+smoothstep(.55,.0,vO.y)*.45)*uG;
+      gBl=smoothstep(.84-uB*.62,.96-uB*.56,n1*.7+drip*.3); gSo=sore;
+      diffuseColor.rgb*=.62+.40*n3.g; diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.29,.22),dirt); diffuseColor.rgb*=1.-nz.b*.42*uG; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.045,.004,.006),vec3(.15,.018,.016),n3.g),sore*.9); diffuseColor.rgb=mix(diffuseColor.rgb,uBC*(.5+.9*n3.g),gBl*.92);
+      roughnessFactor=mix(max(roughnessFactor,.62),.92,(1.-uWet*.5)*n3.r); roughnessFactor=mix(roughnessFactor,.24,max(sore*.8,smoothstep(.2,.9,vL)*uL*.6)*uWet); roughnessFactor=mix(roughnessFactor,.16,gBl);
+      hgt=(n3.g*.55+n3.r*.35+nz.b*.5-sore*.9-gBl*.15)*.011;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef USE_BUMPMAP
+        normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(hgt),dFdy(hgt))*(.35+.65*uG),faceDirection);
+      #endif`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ float f=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.); totalEmissiveRadiance+=uRim*f*f*f*.55*(.35+.65*clamp(normal.y*.5+.5,0.,1.)); }'); };
+  m.customProgramCacheKey = () => 'mfskin2'; return m;
+}
 export function load(id) {
   if (cache[id]) return cache[id];
   const tex = new Promise((ok, no) => new T.TextureLoader().load(base + id + '.jpg', (t) => { t.anisotropy = 4; t.colorSpace = T.SRGBColorSpace; ok(t); }, undefined, no));
-  cache[id] = Promise.all([fetch(base + id + '.bin').then((r) => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }), tex]).then(([b, t]) => { const p = parse(b); p.tex = t; p.id = id; p.mats = {}; return p; });
+  cache[id] = Promise.all([fetch(base + id + '.bin').then((r) => { if (!r.ok) throw new Error(id); return r.arrayBuffer(); }), tex]).then(([b, t]) => { const p = parse(b); p.tex = t; p.id = id; p.mats = {}; for (const g of p.geos) if (g.index.count > 3600) { let top = 0; const P = g.attributes.position.array; for (let i = 1; i < P.length; i += 3) top = Math.max(top, P[i]); coarse(g, top / 34); } return p; });
   cache[id].catch(() => { delete cache[id]; }); return cache[id];
 }
 /* 잘려 나간 부위: 그 관절 아래 정점만 모은 조각(관절이 원점) */
@@ -36,7 +72,7 @@ const TREE = { ua: ['ua', 'la', 'lt', 'ha', 'f1', 'f2', 't1', 't2'], la: ['la', 
 export function cutGeo(p, joint) {
   if (p.cut[joint]) return p.cut[joint]; const { meta } = p, k = joint === 'head' ? 'head' : joint.slice(0, 2), x = joint === 'head' ? '' : joint.slice(2), set = new Set(TREE[k].map((n) => meta.joints.indexOf(n + x))), o = meta.rest[meta.joints.indexOf(joint)];
   return (p.cut[joint] = p.geos.map((g) => { const si = g.attributes.skinIndex.array, ix = g.index.array, P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv && g.attributes.uv.array, C = g.attributes.color && g.attributes.color.array, map = new Map(), pp = [], nn = [], uu = [], cc = [], t = []; const add = (v) => { let q = map.get(v); if (q === undefined) { q = map.size; map.set(v, q); pp.push(P[v * 3] - o[0] * 0.1, P[v * 3 + 1] - o[1] * 0.1, P[v * 3 + 2] - o[2] * 0.1); nn.push(N[v * 3] / 127, N[v * 3 + 1] / 127, N[v * 3 + 2] / 127); if (U) uu.push(U[v * 2] / 65535, U[v * 2 + 1] / 65535); if (C) cc.push(C[v * 3], C[v * 3 + 1], C[v * 3 + 2]); } return q; };
-    for (let i = 0; i < ix.length; i += 3) if (set.has(si[ix[i] * 4]) && set.has(si[ix[i + 1] * 4]) && set.has(si[ix[i + 2] * 4])) t.push(add(ix[i]), add(ix[i + 1]), add(ix[i + 2])); if (!t.length) return null;
+    for (let i = 0, e = g.userData.full || ix.length; i < e; i += 3) if (set.has(si[ix[i] * 4]) && set.has(si[ix[i + 1] * 4]) && set.has(si[ix[i + 2] * 4])) t.push(add(ix[i]), add(ix[i + 1]), add(ix[i + 2])); if (!t.length) return null;
     const r = new T.BufferGeometry(); r.setAttribute('position', new T.Float32BufferAttribute(pp, 3)); r.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); if (U) r.setAttribute('uv', new T.Float32BufferAttribute(uu, 2)); if (C) r.setAttribute('color', new T.Float32BufferAttribute(cc, 3)); r.setIndex(t); return r; }));
 }
 const GLOW = new T.MeshBasicMaterial({ vertexColors: true });
@@ -44,9 +80,9 @@ export function make(p, o = {}) {
   const { meta } = p, root = new T.Group(); const J = {}, idx = {}; meta.joints.forEach((n, i) => { idx[n] = i; });
   const rest = meta.rest.map((r) => V(r[0] * 0.1, r[1] * 0.1, r[2] * 0.1)); const bones = meta.rest.map((r, i) => { const b = new T.Bone(), q = meta.parent[i]; b.name = meta.joints[i]; b.position.copy(rest[i]); if (q >= 0) b.position.sub(rest[q]); J[b.name] = b; return b; });
   bones.forEach((b, i) => (meta.parent[i] < 0 ? root : bones[meta.parent[i]]).add(b)); root.updateMatrixWorld(true); const skel = new T.Skeleton(bones);
-  const mat = new T.MeshStandardMaterial({ map: p.tex, roughness: o.rough || 0.55, metalness: o.metal || 0.12, color: o.tint || 0xffffff, side: T.DoubleSide, emissive: 0x000000, emissiveMap: null });
+  const mat = new T.MeshStandardMaterial({ map: p.tex, roughness: o.rough || 0.55, metalness: o.metal || 0.12, color: o.tint || 0xffffff, side: T.DoubleSide, emissive: 0x000000, emissiveMap: null }); if (o.bump !== 0) { mat.bumpMap = p.tex; mat.bumpScale = o.bump || 1.6; } skin(mat, o);
   const glow = o.glow ? new T.MeshBasicMaterial({ vertexColors: true, color: o.glow }) : GLOW.clone(); glow.color.multiplyScalar(o.glowK || 1.6);
-  const meshes = p.geos.map((g, i) => { const s = new T.SkinnedMesh(g, meta.mesh[i].uv !== undefined ? mat : glow); s.bind(skel, new T.Matrix4()); s.castShadow = true; s.receiveShadow = meta.mesh[i].uv !== undefined; s.boundingSphere = new T.Sphere(V(0, 1, 0), 2.4); s.computeBoundingSphere = () => {}; root.add(s); return s; });
+  const meshes = p.geos.map((g, i) => { const s = new T.SkinnedMesh(g, meta.mesh[i].uv !== undefined ? mat : glow); s.bind(skel, new T.Matrix4()); s.castShadow = true; s.receiveShadow = meta.mesh[i].uv !== undefined; s.boundingSphere = new T.Sphere(V(0, 1, 0), 2.4); s.computeBoundingSphere = () => {}; s.onBeforeShadow = lodOn; s.onAfterShadow = lodOff; s.onBeforeRender = farOn; s.onAfterRender = lodOff; root.add(s); return s; });
   const S = rest[idx.hip].y / 0.965, RP = {}; for (const n in idx) RP[n] = rest[idx[n]];
   // 기준 틀
   const m4 = new T.Matrix4(), t1 = V(), t2 = V(), t3 = V(), fz = (d, z, q) => { t1.copy(d).normalize(); t2.copy(z).addScaledVector(t1, -z.dot(t1)); if (t2.lengthSq() < 1e-9) t2.set(0, 0, 1).addScaledVector(t1, -t1.z); t2.normalize(); t3.crossVectors(t2, t1); m4.makeBasis(t1, t3, t2); return q.setFromRotationMatrix(m4); };
@@ -93,6 +129,6 @@ export function make(p, o = {}) {
   function restore(j) { delete lost[j]; J[j].scale.setScalar(1); }
   const cur = vec(o.pose || {}); solve(cur); root.updateMatrixWorld(true);
   return { p, root, bones, J, WP, WQ, RP, S, cur, solve, mat, glow, meshes, sever, restore, lost, skel, limb,
-    to(P, k, dt) { const u = 1 - Math.exp(-k * dt); mixV(cur, cur, P, u); }, apply() { solve(cur); },
+    to(P, k, dt) { const u = 1 - Math.exp(-k * dt); mixV(cur, cur, P, u); }, apply(o) { solve(o || cur); },
     at(n, v) { v.copy(WP[n]); return root.localToWorld(v); }, dispose() { mat.dispose(); glow.dispose(); skel.dispose(); } };
 }
