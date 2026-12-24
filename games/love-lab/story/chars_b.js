@@ -97,7 +97,12 @@ chaerin[shy,dots]: …칭찬이야. 두 번은 안 해.
 한여름의 클린룸. 채린 선배의 유전자 편집 실험이 마지막 단계에서 꼬였다.
 chaerin[ser]: 전기천공 타이밍이 30초 밀렸어. 세포가 버틸 시간이 10분도 안 남았어.
 doyun[ser]: 배양기는 내가 맞춰 둘게. 선배는 형질전환에만 집중해요.
-chaerin[think]: {n} 씨. 손 소독하고 들어와. 너도 필요해.
+chaerin[think]: {n} 씨. 손 소독하고 들어와. 너도 필요해. 먼저 튜브 다섯 개, 원심분리기에 걸어 줘.
+나: (다섯 개. 그대로 넣으면 회전판의 무게가 한쪽으로 쏠린다.)
+> 시간이 없다. 다섯 개만 넣고 최고 속도로 돌린다 -> die_k13
+> 물을 채운 균형 튜브를 맞은편에 넣고 돌린다 -> .balance | chaerin+1 research+1
+# chaerin_t2.balance
+chaerin[nod]: …균형까지 맞췄네. 가르친 보람이 있어.
 @hide all
 @cg e11
 세 사람이 무균 작업대 앞에 나란히 섰다. 숨소리마저 조심스러웠다.
@@ -152,6 +157,7 @@ chaerin[ser]: 그래서… 보여 줄 게 있어. 아무한테도 안 보여 준
 chaerin[ser]: 신경세포 시냅스 형성을 촉진하는 유전자 벡터야. 혼자 만들었어. 동물실험에선 학습 속도가 두 배가 됐어.
 chaerin: 사람한테 쓰면… 우리 같은 연구자들은 더 이상 밤을 새울 필요가 없어질지도 몰라.
 chaerin[think]: 승인? 그런 거 기다리면 10년이야. {n} 씨… 같이 해 볼래? 우리 둘이, 먼저.
+> (뚜껑을 열고 냄새를 확인해 본다) 이게 정말 그거예요? -> die_k11
 > (바이알을 받는다) 선배랑 함께라면, 해 볼게요. -> .take | flag:vial dark+2 chaerin+2
 > 안 돼요. 선배가 다치는 건 싫어요. 같이 정식으로 해요. -> .refuse | chaerin+4 ethics+2
 > 이건 교수님께 보고해야 해요. -> .report | chaerin-3 ethics+1 jaehyun+2
@@ -187,15 +193,18 @@ chaerin[sad]: 아니, 네가 맞아. 알아. …그래도 오늘은 혼자 있�
 겨울. 처음으로 가운이 아닌 사복 차림의 채린 선배를 봤다.
 chaerin[shy]: …논문, 억셉됐어. 열네 번 고친 거.
 chaerin[think]: 제일 먼저 말하고 싶은 사람을 떠올렸는데, 부모님이 아니라 너였어.
+@hide all
+@cg x03
 chaerin[shy,heart]: {n} 씨. 나… 너한테만큼은 완벽하지 않아도 괜찮을 것 같아. 그게, 좋아한다는 뜻인 것 같아.
-> 저도 선배가 좋아요. 완벽하지 않은 선배가. -> .yes | chaerin+5
-> 축하해요. 선배는 늘 대단한 사람이에요. -> .soft | chaerin+2
+> [!lover] 저도 선배가 좋아요. 완벽하지 않은 선배가. -> .yes | chaerin+5 flag:loveChaerin
+> [!lover] 축하해요. 저는 선배의 좋은 후배로 남고 싶어요. -> .soft
+> [lover] 고마워요, 선배. 그런데 저… 만나는 사람이 있어요. -> .soft
 # chaerin_t4.yes
 chaerin[cry,tear]: ……흥. 울게 만들고. 책임져.
 @fx hearts
 @goto .end
 # chaerin_t4.soft
-chaerin[smile]: …그래. 지금은 그 정도로 할게. 시간은 많으니까.
+chaerin[smile]: …그래. 솔직하게 말해 줘서 고마워. 흥, 논문 1호 독자 자리는 그대로 줄게.
 @goto .end
 # chaerin_t4.dark
 @bgm tension
@@ -205,7 +214,7 @@ chaerin[smile]: …그래. 지금은 그 정도로 할게. 시간은 많으니�
 chaerin[happy,spark]: 왔어? 봐, 2세대 벡터야. 효과가 세 배야. 이제 곧 우리는—
 나: (선배 팔에 주사 자국이 보였다. 눈 밑은 검게 꺼져 있었다.)
 chaerin[laugh]: 왜 그런 눈으로 봐? 너도 같이 시작했잖아. 우리가 맞다는 걸 증명할 거야.
-> 선배, 이제 그만해요. 같이 폐기하고, 교수님께 다 말해요. -> .stop | !flag:vial ethics+2 chaerin+3
+> 선배, 이제 그만해요. 같이 폐기하고, 교수님께 다 말해요. -> .stop | !flag:vial ethics+2 chaerin+3 flag:savedChaerin
 > …조금만 더 해 봐요. 끝을 보고 싶어요. -> .cont | dark+2
 # chaerin_t4.stop
 chaerin[angry]: 폐기? 이게 얼마나—
@@ -220,6 +229,7 @@ chaerin[smile]: …역시 넌 내 편이야.
 클린룸의 문이, 등 뒤에서 조용히 잠겼다.
 @goto .end
 # chaerin_t4.end
+@cg off
 @fx snow
 @hide all
 
@@ -341,7 +351,7 @@ sua[think]: 아, 그리고요… 이상한 걸 주웠어요. 지하 폐기물 �
 sua: 「B3 — 폐기 요망」이라고 적혀 있었는데, 너무 불쌍해서… 몇 개 심어 봤어요.
 sua[shock]: 근데 사흘 만에 이만큼 자랐어요! 밤에는 잎이 푸르게 빛나고요!
 나: (B3… 그 금고에서 나온 건가?)
-> 그거 위험할 수 있어. 일단 밀폐해 두자. -> .safe | ethics+1 sua+1
+> 그거 위험할 수 있어. 일단 밀폐해 두자. -> .safe | ethics+1 sua+1 flag:sealed
 > 신기하다. 계속 관찰해 보자. -> .watch | sua+2 secret+1
 # sua_t2.safe
 sua[sad]: …네. 밀폐 상자에 넣어 둘게요. 그래도 물은 줘도 되죠?
@@ -353,15 +363,15 @@ sua[happy]: 그쵸! 제가 관찰 일지 쓸게요!
 @hide all
 
 # sua_t3
-@bg greenhouse
-@fx dark
+@bg greenhouse_night
 @bgm mystery
 @show sua worry center
-가을밤의 온실. 구석의 밀폐 상자가 안에서부터 금이 가 있었다.
-상자 틈으로 푸르게 빛나는 덩굴이 비어져 나와, 선반 하나를 통째로 휘감고 있었다.
-sua[worry,sweat]: 선배… 얘가 너무 빨리 커요. 상자가 좁아서 아파하는 것 같아요.
+가을밤의 온실. <<flag.sealed?구석의 밀폐 상자가 안에서부터 금이 가 있었다.||관찰하려고 심어 둔 화분이 산산이 깨져 있었다.>>
+푸르게 빛나는 덩굴이 비어져 나와, 선반 하나를 통째로 휘감고 있었다.
+sua[worry,sweat]: 선배… 얘가 너무 빨리 커요. 여기가 좁아서 아파하는 것 같아요.
 sua[sad]: 캠퍼스 뒷산 화단에 옮겨 심으면 어떨까요? 거기선 마음껏 자랄 수 있잖아요.
 > 그래, 넓은 데서 키우자. (뒷산에 옮겨 심는다) -> .plant | flag:mutant sua+3 dark+1
+> 일단 선반에서 떼어 내자. (맨손으로 덩굴을 잡는다) -> die_k12
 > 안 돼. 이건 교수님께 보고하고 격리해야 해. -> .report | sua+1 ethics+2 jaehyun+1
 > 수아야, 이건… 소각해야 할 것 같아. -> .burn | sua-2 ethics+1
 # sua_t3.plant
@@ -385,7 +395,7 @@ sua[sad]: ……알겠어요. 근데 오늘은 선배 얼굴 못 보겠어요.
 @hide all
 
 # sua_t4
-@bg greenhouse
+@bg greenhouse_winter
 @fx snow
 @if flag.mutant -> .vine
 @bgm romance
@@ -393,12 +403,15 @@ sua[sad]: ……알겠어요. 근데 오늘은 선배 얼굴 못 보겠어요.
 첫눈 오는 날. 수아가 온실 앞에서 목도리를 칭칭 감고 기다리고 있었다.
 sua[shy]: 선배. 저 오늘은 식물 얘기 안 할 거예요.
 sua[think]: 저 좋아하면 너무 많이 주는 버릇 있다고 했잖아요. …선배한테는 조절이 안 돼요. 그래서 그냥 다 말할래요.
+@hide all
+@cg x04
 sua[shy,heart]: 좋아해요, 선배. 처음 온실에 왔을 때부터 쭉.
-> 나도 좋아해, 수아야. -> .yes | sua+5
-> 고마워. 수아는 소중한 후배야. -> .soft | sua-4
+> [!lover] 나도 좋아해, 수아야. -> .yes | sua+5 flag:loveSua
+> [!lover] 고마워. 수아는 소중한 후배야. -> .soft | sua-4
+> [lover] 고마워, 수아야. 그런데 나, 좋아하는 사람이 있어. -> .soft | sua-4
 # sua_t4.yes
 sua[cry,tear]: 진짜요? 진짜로요?
-sua[love,hop]: 와아아! 새봄아, 들었어? 선배가 좋대!
+sua[love,hop]: 와아아! {sprout아}, 들었어? 선배가 좋대!
 @fx hearts
 @goto .end
 # sua_t4.soft
@@ -409,7 +422,7 @@ sua[smile,tear]: …헤헤. 네. 그래도 말해서 후련해요.
 @show sua cry center
 sua[cry,tear]: 선배… 뒷산이 이상해요. 덩굴이 화단을 넘어서, 나무들을 다 감고 있어요.
 sua[sad]: 제가 그러자고 해서… 제가 너무 좋아해서…
-> 같이 교수님께 가자. 지금이라도 막을 수 있어. -> .fix | !flag:mutant ethics+2 sua+3
+> 같이 교수님께 가자. 지금이라도 막을 수 있어. -> .fix | !flag:mutant ethics+2 sua+3 flag:savedSua
 > …아무한테도 말하지 말자. 겨울이니까 곧 시들 거야. -> .hide | dark+1
 # sua_t4.fix
 sua[nod]: …네. 선배가 같이 가 주면, 무섭지 않아요.
@@ -421,6 +434,7 @@ sua[worry]: …시들겠죠? 그쵸?
 창밖, 눈 덮인 뒷산 너머로 희미한 푸른빛이 번지고 있었다.
 @goto .end
 # sua_t4.end
+@cg off
 @fx snow
 @hide all
 `;

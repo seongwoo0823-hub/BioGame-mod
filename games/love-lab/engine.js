@@ -2,7 +2,8 @@
 //   대본(story*.js)을 읽어 장면을 차례로 실행: 배경 · 인물(표정) · 감정 기호 · CG · 효과 · 음악 · 선택지 · 조건 분기 · 엔딩
 //   주간 자유 행동(누구와 시간을 보낼지)과 호감도 단계 이벤트, 저장/불러오기, 앨범, 엔딩 수집, 랭킹(본 엔딩 수)
 import { STORY } from './story.js';
-import { CHARS, ENDINGS, SEASONS, TIER, LOCS } from './data.js';
+import { CHARS, ENDINGS, DEATHS, SEASONS, TIER, LOCS } from './data.js';
+import { openTree, nodeText } from './tree.js';
 import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -41,6 +42,8 @@ const SCENES = {};
   }
 })();
 const base = id => id.split('.')[0];
+// 이동 명령 없이 끝난 단락은 같은 장면의 다음 단락으로 이어짐
+{ const K = Object.keys(SCENES); K.forEach((k, i) => { const L = SCENES[k], z = L[L.length - 1], nx = K[i + 1]; if (nx && base(nx) === base(k) && !(z && (['goto', 'ending', 'dead', 'resolve', 'return'].includes(z.op) || z.op === 'choice' && z.list.every(c => c.to !== '.')))) { L.push({ op: 'goto', a: ['.' + nx.split('.').slice(1).join('.')], raw: '', auto: 1 }); } }); }
 const resolve = (to, from) => to.startsWith('.') ? base(from) + to : to;
 
 // ---------------------------------------------------------------- 상태
@@ -49,20 +52,23 @@ function freshState(name) {
   const v = {}; for (const c of CHARS) v[c.id] = 0; for (const s of STATS) v[s] = 0;
   v.stress = 10; v.research = 10;
   return { name: name || '하늘', scene: 'prologue', pc: 0, v, flag: {}, season: 0, week: 0, tier: Object.fromEntries(CHARS.map(c => [c.id, 0])), small: Object.fromEntries(CHARS.map(c => [c.id, 0])),
-    stage: { bg: null, cg: null, sp: [], bgm: null, fx: null }, stack: [], log: [], mode: 'story', play: 0, ver: 1 };
+    stage: { bg: null, cg: null, sp: [], bgm: null, fx: null }, stack: [], log: [], path: [], last: null, mode: 'story', play: 0, ver: 1 };
 }
 let S = null;
 const G = {   // 영구 기록
   end: store.get('loveLabEnd', {}),     // {엔딩id: 처음 본 시각}
   cg: store.get('loveLabCG', []),       // 열린 CG
+  dead: store.get('loveLabDead', {}),   // {사망id: 횟수}
+  tried: store.get('loveLabTried', {}), // {갈림길 열쇠: {선택지 번호: 결과}} — 계통도에서 가 본 길 표시
   opt: Object.assign({ speed: 34, auto: 1.6, vol: 0.7, bgmOn: true }, store.get('loveLabOpt', {})),
 };
-const saveG = () => { store.set('loveLabEnd', G.end); store.set('loveLabCG', G.cg); store.set('loveLabOpt', G.opt); };
+const saveG = () => { store.set('loveLabDead', G.dead); store.set('loveLabTried', G.tried); store.set('loveLabEnd', G.end); store.set('loveLabCG', G.cg); store.set('loveLabOpt', G.opt); };
 
 // 조건식: 인물 id · 수치 · flag.이름 · season · week · tier.인물
+const LOVE = ['loveSeoyeon', 'loveDoyun', 'loveChaerin', 'loveSua', 'loveSiwoo', 'loveJaehyun'];   // 고백을 받아들인 사람
 function test(expr) {
   if (!expr) return true;
-  const ctx = Object.assign({}, S.v, { flag: S.flag, season: S.season, week: S.week, tier: S.tier, max: Math.max(...CHARS.map(c => S.v[c.id])) });
+  const ctx = Object.assign({}, S.v, { flag: S.flag, season: S.season, week: S.week, tier: S.tier, max: Math.max(...CHARS.map(c => S.v[c.id])), lover: LOVE.filter(k => S.flag[k]).length, deaths: Object.keys(G.dead).length });
   try { return !!Function(...Object.keys(ctx), 'return (' + expr + ');')(...Object.values(ctx)); } catch (e) { console.warn('조건 오류', expr, e); return false; }
 }
 // 효과: "seoyeon+3 stress-5 flag:vault !flag:x research=10"
@@ -92,6 +98,9 @@ function josa(name, pair) {
 }
 function fmt(t) {
   const n = S.name;
+  // <<조건?참일 때||거짓일 때>> · {season:봄|여름|가을|겨울} · {sprout} = 수아의 새싹 이름
+  t = t.replace(/<<(.+?)\?(.*?)\|\|(.*?)>>/g, (_, c, a, b) => test(c) ? a : b).replace(/\{season:([^}]+)\}/g, (_, a) => a.split('|')[Math.min(3, S.season)]);
+  t = t.replace(/\{sprout(아)?\}(랑)?/g, (_, j, r) => { const w = S.flag.sproutName || '새싹이'; return j ? josa(w, '아/야') : r ? josa(w, '이랑/랑') : w; });
   return t.replace(/\{n(이|은|을|과|아|이랑|이야|이에요)?\}/g, (_, j) => {
     if (!j) return n;
     const P = { 이: '이/가', 은: '은/는', 을: '을/를', 과: '과/와', 아: '아/야', 이랑: '이랑/랑', 이야: '이야/야', 이에요: '이에요/예요' }[j];
@@ -265,6 +274,10 @@ function advance() {
   if (waiting) { Audio.se('click'); waiting(); }
 }
 
+function quiet(l) {   // 불러온 갈림길: 직전 대사를 소리 없이 다시 보여 줌
+  const C = CHARS.find(c => c.id === l.who); $('tname').textContent = l.n; $('tname').style.display = l.n ? 'block' : 'none'; $('tname').style.background = C ? C.color : l.who === '나' ? '#6a7bd8' : '#555a70';
+  $('tbox').classList.toggle('narr', !l.who); $('ttext').innerHTML = rich(l.t); $('tbox').classList.remove('hidden');
+}
 // ---------------------------------------------------------------- 선택지
 let curChoices = [];
 function choose(list) {
@@ -273,7 +286,7 @@ function choose(list) {
   return new Promise(res => {
     const box = $('choices'); box.innerHTML = '';
     shown.forEach((c, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'ch' + (c.cond ? ' special' : '');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'ch' + (c.cond && !/^!?lover$/.test(c.cond) ? ' special' : '') + (shown.length > 5 ? ' sm' : '');
       b.innerHTML = rich(fmt(c.text)); b.style.animationDelay = i * 0.06 + 's';
       b.onclick = e => { e.stopPropagation(); Audio.se('choice'); box.classList.add('hidden'); S.log.push({ n: '▶', t: fmt(c.text), c: '#6a7bd8' }); res(c); };
       box.appendChild(b);
@@ -282,11 +295,37 @@ function choose(list) {
   });
 }
 
+// ---------------------------------------------------------------- 갈림길 기록 (계통도 · 다시 시작)
+const CAMPUS = ['campus_cherry_blossom', 'campus_summer', 'campus_autumn', 'campus_winter'];
+const EVS = { ev_spring: 0, ev_summer: 1, ev_autumn: 2, ev_winter: 3 };
+const seasonNow = () => EVS[base(S.scene)] !== undefined ? EVS[base(S.scene)] : Math.min(3, S.season);
+const whenText = () => S.scene.startsWith('prologue') ? '첫 출근' : EVS[base(S.scene)] !== undefined ? SEASONS[seasonNow()].name + ' 사건' : `${SEASONS[seasonNow()].name} ${Math.max(1, S.week)}주차`;
+function lite(pc) { const o = Object.assign({}, S, { pc }); delete o.path; delete o.log; return JSON.parse(JSON.stringify(o)); }   // 그 순간의 상태 (기록은 빼고)
+const keyOf = n => n.kind === 'hub' ? 'hub' + n.s.season + '_' + n.s.week : n.s.scene + '#' + n.s.pc;
+function mark(n, res) { if (!n) return; const k = keyOf(n), m = G.tried[k] || (G.tried[k] = {}); if (res || !m[n.pick]) m[n.pick] = res || 1; saveG(); }
+// 나쁜 결말의 원인이 된 갈림길 찾기: 위험한 깃발을 세운 선택, 없으면 마지막 선택
+function causeOf(id) {
+  const f = { b02: 'leak', b03: 'cage', b04: 'vial', b06: 'mutant' }[id], P = S.path;
+  if (f) for (let i = P.length - 1; i >= 0; i--) if (P[i].kind !== 'hub' && (P[i].list[P[i].pick].eff || '').split(/\s+/).includes('flag:' + f)) return i;
+  if (id === 'n09') for (let i = P.length - 1; i >= 0; i--) if (P[i].kind === 'hub' && P[i].list[P[i].pick].id === 'study') return i;
+  return P.length - 1;
+}
+function restartAt(i, path = S.path) {
+  const n = path[i], s = JSON.parse(JSON.stringify(n.s)); s.path = path.slice(0, i); s.log = (S ? S.log : []).slice(0, n.log);
+  for (const id of ['endBox', 'treeBox']) $(id).classList.add('hidden'); setSkip(false); load(s); toast('갈림길로 돌아왔어요');
+}
+function showTree(fatal, info) {
+  if (!S || !S.path.length) return toast('아직 갈림길이 없어요');
+  openTree({ box: $('treeBox'), path: S.path, tried: G.tried, keyOf, fatal, info, img: IMG, chars: CHARS, fmt: t => rich(fmt(t)), restart: restartAt, close: () => $('treeBox').classList.add('hidden') });
+}
+
 // ---------------------------------------------------------------- 실행기
-function chrome(on) { $('qbar').classList.toggle('hidden', !on); $('cal').classList.toggle('hidden', !on || !S); if (on && S) $('cal').textContent = S.scene === 'prologue' || S.scene.startsWith('prologue') ? '3월 · 첫 출근' : `${SEASONS[Math.min(3, S.season)].name} · ${Math.max(1, S.week)}주차`; }
+function chrome(on) { $('qbar').classList.toggle('hidden', !on); $('cal').classList.toggle('hidden', !on || !S); if (on && S) $('cal').textContent = S.scene === 'prologue' || S.scene.startsWith('prologue') ? '3월 · 첫 출근' : whenText(); }
 async function run() {
   busy = false; chrome(true);
+  const me = S;
   for (;;) {
+    if (me !== S) return;   // 다른 곳에서 새로 시작했으면 이 흐름은 끝
     const L = SCENES[S.scene];
     if (!L) { console.error('없는 장면', S.scene); toast('대본 오류: ' + S.scene); S.scene = 'hub'; S.pc = 0; return hub(); }
     if (S.pc >= L.length) { if (S.stack.length) { const r = S.stack.pop(); S.scene = r[0]; S.pc = r[1]; continue; } return hub(); }
@@ -295,9 +334,9 @@ async function run() {
       case 'say': {
         let who = c.who;
         if (c.tag && CHARS.find(x => x.id === who)) applyTag(who, c.tag);
-        await say(who, c.text); break;
+        S.last = { n: nameOf(who), t: fmt(c.text), who }; await say(who, c.text); break;
       }
-      case 'bg': setBg(c.a[0] === 'none' ? null : c.a[0], c.a[1]); if (!skipping) await sleep(c.a[1] === 'cut' ? 50 : 350); break;
+      case 'bg': setBg(c.a[0] === 'none' ? null : c.a[0] === 'campus' ? CAMPUS[Math.min(3, S.season)] : c.a[0] === 'greenhouse' && S.season === 3 ? 'greenhouse_winter' : c.a[0], c.a[1]); if (!skipping) await sleep(c.a[1] === 'cut' ? 50 : 350); break;
       case 'cg': setCg(c.a[0] === 'off' ? null : c.a[0]); if (c.a[0] !== 'off') { $('tbox').classList.add('hidden'); if (!skipping) await sleep(900); } break;
       case 'show': show(c.a[0], c.a[1] || 'n', c.a[2], c.a[3]); break;
       case 'hide': hide(c.a[0] || 'all'); break;
@@ -316,9 +355,15 @@ async function run() {
       case 'name': await askName(); break;
       case 'week': return hub();
       case 'ending': return ending(c.a[0]);
+      case 'dead': return death(c.a[0]);
       case 'resolve': S.scene = resolveEnding(); S.pc = 0; break;
       case 'choice': {
+        const at = S.pc - 1, me = S, snap = lite(at), shown = c.list.filter(x => test(x.cond)).map(x => ({ text: fmt(x.text), eff: x.eff, to: x.to, i: c.list.indexOf(x) }));
+        if (S.last) { $('tbox').classList.remove('hidden'); if (!$('ttext').textContent) quiet(S.last); }
         const ch = await choose(c.list);
+        if (me !== S) return;   // 고르는 사이 다른 저장을 불러옴
+        const node = { kind: 'say', when: whenText(), q: S.last ? S.last.t : '', who: S.last ? S.last.n : '', list: shown, pick: shown.findIndex(x => x.i === c.list.indexOf(ch)), s: snap, log: S.log.length };
+        S.path.push(node); mark(node, /^die_/.test(ch.to) ? 'dead' : 0);
         effect(ch.eff);
         if (ch.to !== '.') { S.scene = resolve(ch.to, S.scene); S.pc = 0; }
         break;
@@ -374,13 +419,15 @@ function hub() {
   $('tbox').classList.add('hidden');
   const H = $('hub'); H.classList.remove('hidden');
   $('hubSeason').innerHTML = `<b>${SEASONS[S.season].name}</b> ${S.week + 1}주차 <span>${'●'.repeat(S.week + 1)}${'○'.repeat(2 - S.week)}</span>`;
-  $('hubTip').textContent = SEASONS[S.season].tips[S.week] || '';
+  $('hubTip').textContent = SEASONS[S.season].tips[S.week] || ''; $('hubTree').onclick = () => showTree();
   $('hubStats').innerHTML = statBar('연구력', S.v.research, '#4fb6ff') + statBar('스트레스', S.v.stress, S.v.stress >= 70 ? '#ff5b6e' : '#ffb34d');
   $('hubCards').innerHTML = CHARS.map(C => {
     const a = S.v[C.id], h = Math.max(0, Math.min(5, Math.floor(a / 8))), nextTier = TIER[S.tier[C.id]], ready = nextTier && a >= nextTier.aff && S.season >= nextTier.season;
     return `<button type="button" class="card" data-c="${C.id}" style="--c:${C.color}"><div class="face" style="background-image:url(${IMG}ch/${C.id}_neutral.webp)"></div><b>${C.name}</b><small>${LOCS[C.id]}</small><i class="hearts">${'♥'.repeat(h)}<em>${'♥'.repeat(5 - h)}</em></i>${ready ? '<span class="ev">이벤트!</span>' : ''}</button>`;
-  }).join('') + `<button type="button" class="card act" data-c="study"><div class="ic">🧪</div><b>연구에 몰두</b><small>연구력 ↑↑ · 스트레스 ↑</small></button><button type="button" class="card act" data-c="rest"><div class="ic">☕</div><b>푹 쉬기</b><small>스트레스 ↓↓</small></button>`;
-  H.querySelectorAll('.card').forEach(b => b.onclick = () => { Audio.se('choice'); H.classList.add('hidden'); pick(b.dataset.c); });
+  }).join('') + `<button type="button" class="card act" data-c="study"><div class="ic" style="color:#4fa6e8">${BioIcon.svg('flask')}</div><b>연구에 몰두</b><small>연구력 ↑↑ · 스트레스 ↑</small></button><button type="button" class="card act" data-c="rest"><div class="ic" style="color:#c98a5a">${BioIcon.svg('coffee')}</div><b>푹 쉬기</b><small>스트레스 ↓↓</small></button>`;
+  H.querySelectorAll('.card').forEach(b => b.onclick = () => { Audio.se('choice'); H.classList.add('hidden');
+    const ids = CHARS.map(c => c.id).concat('study', 'rest'), node = { kind: 'hub', when: `${SEASONS[S.season].name} ${S.week + 1}주차`, q: '이번 주를 누구와, 어떻게 보낼까?', who: '', list: ids.map(id => ({ id, text: id === 'study' ? '연구에 몰두' : id === 'rest' ? '푹 쉬기' : CHARS.find(c => c.id === id).name })), pick: ids.indexOf(b.dataset.c), s: lite(S.pc), log: S.log.length };
+    S.path.push(node); mark(node); pick(b.dataset.c); });
 }
 function statBar(n, v, c) { return `<div class="sb"><span>${n}</span><i><b style="width:${v}%;background:${c}"></b></i><em>${v}</em></div>`; }
 function pick(id) {
@@ -399,14 +446,13 @@ function resolveEnding() {
   const v = S.v, f = S.flag, who = f.final;
   // 1) 되돌리지 않은 위험한 선택은 무엇보다 먼저 결과로 돌아온다
   if (f.leak) return 'end_b02';
-  if (f.wipe) return 'end_b05';
   if (f.mutant) return 'end_b06';
   if (f.vial) return 'end_b04';
   if (f.cage) return 'end_b03';
   if (v.stress >= 90) return 'end_n09';
   // 2) 마지막 밤에 고른 사람
-  if (who === 'seoyeon') return f.loveSeoyeon && v.seoyeon >= 24 ? (f.secretLove ? 'end_n05' : 'end_n01') : 'end_n07';
-  if (who === 'doyun') return f.loveDoyun && v.doyun >= 24 ? 'end_n02' : 'end_n08';
+  if (who === 'seoyeon') return f.loveSeoyeon ? (f.secretLove ? 'end_n05' : 'end_n01') : 'end_n07';
+  if (who === 'doyun') return f.loveDoyun ? 'end_n02' : 'end_n08';
   if (who === 'chaerin') return 'end_n11';
   if (who === 'sua') return 'end_n12';
   if (who === 'siwoo') return 'end_n13';
@@ -418,29 +464,47 @@ function resolveEnding() {
   }
   // 3) 혼자 남은 밤 — 연구 · 비밀 · 진로
   if (f.vaultOpen && v.secret >= 3) return 'end_n10';
-  if (v.research >= 70 && v.ethics >= 2) return 'end_n04';
+  if (v.research >= 70 && v.ethics >= 4) return 'end_n04';
   if (v.research >= 70) return 'end_n03';
   if (f.startup && v.research >= 40) return 'end_n16';
-  if (v.seoyeon >= 20 && v.seoyeon >= v.doyun) return 'end_n07';
-  if (v.doyun >= 20) return 'end_n08';
+  if (f.noSeoyeon) return 'end_n07';
+  if (f.noDoyun) return 'end_n08';
   return 'end_n00';
 }
+const isBad = E => E.kind === 'bad';
 function ending(id) {
   busy = true; setSkip(false); chrome(false);
-  const E = ENDINGS.find(e => e.id === id) || ENDINGS[0], first = !G.end[id];
-  if (first) G.end[id] = Date.now(); saveG();
+  const E = ENDINGS.find(e => e.id === id) || ENDINGS[0], first = !G.end[id], bad = isBad(E), at = causeOf(id);
+  if (first) G.end[id] = Date.now(); if (S.path.length) { mark(S.path[S.path.length - 1]); if (bad && at >= 0) mark(S.path[at], 'bad'); } saveG();
   store.set('loveLabSave_auto', null);
-  const n = Object.keys(G.end).length;
+  const n = Object.keys(G.end).length, info = { kind: bad ? 'bad' : 'end', title: E.title, img: E.cg };
   $('tbox').classList.add('hidden'); hide('all');
-  const box = $('endBox');
-  box.innerHTML = `<div class="et ${E.kind}">${E.kind === 'bad' ? 'BAD END' : E.kind === 'true' ? 'TRUE END' : E.kind === 'secret' ? 'SECRET END' : 'END'}</div><h2>${E.title}</h2><p>${fmt(E.line)}</p><div class="ec">${first ? '<b>새 엔딩!</b> ' : ''}엔딩 수집 <b>${n}</b> / ${ENDINGS.length}</div><div class="eb"><button type="button" class="bt y" id="endTitle">타이틀로</button><button type="button" class="bt" id="endList">엔딩 목록</button></div>`;
-  box.classList.remove('hidden'); Audio.bgm(E.kind === 'bad' ? 'sad' : 'ending'); Audio.se(E.kind === 'bad' ? 'gloom' : 'chime');
+  const box = $('endBox'); box.className = '';
+  box.innerHTML = `<div class="et ${E.kind === 'hidden' ? 'hid' : E.kind}">${{ bad: 'BAD END', true: 'TRUE END', secret: 'SECRET END', hidden: 'HIDDEN END' }[E.kind] || 'END'}</div><h2>${E.title}</h2><p>${fmt(E.line)}</p>${bad && at >= 0 ? cause(S.path[at]) : ''}<div class="ec">${first ? '<b>새 엔딩!</b> ' : ''}엔딩 수집 <b>${n}</b> / ${ENDINGS.length}</div><div class="eb"><button type="button" class="bt y" id="endTree">선택 계통도</button><button type="button" class="bt" id="endTitle">타이틀로</button><button type="button" class="bt" id="endList">엔딩 목록</button></div>`;
+  Audio.bgm(bad ? 'sad' : 'ending'); Audio.se(bad ? 'gloom' : 'chime');
+  const me = S;
+  $('endTree').onclick = () => showTree(bad ? at : -1, info);
   $('endTitle').onclick = () => { box.classList.add('hidden'); title(); };
   $('endList').onclick = () => { box.classList.add('hidden'); title(); openEndings(); };
   setTimeout(() => {
-    if (!window.BioGoal) return;
+    if (!window.BioGoal || S !== me) return;
     BioGoal.result('love-lab', n, { text: `엔딩 ${n}/${ENDINGS.length}개 수집`, rank: { v: BioGoal.key([[n, 64, 1], [ENDINGS.filter(e => e.kind === 'true' && G.end[e.id]).length, 16, 1]]), f: { endings: `${n}/${ENDINGS.length}`, true: ENDINGS.filter(e => e.kind === 'true' && G.end[e.id]).length, last: E.title } } });
   }, 2500);
+}
+const cause = n => `<div class="why"><small>${n.when} · 운명을 가른 선택</small><span>${rich(nodeText(n.q))}</span><b>${rich(n.list[n.pick].text)}</b></div>`;
+// 사망: 어떤 갈림길에서 무엇을 골라 죽었는지 보여 주고, 갈림길을 골라 다시 시작
+function death(id) {
+  busy = true; setSkip(false); chrome(false);
+  const D = DEATHS.find(d => d.id === id), first = !G.dead[id], at = S.path.length - 1, n = S.path[at]; G.dead[id] = (G.dead[id] || 0) + 1; mark(n, 'dead');
+  $('tbox').classList.add('hidden'); setFx(null); flash('#a00018');
+  // 이어하기 = 죽기 직전 갈림길
+  const back = JSON.parse(JSON.stringify(n.s)); back.path = S.path.slice(0, at); back.log = S.log.slice(0, n.log); back.t = Date.now(); store.set('loveLabSave_auto', JSON.parse(JSON.stringify(back)));
+  const box = $('endBox'), all = Object.keys(G.dead).length; box.className = 'dead';
+  box.innerHTML = `<div class="et bad">사망</div><h2>${D.title}</h2>${cause(n)}<p class="tip">${D.tip}</p><div class="ec">${first ? '<b>새 사망 기록</b> ' : ''}${all} / ${DEATHS.length}</div><div class="eb"><button type="button" class="bt y" id="deadBack">이 선택으로 돌아가기</button><button type="button" class="bt" id="deadTree">선택 계통도</button><button type="button" class="bt" id="endTitle">타이틀로</button></div>`;
+  Audio.se('gloom');
+  $('deadBack').onclick = () => { Audio.se('choice'); restartAt(at); };
+  $('deadTree').onclick = () => showTree(at, { kind: 'dead', title: D.title, img: id });
+  $('endTitle').onclick = () => { box.classList.add('hidden'); title(); };
 }
 
 // ---------------------------------------------------------------- 저장 · 불러오기
@@ -460,7 +524,8 @@ function openSave(mode) {
 }
 function load(s) {
   $('title').classList.add('hidden'); $('hub').classList.add('hidden'); $('endBox').classList.add('hidden'); $('choices').classList.add('hidden');
-  S = s; S.stack = S.stack || [];
+  S = s; S.stack = S.stack || []; S.path = S.path || []; S.log = S.log || []; $('ttext').innerHTML = '';
+  $('treeBox').classList.add('hidden'); $('chap').classList.remove('on');
   // 화면 되살리기
   const st = S.stage; $('sprites').innerHTML = '';
   setBg(st.bg, 'cut'); setCg(st.cg); setFx(st.fx); drawSprites(); Audio.bgm(st.bgm);
@@ -470,18 +535,19 @@ function load(s) {
 
 // ---------------------------------------------------------------- 타이틀 · 앨범 · 엔딩 목록 · 설정 · 기록
 function title() {
+  $('treeBox').classList.add('hidden');
   S = null; chrome(false); setSkip(false); autoOn = false; $('bAuto').classList.remove('on');
   $('title').classList.remove('hidden'); $('hub').classList.add('hidden'); $('tbox').classList.add('hidden'); $('choices').classList.add('hidden');
   $('sprites').innerHTML = ''; $('cg').classList.remove('on');
   S = freshState(); setBg('campus_cherry_blossom', 'cut'); setFx('petals'); S = null;
   const n = Object.keys(G.end).length;
-  $('tEnd').textContent = `엔딩 ${n}/${ENDINGS.length}`;
+  $('tEnd').textContent = `엔딩 ${n}/${ENDINGS.length} · 사망 ${Object.keys(G.dead).length}/${DEATHS.length}`;
   $('tCont').disabled = !store.get('loveLabSave_auto', null);
   Audio.bgm('title');
 }
 function newGame() { $('title').classList.add('hidden'); S = freshState(); S.play = 1; $('sprites').innerHTML = ''; run(); }
 function openGallery() {
-  const M = $('galBox'), all = [...new Set(ENDINGS.filter(e => e.cg).map(e => e.cg).concat(['e01', 'e02', 'e03', 'e04', 'e05', 'e06', 'e07', 'e08', 'e09', 'e10', 'e11', 'e12', 'e13', 'e14', 'e15', 'e16', 'd01', 'd02', 'd03', 'd04']))].sort();
+  const M = $('galBox'), all = [...new Set(ENDINGS.filter(e => e.cg).map(e => e.cg).concat(['e01', 'e02', 'e03', 'e04', 'e05', 'e06', 'e07', 'e08', 'e09', 'e10', 'e11', 'e12', 'e13', 'e14', 'e15', 'e16', 'd01', 'd02', 'd03', 'd04', 'x01', 'x02', 'x03', 'x04', 'x05', 'x06']).concat(DEATHS.map(d => d.id)))].sort();
   M.innerHTML = `<h3>앨범 <small>${all.filter(k => G.cg.includes(k)).length} / ${all.length}</small></h3><div class="gal">${all.map(k => G.cg.includes(k) ? `<button type="button" data-k="${k}"><img src="${IMG}th/${k}.webp" alt=""></button>` : '<button type="button" class="lock" disabled>?</button>').join('')}</div><button type="button" class="bt" id="galX">닫기</button>`;
   M.classList.remove('hidden');
   M.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const v = $('viewer'); v.innerHTML = `<img src="${IMG}cg/${b.dataset.k}.webp" alt="">`; v.classList.remove('hidden'); v.onclick = () => v.classList.add('hidden'); });
@@ -489,8 +555,13 @@ function openGallery() {
 }
 function openEndings() {
   const M = $('galBox'), n = Object.keys(G.end).length;
-  M.innerHTML = `<h3>엔딩 목록 <small>${n} / ${ENDINGS.length}</small></h3><div class="elist">${ENDINGS.map((E, i) => G.end[E.id] ? `<div class="e ${E.kind}"><img src="${IMG}th/${E.cg || 'campus_cherry_blossom'}.webp" alt=""><b>${String(i + 1).padStart(2, '0')}. ${E.title}</b><small>${E.kind === 'bad' ? '배드' : E.kind === 'true' ? '트루' : E.kind === 'secret' ? '시크릿' : '노멀'}</small></div>` : `<div class="e lock"><div class="q">?</div><b>${String(i + 1).padStart(2, '0')}. ???</b><small>힌트: ${E.hint}</small></div>`).join('')}</div><button type="button" class="bt" id="galX">닫기</button>`;
-  M.classList.remove('hidden'); $('galX').onclick = () => M.classList.add('hidden');
+  M.innerHTML = `<h3>엔딩 목록 <small>${n} / ${ENDINGS.length}</small></h3><div class="elist">${ENDINGS.map((E, i) => G.end[E.id] ? `<div class="e ${E.kind === 'hidden' ? 'hid' : E.kind}"><img src="${IMG}th/${E.cg || 'campus_cherry_blossom'}.webp" alt=""><b>${String(i + 1).padStart(2, '0')}. ${E.title}</b><small>${E.kind === 'bad' ? '배드' : E.kind === 'true' ? '트루' : E.kind === 'secret' ? '시크릿' : E.kind === 'hidden' ? '히든' : '노멀'}</small></div>` : `<div class="e lock"><div class="q">?</div><b>${String(i + 1).padStart(2, '0')}. ???</b><small>힌트: ${E.hint}</small></div>`).join('')}</div><button type="button" class="bt y" id="toDead">사망 기록 ${Object.keys(G.dead).length} / ${DEATHS.length}</button><button type="button" class="bt" id="galX">닫기</button>`;
+  M.classList.remove('hidden'); $('galX').onclick = () => M.classList.add('hidden'); $('toDead').onclick = openDeaths;
+}
+function openDeaths() {
+  const M = $('galBox');
+  M.innerHTML = `<h3>사망 기록 <small>${Object.keys(G.dead).length} / ${DEATHS.length}</small></h3><div class="elist">${DEATHS.map((D, i) => G.dead[D.id] ? `<div class="e bad"><img src="${IMG}th/${D.id}.webp" alt=""><b>${String(i + 1).padStart(2, '0')}. ${D.title}</b><small>${D.where} · ${G.dead[D.id]}번 · ${D.tip}</small></div>` : `<div class="e lock"><div class="q">?</div><b>${String(i + 1).padStart(2, '0')}. ???</b><small>${D.where}</small></div>`).join('')}</div><div class="eb2"><button type="button" class="bt y" id="toEnd">엔딩 목록</button><button type="button" class="bt" id="galX">닫기</button></div>`;
+  $('toEnd').onclick = openEndings; $('galX').onclick = () => M.classList.add('hidden');
 }
 function openLog() {
   if (!S) return; const M = $('logBox');
@@ -510,7 +581,7 @@ let toastT = null;
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1800); }
 
 // ---------------------------------------------------------------- 입력
-const anyModal = () => ['saveBox', 'galBox', 'logBox', 'optBox', 'nameBox', 'viewer'].some(id => !$(id).classList.contains('hidden'));
+const anyModal = () => ['treeBox', 'saveBox', 'galBox', 'logBox', 'optBox', 'nameBox', 'viewer'].some(id => !$(id).classList.contains('hidden'));
 $('stage').addEventListener('click', e => {
   Audio.unlock();
   if (e.target.closest('button,input,.modal,#hub,#title,#endBox')) return;
@@ -522,7 +593,7 @@ $('stage').addEventListener('click', e => {
 });
 addEventListener('keydown', e => {
   Audio.unlock();
-  if (anyModal()) { if (e.key === 'Escape') ['saveBox', 'galBox', 'logBox', 'optBox', 'viewer'].forEach(id => $(id).classList.add('hidden')); return; }
+  if (anyModal()) { if (e.key === 'Escape') ['treeBox', 'saveBox', 'galBox', 'logBox', 'optBox', 'viewer'].forEach(id => $(id).classList.add('hidden')); return; }
   if (!S || S.mode !== 'story') return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); advance(); }
   if (e.key === 'Control' && !e.repeat) setSkip(true);
@@ -531,6 +602,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key === 'Control') setSkip(false); });
 $('stage').addEventListener('wheel', e => { if (e.deltaY < 0 && S && !anyModal()) openLog(); }, { passive: true });
 $('bLog').onclick = e => { e.stopPropagation(); openLog(); };
+$('bTree').onclick = e => { e.stopPropagation(); showTree(); };
 $('bAuto').onclick = e => { e.stopPropagation(); autoOn = !autoOn; $('bAuto').classList.toggle('on', autoOn); if (autoOn && waiting && !typing) setTimeout(() => waiting && waiting(), 500); };
 $('bSkip').onclick = e => { e.stopPropagation(); setSkip(!skipping); };
 $('bSave').onclick = e => { e.stopPropagation(); if (S) openSave('save'); };
@@ -550,4 +622,4 @@ Audio.setVol(G.opt.vol, G.opt.bgmOn);
 
 title();
 // 시험용
-window.LL = { advance, setSkip, choices: () => curChoices, SCENES, get S() { return S; }, set S(v) { S = v; }, test, effect, resolveEnding, ENDINGS, G, run, hub, pick, load, freshState, fmt };
+window.LL = { DEATHS, restartAt, showTree, causeOf, advance, setSkip, choices: () => curChoices, SCENES, get S() { return S; }, set S(v) { S = v; }, test, effect, resolveEnding, ENDINGS, G, run, hub, pick, load, freshState, fmt };

@@ -115,10 +115,10 @@ siwoo[smile]: 응. 그 말 들으니까 힘난다. 고마워.
 @hide all
 
 # siwoo_t3
-@bg campus_cherry_blossom
+@bg campus_night
 @bgm sad
 @fx leaves
-늦은 가을밤. 캠퍼스 벤치에 시우 선배가 혼자 앉아 있었다. 웃지 않는 얼굴로.
+늦은 가을밤. 캠퍼스 벤치에 시우 선배가 혼자 앉아, 식은 캔커피를 볼에 대고 있었다. 입은 웃는데, 눈은 웃고 있지 않았다.
 @cg e15
 siwoo[sad]: …{n}. 이런 모습 보여 주기 싫었는데.
 siwoo: 임상 참여한 아이가 있어. 열 살. 오늘 상태가 나빠져서 시험에서 빠지게 됐어.
@@ -144,7 +144,7 @@ siwoo[sad]: …응. 맞는 말이야.
 @hide all
 
 # siwoo_t4
-@bg cafeteria_lounge
+@bg lounge_xmas
 @fx snow
 @bgm romance
 @show siwoo shy center c
@@ -152,9 +152,12 @@ siwoo[sad]: …응. 맞는 말이야.
 siwoo[shy]: …메리 크리스마스. 열어 봐.
 상자 안에는 작은 푸딩 하나와, 「시우 거」라는 글씨 위에 두 줄을 긋고 고쳐 쓴 스티커가 있었다. 「{n} 거」.
 siwoo[flust,sweat]: 내 이름 붙은 걸 남한테 준 거 처음이야. …무슨 뜻인지 알지?
+@hide all
+@cg x05
 siwoo[shy,heart]: 좋아해. 농담 아니고, 장난도 아니고. 웃으면서 말하면 네가 안 믿을까 봐, 오늘은 안 웃을래.
-> 저도 선배 좋아해요. 웃는 얼굴도, 안 웃는 얼굴도. -> .yes | siwoo+5
-> …선배는 좋은 사람이에요. 그래서 거짓말 못 하겠어요. -> .no | siwoo-6
+> [!lover] 저도 선배 좋아해요. 웃는 얼굴도, 안 웃는 얼굴도. -> .yes | siwoo+5 flag:loveSiwoo
+> [!lover] …선배는 좋은 사람이에요. 그래서 거짓말 못 하겠어요. -> .no | siwoo-6
+> [lover] 선배, 고마워요. 그런데 저 사귀는 사람이 있어요. -> .no | siwoo-4
 # siwoo_t4.yes
 siwoo[cry,tear]: ……아, 진짜. 안 웃으려고 했는데.
 siwoo[laugh,heart]: 하하… 망했다. 너무 좋아서 웃음이 멈추질 않아.
@@ -164,6 +167,7 @@ siwoo[laugh,heart]: 하하… 망했다. 너무 좋아서 웃음이 멈추질 �
 siwoo[smile]: …응. 알아. 그래도 푸딩은 받아 줘. 그건 진짜 네 거니까.
 @goto .end
 # siwoo_t4.end
+@cg off
 @fx snow
 @hide all
 
@@ -238,15 +242,15 @@ jaehyun[smile]: 학생의 아이디어는 학생의 것입니다. 저는 길만 
 @hide all
 
 # jaehyun_t2
-@bg lab_night
+@bg lab_sunset
 @bgm romance
-여름밤의 교수 연구실. 논문 원고를 함께 고치다 보니 어느새 자정이었다.
+늦은 여름 오후의 교수 연구실. 블라인드 사이로 햇살이 비쳐 드는 책상에서, 논문 원고를 함께 고쳤다.
 @cg e10
 jaehyun[calm]: 여기 문장은 결론을 너무 세게 썼습니다. 데이터가 말하는 만큼만 말해야 합니다.
 나: 네…
 jaehyun[smile]: 많이 늘었습니다. 처음 왔을 때와는 전혀 다른 사람 같군요.
 책상 위 액자 하나가 눈에 들어왔다. 교수님과 닮은 어린 소년이 웃고 있었다.
-> 동생분이세요? -> .bro | jaehyun+3 secret+1
+> 동생분이세요? -> .bro | jaehyun+3 secret+1 flag:bro
 > (묻지 않고 원고로 시선을 돌린다) -> .quiet | jaehyun+2
 # jaehyun_t2.bro
 jaehyun[sad]: ……네. 재윤이라고 합니다. 저보다 열 살 어린.
@@ -294,11 +298,17 @@ jaehyun[calm]: 오랫동안 혼자라고 생각했습니다. 생각해 보겠습
 
 # jaehyun_t4
 @bg lab_night
-@fx snow
+@fx rain
 @bgm mystery
-교수님에게서 메시지가 왔다. 「잠시 연구실로 와 줄 수 있습니까.」
+차가운 겨울비가 내리는 밤, 교수님에게서 메시지가 왔다. 「잠시 연구실로 와 줄 수 있습니까.」
 @cg e16
-불 꺼진 연구실, 창밖으로 눈이 내리고 있었다. 교수님이 봉투 하나를 내밀었다.
+불 꺼진 연구실, 빗물이 창을 타고 흘렀다. 교수님이 검은 서류철 하나를 내밀었다.
+@if flag.jaeRight -> .waver
+@goto .offer
+# jaehyun_t4.waver
+jaehyun[sad]: 정식 절차로 가겠다고 했습니다. {n} 씨 말이 맞으니까요. …그런데 오늘, 동생이 제 얼굴을 보고 울었습니다. 모르는 사람이 무섭다고.
+jaehyun[ser]: 몇 년을 기다릴 자신이, 없어졌습니다.
+# jaehyun_t4.offer
 jaehyun[ser]: 내년부터 비공개 연구를 다시 시작하려 합니다. B3에서. 외부엔 알리지 않고.
 jaehyun: {n} 씨가 함께해 주었으면 합니다. 다른 과제는 모두 정리하고, 연구실 사람들과도… 거리를 둬야 할 겁니다.
 jaehyun[gentle]: 필요한 건 전부 제가 준비하겠습니다. 생활도, 장래도. {n} 씨는 연구만 하면 됩니다. 제 곁에서.
@@ -307,15 +317,24 @@ jaehyun[gentle]: 필요한 건 전부 제가 준비하겠습니다. 생활도, �
 > 아니요. 숨어서 하는 연구라면 함께할 수 없어요. 함께 밖으로 나가요. -> .refuse | jaehyun+5 ethics+2
 # jaehyun_t4.accept
 jaehyun[smile]: …고맙습니다. 후회하지 않게 하겠습니다.
-교수님의 미소는 부드러웠다. 봉투 안에는 B3 출입 카드와, 새 열쇠 하나가 들어 있었다.
+교수님의 미소는 부드러웠다. 서류철 안에는 B3 출입 카드와, 새 열쇠 하나가 들어 있었다.
 @cg off
 @goto .end
 # jaehyun_t4.refuse
 jaehyun[sur]: ……
 jaehyun[think]: …거절당할 줄 알았습니다. 아니, 거절해 주기를 바랐는지도 모르겠습니다.
 jaehyun[calm]: 윤리위원회에 정식으로 올리겠습니다. 실패한 기록까지 전부. 몇 년이 걸리더라도.
+@flag jaeRight
+@if lover -> .mentor
 jaehyun[gentle]: 그리고 {n} 씨. 지금 이 마음에 이름을 붙이는 건, 제 위치에서 해선 안 되는 일입니다.
-jaehyun[smile]: 그러니 기다리겠습니다. {n} 씨가 졸업해서, 제 학생이 아니라 동료 연구자가 되는 날까지.
+> 그럼 제가 졸업하고 동료가 되는 날, 다시 말씀해 주세요. -> .wait | flag:loveJaehyun
+> 저는 교수님을 좋은 스승으로 존경해요. -> .mentor
+# jaehyun_t4.wait
+jaehyun[smile]: …기다리겠습니다. {n} 씨가 제 학생이 아니라, 동료 연구자가 되는 날까지.
+@cg off
+@goto .end
+# jaehyun_t4.mentor
+jaehyun[smile]: 좋은 제자를 두었습니다. 제가 더 배웠군요.
 @cg off
 @goto .end
 # jaehyun_t4.end
