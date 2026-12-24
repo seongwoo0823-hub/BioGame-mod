@@ -4,232 +4,52 @@
 <meta charset="UTF-8">
 <script src="../icons.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#050303">
+<meta name="theme-color" content="#050607">
 <script src="../device.js"></script>
 <link rel="icon" href="../icons/favicon-v2-32.png">
 <title>MISFOLD : RESISTANCE · BIO ARCADE</title>
 <style>
-:root{--ink:#f1e6de;--mute:#9b8a80;--rd:#ff3b2e;--rd2:#b3180f;--am:#ffb84d;--gr:#8cff6b;
-  --sans:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--bar:0px}
+:root{--ink:#dfe7e8;--mute:#8c9a9d;--cy:#6fe3f2;--rd:#ff5140;--am:#ffbe55;--ln:rgba(140,190,200,.26);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sans:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;height:100%;background:#000;color:var(--ink);font-family:var(--sans);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-canvas{position:fixed;left:0;top:0;display:block}
-#gl{z-index:1}#hud{z-index:2;pointer-events:none}
-.sc{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;flex-direction:column;padding:24px;
-  padding-top:max(24px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom));overflow:auto}
-.sc.on{display:flex}
-.dim{background:radial-gradient(ellipse at center,rgba(20,4,2,.72),rgba(0,0,0,.92))}
-#scTitle{background:#000 url(misfold/hall.webp) center/cover no-repeat}
-#scTitle::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(10,0,0,.55) 55%,rgba(0,0,0,.95));pointer-events:none}
-#scTitle>*{position:relative}
-.logo{font-weight:900;letter-spacing:.06em;font-size:clamp(40px,9vw,92px);line-height:.95;text-align:center;color:#fff;
-  text-shadow:0 0 2px #000,0 4px 0 var(--rd2),0 0 34px rgba(255,40,20,.55);font-style:italic;transform:skew(-6deg)}
-.logo small{display:block;font-size:.34em;letter-spacing:.42em;color:var(--rd);text-shadow:0 0 18px rgba(255,40,20,.8);font-style:normal;margin-top:8px}
-.tag{margin:14px 0 26px;color:#e8cfc4;font-size:14px;text-align:center;max-width:520px;line-height:1.6;text-shadow:0 1px 3px #000}
-.menu{display:flex;flex-direction:column;gap:9px;width:min(360px,90vw)}
-.btn{display:block;width:100%;padding:13px 16px;border:2px solid #5a1a12;background:linear-gradient(180deg,rgba(60,10,6,.85),rgba(20,4,2,.9));
-  color:#ffe6d8;font-weight:800;font-size:16px;letter-spacing:.04em;text-align:center;border-radius:4px;box-shadow:inset 0 1px 0 rgba(255,120,90,.25),0 3px 0 #000;transition:transform .08s,border-color .15s}
-.btn:hover,.btn:focus-visible{border-color:var(--rd);color:#fff;outline:none}
-.btn:active{transform:translateY(2px)}
-.btn.pri{background:linear-gradient(180deg,#c2261a,#6d0f08);border-color:#ff5a3a;font-size:18px}
-.btn.ghost{background:rgba(0,0,0,.5);border-color:#3a2a26;color:#c9b4aa;font-weight:700}
-.btn small{display:block;font-size:11.5px;font-weight:600;color:#e0b4a4;margin-top:3px;letter-spacing:0}
-.btn:disabled{opacity:.4;cursor:not-allowed}
-.btn[hidden]{display:none}
-.row{display:flex;gap:9px}.row .btn{flex:1}
-h2{font-size:clamp(24px,5vw,38px);font-weight:900;color:#fff;text-shadow:0 3px 0 var(--rd2),0 0 22px rgba(255,40,20,.5);margin-bottom:6px;text-align:center}
-.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.3em;color:var(--rd);margin-bottom:8px;text-align:center}
-.panel{width:min(600px,94vw);background:rgba(10,4,3,.82);border:1px solid #4a1a12;border-radius:6px;padding:18px 20px;margin:14px 0 18px;line-height:1.7;font-size:14.5px;color:#ead8cf}
-.panel p+p{margin-top:8px}
-.goal{color:var(--am);font-weight:800;margin-top:10px}
-.small{font-size:12.5px;color:var(--mute);text-align:center}
-.diffs{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(560px,94vw);margin:16px 0}
-@media (max-width:480px){.diffs{grid-template-columns:1fr}}
-@media (max-height:500px){.sc{justify-content:flex-start}.panel{margin:8px 0 10px;padding:12px 16px;font-size:13.5px}.tag{margin:8px 0 12px}.logo{font-size:44px}.btn{padding:9px 12px}}
-#loading{background:#000;z-index:20}
-.spin{width:44px;height:44px;border:4px solid #3a0c08;border-top-color:var(--rd);border-radius:50%;animation:sp .8s linear infinite;margin-bottom:14px}
-@keyframes sp{to{transform:rotate(360deg)}}
-.itRow{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px dashed #4a1a12;font-size:17px;opacity:0;animation:rin .35s forwards}
-.itRow b{color:var(--am);font-family:var(--mono);font-size:19px}
-@keyframes rin{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
-.setRow{display:grid;grid-template-columns:130px 1fr 56px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #2a1410;font-size:14px}
-.setRow input[type=range]{width:100%;accent-color:var(--rd)}
-.setRow input[type=checkbox]{width:20px;height:20px;accent-color:var(--rd);justify-self:start}
-.setRow em{font-style:normal;font-family:var(--mono);color:var(--am);font-size:12.5px;text-align:right}
-.help{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px}
-.help b{color:var(--am);font-family:var(--mono);font-size:12.5px;white-space:nowrap}
-.endRow{padding:10px 12px;border:1px solid #3a1a14;border-radius:4px;margin-bottom:8px;color:#7d6a62}
-.endRow.got{border-color:var(--rd);color:#fff}.endRow small{display:block;color:var(--am);font-size:11px;margin-top:2px}
-#logBox{position:fixed;z-index:8;left:50%;top:max(70px,12vh);transform:translateX(-50%) translateY(-20px);width:min(520px,92vw);background:rgba(4,14,10,.92);
-  border:1px solid #2f7a5a;border-radius:6px;padding:14px 16px;font-size:13.5px;line-height:1.65;color:#d6f5e6;opacity:0;pointer-events:none;transition:.3s;max-height:60vh;overflow:auto}
-#logBox.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
-#logBox b{display:block;color:var(--gr);font-family:var(--mono);margin-bottom:6px}
-#touch{position:fixed;inset:0;z-index:5;display:none;pointer-events:none}
-body.ingame #touch.on{display:block}
-#lookZone{position:absolute;left:38%;right:0;top:0;bottom:var(--bar);pointer-events:auto}
-#stick{position:absolute;left:max(18px,env(safe-area-inset-left));bottom:calc(var(--bar) + 18px);width:132px;height:132px;border-radius:50%;
-  background:radial-gradient(circle,rgba(255,60,40,.08),rgba(0,0,0,.35));border:2px solid rgba(255,90,60,.35);pointer-events:auto}
-#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,90,60,.45);border:2px solid rgba(255,160,130,.7)}
-.tb{position:absolute;pointer-events:auto;border-radius:50%;background:rgba(30,6,4,.5);border:2px solid rgba(255,110,80,.45);color:#ffd8c8;font-weight:800;font-size:13px;
-  display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px #000}
-.tb.dn{background:rgba(255,60,40,.45)}.tb.lit{background:rgba(255,184,77,.4);border-color:var(--am)}
-.tb[data-b=fire]{right:max(22px,env(safe-area-inset-right));bottom:calc(var(--bar) + 26px);width:92px;height:92px;font-size:16px;background:rgba(120,10,4,.5)}
-.tb[data-b=jump]{right:calc(max(22px,env(safe-area-inset-right)) + 104px);bottom:calc(var(--bar) + 18px);width:62px;height:62px}
-.tb[data-b=crouch]{right:calc(max(22px,env(safe-area-inset-right)) + 100px);bottom:calc(var(--bar) + 92px);width:56px;height:56px}
-.tb[data-b=use]{right:calc(max(22px,env(safe-area-inset-right)) + 14px);bottom:calc(var(--bar) + 132px);width:62px;height:62px}
-.tb[data-b=next]{right:calc(max(22px,env(safe-area-inset-right)) + 84px);bottom:calc(var(--bar) + 162px);width:52px;height:52px;font-size:12px}
-.tb[data-b=map]{right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));width:46px;height:46px;font-size:12px;border-radius:8px}
-.tb[data-b=pause]{right:calc(max(12px,env(safe-area-inset-right)) + 54px);top:max(12px,env(safe-area-inset-top));width:46px;height:46px;font-size:15px;border-radius:8px}
-.back{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:30;padding:7px 12px;border:1px solid #4a1a12;border-radius:4px;
-  background:rgba(0,0,0,.6);color:#d9c1b6;font-size:13px;text-decoration:none;display:none}
-body.title .back{display:block}
+html,body{width:100%;height:100%;background:#000;color:var(--ink);font-family:var(--sans);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none;word-break:keep-all}
+button,a{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-decoration:none}.i{display:block;flex:none}
+#gl{position:fixed;left:0;top:0;display:block}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:2;text-shadow:0 1px 3px #000}body:not([data-s=play]) #hud,body:not([data-s=play]) #pad,body:not([data-s=play]) #bPause{display:none}
+#tl{position:absolute;left:calc(18px + var(--sl));top:calc(16px + var(--st));max-width:min(46vw,340px)}#goal{font-size:14px;font-weight:600;line-height:1.4;padding-left:10px;border-left:2px solid var(--cy)}#sv{margin:6px 0 0 12px;font-size:12px;color:var(--cy);opacity:0}#sv.on{animation:fd 2.2s}
+#room{position:absolute;left:0;right:0;top:24%;text-align:center;font-size:clamp(20px,3.4vw,32px);font-weight:300;letter-spacing:.18em;opacity:0}#room.on{animation:fd 3.4s}@keyframes fd{0%{opacity:0}18%,60%{opacity:1}100%{opacity:0}}
+#boss{position:absolute;left:50%;top:calc(58px + var(--st));transform:translateX(-50%);width:min(44vw,460px);text-align:center;font-size:14px;font-weight:700;opacity:0;transition:opacity .5s}#boss.on{opacity:1}#boss i{display:block;height:6px;margin-top:6px;background:rgba(0,0,0,.6);border:1px solid rgba(255,120,90,.4)}#boss b{display:block;height:100%;background:var(--rd);transition:width .15s}
+#toast{position:absolute;right:calc(18px + var(--sr));top:calc(72px + var(--st));max-width:min(46vw,320px);display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:13.5px;line-height:1.45;text-align:right}#toast div{background:rgba(4,10,12,.66);padding:6px 11px;border-right:2px solid var(--cy)}
+#tip{position:absolute;right:calc(18px + var(--sr));bottom:19%;width:min(40vw,340px);background:rgba(4,10,12,.76);border:1px solid var(--ln);padding:12px 16px;font-size:14px;line-height:1.55;opacity:0;transition:opacity .35s}#tip.on{opacity:1}#tip>b{display:block;color:var(--cy);margin-bottom:3px}#tip span b{color:#fff}
+#say{position:absolute;left:50%;bottom:calc(52px + var(--sb));transform:translateX(-50%);width:min(84vw,640px);text-align:center;font-size:15.5px;line-height:1.5;opacity:0;transition:opacity .25s}#say.on{opacity:1}#say b{color:var(--cy);margin-right:8px;font-size:13px}
+#mark{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0;animation:mk .22s}#mark i{position:absolute;width:11px;height:2px;background:#fff;left:-5px;top:-1px}#mark i:nth-child(1){transform:rotate(45deg) translateX(-15px)}#mark i:nth-child(2){transform:rotate(45deg) translateX(15px)}#mark i:nth-child(3){transform:rotate(-45deg) translateX(-15px)}#mark i:nth-child(4){transform:rotate(-45deg) translateX(15px)}#mark.k0 i{background:#889}#mark.k2 i{background:var(--rd);width:16px;height:3px}@keyframes mk{0%{opacity:1}100%{opacity:0}}
+#use{position:absolute;left:0;top:0;display:none;align-items:center;gap:8px;background:rgba(4,12,15,.8);border:1px solid var(--cy);padding:6px 12px 6px 7px;font-size:13.5px;font-weight:600;pointer-events:auto;white-space:nowrap}#use.on{display:flex}#use>b{display:grid;place-items:center;min-width:24px;height:24px;background:var(--cy);color:#031013;font-size:13px}
+#grab{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);display:none;text-align:center;font-size:24px;font-weight:800;pointer-events:auto;padding:16px}#grab.on{display:block}#grab b{display:block;animation:pu .22s infinite alternate}@keyframes pu{to{transform:scale(1.12)}}#grab i{display:block;width:230px;height:10px;margin-top:10px;background:#000a;border:1px solid #fff8}#grab u{display:block;height:100%;width:0;background:var(--am)}
+#stat{position:absolute;left:calc(18px + var(--sl));bottom:calc(16px + var(--sb));display:flex;gap:13px;align-items:center;font-size:13px;font-weight:600;color:#cfe}#stat span{display:flex;align-items:center;gap:5px;font-variant-numeric:tabular-nums}#shp{width:92px;height:7px;background:rgba(0,0,0,.6);border:1px solid var(--ln)}#shp i{display:block;height:100%;background:var(--cy)}#shp i.m{background:var(--am)}#shp i.l{background:var(--rd)}
+#pad{display:none;position:fixed;inset:0;z-index:3}.touch #pad{display:block}#zl,#zr{position:absolute;top:0;bottom:0}#zl{left:0;width:42%}#zr{right:0;width:58%}
+#stk{position:fixed;display:none;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid rgba(160,220,230,.35);background:rgba(0,0,0,.18);pointer-events:none}#stk i{position:absolute;left:31px;top:31px;width:50px;height:50px;border-radius:50%;background:rgba(160,220,230,.4)}#stk.run{border-color:var(--am)}
+.tb{position:absolute;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:rgba(6,16,20,.5);border:1.5px solid rgba(150,210,220,.4);color:#dff;touch-action:none}.tb.dn{background:rgba(110,225,240,.4)}.tb.on{border-color:var(--am);color:var(--am)}.tb.big{width:76px;height:76px;border-color:rgba(255,120,95,.65)}
+#bFire{right:calc(26px + var(--sr));bottom:calc(64px + var(--sb))}#bAim{right:calc(114px + var(--sr));bottom:calc(86px + var(--sb));width:58px;height:58px}#bAlt{right:calc(110px + var(--sr));bottom:calc(28px + var(--sb))}#bMel{right:calc(39px + var(--sr));bottom:calc(8px + var(--sb))}#bRl{right:calc(39px + var(--sr));bottom:calc(150px + var(--sb))}#bSt{right:calc(100px + var(--sr));bottom:calc(154px + var(--sb))}#bTk{right:calc(161px + var(--sr));bottom:calc(142px + var(--sb))}#bUse{right:calc(184px + var(--sr));bottom:calc(80px + var(--sb));opacity:.45}#bUse.hi{opacity:1;border-color:var(--cy);background:rgba(60,180,200,.4)}#bHeal{right:calc(170px + var(--sr));bottom:calc(18px + var(--sb))}#bWn{right:calc(230px + var(--sr));bottom:calc(18px + var(--sb))}#bLoc{right:calc(70px + var(--sr));top:calc(10px + var(--st));width:44px;height:44px}
+#bPause{display:none;position:fixed;z-index:4;right:calc(16px + var(--sr));top:calc(10px + var(--st));width:44px;height:44px;place-items:center;border-radius:50%;background:rgba(6,16,20,.5);border:1.5px solid rgba(150,210,220,.4)}.touch #bPause{display:grid}.touch #say{bottom:auto;top:calc(70px + var(--st));width:min(56vw,560px);font-size:14px}.touch #tip{bottom:auto;right:auto;left:50%;transform:translateX(-50%);top:30%;width:min(60vw,430px);font-size:13px}.touch #sam{order:-1}
+#ov{position:fixed;inset:0;z-index:10;display:none;overflow:auto;touch-action:pan-y;background:rgba(2,5,6,.84);padding:calc(20px + var(--st)) calc(20px + var(--sr)) calc(20px + var(--sb)) calc(20px + var(--sl))}
+#ov>*{margin:auto}.pn{width:min(440px,100%)}.pn.w{width:min(780px,100%)}h2{font-size:clamp(22px,3.4vw,30px);font-weight:700;line-height:1.3;margin-bottom:14px}h3{font-size:16px;margin:20px 0 8px}.kk{color:var(--cy);font-size:13px;font-weight:700;margin-bottom:6px}.bd{font-size:15.5px;line-height:1.75;color:#c8d3d5;margin-bottom:18px}.gl{font-size:14.500px;line-height:1.6;color:var(--am);margin-bottom:16px}.ld{color:var(--cy);font-size:14px;animation:pu2 1s infinite alternate}@keyframes pu2{to{opacity:.35}}.nt,.wn,.rs{font-size:14px;line-height:1.7;color:var(--mute);margin:10px 0}.wn{color:var(--am)}.rs{display:flex;align-items:center;gap:7px;color:#c8d3d5}
+.b{display:block;width:100%;padding:13px 16px;margin-top:9px;text-align:left;font-size:16px;font-weight:600;background:rgba(120,190,205,.09);border:1px solid var(--ln)}.b em{display:block;font-style:normal;font-size:13px;font-weight:400;color:var(--mute);margin-top:3px;line-height:1.45}.b:hover,.b:focus-visible{border-color:var(--cy);outline:0}.b.p{background:var(--cy);color:#04161a;border-color:var(--cy)}.b.p em{color:#134048}.b.p:hover{background:#a5f1fb}.b.g{background:none}.b:disabled{opacity:.38;cursor:default;border-color:var(--ln)}
+#ov.title{background:linear-gradient(90deg,rgba(2,5,6,.9) 0,rgba(2,5,6,.5) 46%,rgba(2,5,6,.05) 80%),url(../assets/misfold-title.jpg) 70% center/cover #020405}.tw{width:min(1080px,100%)}.tw nav{width:min(330px,100%)}h1{font-size:clamp(46px,9vw,104px);font-weight:800;letter-spacing:.04em;line-height:.95}h1 small{display:block;font-size:.27em;font-weight:300;letter-spacing:.62em;color:var(--cy);margin-top:12px}.tg{margin:20px 0 22px;font-size:15.5px;line-height:1.7;color:#c4cfd1}p.en{margin-top:16px;font-size:13px;color:var(--mute)}
+#ov.load{background:#020405}#ov.dead{background:radial-gradient(circle,rgba(50,4,2,.6),rgba(0,0,0,.93))}
+table{width:100%;border-collapse:collapse;margin:4px 0 14px;font-size:14.500px}th,td{text-align:left;padding:8px 4px;border-bottom:1px solid rgba(140,190,200,.14);font-weight:500}th{color:var(--mute);width:42%}td{font-variant-numeric:tabular-nums}
+.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:8px}.cd{padding:13px 14px;background:rgba(120,190,205,.06);border:1px solid rgba(140,190,200,.16);font-size:13.5px;line-height:1.55}.cd>b,.rw b{font-size:15.5px}.cd>span{float:right;color:var(--cy)}.cd p{color:var(--mute);margin-top:4px}.cd .s{color:#a9b8ba}.rw{display:flex;align-items:center;gap:10px;justify-content:space-between}.rw .b,.ur .b{width:auto;margin:0;padding:8px 14px;font-size:14px;flex:none;white-space:nowrap}
+.ur{display:flex;align-items:center;gap:9px;margin-top:9px}.ur>span{flex:1}.ur em{font-style:normal;color:var(--cy);margin-left:6px}.pp{display:flex;gap:3px}.pp u{width:8px;height:14px;border:1px solid var(--ln)}.pp u.f{background:var(--cy)}
+.op label{display:flex;align-items:center;gap:12px;padding:9px 0;font-size:15px}.op label>span:first-child{width:110px;flex:none}.op input[type=range]{flex:1;min-width:0;accent-color:var(--cy);height:28px}.op output{width:48px;text-align:right;font-variant-numeric:tabular-nums}.op input[type=checkbox]{width:24px;height:24px;accent-color:var(--cy)}.sg{display:flex;gap:6px;flex:1}.sg .b{margin:0;padding:9px 6px;text-align:center;font-size:14px}.sg .on{border-color:var(--cy);color:var(--cy)}
+details{border:1px solid var(--ln);padding:10px 12px;margin-top:7px;font-size:14px;line-height:1.7}summary{cursor:pointer}details p{color:#c8d3d5;margin-top:6px}
+@media (max-width:560px){#boss{top:calc(92px + var(--st));width:74vw}.touch #say{top:calc(112px + var(--st));width:86vw}.touch #tip{top:26%;width:86vw}#stat{bottom:auto;top:calc(54px + var(--st));gap:10px;font-size:12px}#shp{width:62px}#toast{top:calc(150px + var(--st))}#tl{max-width:58vw}#scr{display:none!important}}
+@media (max-height:430px){h1{font-size:46px}.tg{margin:10px 0 8px}.b{padding:9px 14px;margin-top:6px}.touch #tip{top:auto;bottom:calc(46px + var(--sb,0px));right:auto;transform:none;left:calc(12px + var(--sl,0px));width:min(38vw,300px);font-size:12.5px;padding:8px 12px}}
 </style>
 </head>
-<body class="title">
-<canvas id="gl"></canvas>
-<canvas id="hud"></canvas>
-<a class="back" href="../index.html">← BIO ARCADE</a>
-
-<div id="logBox"><b id="logTitle"></b><div id="logBody"></div></div>
-
-<div id="touch">
-  <div id="lookZone"></div>
-  <div id="stick"><div id="knob"></div></div>
-  <button class="tb" data-b="fire">발사</button>
-  <button class="tb" data-b="jump">점프</button>
-  <button class="tb" data-b="crouch">앉기</button>
-  <button class="tb" data-b="use">사용</button>
-  <button class="tb" data-b="next">무기</button>
-  <button class="tb" data-b="map">지도</button>
-  <button class="tb" data-b="pause">Ⅱ</button>
-</div>
-
-<section class="sc on" id="scTitle">
-  <div class="logo">MISFOLD<small>RESISTANCE</small></div>
-  <p class="tag">제4격리동에서 잘못 접힌 단백질(프리온)이 퍼졌다.<br>총을 들고 다섯 구역을 돌파해 변이체와 보스를 쓰러뜨려라.</p>
-  <div class="menu">
-    <button class="btn pri" id="btNew">새 게임</button>
-    <button class="btn" id="btCont" hidden>이어하기</button>
-    <div class="row"><button class="btn ghost" id="btHelp">조작법</button><button class="btn ghost" id="btSet">설정</button></div>
-    <button class="btn ghost" id="btEnds">엔딩 기록</button>
-  </div>
-</section>
-
-<section class="sc dim" id="scDiff">
-  <div class="kicker">SELECT DIFFICULTY</div>
-  <h2>얼마나 아프고 싶은가?</h2>
-  <div class="diffs">
-    <button class="btn" data-diff="easy">쉬움<small>받는 피해 절반 · 탄약 두 배 · 점수 ×0.6</small></button>
-    <button class="btn" data-diff="normal">보통<small>기본 균형 · 점수 ×1.0</small></button>
-    <button class="btn" data-diff="hard">어려움<small>몬스터 증가 · 피해 ×1.3 · 점수 ×1.4</small></button>
-    <button class="btn pri" data-diff="nightmare">악몽<small>빠르고 사나운 몬스터 · 점수 ×1.9</small></button>
-  </div>
-  <button class="btn ghost" id="diffBack" style="width:min(240px,80vw)">뒤로</button>
-</section>
-
-<section class="sc" id="loading"><div class="spin"></div><div class="small">구역을 만드는 중…</div></section>
-
-<section class="sc dim" id="scIntro">
-  <div class="kicker" id="inCh"></div>
-  <h2 id="inTitle"></h2>
-  <div class="panel"><p id="inText"></p><p class="goal" id="inGoal"></p><p class="small" id="inDiff" style="text-align:left;margin-top:8px"></p></div>
-  <button class="btn pri" id="inGo" style="width:min(320px,86vw)">진입한다</button>
-  <p class="small" style="margin-top:10px">PC: 화면을 누르면 마우스가 잠긴다 · Esc 일시정지</p>
-</section>
-
-<section class="sc dim" id="scPause">
-  <h2>일시정지</h2>
-  <p class="small" id="pzInfo" style="margin-bottom:16px"></p>
-  <div class="menu">
-    <button class="btn pri" id="pzResume">계속하기</button>
-    <div class="row"><button class="btn ghost" id="pzHelp">조작법</button><button class="btn ghost" id="pzSet">설정</button></div>
-    <button class="btn" id="pzRetry">이 챕터 다시 시작</button>
-    <button class="btn ghost" id="pzTitle">저장하고 타이틀로</button>
-  </div>
-</section>
-
-<section class="sc dim" id="scDead">
-  <div class="kicker" style="color:#ff6a4a">YOU DIED</div>
-  <h2>쓰러졌다</h2>
-  <p class="small" id="dInfo" style="margin-bottom:18px"></p>
-  <div class="menu">
-    <button class="btn pri" id="dRetry">챕터 처음부터 다시</button>
-    <button class="btn ghost" id="dQuit">포기하고 기록 남기기</button>
-  </div>
-</section>
-
-<section class="sc dim" id="scInter">
-  <div class="kicker">SECTOR CLEARED</div>
-  <h2 id="itTitle"></h2>
-  <div class="panel" id="itRows"></div>
-  <button class="btn pri" id="itNext" style="width:min(320px,86vw)">다음 구역으로</button>
-</section>
-
-<section class="sc dim" id="scTerm">
-  <div class="kicker">AIRLOCK TERMINAL</div>
-  <h2>마지막 선택</h2>
-  <div class="panel"><p>APEX가 쓰러졌다. 에어록 단말기가 깜빡인다. 격리동의 운명을 정하라.</p><p class="goal" id="tmLogs"></p></div>
-  <div class="menu" style="width:min(460px,92vw)">
-    <button class="btn" id="cNormal">조용히 탈출<small>아무에게도 알리지 않고 혼자 나간다</small></button>
-    <button class="btn" id="cHappy">완전 제독 후 탈출<small>혈청으로 몸을 씻고 생존자와 함께 나간다</small></button>
-    <button class="btn pri" id="cTrue">진실 공개<small>모든 진실을 세상에 알린다</small></button>
-    <button class="btn ghost" id="cBad">변이체의 목소리를 따른다<small>키메라와 하나가 된다</small></button>
-  </div>
-</section>
-
-<section class="sc dim" id="scEnd">
-  <div class="kicker" id="enBadge"></div>
-  <h2 id="enTitle"></h2>
-  <div class="panel"><p id="enDesc"></p></div>
-  <p id="enScore" style="margin-bottom:16px;text-align:center;font-size:14px;color:#ffd9c6"></p>
-  <button class="btn pri" id="enTitleBtn" style="width:min(320px,86vw)">타이틀로</button>
-</section>
-
-<section class="sc dim" id="scSet">
-  <h2>설정</h2>
-  <div class="panel" id="setList"></div>
-  <button class="btn pri" id="setBack" style="width:min(260px,80vw)">저장</button>
-</section>
-
-<section class="sc dim" id="scHelp">
-  <h2>조작법</h2>
-  <div class="panel">
-    <div class="help">
-      <b>W A S D</b><span>이동 (Shift 걷기)</span>
-      <b>마우스</b><span>시점 · 왼쪽 클릭 발사 · 오른쪽 클릭 사용</span>
-      <b>Space</b><span>점프 — 충격파와 낮은 레이저를 넘는다</span>
-      <b>C / Ctrl</b><span>앉기 — 높은 레이저 아래로 피한다</span>
-      <b>E</b><span>사용 — 문·스위치·리프트 (잠긴 문은 보안 카드 필요)</span>
-      <b>1~7 · 휠 · Q</b><span>무기 선택 · 순환 · 이전 무기</span>
-      <b>Tab / M</b><span>자동 지도 (+/- 확대)</span>
-      <b>F</b><span>손전등 켜기/끄기</span>
-      <b>Esc / P</b><span>일시정지</span>
-      <b>터치</b><span>왼쪽 스틱 이동 · 오른쪽 화면 끌어 시점 · 발사 버튼을 누른 채 끌어도 조준</span>
-      <b>게임패드</b><span>왼스틱 이동 · 오른스틱 시점 · RT 발사 · A 점프 · B 앉기 · X 사용 · Y/RB 무기</span>
-    </div>
-    <p class="small" style="text-align:left;margin-top:12px">팁: 다른 종류의 몬스터끼리 맞히면 서로 싸운다. 빨간 통을 쏘면 폭발한다. 벽 무늬가 다른 곳을 '사용'하면 비밀 문이 열리기도 한다. 블랙박스 로그를 3개 이상 모으면 진 엔딩을 고를 수 있다.</p>
-  </div>
-  <button class="btn pri" id="helpBack" style="width:min(260px,80vw)">닫기</button>
-</section>
-
-<section class="sc dim" id="scEnds">
-  <h2>엔딩 기록</h2>
-  <div class="panel" id="endsList"></div>
-  <button class="btn pri" id="endsBack" style="width:min(260px,80vw)">닫기</button>
-</section>
-
-<script type="importmap">{"imports":{"three":"../vendor/three-r187/three.module.js"}}</script>
-<script src="misfold/levels.js"></script>
-<script src="misfold/tex.js"></script>
-<script src="misfold/sprites.js"></script>
-<script src="misfold/audio.js"></script>
+<body>
+<canvas id="gl"></canvas><div id="ui"></div>
 <script src="misfold/data.js"></script>
-<script src="misfold/hud.js"></script>
-<script type="module" src="misfold/game.js"></script>
 <script src="../goal.js"></script>
 <script src="../rank.js"></script>
 <script src="../ilog.js"></script>
+<script type="module" src="misfold/game.js"></script>
 </body>
 </html>
