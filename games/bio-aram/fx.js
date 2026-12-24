@@ -43,9 +43,21 @@
   window.BioKit = { merge, M, G, rnd, clamp };
 
   let scene, camera, Qk = 1, time = 0;
-  const NOISE = `float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-    float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
-    float fb(vec2 p){return vn(p)*.55+vn(p*2.1+3.7)*.3+vn(p*4.3+9.1)*.15;}`;
+  // 노이즈(3겹)는 픽셀마다 계산하지 않고 한 번 구워 둔 이어지는 그림에서 읽음. 값의 분포는 계산식과 같음 (32칸마다 반복)
+  const NOISE = `uniform sampler2D uNz;float fb(vec2 p){return texture2D(uNz,p/32.).r;}`;
+  const NZ = { value: null };
+  function bakeNoise() {
+    const S = 256, D = new Uint8Array(S * S), oct = [[32, .55, 1], [64, .3, 2], [128, .15, 3]].map(([n, w, sd]) => {
+      let q = sd * 7919; const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = (q = (q * 16807) % 2147483647) / 2147483647; return { n, w, g };
+    });
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      let v = 0;
+      for (const { n, w, g } of oct) { const X = x / S * n, Y = y / S * n, i = X | 0, j = Y | 0, I = (i + 1) % n, J = (j + 1) % n; let f = X - i, h = Y - j; f = f * f * (3 - 2 * f); h = h * h * (3 - 2 * h); v += w * ((g[j * n + i] * (1 - f) + g[j * n + I] * f) * (1 - h) + (g[J * n + i] * (1 - f) + g[J * n + I] * f) * h); }
+      D[y * S + x] = v * 255;
+    }
+    const t = new T.DataTexture(D, S, S, T.LuminanceFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = t.minFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  }
+  NZ.value = bakeNoise();
 
   /* ---------- 입자 그림 모음 ---------- */
   function atlas() {
@@ -167,7 +179,7 @@
   function mat(type, c1, c2, k, map) {
     const L = POOL[type] || (POOL[type] = []); let m = L.pop();
     if (!m) {
-      m = new T.ShaderMaterial({ uniforms: { dim: DIM, p: { value: 0 }, t: { value: 0 }, k: { value: 1 }, sd: { value: 0 }, a: { value: new T.Color() }, b: { value: new T.Color() }, map: { value: null } }, vertexShader: VSX[type] || VS, fragmentShader: HEAD + FS[type],
+      m = new T.ShaderMaterial({ uniforms: { uNz: NZ, dim: DIM, p: { value: 0 }, t: { value: 0 }, k: { value: 1 }, sd: { value: 0 }, a: { value: new T.Color() }, b: { value: new T.Color() }, map: { value: null } }, vertexShader: VSX[type] || VS, fragmentShader: HEAD + FS[type],
         transparent: true, depthWrite: type === 'gem' || type === 'grow', side: T.DoubleSide, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor });
       m._t = type;
     }
@@ -314,7 +326,7 @@
   function clear() { live.forEach(kill); live.length = 0; later.length = 0; while (PS.length) FREE.push(PS.pop()); }
   // 전투 중 처음 쓰는 셰이더 때문에 멈칫하지 않도록 미리 한 번 그림
   function warm() { ['ring', 'dome', 'column', 'gem', 'grow', 'trail', 'beam', 'twist', 'slash', 'pool'].forEach(k => { const g = k === 'gem' ? propGeo('orbS') : k === 'grow' ? null : PLANE(); if (g) add(pos(new T.Mesh(g, mat(k, 0x000000, 0x000000)), 0, -30, 0), .05); }); F.erupt(0, -400, 'ice', [{ x: 0, z: 0, h: .1, w: .1 }], 0, { life: .05 }); F.decal('aim', 0, -400, 1, 0, { life: .05 }); }
-  Object.assign(F, { init, update, clear, warm, around, propGeo, mat, NOISE, emblem, add, V3 });
+  Object.assign(F, { init, update, clear, warm, around, propGeo, mat, NOISE, NZ, emblem, add, V3 });
   Object.defineProperties(F, { now: { get: () => time }, count: { get: () => ({ live: live.length, ps: PS.length }) }, quality: { get: () => Qk, set: v => { Qk = v; } }, scene: { get: () => scene } });
   window.BioFX = F;
 })();

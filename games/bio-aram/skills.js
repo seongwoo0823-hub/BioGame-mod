@@ -233,5 +233,7 @@
     root(u) { E(u.x, .12, u.z, { n: 2, cell: 'ring', c: [0xffb347], r: .5, up: [.1, .3], size: [.2, .34], life: [.3, .5] }); },
     silence(u) { E(u.x, 1.9 + (u.y || 0), u.z, { cell: 'smoke', c: [0xff7ab8, 0x8a2a5a], r: .2, up: [.1, .5], size: [.3, .5], life: [.3, .5], add: false, a: .5 }); }
   };
-  window.BioSkillFX = { cast, fire, dashTick, land, skillProj, autoProj, missile, hit, atkSwing, atkHit, P, C, S };
+  // 이번 판 영웅들이 쓰는 바닥 문양 이름 (로딩 때 미리 그려 둠)
+  const marks = ids => { const N = new Set(['crack', 'sun', 'level', 'vortex', 'frost', 'aim']); for (const id of ids) { N.add(P[id][3]); for (const sk of Object.values(S[id] || {})) for (const f of Object.values(sk)) if (typeof f === 'function') for (const m of f.toString().matchAll(/decal\('(\w+)'|em: '(\w+)'|, '(\w+)'\]/g)) N.add(m[1] || m[2] || m[3]); } return N; };
+  window.BioSkillFX = { marks, cast, fire, dashTick, land, skillProj, autoProj, missile, hit, atkSwing, atkHit, P, C, S };
 })();
