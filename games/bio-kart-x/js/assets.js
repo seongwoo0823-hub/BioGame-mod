@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { bakeGeo, isGlow, toonMat, toonCfg } from './toon.js';
 import { lighter, lodReady } from './lod.js';
+import { hasModel, buildKart } from './kartmodels.js';
 
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
@@ -15,6 +16,8 @@ export let LOW = false;                       // 낮은 품질: 반짝이 재질
 export function setLow(v) { LOW = toonCfg.low = !!v; }
 
 export function loadGLB(path) {
+  const own = /^karts\/(k\d+)\.glb$/.exec(path);      // 코드로 만든 카트 (k21~)
+  if (own && hasModel(own[1]) && !cache.has(path)) cache.set(path, Promise.resolve().then(() => buildKart(own[1])));
   if (!cache.has(path)) {
     cache.set(path, new Promise((ok, no) => loader.load(BASE + path + (window.BKX_GLB_EXT || ''), g => { g.scene.traverse(c => { if (c.isMesh) { c.geometry.userData.cached = true; const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => m && (m.userData.cached = true)); } }); ok(g.scene); }, undefined, e => no(e))).catch(e => { console.warn('모델 불러오기 실패', path, e); cache.delete(path); return null; }));
   }

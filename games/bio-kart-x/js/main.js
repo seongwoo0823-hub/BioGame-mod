@@ -1,10 +1,10 @@
 // 바이오 카트 X — 화면 흐름: 첫 화면 → 로비 → (차고 · 맵 선택 · 대기실 · 온라인) → 레이스 → 결과
 import * as THREE from 'three';
 import { setLow, instance, merged } from './assets.js';
-import { KARTS, CHARS, PAINTS, STAT_NAMES, STAT_KEYS, combinedStats } from './data.js';
+import { KARTS, CHARS, PAINTS, STAT_NAMES, STAT_KEYS, STAT_MAX, combinedStats } from './data.js';
 import { MAPS, THEMES } from './maps.js';
 import { putIcons } from './icons.js';
-import { buildPath } from './path.js';
+import { buildLayout } from './layout.js';
 import { preloadMapProps } from './track.js';
 import { buildRacer } from './rider.js';
 import { RaceView, fmt, esc, drawTrackPath, bgmOf } from './racing.js';
@@ -12,6 +12,8 @@ import { audio } from './audio.js';
 import { input, ACTIONS, keyName } from './input.js';
 import { NET } from './online.js';
 import { envFor, cloudTextures } from './look.js';
+import { raceCoin, PARTS, partById, gearById, PART_IDS, GEAR, kartGrade, GRADE, gearAbility } from './shopdata.js';
+import { initShop } from './shop.js';
 
 const $ = id => document.getElementById(id);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -19,12 +21,16 @@ const DEV = window.BioDevice || { type: 'pc', touch: false, maxDpr: 2 };
 
 // ---------------------------------------------------------------- 저장
 const KEY = 'biokartx_save';
-const DEF = { nick: '', kart: 'k01', char: 'c01', paint: 0, mode: 'speed', map: 'cytosol', diff: 1, ai: 7, quality: 'auto', auto: 1, cam: 1, xp: 0, coin: 300, paints: [0], best: {} };
+const DEF = { nick: '', kart: 'k01', char: 'c01', paint: 0, mode: 'speed', map: 'cytosol', diff: 1, ai: 7, quality: 'auto', auto: 1, cam: 1, xp: 0, coin: 500, paints: [0], best: {} };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { S = { ...DEF }; }
 if (!S.nick) S.nick = '레이서' + Math.floor(100 + Math.random() * 900);
 // 예전에는 기기 종류만 보고 품질을 저장해 두었음 → '자동'으로 한 번 옮김 (그 뒤 직접 고른 값은 그대로)
 if (!S.qv) { S.qv = 1; S.quality = 'auto'; }
+// 보유 카트(대수) · 카트별 파츠 · 펫/풍선/고글. 처음 20대는 기본으로 가짐
+if (!S.own || typeof S.own !== 'object') { S.own = {}; for (const k of KARTS) if (!k.g) S.own[k.id] = 1; }
+if (!S.parts) S.parts = {}; if (!S.gear) S.gear = { pet: '', bal: '', gog: '' }; if (!S.gears) S.gears = [];
+if (!S.own[S.kart]) S.kart = Object.keys(S.own).find(id => KARTS.some(k => k.id === id)) || (S.own.k01 = 1, 'k01');
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 save();
 const level = xp => Math.floor(Math.sqrt(xp / 60)) + 1;
@@ -52,6 +58,7 @@ function guessTier() {
 const baseTier = guessTier();
 const Q = () => S.quality !== 'auto' ? S.quality : TIERS.includes(S.autoQ) ? S.autoQ : baseTier;
 let dprScale = 1;
+const REC = '_2';   // 코스 개편 뒤 기록만 비교(옛 코스 기록은 저장에 남겨 둠)
 function applyQuality() {
   const q = Q(), base = q === 'low' ? 1 : q === 'mid' ? 1.35 : 1.75;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, base, DEV.maxDpr || 2) * dprScale);
@@ -102,9 +109,9 @@ const show3d = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(36, 
   const key = new THREE.DirectionalLight('#fff1d6', 2.8); key.position.set(4, 7, 5); key.castShadow = true; key.shadow.mapSize.setScalar(1024); Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); key.shadow.bias = -0.0008; key.shadow.normalBias = 0.02; sc.add(key);
   show3d.holder = new THREE.Group(); sc.add(show3d.holder);
 })();
-async function refreshShowRacer() {
+async function refreshShowRacer(o) {
   const tk = ++show3d.token;
-  const r = await buildRacer(S.kart, S.char, S.paint);
+  const r = await buildRacer(S.kart, S.char, S.paint, o || { parts: myParts(), gear: S.gear });
   if (tk !== show3d.token) return;
   r.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   if (show3d.racer) show3d.racer.root.traverse(o => { if (o.isMesh && o.userData.baked) o.geometry.dispose(); });
@@ -119,7 +126,7 @@ function renderShowroom(dt) {
   // 화면마다 모델이 보일 자리 (빈 공간의 가운데)
   const port = h > w;
   let cx = w / 2, cy = h * 0.55, zoom = 1;
-  if (cur === 'garage') { if (port) { cy = h * 0.3; zoom = 0.85; } else { const pw = Math.min(440, Math.max(320, w * 0.36)); cx = (w - pw) / 2; zoom = 1.05; } }
+  if (cur === 'garage' || cur === 'shop') { if (port) { cy = h * 0.3; zoom = 0.85; } else { const pw = Math.min(440, Math.max(320, w * 0.36)); cx = (w - pw) / 2; zoom = 1.05; } }
   else if (cur === 'lobby') { if (port) { cy = h * 0.42; zoom = 0.9; } else { cx = w * 0.5; cy = h * 0.58; } }
   else if (cur === 'title') { cy = h * (port ? 0.7 : 0.84); zoom = port ? 0.8 : 0.72; }
   const dist = (port ? 12.5 : 8.6) / zoom;
@@ -142,7 +149,7 @@ function thumb(kind, id, extra) {
   if (kind !== 'combo' && !window.BKX_BAKE) { const u = Promise.resolve(new URL('../thumb/' + id + '.webp', import.meta.url).href); thumbCache.set(key, u); return u; }   // 미리 만들어 둔 그림
   const p = thumbQ = thumbQ.then(async () => {
     let obj;
-    if (kind === 'combo') { const [c, pt] = extra.split('|'); obj = (await buildRacer(id, c, +pt)).root; }
+    if (kind === 'combo') { const [c, pt, eq] = extra.split('|'); const o = { parts: {} }; (eq || '').split(',').forEach(x => { const p = partById(x); if (p) o.parts[p.cat] = x; }); obj = (await buildRacer(id, c, +pt, o)).root; }
     else obj = await instance(kind === 'kart' ? 'karts/' + id + '.glb' : 'chars/' + id + '.glb');
     const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
     const g = new THREE.Group(); g.add(obj); obj.position.sub(ctr);
@@ -172,10 +179,11 @@ function show(id, push = true) {
   if (push && cur && cur !== id && !['load', 'title'].includes(cur)) stack.push(cur);
   for (const s of $$('.scr')) s.classList.toggle('on', s.id === id);
   cur = id;
-  if (['title', 'lobby', 'garage', 'maps', 'room', 'online'].includes(id) && !view) audio.bgm('lobby');
+  if (['title', 'lobby', 'garage', 'maps', 'room', 'online', 'shop'].includes(id) && !view) audio.bgm('lobby');
   if (id === 'lobby') { stack.length = 0; renderLobby(); }
   if (id === 'garage') renderGarage();
   if (id === 'maps') renderMaps();
+  if (id === 'shop') shop.open();
   if (id === 'room') renderRoom();
   document.getElementById('app').classList.toggle('racing', id === 'hud');
 }
@@ -204,15 +212,17 @@ $$('[data-exit]').forEach(b => b.onclick = async () => {
   if (b.dataset.exit === 'hub') { if (await confirmBox('게임 목록으로 나갈까요?')) { NET.leave(); location.href = '../index.html'; } }
   else if (b.dataset.exit === 'room') { if (NET.role && !(await confirmBox(NET.role === 'host' ? '방을 닫고 나갈까요?' : '방에서 나갈까요?'))) return; leaveRoom(); }
 });
-$$('[data-back]').forEach(b => b.onclick = () => { audio.play('uiback'); if (cur === 'online') NET.leave(); if (cur === 'garage') onComboChange(); back(); });
+$$('[data-back]').forEach(b => b.onclick = () => { audio.play('uiback'); if (cur === 'online') NET.leave(); if (cur === 'shop') refreshShowRacer(); if (cur === 'garage' || cur === 'shop') onComboChange(); back(); });
 
 // ---------------------------------------------------------------- 능력치 막대
-function statsHtml(st, ref) {
+function statsHtml(st, ref, diff) {
+  const f = v => v.toFixed(1).replace('.0', '');
   return STAT_KEYS.map((k, i) => {
-    const v = st[k], d = ref ? v - ref[k] : 0;
-    return `<div class="stat"><span>${STAT_NAMES[i]}</span><div class="bar"><i style="width:${(v / 5.5 * 100).toFixed(0)}%" class="${d < 0 ? 'dn' : ''}"></i></div><em>${v.toFixed(1).replace('.0', '')}</em></div>`;
+    const v = st[k], d = ref ? v - ref[k] : 0, b = diff ? Math.min(v, ref[k]) : v;
+    return `<div class="stat"><span>${STAT_NAMES[i]}</span><div class="bar"><i style="width:${(b / STAT_MAX * 100).toFixed(0)}%"></i>${diff && Math.abs(d) > 0.04 ? `<u class="${d < 0 ? 'dn' : 'up'}" style="left:${b / STAT_MAX * 100}%;width:${Math.abs(d) / STAT_MAX * 100}%"></u>` : ''}</div><em>${f(v)}${diff && Math.abs(d) > 0.04 ? `<small class="${d < 0 ? 'dn' : 'up'}">${d > 0 ? '+' : '−'}${f(Math.abs(d))}</small>` : ''}</em></div>`;
   }).join('');
 }
+const myParts = () => (S.parts[S.kart] || {}).eq || {};
 
 // ---------------------------------------------------------------- 로비
 const lbModeUpd = segBind('lbMode', () => S.mode, v => { S.mode = v; save(); renderLobby(); });
@@ -223,8 +233,8 @@ function renderLobby() {
   $('pfXp').style.width = Math.min(100, (S.xp - lvXp(lv)) / (lvXp(lv + 1) - lvXp(lv)) * 100) + '%';
   const k = KARTS.find(x => x.id === S.kart), c = CHARS.find(x => x.id === S.char);
   $('lbKart').textContent = k.name; $('lbChar').textContent = c.name + ' · ' + PAINTS[S.paint].name;
-  $('lbStats').innerHTML = statsHtml(combinedStats(S.kart, S.char, 'item'));
-  $('lbNote').textContent = S.mode === 'speed' ? '스피드전: 모든 레이서가 같은 능력치 · 드리프트로 부스터를 모아요' : '아이템전: 카트·캐릭터마다 능력치가 달라요 · 캡슐을 먹고 아이템 사용';
+  $('lbStats').innerHTML = statsHtml(combinedStats(S.kart, S.char, myParts()));
+  $('lbNote').textContent = S.mode === 'speed' ? '스피드전: 카트와 파츠 성능으로 겨뤄요 · 드리프트로 부스터를 모아요' : '아이템전: 캡슐을 먹고 아이템 사용 · 펫·풍선·고글이 도와줘요';
 }
 $('pfNick').onclick = () => {
   const v = prompt('닉네임 (최대 10자)', S.nick);
@@ -237,8 +247,10 @@ $$('.lmenu button').forEach(b => b.onclick = () => {
   if (g === 'single') openRoom('single');
   if (g === 'online') { $('onNick').value = S.nick; $('onLog').textContent = '친구에게 방 코드를 알려 주면 같이 달릴 수 있어요. (최대 8명)'; show('online'); initRoomList(); }
   if (g === 'time') { mapPick = id => { S.map = id; save(); startTimeAttack(); }; show('maps'); }
-  if (g === 'garage') show('garage');
+  if (g === 'garage' || g === 'shop') show(g);
 });
+$('pfCoinBox').onclick = () => { audio.ui(); show('shop'); };
+$('gShop').onclick = () => { audio.ui(); show('shop'); shop.open('part'); };
 $('lbStart').onclick = () => { audio.play('uiok'); openRoom('single'); };
 
 // ---------------------------------------------------------------- 차고
@@ -254,18 +266,20 @@ function renderGarage() {
     const b = document.createElement('button'); b.className = 'gi';
     const sel = gTab === 'kart' ? S.kart === it.id : gTab === 'char' ? S.char === it.id : S.paint === it.id;
     if (sel) b.classList.add('on');
+    const no = gTab === 'kart' && !S.own[it.id], gr = gTab === 'kart' ? kartGrade(it) : 'n'; if (gr !== 'n') b.classList.add('g-' + gr); if (no) b.classList.add('out');
     b.innerHTML = `<span>${esc(it.name)}${it.bike ? ' · 2륜' : ''}</span>`;
     if (gTab === 'paint') {
       const sw = document.createElement('i'); sw.className = 'sw';
       sw.style.background = it.id === 0 ? 'conic-gradient(#ef4444,#facc15,#22c55e,#3b82f6,#ef4444)' : PAINT_SW[it.id]; b.prepend(sw);
       if (!S.paints.includes(it.id)) { const l = document.createElement('em'); l.className = 'lock'; l.textContent = PAINT_COST + '코인'; b.appendChild(l); }
-    } else imgInto(b, thumb(gTab, it.id));
+    } else { imgInto(b, thumb(gTab, it.id)); if (gr !== 'n') b.insertAdjacentHTML('beforeend', `<em class="grd g-${gr}">${GRADE[gr].name}</em>`); if (gTab === 'kart' && S.own[it.id] > 1) b.insertAdjacentHTML('beforeend', `<em class="num">×${S.own[it.id]}</em>`); }
     b.onclick = () => {
       audio.ui();
+      if (no) { toast(`${it.name} — 상점의 랜덤 박스나 합성 박스에서 나와요`); return; }
       if (gTab === 'kart') S.kart = it.id; else if (gTab === 'char') S.char = it.id;
       else {
         if (!S.paints.includes(it.id)) {
-          if (S.coin < PAINT_COST) { toast(`코인이 부족해요 (${PAINT_COST} 필요) — 레이스를 달리면 코인을 받아요`); return; }
+          if (S.coin < PAINT_COST) { toast(`코인이 부족해요 (${PAINT_COST} 필요) — AI와 달려 3등 안에 들면 받아요`); return; }
           S.coin -= PAINT_COST; S.paints.push(it.id); toast(`${it.name} 색을 샀어요!`);
         }
         S.paint = it.id;
@@ -275,7 +289,7 @@ function renderGarage() {
     list.appendChild(b);
   }
   // 자세히
-  const st = combinedStats(S.kart, S.char, 'item');
+  const st = combinedStats(S.kart, S.char, myParts());
   if (gTab === 'char') { const c = CHARS.find(x => x.id === S.char); $('gName').textContent = c.name; $('gDesc').textContent = c.desc + ' · ' + modText(c.mod); }
   else if (gTab === 'kart') { const k = KARTS.find(x => x.id === S.kart); $('gName').textContent = k.name; $('gDesc').textContent = k.desc + (k.bike ? ' · 2륜' : '') + ` · 무게 ${k.w}`; }
   else { $('gName').textContent = PAINTS[S.paint].name; $('gDesc').textContent = '카트 색을 바꿔요 (능력치 변화 없음)'; }
@@ -283,18 +297,18 @@ function renderGarage() {
 }
 function modText(m) { const ks = Object.keys(m); if (!ks.length) return '능력치 보정 없음'; return ks.map(k => STAT_NAMES[STAT_KEYS.indexOf(k)] + (m[k] > 0 ? ' ▲' : ' ▼')).join(' · '); }
 function onComboChange() { if (NET.role === 'guest') NET.toHost({ t: 'combo', combo: myCombo() }); if (NET.role === 'host' && room) { const me = room.slots.find(s => s.pid === NET.myId); if (me) { me.combo = myCombo(); me.name = S.nick; } syncRoom(); } }
-const myCombo = () => ({ kart: S.kart, char: S.char, paint: S.paint });
+const myCombo = () => ({ kart: S.kart, char: S.char, paint: S.paint, parts: { ...myParts() }, gear: { ...S.gear } });
 
 // ---------------------------------------------------------------- 맵 선택
 let mapPick = null;
 const miniCache = new Map();
 function mapMini(m) {
   if (miniCache.has(m.id)) return miniCache.get(m.id);
-  const P = buildPath(m), pts = [];
+  const Y = buildLayout(m), P = Y.S, pts = [], br = Y.branches.filter(b => !b.fly).map(b => { const a = []; for (let i = b.ga; i <= b.gb; i += 3) a.push([b.S.px[i], b.S.pz[i], b.S.py[i]]); return a; }), fly = Y.branches.filter(b => b.fly).map(b => [[b.S.px[0], b.S.pz[0]], [b.S.px[b.S.N - 1], b.S.pz[b.S.N - 1]]]);
   for (let i = 0; i < P.N; i += 3) pts.push([P.px[i], P.pz[i], P.py[i]]);
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const [x, z, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const o = { pts, x0, x1, z0, z1, y0, y1, L: P.L };
+  for (const [x, z, y] of [...pts, ...br.flat()]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const o = { pts, br, fly, x0, x1, z0, z1, y0, y1, L: P.L };
   miniCache.set(m.id, o); return o;
 }
 function drawMapMini(cv, m) {
@@ -302,23 +316,32 @@ function drawMapMini(cv, m) {
   g.clearRect(0, 0, W, H);
   const pad = 10, sc = Math.min((W - pad * 2) / (o.x1 - o.x0), (H - pad * 2) / (o.z1 - o.z0));
   const ox = (W - (o.x1 - o.x0) * sc) / 2, oz = (H - (o.z1 - o.z0) * sc) / 2;
-  drawTrackPath(g, o.pts, (x, z) => [ox + (x - o.x0) * sc, oz + (z - o.z0) * sc], o.y0, o.y1, Math.max(3, W / 54));
+  const mp = (x, z) => [ox + (x - o.x0) * sc, oz + (z - o.z0) * sc], lw = Math.max(3, W / 54);
+  for (const b of o.br) drawTrackPath(g, b, mp, o.y0, o.y1, lw * 0.6, true);
+  drawTrackPath(g, o.pts, mp, o.y0, o.y1, lw);
+  // 대포 길: 점선 화살표
+  for (const [a, b] of o.fly) { const [x0, y0] = mp(...a), [x1, y1] = mp(...b); for (const [c, w] of [['#22306b', lw * 1.1], ['#ff5fb0', lw * 0.6]]) { g.strokeStyle = c; g.lineWidth = w; g.setLineDash([lw * 1.6, lw * 1.6]); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); } g.setLineDash([]); g.fillStyle = '#ff5fb0'; g.strokeStyle = '#22306b'; g.lineWidth = 2; g.beginPath(); g.arc(x0, y0, lw * 0.9, 0, 7); g.fill(); g.stroke(); }
   { const t = THEMES[m.theme]; cv.style.setProperty('--s1', t.sky[0]); cv.style.setProperty('--s2', t.sky[1]); cv.style.setProperty('--gr', t.ground); }
   g.fillStyle = '#fff'; g.strokeStyle = '#22306b'; g.lineWidth = 4; g.lineJoin = 'round'; g.font = '700 ' + Math.round(W / 22) + 'px sans-serif'; { const t = '높이 ' + Math.round(o.y1 - o.y0) + 'm'; g.strokeText(t, 8, H - 8); g.fillText(t, 8, H - 8); }
 }
+// 맵 목록은 아이템전용 · 스피드전용으로 나눠 보여 줌 (어느 맵이든 두 방식 모두 달릴 수 있음)
+let mpTab = null; const MTYPE = { item: '아이템전 맵', speed: '스피드전 맵' };
 function renderMaps() {
   const g = $('mpGrid'); g.innerHTML = '';
-  const all = [...MAPS, { id: 'random', name: '랜덤 맵', desc: MAPS.length + '개 맵 중 하나를 무작위로 골라요.', feat: ['?'], diff: 0 }];
+  if (!mpTab) mpTab = mapPick ? 'speed' : (room ? room.mode : S.mode) === 'speed' ? 'speed' : 'item';
+  $$('#mpTabs button').forEach(b => { b.classList.toggle('on', b.dataset.v === mpTab); b.onclick = () => { audio.ui(); mpTab = b.dataset.v; renderMaps(); g.scrollTop = 0; }; });
+  const LIST = MAPS.filter(m => mpTab === 'all' || m.type === mpTab);
+  const all = [...LIST, { id: 'random', name: '랜덤 맵', desc: LIST.length + '개 맵 중 하나를 무작위로 골라요.', feat: ['?'], diff: 0 }];
   for (const m of all) {
     const b = document.createElement('button'); b.className = 'mcard' + (S.map === m.id ? ' on' : '');
-    const best = S.best[m.id + '_' + (mapPick ? 'speed' : S.mode)];
-    b.innerHTML = `<canvas width="320" height="200"></canvas><b>${esc(m.name)}</b><span class="stars">${m.diff ? '★'.repeat(m.diff) + '☆'.repeat(5 - m.diff) : ''}${m.laps ? ` · ${m.laps}바퀴` : ''}</span><p>${esc(m.desc)}</p><div class="chips">${(m.feat || []).map(f => `<span>${esc(f)}</span>`).join('')}</div>${best ? `<span class="rec">내 기록 ${fmt(best)}</span>` : ''}`;
+    const best = S.best[m.id + '_' + (mapPick ? 'speed' : S.mode) + REC];
+    b.innerHTML = `<canvas width="320" height="200"></canvas>${m.type ? `<i class="mtype ${m.type}">${MTYPE[m.type]}</i>` : ''}<b>${esc(m.name)}</b><span class="stars">${m.diff ? '★'.repeat(m.diff) + '☆'.repeat(5 - m.diff) : ''}${m.laps ? ` · ${m.laps}바퀴` : ''}</span><p>${esc(m.desc)}</p><div class="chips">${(m.feat || []).map(f => `<span>${esc(f)}</span>`).join('')}</div>${best ? `<span class="rec">내 기록 ${fmt(best)}</span>` : ''}`;
     const cv = b.querySelector('canvas');
     if (m.id === 'random') { const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.font = '110px Jua, sans-serif'; c.textAlign = 'center'; c.lineWidth = 14; c.lineJoin = 'round'; c.strokeStyle = '#22306b'; c.strokeText('?', 160, 140); c.fillText('?', 160, 140); }
     else requestAnimationFrame(() => drawMapMini(cv, m));
     b.onclick = () => {
       audio.ui();
-      const id = m.id === 'random' ? MAPS[Math.floor(Math.random() * MAPS.length)].id : m.id;
+      const id = m.id === 'random' ? LIST[Math.floor(Math.random() * LIST.length)].id : m.id;
       if (mapPick) { const f = mapPick; mapPick = null; f(id); return; }
       S.map = id; save(); if (room) { room.map = id; syncRoom(); } back(); prefetchMap(id);
     };
@@ -329,7 +352,20 @@ function renderMaps() {
 // ---------------------------------------------------------------- 대기실
 const AI_NAMES = ['리보', '엔자임', '사이토', '플라즈마', '클론', '바실루스', '오가넬', '펩타이드', '뉴클레오', '라이소', '센트리올', '알파헬릭스'];
 let room = null;     // {online, map, mode, diff, slots:[{pid,name,combo,ready,ai,skill}]}
-function randomCombo() { if (window.BKX_SAMPLE) return { kart: 'k01', char: 'c01', paint: 1 + Math.floor(Math.random() * 3) }; return { kart: KARTS[Math.floor(Math.random() * KARTS.length)].id, char: CHARS[Math.floor(Math.random() * CHARS.length)].id, paint: Math.floor(Math.random() * PAINTS.length) }; }
+// AI 레이서: 난이도가 높을수록 레어 카트와 펫·풍선·고글을 더 자주 씀
+const pickOf = a => a[Math.floor(Math.random() * a.length)];
+function randomCombo() {
+  if (window.BKX_SAMPLE) return { kart: 'k01', char: 'c01', paint: 1 + Math.floor(Math.random() * 3) };
+  const d = room ? room.diff : S.diff, q = Math.random(), gr = q < [0, 0.02, 0.06][d] ? 'h' : q < [0.05, 0.14, 0.3][d] ? 'r' : 'n', gear = {};
+  for (const k of ['pet', 'bal', 'gog']) gear[k] = Math.random() < [0.25, 0.45, 0.75][d] ? pickOf(GEAR.filter(x => x.kind === k)).id : '';
+  return { kart: pickOf(KARTS.filter(k => kartGrade(k) === gr)).id, char: pickOf(CHARS).id, paint: Math.floor(Math.random() * PAINTS.length), parts: { tire: pickOf(PARTS.filter(p => p.cat === 'tire')).id }, gear };
+}
+// 레이스 참가자 목록. 사람 차가 좋아진 만큼 AI 차도 일부 따라 올라가 끝까지 겨룰 만하게 함
+const power = c => { const st = combinedStats(c.kart, c.char, c.parts); return STAT_KEYS.reduce((a, k) => a + st[k], 0) / STAT_KEYS.length; };
+function raceRacers() {
+  const hs = room.slots.filter(s => !s.ai), avg = hs.reduce((a, s) => a + power(s.combo), 0) / Math.max(1, hs.length);
+  return room.slots.map(s => { const c = s.combo; return { id: s.pid, name: s.name, kart: c.kart, char: c.char, paint: c.paint | 0, parts: s.ai ? { tire: (c.parts || {}).tire } : c.parts, gear: c.gear, ai: !!s.ai, skill: s.skill || 1, boost: s.ai ? Math.max(-0.2, (avg - power(c)) * [0.4, 0.62, 0.85][room.diff]) : 0 }; });
+}
 function fillAI() {
   const humans = room.slots.filter(s => !s.ai);
   const want = Math.max(0, Math.min(8 - humans.length, S.ai));
@@ -343,20 +379,22 @@ function fillAI() {
   room.slots = [...humans, ...ais];
 }
 function openRoom(kind) {
-  room = { online: kind !== 'single', map: S.map, mode: S.mode, diff: S.diff, slots: [{ pid: NET.myId, name: S.nick, combo: myCombo(), ready: true, host: true }] };
+  room = { online: kind !== 'single', map: S.map, mode: S.mode, diff: S.diff, fair: 0, slots: [{ pid: NET.myId, name: S.nick, combo: myCombo(), ready: true, host: true }] };
   fillAI();
   $('rmLog').innerHTML = '';
   if (!room.online) { chatSys('싱글 레이스 — AI 레이서 수와 난이도를 고르고 시작하세요.'); chatSys('팁: 출발 신호 직전에 가속하면 스타트 부스터!'); }
   show('room');
 }
 function syncRoom() { if (!room) return; if (NET.role === 'host') NET.broadcast({ t: 'room', room: pubRoom() }); if (cur === 'room') renderRoom(); }
-const pubRoom = () => ({ map: room.map, mode: room.mode, diff: room.diff, slots: room.slots, code: NET.code });
+const pubRoom = () => ({ map: room.map, mode: room.mode, diff: room.diff, fair: room.fair | 0, slots: room.slots, code: NET.code });
 const rmModeUpd = segBind('rmMode', () => room ? room.mode : S.mode, v => { if (!isHostish()) return; room.mode = S.mode = v; save(); syncRoom(); });
 const rmDiffUpd = segBind('rmDiff', () => room ? room.diff : S.diff, v => { if (!isHostish()) return; room.diff = S.diff = +v; save(); syncRoom(); });
+const rmFairUpd = segBind('rmFair', () => room ? room.fair | 0 : 0, v => { if (!isHostish()) return; room.fair = +v; syncRoom(); });
 const isHostish = () => room && (!room.online || NET.role === 'host');
 $('rmAiM').onclick = () => { if (!isHostish()) return; audio.ui(); S.ai = Math.max(0, Math.min(S.ai, room.slots.filter(s => s.ai).length) - 1); save(); fillAI(); syncRoom(); };
 $('rmAiP').onclick = () => { if (!isHostish()) return; audio.ui(); S.ai = Math.min(7, room.slots.filter(s => s.ai).length + 1); save(); fillAI(); syncRoom(); };
-$('rmMapBtn').onclick = () => { if (!isHostish()) { toast('맵은 방장이 골라요'); return; } audio.ui(); mapPick = null; show('maps'); };
+$('rmMapBtn').onclick = () => { if (!isHostish()) { toast('맵은 방장이 골라요'); return; } audio.ui(); mapPick = null; mpTab = null; show('maps'); };
+$('rmShop').onclick = () => { audio.ui(); show('shop'); };
 $('rmGarage').onclick = () => { audio.ui(); show('garage'); };
 function renderRoom() {
   if (!room) return;
@@ -366,8 +404,8 @@ function renderRoom() {
   const m = MAPS.find(x => x.id === room.map) || MAPS[0];
   $('rmMapName').textContent = m.name; $('rmMapInfo').textContent = `${'★'.repeat(m.diff)} · ${m.laps}바퀴 · ${room.mode === 'speed' ? '스피드전' : '아이템전'}`;
   drawMapMini($('rmMini'), m);
-  rmModeUpd(); rmDiffUpd();
-  $$('#rmMode button, #rmDiff button, #rmAiM, #rmAiP').forEach(b => b.disabled = !host);
+  rmModeUpd(); rmDiffUpd(); rmFairUpd(); $('rmFair').style.display = room.online ? '' : 'none';
+  $$('#rmMode button, #rmDiff button, #rmFair button, #rmAiM, #rmAiP').forEach(b => b.disabled = !host);
   $('rmMapBtn').disabled = !host;
   $('rmAi').textContent = room.slots.filter(s => s.ai).length;
   $('rmChat').style.display = '';
@@ -381,7 +419,7 @@ function renderRoom() {
     const tag = s.host ? '<p class="tag host">방장</p>' : s.ai ? '<p class="tag ai">AI</p>' : s.ready ? '<p class="tag ready">준비</p>' : '<p class="tag">대기</p>';
     d.innerHTML = `${tag}<div class="sn">${esc(s.name)}</div><div class="sk">${esc(k.name)} · ${esc(c.name)}</div>`;
     if (NET.role === 'host' && !s.host && !s.ai) { const kb = document.createElement('button'); kb.className = 'kick'; kb.textContent = '✕'; kb.title = '내보내기'; kb.onclick = () => { NET.sendTo(s.pid, { t: 'deny', why: '방장이 내보냈어요.' }); NET.drop(s.pid); }; d.appendChild(kb); }
-    imgInto(d, thumb('combo', s.combo.kart, s.combo.char + '|' + (s.combo.paint | 0)));
+    imgInto(d, thumb('combo', s.combo.kart, s.combo.char + '|' + (s.combo.paint | 0) + '|' + Object.values(s.combo.parts || {}).join()));
     box.appendChild(d);
   }
   // 시작 / 준비
@@ -395,8 +433,7 @@ $('rmStart').onclick = () => {
   if (room.online && NET.role === 'guest') { const me = room.slots.find(s => s.pid === NET.myId); NET.toHost({ t: 'ready', on: !(me && me.ready) }); return; }
   if (room.online && room.slots.some(s => !s.ai && !s.host && !s.ready)) { toast('아직 준비하지 않은 레이서가 있어요'); return; }
   const m = MAPS.find(x => x.id === room.map) || MAPS[0];
-  const cfg = { map: m.id, mode: room.mode, laps: m.laps, diff: room.diff, online: room.online,
-    racers: room.slots.map(s => ({ id: s.pid, name: s.name, kart: s.combo.kart, char: s.combo.char, paint: s.combo.paint | 0, ai: !!s.ai, skill: s.skill || 1 })) };
+  const cfg = { map: m.id, mode: room.mode, laps: m.laps, diff: room.diff, online: room.online, fair: room.online && room.fair ? 1 : 0, racers: raceRacers() };
   if (room.online) { NET.broadcast({ t: 'start', cfg }); try { window.BioRelay && BioRelay.setInfo && BioRelay.setInfo(NET.peer, { name: S.nick + '의 방', playing: true }); } catch (e) {} }
   startRace(cfg);
 };
@@ -438,7 +475,8 @@ NET.listen('left', pid => {
 });
 NET.listen('combo', m => { if (!room) return; const s = room.slots.find(x => x.pid === m.from); if (s) { s.combo = sanitizeCombo(m.combo); syncRoom(); } });
 NET.listen('ready', m => { if (!room) return; const s = room.slots.find(x => x.pid === m.from); if (s) { s.ready = !!m.on; syncRoom(); } });
-function sanitizeCombo(c) { c = c || {}; return { kart: KARTS.some(k => k.id === c.kart) ? c.kart : 'k01', char: CHARS.some(k => k.id === c.char) ? c.char : 'c01', paint: Math.max(0, Math.min(PAINTS.length - 1, c.paint | 0)) }; }
+function sanitizeCombo(c) { c = c || {}; return { kart: KARTS.some(k => k.id === c.kart) ? c.kart : 'k01', char: CHARS.some(k => k.id === c.char) ? c.char : 'c01', paint: Math.max(0, Math.min(PAINTS.length - 1, c.paint | 0)), ...sanitizeGear(c) }; }
+function sanitizeGear(c) { const parts = {}, gear = {}; for (const k of PART_IDS) { const p = partById(c.parts && c.parts[k]); if (p && p.cat === k) parts[k] = p.id; } for (const k of ['pet', 'bal', 'gog']) { const g = gearById(c.gear && c.gear[k]); gear[k] = g && g.kind === k ? g.id : ''; } return { parts, gear }; }
 // 참가자
 NET.listen('welcome', () => { room = { online: true, map: 'cytosol', mode: 'speed', diff: 1, slots: [] }; $('rmLog').innerHTML = ''; chatSys('방에 들어왔어요! 준비 버튼을 눌러 주세요.'); show('room'); });
 NET.listen('room', m => { if (NET.role !== 'guest') return; if (!room) room = { online: true }; Object.assign(room, m.room, { online: true }); if (m.room.code) NET.code = m.room.code; if (cur === 'room') renderRoom(); });
@@ -447,7 +485,7 @@ NET.listen('lost', () => { toast('방장과 연결이 끊겼어요'); if (!view)
 NET.listen('chat', m => { if (m.src === NET.myId) return; chatLine(m.name || '?', String(m.msg || '').slice(0, 60)); });
 NET.listen('start', m => { if (NET.role === 'guest') startRace(m.cfg); });
 NET.listen('ks', m => { if (!view || !m.list) return; for (const [id, st] of m.list) { if (id === NET.myId) continue; const r = view.race.racers.find(x => x.id === id); if (r && r.isRemote) r.remote = Object.assign(st, { at: performance.now() }); } });
-NET.listen('item', m => { if (!view) return; const r = view.race.racers.find(x => x.id === m.id); if (r && r.isRemote) view.race.applyItem(r, m.it); });
+NET.listen('item', m => { if (!view) return; const r = view.race.racers.find(x => x.id === m.id); if (r && r.isRemote) view.race.applyItem(r, ...String(m.it).split(':')); });
 
 // ---------------------------------------------------------------- 미리 받기
 // 고른 맵의 소품과 내 카트·캐릭터를 쉬는 시간에 미리 받아 둠 (출발 대기 단축)
@@ -477,13 +515,13 @@ async function startRace(cfg) {
   rv.camDist = S.cam;
   const online = !!cfg.online;
   const racers = cfg.racers.map(o => ({
-    id: o.id, name: o.name, kart: o.kart, char: o.char, paint: o.paint,
+    id: o.id, name: o.name, kart: o.kart, char: o.char, paint: o.paint, ...sanitizeGear(o), boost: +o.boost || 0,
     player: o.id === NET.myId || (!online && !o.ai),
     remote: online && o.id !== NET.myId && !(o.ai && NET.role === 'host'),
     skill: o.skill || 1,
   }));
   try {
-    await rv.load({ map, mode: cfg.mode, laps: cfg.laps, difficulty: cfg.diff, online, racers, quality: Q() }, (p, t) => { $('loadBar').style.width = (p * 100).toFixed(0) + '%'; if (t) $('loadTxt').textContent = map.name + ' — ' + t; });
+    await rv.load({ map, mode: cfg.mode, laps: cfg.laps, difficulty: cfg.diff, online, fair: cfg.fair, racers, quality: Q() }, (p, t) => { $('loadBar').style.width = (p * 100).toFixed(0) + '%'; if (t) $('loadTxt').textContent = map.name + ' — ' + t; });
   } catch (e) { console.error(e); toast('레이스를 불러오지 못했어요'); $('load').classList.remove('on'); rv.dispose(); show(room ? 'room' : 'lobby'); return; }
   view = rv;
   rv.timeAttack = !!cfg.timeAttack;
@@ -513,7 +551,7 @@ function sendNet(m) { if (NET.role === 'host') NET.broadcast(m); else if (NET.ro
 function startTimeAttack() {
   const m = MAPS.find(x => x.id === S.map) || MAPS[0];
   room = null;
-  startRace({ map: m.id, mode: 'speed', laps: m.laps, diff: 1, online: false, timeAttack: true, racers: [{ id: NET.myId, name: S.nick, kart: S.kart, char: S.char, paint: S.paint }] });
+  startRace({ map: m.id, mode: 'speed', laps: m.laps, diff: 1, online: false, timeAttack: true, racers: [{ id: NET.myId, name: S.nick, ...myCombo() }] });
 }
 function endRaceView() { if (!view) return; view.dispose(); view = null; modal('pause', false); audio.bgm(false); }
 function togglePause(force) {
@@ -544,19 +582,21 @@ function showResult() {
   const place = pl.finished && !pl.dnf ? pl.place : 0;
   // 보상
   const n = race.racers.length;
-  let xp = 0, coin = 0;
-  if (!view.timeAttack) { xp = place ? 20 + (n - place) * 12 : 8; coin = place ? 30 + (n - place) * 15 + (place === 1 ? 40 : 0) : 5; }
-  else if (place) { xp = 25; coin = 20; }
+  // 코인: AI 와 겨룬 싱글 레이스에서 1~3등만 (등수·난이도·AI 수·맵 길이에 따라)
+  const vsAI = !view.timeAttack && !race.online, dist = race.L * race.laps, bonus = gearAbility(S.gear).coin, coin = vsAI ? raceCoin(place, n - 1, race.difficulty, dist, bonus) : 0;
+  const coinWhy = coin ? `${['쉬움', '보통', '어려움'][race.difficulty]} ${place}등${bonus > 1 ? ` · 보너스 +${Math.round((bonus - 1) * 100)}%` : ''}` : vsAI ? n < 2 ? 'AI가 있어야 받아요' : '3등 안에 들면 받아요' : '싱글 AI전에서 받아요';
+  let xp = 0; if (!view.timeAttack) xp = place ? 20 + (n - place) * 12 : 8; else if (place) xp = 25;
   const lvBefore = level(S.xp);
   S.xp += xp; S.coin += coin;
   let newRec = false;
-  if (place) { const k = m.id + '_' + race.mode; if (!S.best[k] || pl.finishTime < S.best[k]) { S.best[k] = pl.finishTime; newRec = true; } }
+  if (place) { const k = m.id + '_' + race.mode + REC; if (!S.best[k] || pl.finishTime < S.best[k]) { S.best[k] = pl.finishTime; newRec = true; } }
   save();
   $('rsTitle').textContent = view.timeAttack ? '타임어택 결과' : place === 1 ? '우승!' : place ? `${place}위로 완주!` : '리타이어';
   $('rsMe').innerHTML = `<div><span class="big">${place ? place + '위' : '—'}</span><small>${esc(m.name)}</small></div>
-    <div><span class="big" style="color:#22306b">${place ? fmt(pl.finishTime) : '--:--.--'}</span><small>${newRec ? '새 기록!' : '내 최고 ' + (S.best[m.id + '_' + race.mode] ? fmt(S.best[m.id + '_' + race.mode]) : '-')}</small></div>
+    <div><span class="big" style="color:#22306b">${place ? fmt(pl.finishTime) : '--:--.--'}</span><small>${newRec ? '새 기록!' : '내 최고 ' + (S.best[m.id + '_' + race.mode + REC] ? fmt(S.best[m.id + '_' + race.mode + REC]) : '-')}</small></div>
     <div><span class="big" style="color:#38f2d0">+${xp}</span><small>경험치${level(S.xp) > lvBefore ? ' · 레벨 업!' : ''}</small></div>
-    <div><span class="big">+${coin}</span><small>코인</small></div>`;
+    <div class="rcoin${coin ? ' got' : ''}"><span class="big"><i class="ci"></i>+${coin}</span><small>${coinWhy}</small></div>`;
+  if (coin) setTimeout(() => audio.play('gauge'), 500);
   $('rsTable').innerHTML = ordered.map(r => {
     const k = KARTS.find(x => x.id === r.kart);
     return `<div class="rr ${r === pl ? 'me' : ''}"><i>${r.finished && !r.dnf ? r.place : '-'}</i><span>${esc(r.name)}</span><span class="k">${esc(k ? k.name : '')}</span><em>${r.finished && !r.dnf ? fmt(r.finishTime) : '리타이어'}</em></div>`;
@@ -570,7 +610,7 @@ function showResult() {
       const mn = view.timeAttack ? '타임어택' : race.mode === 'speed' ? '스피드전' : '아이템전';
       BioGoal.result('bio-kart', place, { ok: !!place && place <= (BioGoal.GOALS['bio-kart'] ? BioGoal.GOALS['bio-kart'].t : 5), rankOnly: race.online || view.timeAttack ? false : undefined,
         text: `[${m.name} · ${mn}${race.online ? ' · 온라인' : ''}] ${place ? place + '위 · ' + fmt(pl.finishTime) : '미완주'}`,
-        rank: place ? { cat: m.name + ' · ' + mn, v: BioGoal.key([[pl.finishTime * 1000, 1e9, -1]]), f: { time: Math.round(pl.finishTime * 1000) / 1000, place: place + '위' } } : false });
+        rank: place ? { cat: m.name + ' · ' + mn, v: BioGoal.key([[pl.finishTime * 1000, 1e9, -1]]), f: { time: Math.round(pl.finishTime * 1000) / 1000, place: place + '위', kart: (KARTS.find(k => k.id === pl.kart) || {}).name || '' } } : false });
     }
   } catch (e) {}
   if (NET.role === 'host') try { window.BioRelay && BioRelay.setInfo && BioRelay.setInfo(NET.peer, { name: S.nick + '의 방', playing: false }); } catch (e) {}
@@ -582,7 +622,7 @@ $('rsRetry').onclick = () => {
   if (online) { show('room'); return; }
   if (ta) { startTimeAttack(); return; }
   // AI 조합을 새로 섞어서 다시
-  if (room) { room.slots.forEach(s => { if (s.ai) s.combo = randomCombo(); }); c.racers = room.slots.map(s => ({ id: s.pid, name: s.name, kart: s.combo.kart, char: s.combo.char, paint: s.combo.paint | 0, ai: !!s.ai, skill: s.skill || 1 })); }
+  if (room) { room.slots.forEach(s => { if (s.ai) s.combo = randomCombo(); }); const me = room.slots.find(s => s.pid === NET.myId); if (me) me.combo = myCombo(); c.racers = raceRacers(); }
   startRace(c);
 };
 $('rsRoom').onclick = () => { audio.ui(); endRaceView(); if (room) { room.slots.forEach(s => { if (!s.ai && !s.host) s.ready = false; }); syncRoom(); show('room'); } else show('lobby'); };
@@ -653,12 +693,18 @@ function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   if (view && cur !== 'load' && (cur === 'hud' || cur === 'result')) {
+    if (cur === 'hud' && !view.paused) tuneRes(raw); else tune.t = tune.n = 0;   // 크기를 바꾸면 화면이 지워지므로 그리기 전에
     view.update(dt);
     renderer.render(scene, camera);
-    if (cur === 'hud' && !view.paused) tuneRes(raw); else tune.t = tune.n = 0;
-  } else if (cur !== 'load' && !document.hidden) { showT += dt; if (Q() !== 'low' || showT > 0.03) { renderShowroom(showT); showT = 0; } }   // 로비: 낮은 품질은 초당 30번
+  } else if (fxOpen) { if (shop.fx.active) shop.renderFx(dt); }
+  else if (cur !== 'load' && !document.hidden) { showT += dt; if (Q() !== 'low' || showT > 0.03) { renderShowroom(showT); showT = 0; } }   // 로비: 낮은 품질은 초당 30번
   window.FRAMES = (window.FRAMES || 0) + 1;
 }
+
+// ---------------------------------------------------------------- 상점
+let fxOpen = false;
+const shop = initShop({ S, save, $, audio, toast, confirmBox, thumb, imgInto, esc, statsHtml, refreshShowRacer, renderer, env: () => show3d.scene.environment,
+  url: p => new URL(p, import.meta.url).href, fxOn: on => { fxOpen = on; $('boxfx').classList.toggle('on', on); $('app').classList.toggle('fxon', on); }, pop: e => { e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); } });
 
 // ---------------------------------------------------------------- 시작
 async function boot() {
@@ -682,4 +728,4 @@ $('tStart').onclick = () => { audio.init(); audio.play('uiok'); show('lobby'); }
 boot();
 
 // 시험용 (개발자 도구)
-window.BKX = { S, startRace, show, get view() { return view; }, MAPS, openRoom, NET, thumb, tune, Q };
+window.BKX = { S, startRace, show, get view() { return view; }, MAPS, openRoom, NET, thumb, tune, Q, shop };

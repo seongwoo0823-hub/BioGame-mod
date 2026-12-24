@@ -15,7 +15,8 @@
     'bio-kart': {label: '맵', list: [['cytosol', '세포질 시티 서킷'], ['vascular', '대동맥 하이웨이'], ['garden', '엽록체 정원 점프'], ['neuron', '뉴런 사이버 루프'],
       ['immune', '면역 전투 아레나'], ['helix', '이중나선 스카이 타워'], ['canyon', '골수 협곡 동굴'], ['mega', '올스타 메가 서킷'], ['ribosome', '리보솜 지그재그 공장'],
       ['nephron', '네프론 대협곡'], ['marrow', '골수 나선 동굴'], ['alveoli', '폐포 오벌 스피드웨이'], ['cardiac', '심장 박동 코스터'], ['gastric', '위산 협곡 점프'],
-      ['cortex', '대뇌 피질 미로'], ['capsid', '캡시드 우주 정거장']]}
+      ['cortex', '대뇌 피질 미로'], ['capsid', '캡시드 우주 정거장'], ['gut', '유산균 놀이공원'], ['freezer', '초저온 냉동고 설원'], ['retina', '망막 네온 시티'],
+      ['abyss', '플랑크톤 심해 고속도로']]}
   };
   function now() { return window.BioRank && BioRank.now ? BioRank.now() : Date.now(); }   // 서버 시각에 맞춘 지금
   function slotStart(t) { var d = new Date(t); d.setMinutes(0, 0, 0); d.setHours(d.getHours() - d.getHours() % 4); return d.getTime(); }

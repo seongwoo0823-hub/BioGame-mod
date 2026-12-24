@@ -6,7 +6,7 @@
   const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   const img = (c, k) => 'bio-fighters/ui/' + c + '_' + k + '.webp', touchDev = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   const sel = { mode: 'cpu', p1: LS('bf_p1') in CH ? LS('bf_p1') : 'nk', p2: 'cv', side: 1, lv: +(LS('bf_lv') || 1), stage: -1, auto: LS('bf_auto') !== '0' }; if (!(sel.lv >= 0 && sel.lv < 5)) sel.lv = 1;
-  const LV = [['입문', 0.05], ['쉬움', 0.25], ['보통', 0.48], ['어려움', 0.72], ['고수', 0.95]];
+  const LV = [['입문', 0.05], ['쉬움', 0.25], ['보통', 0.5], ['어려움', 0.77], ['고수', 1]];
   let screen = 'load', M = null; // M = 지금 경기
 
   /* ── 3D ── */
@@ -223,7 +223,7 @@
   function scoreRound(w, perf) { if (!M || !M.o.arcade || w !== 0) return; const g = M.g, p = g.p[0]; ARC.score += 500 + Math.round(3000 * p.hp / SIM.HP) + Math.max(0, Math.ceil(g.time / 60)) * 40 + (perf ? 5000 : 0) + Math.min(3000, p.maxCombo * 60); if (perf) ARC.perfect++; }
   function arcStart(p1) { const im = CH[p1].side, foe = ORDER.filter((c) => c !== p1 && c !== RIVAL[p1]).sort(() => Math.random() - 0.5), a = foe.filter((c) => CH[c].side !== im), b = foe.filter((c) => CH[c].side === im), L = [b[0], a[0], b[1], a[1], a[2]]; Object.assign(ARC, { on: true, p1, list: [...L, RIVAL[p1], a[3]], i: 0, score: 0, cont: 0, perfect: 0, rec: false }); arcNext(); }
   const arcLb = () => (ARC.i === 5 ? '라이벌전' : ARC.i === 6 ? '최종전' : ARC.i + 1 + ' / 7');
-  function arcNext() { const o = ARC.list[ARC.i]; match({ mode: 'cpu', arcade: true, p1: ARC.p1, p2: o, lv: [0.12, 0.22, 0.34, 0.46, 0.58, 0.72, 0.88][ARC.i], stage: stageOf(o), label: '아케이드 ' + arcLb() }); }
+  function arcNext() { const o = ARC.list[ARC.i]; match({ mode: 'cpu', arcade: true, p1: ARC.p1, p2: o, lv: [0.12, 0.24, 0.38, 0.52, 0.66, 0.82, 1][ARC.i], stage: stageOf(o), label: '아케이드 ' + arcLb() }); }
   function arcRecord(n) { if (ARC.rec) return; ARC.rec = true; best(Math.max(best(), ARC.score)); if (!window.BioGoal) return; const nm = CH[ARC.p1].name, sc = ARC.score; window.BioGoal.result('bio-fighters', n, { ok: n >= window.BioGoal.GOALS['bio-fighters'].t, text: n + '명 격파 · ' + sc.toLocaleString() + '점 · ' + nm, rank: { v: window.BioGoal.key([[n, 8, 1], [sc, 1e8, 1]]), f: { wins: n >= 7 ? '7 / 7 클리어' : n + ' / 7', score: sc, char: nm } } }); }
   function result(c, title, sub, st, btn) { $('#resCard').innerHTML = `<div class="res"><img src="${img(c, 'f')}" alt=""><div><h2>${title}</h2><p>${sub}</p><div class="stt">${st.map((s) => `<div><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div><div class="row"></div></div></div>`; const r = $('#resCard .row'); btn.forEach(([t, fn], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (i ? '' : ' go'); b.textContent = t; b.onclick = () => { ok(); fn(); }; r.append(b); }); show('result'); }
   function finish() {

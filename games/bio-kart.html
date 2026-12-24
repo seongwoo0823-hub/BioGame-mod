@@ -27,7 +27,7 @@
 <section id="title" class="scr">
   <div class="tcenter">
     <div class="logo big"><b>BIO <em>KART</em></b><i>X</i></div>
-    <p class="tag">세포 속 16개 서킷을 달리는 카트 레이싱</p>
+    <p class="tag">세포 속 20개 서킷을 달리는 카트 레이싱</p>
     <button id="tStart" class="go pulse">시작하기</button>
   </div>
   <button class="exit tl" data-exit="hub" aria-label="게임 목록으로 나가기">나가기</button>
@@ -39,7 +39,7 @@
   <header class="topbar">
     <button class="exit" data-exit="hub">나가기</button>
     <div class="prof"><span class="lv" id="pfLv">Lv.1</span><button id="pfNick" class="nick" title="닉네임 바꾸기">레이서</button><div class="xp"><i id="pfXp"></i></div></div>
-    <div class="coin" title="ATP 코인"><span class="ci"></span><b id="pfCoin">0</b></div>
+    <button class="coin" id="pfCoinBox" title="ATP 코인 · 상점 열기"><span class="ci"></span><b id="pfCoin">0</b></button>
     <button id="lbSet" class="icon" aria-label="설정" data-ki="gear"></button>
   </header>
   <div class="lmodes seg" id="lbMode">
@@ -49,6 +49,7 @@
     <button data-go="single" data-ki="single"><b>싱글 레이스</b><small>AI 레이서와 대결</small></button>
     <button data-go="online" data-ki="online"><b>온라인 대전</b><small>방 만들기 · 코드로 참가</small></button>
     <button data-go="time" data-ki="time"><b>타임어택</b><small>혼자 기록 도전</small></button>
+    <button data-go="shop" data-ki="shop"><b>상점</b><small>랜덤 박스 · 파츠 · 펫</small></button>
     <button data-go="garage" data-ki="garage"><b>차고</b><small>카트 · 캐릭터 · 색</small></button>
   </nav>
   <div class="lcombo">
@@ -90,6 +91,7 @@
       <div class="opts">
         <div class="seg" id="rmMode"><button data-v="speed">스피드전</button><button data-v="item">아이템전</button></div>
         <div class="seg" id="rmDiff"><button data-v="0">쉬움</button><button data-v="1">보통</button><button data-v="2">어려움</button></div>
+        <div class="seg" id="rmFair"><button data-v="0">카트·파츠 성능 적용</button><button data-v="1">모두 같은 성능</button></div>
         <div class="stepper"><span>AI 레이서</span><button id="rmAiM">−</button><b id="rmAi">7</b><button id="rmAiP">+</button></div>
       </div>
       <div class="chat" id="rmChat"><div class="clog" id="rmLog"></div><div class="row"><input id="rmMsg" maxlength="60" placeholder="채팅"><button id="rmSend" class="sec">보내기</button></div></div>
@@ -97,13 +99,14 @@
   </div>
   <footer class="rfoot">
     <button id="rmGarage" class="sec">차고</button>
+    <button id="rmShop" class="sec">상점</button>
     <button id="rmStart" class="go">시작</button>
   </footer>
 </section>
 
 <!-- 맵 선택 -->
 <section id="maps" class="scr">
-  <header class="topbar"><button class="exit" data-back>닫기</button><h2>맵 선택</h2></header>
+  <header class="topbar"><button class="exit" data-back>닫기</button><h2>맵 선택</h2><div class="seg" id="mpTabs"><button data-v="item">아이템전 맵</button><button data-v="speed">스피드전 맵</button><button data-v="all">전체</button></div></header>
   <div class="mgrid" id="mpGrid"></div>
 </section>
 
@@ -116,10 +119,36 @@
     <div class="gdet">
       <div class="cname"><b id="gName">-</b><span id="gDesc">-</span></div>
       <div class="stats" id="gStats"></div>
-      <p class="note">능력치는 아이템전에서만 적용돼요. 스피드전은 모두 같은 능력치로 달려요.</p>
+      <div class="grow"><p class="note">카트 성능은 스피드전과 아이템전 모두에 쓰여요.</p><button id="gShop" class="pri">파츠 · 장비 달기</button></div>
     </div>
   </div>
 </section>
+
+<!-- 상점 -->
+<section id="shop" class="scr">
+  <header class="topbar"><button class="exit" data-back>닫기</button><h2>상점</h2><div class="coin"><span class="ci"></span><b class="cval">0</b></div></header>
+  <div class="seg shtabs" id="shTabs"><button data-v="box">랜덤 박스</button><button data-v="fuse">합성 박스</button><button data-v="part">파츠</button><button data-v="pet">펫</button><button data-v="bal">풍선</button><button data-v="gog">고글</button></div>
+  <div class="gpanel" id="shItems" hidden>
+    <div class="shkart" id="shKartRow"><button id="shPrev" class="sec" aria-label="이전 카트">◀</button><b id="shKart"></b><button id="shNext" class="sec" aria-label="다음 카트">▶</button></div>
+    <div class="seg" id="shCat"></div>
+    <div class="glist" id="shList"></div>
+    <div class="gdet">
+      <div class="shhead"><div class="cname"><b id="shName">-</b><span id="shDesc">-</span></div><button id="shBuy" class="go">구매</button></div>
+      <div id="shInfo"></div>
+    </div>
+  </div>
+  <div class="bpanel" id="shBox" hidden>
+    <div class="bleft"><div class="bxs" id="shBoxes"></div><div class="pity" id="shPity"></div><div class="row"><button id="shB1" class="pri"></button><button id="shB10" class="go"></button></div></div>
+    <div class="bright"><h3>카트별 당첨 확률</h3><div class="odds" id="shOdds"></div></div>
+  </div>
+  <div class="bpanel" id="shFuse" hidden>
+    <div class="bleft"><div class="fhead"><img src="bio-kart-x/thumb/box-fuse.webp" alt=""><div><b>합성 박스</b><p>카트 3대를 넣고 새 카트 1대로!</p></div></div><div class="fslots" id="shSlots"></div><div id="shFOdds"></div><button id="shFGo" class="go wide"></button></div>
+    <div class="bright"><h3>보유 카트</h3><div class="glist" id="shFList"></div></div>
+  </div>
+</section>
+
+<!-- 박스 여는 장면 -->
+<div id="boxfx"><div id="fxFlash"></div><div id="fxUi"></div></div>
 
 <!-- 레이스 화면 -->
 <section id="hud" class="scr">

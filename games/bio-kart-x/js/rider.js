@@ -6,7 +6,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bakeToon, lineMat, toonMat, toonCfg } from './toon.js';
 import { lighter, lodReady } from './lod.js';
 import { KMETA } from './kartmeta.js';
+import { KMETA2 } from './kartmodels.js';
 import { KARTS, PAINTS } from './data.js';
+import { dressWheels, addEngine, swapWheel, makeGoggles, attachGear } from './gear3d.js';
+import { partById } from './shopdata.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
@@ -86,12 +89,16 @@ function farModel(holder, lines) {
   } };
 }
 
+// 엔진 자리를 따로 정한 카트 (뒤쪽 모양이 큰 것)
+const ENGINE_AT = {};
 export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
-  const meta = KMETA[kartId] || KMETA.k01;
+  const meta = KMETA[kartId] || KMETA2[kartId] || KMETA.k01;
   const kdef = KARTS.find(k => k.id === kartId) || KARTS[0];
   const bike = !!kdef.bike;
   const [kart, ch] = await Promise.all([instance('karts/' + kartId + '.glb'), instance('chars/' + charId + '.glb')]);
   paintKart(kart, paint);
+  const eq = opts.parts || {}, gear = opts.gear || {};
+  if (eq.tire) dressWheels(kart, eq.tire);
   const lines = [...bakeToon(kart, 0.017), ...bakeToon(ch, 0.013)];
   const holder = new THREE.Group();        // 모델 좌표(앞 -Z)
   holder.add(kart);
@@ -117,6 +124,8 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   // 핸들
   let steerWheel = null;
   const sw = kart.getObjectByName('Steering_Wheel');
+  if (sw && eq.wheel) swapWheel(sw, eq.wheel, V(meta.Steering_Wheel), lines);
+  if (eq.engine) { const b = V(meta.Booster_L_Glow || [0, 0.55, 1.1]), top = ENGINE_AT[kartId]; addEngine(kart, eq.engine, top ? V(top) : new THREE.Vector3(0, b.y + 0.1, b.z - 0.06), lines); }
   if (sw) { const p = new THREE.Group(); p.position.copy(V(meta.Steering_Wheel)); holder.add(p); p.updateMatrixWorld(true); p.attach(sw); steerWheel = p; }
 
   if (opts.race) fuse(kart, lines, 0.017);
@@ -141,6 +150,7 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   }
   const base = {};
   for (const k in rig) base[k] = rig[k].rotation.clone();
+  const gog = gear.gog && makeGoggles(gear.gog, lines); if (gog) { gog.position.set(0, -0.62, 0); rig.neck.add(gog); }
   holder.add(ch);
 
   // 부스터 불꽃 위치
@@ -152,6 +162,9 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
   const root = new THREE.Group();
   let lod = null; if (opts.race) { await lodReady; lod = farModel(holder, lines); }
   root.add(holder);
+  const extra = attachGear(root, gear);
+  // 오일: 부스터 불꽃 색 · 드리프트 불꽃 색
+  const eo = partById(eq.eoil), mo = partById(eq.moil);
   // 불꽃 위치를 root 좌표로
   const flameRoot = flames.map(p => new THREE.Vector3(-p.x, p.y - ground, -p.z));
 
@@ -183,9 +196,10 @@ export async function buildRacer(kartId, charId, paint = 0, opts = {}) {
       rig.shL.rotation.set(base.shL.x + st.steer * 0.12, 0, base.shL.z - st.steer * 0.1);
       rig.shR.rotation.set(base.shR.x - st.steer * 0.12, 0, base.shR.z - st.steer * 0.1);
     }
+    if (extra) extra.update(dt, { speed: s.speed, steer: st.steer });
     // 차체 기울기 (서스펜션 느낌)
     holder.rotation.z = -L * 0.12;
     holder.rotation.x = (s.accel || 0) * -0.03;
   }
-  return { root, holder, kart, ch, rig, wheels, lines, flames: flameRoot, update, lod, bike, length: 2.6 };
+  return { root, holder, kart, ch, rig, wheels, lines, flames: flameRoot, update, lod, bike, extra, flameCol: eo && eo.look.flame, sparkCol: mo && mo.look.spark, length: 2.6 };
 }
