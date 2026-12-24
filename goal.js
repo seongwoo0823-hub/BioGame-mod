@@ -12,6 +12,7 @@
     'bio-beat':      {tpl: '아무 곡이나 점수 {t}점 넘기기', t: 650000, unit: '점'},
     'bio-kart':      {tpl: '레이스 {t}위 안으로 완주하기', t: 5, low: true, unit: '위'},
     'biotro':        {tpl: '앤티 {t}까지 도달하기', t: 3, unit: '앤티', pre: true},
+    'biotro-chal':   {tpl: '챌린지에서 앤티 {t}까지 도달하기', t: 4, unit: '앤티', pre: true},   // 바이오트로 안의 챌린지 (랭킹만 따로)
     'cell-brawl':    {tpl: 'ATP 그랩 승리 또는 쇼다운 {t}등 안에 들기', t: 3, unit: '등', low: true, rankOnly: true},
     'only-up':       {tpl: '구간 {t}까지 올라가기', t: 3, unit: '구간', pre: true},
     'bio-strike':    {tpl: '생존 모드 점수 {t}점 넘기기', t: 3000, unit: '점'},
@@ -30,7 +31,7 @@
     'cell-factory':  {tpl: '{t}번째 판(1-4)까지 별 받으며 깨기', t: 4, unit: '번째 판'},
     'love-lab':      {tpl: '엔딩 {t}개 모으기', t: 3, unit: '개'},
     'bio-aram':      {tpl: '한 판 점수 {t}점 넘기기', t: 1500, unit: '점'},
-    'misfold':       {tpl: '한 판 점수 {t}점 넘기기', t: 15000, unit: '점'},
+    'misfold':       {tpl: '한 판 점수 {t}점 넘기기', t: 30000, unit: '점'},
     'bio-world':     {tpl: '최종 보스 캡시드 여왕 {t}번 물리치기', t: 1, unit: '번', fixed: true},
     'bio-hop':       {tpl: '{t}칸 이상 건너기', t: 40, unit: '칸'},
     'potato-climb': {tpl: '{t}cm 이상 오르기', t: 300, unit: 'cm'},
