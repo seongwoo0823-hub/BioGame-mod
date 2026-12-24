@@ -131,6 +131,9 @@ tile('proto_rock', (s, r) => { noisy('#cfc0e8', .08)(s, r); blobs(s, r, '#b0a0d0
 tile('proto_top', (s, r) => { noisy('#a87ad8', .1)(s, r); blobs(s, r, '#d8b0ff', 6, 1); blobs(s, r, '#7a4aa8', 5, 2); });
 tile('factory_wall', (s, r) => { noisy('#4a4662', .1)(s, r); for (let y = 0; y < 16; y += 5) for (let x = 0; x < 16; x++) s(x, y, hex('#24223a')); for (let y = 2; y < 16; y += 5) for (let x = 2; x < 14; x += 4) s(x, y, hex('#ff4aa0')); });
 tile('factory_core', (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const d = Math.abs(x - 7.5) + Math.abs(y - 7.5); s(x, y, d < 3 ? hex('#ffffff') : d < 6 ? hex('#ff8ad0') : d < 8 ? hex('#c83a9a') : hex('#5a1a4a')); } });
+tile('torch', (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, [0, 0, 0], 0);
+  for (let y = 6; y < 16; y++) { s(7, y, hex(y < 8 ? '#ffd23a' : y < 9 ? '#3a2418' : y % 3 ? '#a8763e' : '#8f6030')); s(8, y, hex(y < 8 ? '#ff9a2a' : y < 9 ? '#2a1810' : y % 3 ? '#7c5228' : '#6a4420')); }
+  for (const [x, y, c] of [[7, 5, '#fff2b0'], [8, 5, '#ffd23a'], [7, 4, '#ffd23a'], [8, 4, '#ff9a2a'], [7, 3, '#ff9a2a'], [6, 5, '#ff9a2a'], [9, 5, '#ff7a1a'], [9, 4, '#ff7a1a'], [6, 6, '#ff7a1a'], [9, 6, '#ff5a1a'], [8, 2, '#ff7a1a']]) s(x, y, hex(c)); });
 for (let k = 0; k < 6; k++) tile('crack' + k, (s, r) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) s(x, y, [0, 0, 0], 0); const rr = rng(77); for (let i = 0; i < 3 + k * 2; i++) { let x = 8, y = 8; const dx = rr() - .5, dy = rr() - .5; for (let j = 0; j < 2 + k; j++) { x += dx * 3 + (rr() - .5); y += dy * 3 + (rr() - .5); s(Math.round(x), Math.round(y), [20, 10, 20], 200); } } });
 
 export const atlasTexture = new THREE.CanvasTexture(atlas);
@@ -204,6 +207,7 @@ def(84, '원형질 바위', 'proto_rock', {h: 3, tool: 'pick', tier: 1, fact: '�
 def(85, '원형질 이끼', ['proto_top', 'proto_rock', 'proto_rock'], {h: 2, tool: 'pick', drop: 84, fact: '원형질 심연의 섬을 덮은 보랏빛 이끼'});
 def(86, '복제 공장 벽', 'factory_wall', {h: 30, tool: 'pick', tier: 3, fact: '바이러스를 찍어 내는 복제 공장의 벽'});
 def(87, '복제 핵', 'factory_core', {kind: 'cut', h: .3, drop: 0, light: 15, fact: '캡시드 여왕에게 보호막을 주는 복제 공장의 핵. 부수면(주사총으로 맞혀도 돼요) 보호막이 약해져요.'});
+def(88, '횃불', 'torch', {kind: 'torch', h: 0, light: 14, fact: '탄소가 산소와 만나 타면서 빛과 열을 내요. 우리 세포도 포도당을 산소로 천천히 태워 에너지(ATP)를 얻어요. 바닥과 벽에 붙일 수 있고, 어두운 곳을 밝히면 위험한 생물이 덜 나와요.'});
 // ── 4단계: 신경 회로 (kind flat = 바닥에 얇게, panel = 얇은 판(열린 문))
 const CIRC = '신호 강도는 8칸까지 전해지고 한 칸마다 1씩 약해져요.';
 def(37, '신경 섬유선', 'wire_off', {kind: 'flat', h: 0, fact: '신경 세포의 축삭처럼 전기 신호를 옮기는 선. ' + CIRC});
@@ -246,7 +250,7 @@ export const isLiquid = id => id && B[id] && B[id].kind === 'liquid';
 export const isPortal = id => id === 74;
 export const CRACK = [0, 1, 2, 3, 4, 5].map(k => T['crack' + k]);
 // 창작 모드·단축칸 목록에 보일 블록
-export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11, 37, 39, 41, 43, 45, 48, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 77, 81, 84, 85, 86, 87];
+export const PALETTE = [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 35, 88, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 34, 27, 28, 29, 30, 31, 32, 33, 10, 11, 37, 39, 41, 43, 45, 48, 50, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 75, 77, 81, 84, 85, 86, 87];
 
 // 블록 아이콘(입체 그림) — 단축칸에 씀
 const iconCache = {};
@@ -254,7 +258,7 @@ export function blockIcon(id, size = 48) {
   const k = id + ':' + size; if (iconCache[k]) return iconCache[k];
   const b = B[id], c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   const src = i => [(i % COLS) * TILE, Math.floor(i / COLS) * TILE];
-  if (b.kind === 'plant' || b.kind === 'flat' || b.kind === 'panel') { const [sx, sy] = src(b.kind === 'flat' ? b.top : b.side); x.drawImage(atlas, sx, sy, 16, 16, size * .1, size * .1, size * .8, size * .8); }
+  if (b.kind === 'plant' || b.kind === 'flat' || b.kind === 'panel' || b.kind === 'torch') { const [sx, sy] = src(b.kind === 'flat' ? b.top : b.side); x.drawImage(atlas, sx, sy, 16, 16, size * .1, size * .1, size * .8, size * .8); }
   else {
     const cx = size / 2, w = size * .45, h = size * .5, y0 = size * .025;
     const face = (t, O, U, V, shade) => { const [sx, sy] = src(t); x.save(); x.setTransform(U[0], U[1], V[0], V[1], O[0], O[1]); x.drawImage(atlas, sx, sy, 16, 16, 0, 0, 1, 1); if (shade) { x.fillStyle = `rgba(0,0,0,${shade})`; x.fillRect(0, 0, 1, 1); } x.restore(); };

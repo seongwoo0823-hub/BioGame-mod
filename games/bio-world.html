@@ -58,6 +58,17 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 #endStats{font:700 14px/1.5 system-ui,sans-serif;margin-bottom:10px}#endStats b{color:#ffe46a}
 #endFoot .btn{margin:4px}
 #portalFx{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(circle,rgba(255,90,120,.15) 20%,rgba(160,20,60,.75) 70%,rgba(80,0,30,.95));mix-blend-mode:normal}
+#onBox{border:3px solid var(--ink);border-radius:12px;background:#fff4d6;padding:10px 12px;margin:12px 0 4px;text-align:left}
+#onBox>small{display:block;color:#7a5a84;font-weight:700;font-size:12px;margin-top:6px;line-height:1.45}
+.onRow{display:flex;gap:6px;margin-top:6px}.onRow input{min-width:0;flex:1}#codeIn{text-transform:uppercase;letter-spacing:2px}.onRow .btn{white-space:nowrap}
+#onMsg{font-weight:900;color:#c8143a;font-size:13px}#onMsg:not(:empty){margin-top:6px}
+#roomBox{border:3px solid var(--ink);border-radius:12px;background:#fff4d6;padding:8px 12px;margin:10px 0;text-align:center;font-weight:800}
+#roomBox .code{font-family:Jua,sans-serif;font-size:34px;letter-spacing:6px;line-height:1.1;user-select:text;-webkit-user-select:text}#roomBox small{display:block;color:#7a5a84;font-size:12px}
+#crew{position:absolute;left:calc(8px + var(--sal));top:calc(40px + var(--sat));background:rgba(30,14,38,.55);border-radius:10px;padding:6px 9px;color:#fff;font-weight:800;font-size:12.5px;line-height:1.6;pointer-events:none}
+#crew .cd{letter-spacing:2px;color:#ffe27a}#crew i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}#crew svg{width:11px;height:11px;margin-left:4px;vertical-align:-1px}
+#sayBox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;grid-template-columns:1fr 1fr;gap:6px;pointer-events:auto;z-index:8;width:min(340px,86vw)}#sayBox.hidden{display:none}
+#sayBox button{border:3px solid var(--ink);border-radius:10px;background:#fffdf6;font:inherit;font-weight:900;font-size:14px;padding:9px 6px;color:var(--ink)}#sayBox button b{color:#c98ad8;margin-right:5px}
+#tSay{right:calc(68px + var(--sar));top:calc(8px + var(--sat));width:48px;height:48px;border-radius:12px}
 #hurt{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(255,40,80,.55));opacity:0}
 /* 터치 */
 #touchUI{position:fixed;inset:0;pointer-events:none;z-index:6}
@@ -224,6 +235,7 @@ button.br{font:inherit;border:0;text-align:left;cursor:pointer;width:100%;color:
   <div id="hurt"></div><div id="portalFx"></div><div id="fxBar"></div>
   <div id="info"></div><div id="clock"></div>
   <div id="toast"></div>
+  <div id="crew" class="hidden"></div><div id="sayBox" class="hidden"></div>
   <div id="selName"></div>
   <div id="eatBar" class="hidden"></div>
   <div id="bossBar" class="hidden"><span id="bossName"></span><div class="bb"><i></i></div></div>
@@ -240,6 +252,7 @@ button.br{font:inherit;border:0;text-align:left;cursor:pointer;width:100%;color:
   <button class="tb" id="tUse">쓰기</button>
   <button class="tb" id="tSneak">웅크</button>
   <button class="tb" id="tBag">🎒</button>
+  <button class="tb hidden" id="tSay">말</button>
   <button class="tb" id="tPause">Ⅱ</button>
 </div>
 
@@ -248,6 +261,9 @@ button.br{font:inherit;border:0;text-align:left;cursor:pointer;width:100%;color:
     <h1>바이오 월드</h1>
     <div class="sub">세포 블록을 캐고 쌓아 나만의 생명 행성을 만들어요</div>
     <div id="slots"></div>
+    <div id="onBox"><b>온라인 · 친구의 세계에 놀러 가기</b>
+      <div class="onRow"><input type="text" id="nick" maxlength="8" placeholder="내 이름" autocomplete="off"><input type="text" id="codeIn" maxlength="6" placeholder="방 코드" autocomplete="off" autocapitalize="characters"><button class="btn big" id="joinBtn">들어가기</button></div>
+      <small>내 세계로 부르려면 위에서 <b>친구와</b>를 누르세요. 6명까지 함께 지을 수 있어요.</small><div id="onMsg"></div></div>
     <div class="row"><button class="btn" id="hubBtn">← 게임 목록</button></div>
     <div class="help" id="helpText"></div>
   </div>
@@ -273,6 +289,7 @@ button.br{font:inherit;border:0;text-align:left;cursor:pointer;width:100%;color:
     <label class="f">시점 감도</label><input type="range" id="sensR" min=".3" max="2.5" step=".1">
     <div class="row"><button class="btn" id="sndBtn"></button><button class="btn" id="musBtn"></button><button class="btn" id="modeBtn"></button></div>
     <div class="row"><button class="btn" id="pauseBook">📖 생명 도감 (B)</button></div>
+    <div id="roomBox"></div>
     <div class="row"><button class="btn" id="diffBtn">난이도: 보통</button></div>
     <div class="row"><button class="btn" id="saveQuit">저장하고 나가기</button><button class="btn big" id="resumeBtn">계속하기</button></div>
     <div class="help">목표: 미니 보스 3종의 게놈 조각 A·B·C와 혈류 요새의 역전사 결정을 모아 <b>유전자 편집대</b>에서 완전 게놈 열쇠를 만들어요. 열쇠를 들고 쓰면 땅속 <b>고대 핵막 제단</b> 쪽으로 빛이 날아가요. 핵공 기둥 4개에 형광 결정을 넣고 제단에 열쇠를 꽂으면 <b>원형질 심연</b>이 열려요. 복제 공장을 부수고 <b>캡시드 여왕</b>을 물리치면 엔딩! (혈류 차원: 헤모 철괴 9개 → 혈관 씨앗 → 용해액 옆 칼슘 블록 3×3 가운데에 심기)</div>
@@ -343,9 +360,12 @@ button.br{font:inherit;border:0;text-align:left;cursor:pointer;width:100%;color:
 <script>
 document.getElementById('helpText').innerHTML = (window.BioDevice && BioDevice.touch)
   ? '<b>조작</b> · 왼쪽 끌기: 이동 · 오른쪽 끌기: 둘러보기 · 짧게 톡: 생물 공격 / 놓기·열기·먹기 · [쓰기]: 놓기·먹이 주기 · 꾹 누르기 또는 [캐기]: 캐기 · 주사총: [쓰기] 꾹 누른 뒤 떼기 · 🎒: 가방·제작'
-  : '<b>조작</b> · WASD 이동 · 마우스 둘러보기 · 왼쪽 클릭: 공격 / 꾹: 캐기 · 오른쪽 클릭: 놓기·열기·먹기·먹이 주기 · 주사총: 오른쪽 꾹 눌렀다 떼기 · 1~9/휠: 단축칸 · 스페이스: 점프 · Shift: 웅크리기 · W 두 번: 달리기 · E: 가방·제작 · Q: 버리기 · Esc: 멈춤 · F3: 정보';
+  : '<b>조작</b> · WASD 이동 · 마우스 둘러보기 · 왼쪽 클릭: 공격 / 꾹: 캐기 · 오른쪽 클릭: 놓기·열기·먹기·먹이 주기 · 주사총: 오른쪽 꾹 눌렀다 떼기 · 1~9/휠: 단축칸 · 스페이스: 점프 · Shift: 웅크리기 · W 두 번: 달리기 · E: 가방·제작 · Q: 버리기 · Esc: 멈춤 · T: 친구에게 말하기(온라인) · F3: 정보';
 </script>
+<script src="../net.js"></script>
+<script src="../vendor/peerjs.min.js"></script>
 <script type="module" src="bio-world/main.js"></script>
+<script>/* 서버에 열린 방 목록 (net.js) */addEventListener('load',function(){try{window.BioRelay&&BioRelay.roomPanel({prefix:'bioworld-v1-',input:'#codeIn',join:'#joinBtn'});}catch(e){}});</script>
 <script src="../goal.js"></script>
 <script src="../rank.js"></script>
 <script src="../ilog.js"></script>

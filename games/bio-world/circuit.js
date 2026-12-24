@@ -21,7 +21,7 @@ export function makeCircuit(api) {
   function tick(dt) {
     acc += dt; if (acc < .1) return; acc = 0;
     const world = W(), devs = world.devs, pow = new Map(), synOut = new Set(), list = [];
-    for (const k of devs) { const [x, y, z] = parse(k); if (!world.chunk(x, z)) continue; const id = get(x, y, z); if (id === 63) continue; if (!BLOCKS[id] || !(id >= 37 && id <= 52)) { if (world.chunk(x, z)) devs.delete(k); continue; } list.push([k, x, y, z, id]); }
+    for (const k of devs) { const [x, y, z] = parse(k); if (!world.chunk(x, z)) continue; if (api.mine && !api.mine(x, z)) continue; const id = get(x, y, z); if (id === 63) continue; if (!BLOCKS[id] || !(id >= 37 && id <= 52)) { if (world.chunk(x, z)) devs.delete(k); continue; } list.push([k, x, y, z, id]); }
     // 압력 감지판
     for (const d of list) { const [, x, y, z, id] = d; if (id === 41 || id === 42) { const on = api.occupied(x, y, z); if (on !== (id === 42)) { api.setBlock(x, y, z, on ? 42 : 41); d[4] = on ? 42 : 41; api.sfx('click'); } } }
     // 시냅스 출력 칸
