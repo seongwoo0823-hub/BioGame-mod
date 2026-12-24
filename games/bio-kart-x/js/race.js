@@ -2,7 +2,8 @@
 // 좌표: 물리 엔진의 x = 도로 중심에서 옆 거리 d (오른쪽 +), z = 도로를 따라간 거리 s.
 // 도로가 휘면(곡률 k) 매 스텝 카트의 방향·속도를 -k·Δs 만큼 돌려서 실제 3D 커브를 그대로 느끼게 함.
 import { BioKartPhysics } from './physics.js';
-import { combinedStats, physicsConfig, gaugeRate, rollItem, KARTS } from './data.js';
+import { combinedStats, physicsConfig, gaugeRate, rollItem, KARTS, STAT_KEYS, STAT_MAX } from './data.js';
+import { gearAbility } from './shopdata.js';
 
 export const FIXED = 1 / 120;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -20,7 +21,10 @@ export class Racer {
     this.kart = o.kart; this.char = o.char; this.paint = o.paint | 0;
     this.isPlayer = !!o.player; this.isRemote = !!o.remote; this.isAI = !o.player && !o.remote;
     this.team = o.team || 0;
-    this.stats = combinedStats(o.kart, o.char, race.mode);
+    this.parts = o.parts || {}; this.gear = o.gear || {};
+    this.stats = combinedStats(o.kart, o.char, this.parts, race.fair);
+    if (o.boost) for (const k of STAT_KEYS) this.stats[k] = Math.min(STAT_MAX, this.stats[k] + o.boost);   // AI: 플레이어 차가 좋아진 만큼 따라 올림
+    this.ab = gearAbility(race.mode === 'item' && !race.fair ? this.gear : null);                          // 펫·풍선·고글 능력은 아이템전에서만
     const kd = KARTS.find(k => k.id === o.kart);
     this.stats.bike = kd && kd.bike;
     this.cfg = physicsConfig(this.stats);
@@ -68,13 +72,15 @@ export class Race {
     this.items = track.items.map(b => ({ ...b, alive: true, t: 0 }));
     this.hazards = track.hazards.map(h => ({ ...h, t: 0 }));
     this.events = [];
-    this.online = !!opts.online;
+    this.online = !!opts.online; this.fair = !!opts.fair;   // fair: 카트·파츠·장비 성능을 모두 같게 (온라인 방 설정)
     this.difficulty = opts.difficulty ?? 1;   // 0 쉬움 1 보통 2 어려움
     this.acc = 0;
     this.player = null;
   }
   add(o) {
     const r = new Racer(this, o); this.racers.push(r); if (r.isPlayer) this.player = r;
+    if (!r.isRemote) for (const it of r.ab.start) if (r.items.length < r.maxItems) r.items.push(it);
+    r.feedT = r.ab.feed; r.guardT = r.ab.guard * 0.5;
     return r;
   }
   grid() {
@@ -176,6 +182,7 @@ export class Race {
   stepRacer(r, dt, tr) {
     const p = r.phys, fx = r.fx;
     for (const k of ['spin', 'bubble', 'shrink', 'shield', 'fog', 'magnet', 'invuln', 'flip', 'boostVis', 'hitT']) if (fx[k] > 0) fx[k] = Math.max(0, fx[k] - dt);
+    this.gearTick(r, dt);
     // 추락 중
     if (fx.fall > 0) {
       fx.fall -= dt;
@@ -282,9 +289,9 @@ export class Race {
     // ---- 아이템 캡슐
     if (this.mode === 'item') for (const b of this.items) {
       if (!b.alive) continue;
-      if (Math.abs(this.wrapDelta(r.s, b.s)) < 1.8 && Math.abs(p.position.x - b.d) < 1.8 && p.position.y < 2.5) {
+      if (Math.abs(this.wrapDelta(r.s, b.s)) < 1.8 + r.ab.reach && Math.abs(p.position.x - b.d) < 1.8 + r.ab.reach && p.position.y < 2.5) {
         b.alive = false; b.t = 3; r.events.push(['box']);
-        if (r.items.length < r.maxItems && !r.finished) { const it = rollItem(r.place, this.racers.length); r.items.push(it); r.events.push(['getitem', it]); }
+        if (r.items.length < r.maxItems && !r.finished) { const it = rollItem(r.place, this.racers.length, Math.random, r.ab.luck); r.items.push(it); r.events.push(['getitem', it]); }
       }
     }
     // ---- 장애물
@@ -295,7 +302,7 @@ export class Race {
           const sgn = Math.sign(p.position.x - h.d) || 1;
           p.velocity.x = sgn * 9; p.velocity.z *= 0.55; p.position.x = h.d + sgn * (h.r + 0.05);
           r.events.push(['bump']);
-        } else if (h.type === 'mine') { if (this.hit(r, 'flip', null)) { h.t = 5; r.events.push(['boom']); } }
+        } else if (h.type === 'mine') { if (this.hit(r, 'flip', null, 'mine')) { h.t = 5; r.events.push(['boom']); } }
       }
     }
     // 드래프트 (앞 카트 바로 뒤에서 1초 → 가속)
@@ -304,10 +311,18 @@ export class Race {
       if (o === r) continue; const dsx = this.wrapDelta(o.s, r.s);
       if (dsx > 3 && dsx < 16 && Math.abs(o.d - p.position.x) < 1.8) { behind = true; break; }
     }
-    if (behind) { fx.draftT += dt; if (fx.draftT > 1.0 && fx.draft <= 0) { fx.draft = 1.6; r.events.push(['draft']); } } else fx.draftT = Math.max(0, fx.draftT - dt * 2);
+    if (behind) { fx.draftT += dt * r.ab.draft; if (fx.draftT > 1.0 && fx.draft <= 0) { fx.draft = 1.6; r.events.push(['draft']); } } else fx.draftT = Math.max(0, fx.draftT - dt * 2);
     if (fx.draft > 0) fx.draft -= dt;
     // 부스터 표시용
     fx.boostVis = Math.max(fx.boostVis, p.boost.nitroActive ? 0.25 : p.boost.miniActive ? 0.15 : 0);
+  }
+
+  // 펫·풍선 능력: 자동 실드 · 아이템 채우기 · 맞은 뒤 부스터
+  gearTick(r, dt) {
+    const ab = r.ab, fx = r.fx; if (this.state !== 'race' || r.finished) return;
+    if (ab.guard && (r.guardT -= dt) <= 0) { r.guardT = ab.guard; if (fx.shield <= 0) { fx.shield = 4 * ab.shT; r.events.push(['pet', 'guard']); } }
+    if (ab.feed) { if (r.items.length) r.feedT = ab.feed; else if ((r.feedT -= dt) <= 0) { r.feedT = ab.feed; const it = rollItem(r.place, this.racers.length, Math.random, ab.luck); r.items.push(it); r.events.push(['pet', 'feed']); r.events.push(['getitem', it]); } }
+    if (r.afterHit && fx.spin <= 0 && fx.flip <= 0 && fx.bubble <= 0 && fx.shrink <= 0 && fx.fall <= 0 && !r.phys.airborne) { r.afterHit = 0; r.phys.activateNitro(ab.after); r.events.push(['pet', 'after']); }
   }
 
   crossLine(r, dir) {
@@ -354,14 +369,14 @@ export class Race {
       return false;
     }
     const it = r.items[idx]; if (!it) return false;
-    r.items.splice(idx, 1);
+    if (r.ab.keep && Math.random() < r.ab.keep) r.events.push(['pet', 'keep']); else r.items.splice(idx, 1);
     this.applyItem(r, it);
     this.netItem(r, it);
     return true;
   }
   addExceed(r, v) {
     if (r.exReady || r.phys.boost.exceedActive) return;
-    r.ex = Math.min(100, r.ex + v);
+    r.ex = Math.min(100, r.ex + v * r.ab.ex);
     if (r.ex >= 100) { r.exReady = true; r.events.push(['exready']); }
   }
   // 익시드 켜기: 5초 동안 최고 속도·가속 ↑, 작아짐·버블 풀림
@@ -376,35 +391,38 @@ export class Race {
   ahead(r, max = 9) { return this.racers.filter(o => o !== r && o.place < r.place && !o.finished && o.place >= r.place - max).sort((a, b) => b.place - a.place); }
   applyItem(r, it, remoteSeed) {
     const p = r.phys;
-    if (it !== 'exceed') r.events.push(['use', it]);
+    if (it !== 'exceed' && it !== 'revenge') r.events.push(['use', it]);
     switch (it) {
-      case 'atp': p.activateNitro(1.7); r.events.push(['nitro']); break;
+      case 'atp': p.activateNitro(1.7 * r.ab.atpT); r.events.push(['nitro']); break;
       case 'exceed': p.activateExceed(); r.fx.shrink = 0; r.fx.bubble = 0; r.events.push(['exceed']); break;
       case 'missile': { const t = this.ahead(r, 1)[0] || this.ahead(r)[0]; this.projectiles.push({ type: 'missile', owner: r, target: t, s: r.s + 2, d: r.d, y: 1, v: Math.max(60, r.speed + 30), life: 6 }); break; }
       case 'bubble': this.projectiles.push({ type: 'bubble', owner: r, s: r.s + 3, d: r.d, y: 0.8, v: Math.max(50, r.speed + 22), life: 4 }); break;
       case 'peel': this.drops.push({ type: 'peel', owner: r, s: this.track.wrap(r.s - 3), d: r.d, life: 40, t: 0 }); break;
       case 'mine': this.drops.push({ type: 'mine', owner: r, s: this.track.wrap(r.s - 3.5), d: r.d, life: 40, t: 0 }); break;
-      case 'shield': r.fx.shield = 5; break;
-      case 'shock': for (const o of this.racers) if (o !== r && o.place < r.place) this.hit(o, 'shock', r); this.ev('shock', r); break;
-      case 'fog': for (const o of this.racers) if (o !== r && o.place < r.place) { if (o.fx.shield > 0) { o.fx.shield = 0; continue; } o.fx.fog = 3.5; } this.ev('fog', r); break;
-      case 'magnet': { const t = this.ahead(r, 1)[0]; r.magTarget = t; r.fx.magnet = t ? 2.6 : 0; if (!t) p.activateNitro(1.0); break; }
+      case 'shield': r.fx.shield = 5 * r.ab.shT; break;
+      case 'shock': for (const o of this.racers) if (o !== r && o.place < r.place) this.hit(o, 'shock', r, 'shock'); this.ev('shock', r); break;
+      case 'fog': for (const o of this.racers) if (o !== r && o.place < r.place) { if (o.fx.shield > 0) { o.fx.shield = 0; continue; } if (o.isRemote) continue; if (o.ab.clear || Math.random() < (o.ab.blk.fog || 0)) { o.events.push(['block', 'fog']); continue; } o.fx.fog = 3.5; } this.ev('fog', r); break;
+      case 'magnet': { const t = this.ahead(r, 1)[0]; r.magTarget = t; r.fx.magnet = t ? 2.6 * r.ab.magT : 0; if (!t) p.activateNitro(1.0); break; }
     }
-    void remoteSeed;
+    if (it === 'revenge') { const o = this.racers.find(x => x.id === remoteSeed); if (o) { this.hit(o, 'shock', null, 'shock'); this.ev('zap', o); } }
   }
   // 맞음 처리 (실드가 막으면 false)
-  hit(r, kind, by) {
+  hit(r, kind, by, src = kind) {
     if (r.finished || r.fx.fall > 0) return false;
     if (r.isRemote) return false;                // 원격 카트는 자기 기기에서 판정
     if (r.fx.invuln > 0 && kind !== 'shock') return false;
     if (r.fx.shield > 0) { r.fx.shield = 0; r.events.push(['shieldbreak']); return false; }
-    const p = r.phys;
-    if (kind === 'spin') { r.fx.spin = 1.3; r.fx.spinDir = Math.random() < 0.5 ? -1 : 1; }
-    else if (kind === 'flip') { r.fx.flip = 1.4; p.airborne = true; p.grounded = false; p.verticalVelocity = 8; }
-    else if (kind === 'bubble') { r.fx.bubble = 1.7; }
-    else if (kind === 'shock') { r.fx.shrink = 3.2; p.boost.nitroTime = 0; p.boost.miniTime = 0; }
+    if (Math.random() < (r.ab.blk[src] || 0)) { r.fx.invuln = Math.max(r.fx.invuln, 0.6); r.events.push(['block', src]); return false; }
+    const p = r.phys, cut = k => r.ab.cut[k] || 1;
+    if (kind === 'spin') { r.fx.spin = 1.3 * cut('spin'); r.fx.spinDir = Math.random() < 0.5 ? -1 : 1; }
+    else if (kind === 'flip') { r.fx.flip = 1.4 * cut('flip'); p.airborne = true; p.grounded = false; p.verticalVelocity = 8; }
+    else if (kind === 'bubble') { r.fx.bubble = 1.7 * cut('bubble'); }
+    else if (kind === 'shock') { r.fx.shrink = 3.2 * cut('shock'); p.boost.nitroTime = 0; p.boost.miniTime = 0; }
     r.fx.hitT = 1.2; r.fx.invuln = Math.max(r.fx.invuln, kind === 'shock' ? 0 : 1.5);
     p.drift.active = false;
     r.events.push(['hit', kind]);
+    if (r.ab.after) r.afterHit = 1;
+    if (by && by !== r && r.ab.back && Math.random() < r.ab.back) { r.events.push(['pet', 'back']); this.applyItem(r, 'revenge', by.id); this.netItem(r, 'revenge:' + by.id); }
     if (this.onHit) this.onHit(r, kind, by);
     return true;
   }
@@ -417,7 +435,7 @@ export class Race {
           const ds = this.wrapDelta(t.s, pr.s);
           pr.v = Math.max(pr.v, t.speed + 18);
           pr.d += clamp(t.d - pr.d, -1, 1) * Math.min(1, dt * 6) * (ds < 25 ? 3 : 1);
-          if (Math.abs(ds) < 2.2 && Math.abs(t.d - pr.d) < 2.2) { this.hit(t, 'spin', pr.owner); pr.life = 0; this.ev('explode', t); }
+          if (Math.abs(ds) < 2.2 && Math.abs(t.d - pr.d) < 2.2) { this.hit(t, 'spin', pr.owner, 'missile'); pr.life = 0; this.ev('explode', t); }
         }
         pr.s = this.track.wrap(pr.s + pr.v * dt);
       } else if (pr.type === 'bubble') {
@@ -436,7 +454,7 @@ export class Race {
         if (o.finished || o.y > 1.4) continue;
         if (Math.abs(this.wrapDelta(o.s, dr.s)) < 1.6 && Math.abs(o.d - dr.d) < 1.6) {
           if (o.isRemote) { dr.life = 0; break; }
-          this.hit(o, dr.type === 'mine' ? 'flip' : 'spin', dr.owner); dr.life = 0; this.ev(dr.type === 'mine' ? 'explode' : 'slip', o); break;
+          this.hit(o, dr.type === 'mine' ? 'flip' : 'spin', dr.owner, dr.type); dr.life = 0; this.ev(dr.type === 'mine' ? 'explode' : 'slip', o); break;
         }
       }
     }

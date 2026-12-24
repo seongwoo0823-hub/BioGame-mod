@@ -170,7 +170,7 @@ export function makeFlames(vis) {
   let cur = 0, last = '';
   return { mesh, pts, set(k, t, kind = 'nitro', dt = 0.016) {
     cur += (k - cur) * Math.min(1, dt * (k > cur ? 26 : 9)); mesh.visible = cur > 0.03; if (!mesh.visible) return;
-    if (kind && kind !== last && k > 0) { last = kind; const [a, b] = FLAME[kind]; m.uniforms.a.value.copy(srgb(a)); m.uniforms.b.value.copy(srgb(b)); }
+    if (kind && kind !== last && k > 0) { last = kind; const [a, b] = kind === 'nitro' && vis.flameCol || FLAME[kind]; m.uniforms.a.value.copy(srgb(a)); m.uniforms.b.value.copy(srgb(b)); }
     m.uniforms.k.value = cur; m.uniforms.t.value = t; m.uniforms.w.value = kind === 'exceed' ? 1.5 : kind === 'nitro' ? 1.3 : 1.05;
   } };
 }

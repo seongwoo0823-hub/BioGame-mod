@@ -1,5 +1,8 @@
 // 카트 · 캐릭터 · 아이템 · 능력치
-// 능력치는 1~5 (합 15로 맞춰 밸런스). 스피드전에서는 모두 3으로 같아짐.
+// 능력치: 일반 카트는 합 15, 레어(g:'r') 19~20, 히든(g:'h') 24~25. 파츠를 달면 더 올라감 (최대 STAT_MAX)
+// 레어·히든 카트는 랜덤 박스와 합성 박스에서만 나옴. 스피드전에도 카트·파츠 성능이 그대로 쓰임.
+import { partsBonus } from './shopdata.js';
+export const STAT_MAX = 8;
 export const STAT_NAMES = ['최고 속도', '가속', '핸들링', '드리프트', '부스터'];
 export const STAT_KEYS = ['spd', 'acc', 'hnd', 'drf', 'bst'];
 
@@ -24,6 +27,16 @@ export const KARTS = [
   { id: 'k18', name: '소포체 드래그스터', desc: '긴 차체, 최고 속도 최강', st: [5, 2, 2, 3, 3], w: 1.25 },
   { id: 'k19', name: '킬러 T', desc: '공격형 면역 머신', st: [4, 3, 2, 3, 3], w: 1.2 },
   { id: 'k20', name: '스템 제네시스', desc: '모든 것이 될 수 있는 만능형', st: [3, 3, 3, 3, 3], w: 1.0 },
+  // 레어
+  { id: 'k21', name: '크리스퍼 커터', desc: '가위 날개로 코너를 잘라 도는 정밀 머신', st: [4, 4, 5, 4, 3], w: 1.0, g: 'r' },
+  { id: 'k22', name: '티라노 렉스', desc: '화석에서 깨어난 턱, 묵직한 직선 돌파', st: [5, 3, 3, 3, 5], w: 1.35, g: 'r' },
+  { id: 'k23', name: '만타 글라이더', desc: '가오리 날개로 미끄러지는 드리프트의 달인', st: [4, 3, 4, 5, 3], w: 0.95, g: 'r' },
+  { id: 'k24', name: '킬러 비 터보', desc: '벌 날갯짓처럼 순식간에 튀어 나감', st: [4, 5, 4, 3, 4], w: 0.9, g: 'r' },
+  { id: 'k25', name: '트릴로바이트 GT', desc: '삼엽충 등갑을 두른 균형 잡힌 경주차', st: [4, 4, 4, 4, 4], w: 1.1, g: 'r' },
+  // 히든
+  { id: 'k26', name: '오로라 드래곤', desc: '빛의 비늘을 두른 용. 부스터가 폭풍처럼 터짐', st: [5, 5, 4.5, 4.5, 6], w: 1.1, g: 'h' },
+  { id: 'k27', name: '제로 싱귤래리티', desc: '떠 있는 고리 바퀴로 달리는 미래 머신', st: [6, 5, 5, 4, 4.5], w: 1.05, g: 'h' },
+  { id: 'k28', name: '피닉스 제네시스', desc: '불꽃 날개로 다시 태어나는 전설의 카트', st: [5, 5, 5, 6, 5], w: 1.0, g: 'h' },
 ];
 
 // 캐릭터: 한 능력 +1, 다른 능력 -1 (효과는 카트의 절반)
@@ -59,12 +72,13 @@ export const ITEMS = {
   mine: { name: '바이러스 지뢰', short: '지뢰', color: '#fb7185', icon: 'mine' },
 };
 // 순위별 아이템 확률 (앞: 방어·설치, 뒤: 공격·추격)
-export function rollItem(place, total, rnd = Math.random) {
+export function rollItem(place, total, rnd = Math.random, luck = null) {
   const t = total > 1 ? (place - 1) / (total - 1) : 0.5;     // 0=1등, 1=꼴찌
   const w = {
     atp: 1.2 + t * 1.6, missile: 0.4 + t * 1.6, bubble: 0.8 + t * 0.6, peel: 1.6 - t * 1.1, shield: 1.2 - t * 0.5,
     shock: t > 0.55 ? (t - 0.5) * 1.4 : 0, fog: 0.3 + t * 0.6, magnet: t > 0.3 ? t * 1.1 : 0, mine: 1.0 - t * 0.6,
   };
+  if (luck) for (const k in luck) if (w[k] > 0) w[k] *= luck[k];
   let sum = 0; for (const k in w) sum += Math.max(0, w[k]);
   let r = rnd() * sum;
   for (const k in w) { r -= Math.max(0, w[k]); if (r <= 0) return k; }
@@ -72,12 +86,12 @@ export function rollItem(place, total, rnd = Math.random) {
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-// 카트 + 캐릭터 → 능력치 (1~5, 소수)
-export function combinedStats(kartId, charId, mode) {
-  if (mode === 'speed') return { spd: 3, acc: 3, hnd: 3, drf: 3, bst: 3, w: 1 };
-  const k = KARTS.find(x => x.id === kartId) || KARTS[0], c = CHARS.find(x => x.id === charId) || CHARS[0];
+// 카트 + 캐릭터 + 파츠 → 능력치 (소수). fair = 모두 같은 성능(온라인 방 설정)
+export function combinedStats(kartId, charId, parts, fair) {
+  if (fair) return { spd: 3, acc: 3, hnd: 3, drf: 3, bst: 3, w: 1 };
+  const k = KARTS.find(x => x.id === kartId) || KARTS[0], c = CHARS.find(x => x.id === charId) || CHARS[0], b = partsBonus(parts);
   const o = { w: k.w + (c.w || 0) };
-  STAT_KEYS.forEach((key, i) => { o[key] = clamp(k.st[i] + 0.5 * (c.mod[key] || 0), 1, 5.5); });
+  STAT_KEYS.forEach((key, i) => { o[key] = clamp(k.st[i] + 0.5 * (c.mod[key] || 0) + b[key], 1, STAT_MAX); });
   return o;
 }
 // 능력치 → 물리 설정
@@ -85,15 +99,15 @@ export function physicsConfig(st) {
   const d = key => (st[key] - 3);
   const bike = st.bike;
   return {
-    maxForwardSpeed: 42 * (1 + d('spd') * 0.025),
+    maxForwardSpeed: 42 * (1 + d('spd') * 0.025), maxBoostSpeed: 56 * (1 + Math.max(0, d('spd')) * 0.025),
     acceleration: 23 * (1 + d('acc') * 0.08),
     steeringRateLow: 2.75 * (1 + d('hnd') * 0.06),
     steeringRateHigh: 1.18 * (1 + d('hnd') * 0.06),
     lateralGrip: 10.5 * (1 + d('hnd') * 0.05),
     driftChargePerSecond: 34 * (1 + d('drf') * 0.12),
-    driftLateralGrip: 2.5 * (1 - d('drf') * 0.04),
+    driftLateralGrip: 2.5 * (1 - d('drf') * 0.03),
     driftYawIn: 2.2 * (1 + d('hnd') * 0.04),     // 드리프트 회전 
-    driftSlipDrag: 0.27 * (1 - d('drf') * 0.06),
+    driftSlipDrag: 0.27 * Math.max(0.6, 1 - d('drf') * 0.06),
     nitroDuration: 2.2 * (1 + d('bst') * 0.1),
     nitroSpeedBonus: 13 * (1 + d('bst') * 0.06),
     jumpImpulse: 0,                 // 점프 버튼 없음 (경사대에서만 뜸)

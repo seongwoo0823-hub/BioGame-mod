@@ -47,13 +47,13 @@ export class RaceView {
     this.scene.background = new THREE.Color(track.theme.fog);
     { const th = track.theme; toonU.sky.value.set(th.night ? '#c9c4ff' : '#ffffff').lerp(new THREE.Color(th.sky[1]), 0.35); toonU.low.value.set(th.ground).lerp(new THREE.Color('#ffffff'), 0.15); toonU.amb.value = th.night ? 0.75 : 0.42; }
     progress(0.55, '레이서 준비 중…');
-    const race = this.race = new Race(track, { mode: cfg.mode, laps: cfg.laps, online: cfg.online, difficulty: cfg.difficulty });
+    const race = this.race = new Race(track, { mode: cfg.mode, laps: cfg.laps, online: cfg.online, difficulty: cfg.difficulty, fair: cfg.fair });
     cfg.racers.forEach(o => race.add(o));
     race.grid();
     // 카트 모델
     let n = 0;
     await Promise.all(race.racers.map(async (r, i) => {
-      const vis = await buildRacer(r.kart, r.char, r.paint, { race: true });
+      const vis = await buildRacer(r.kart, r.char, r.paint, { race: true, parts: r.parts, gear: r.gear });
       r.visual = vis; r.color = RACER_COL[i % RACER_COL.length];
       vis.fl = makeFlames(vis);
       vis.shadow = makeShadow(); this.root.add(vis.shadow);
@@ -197,7 +197,7 @@ export class RaceView {
       const vx = F.x * p.forwardSpeed, vy = F.y * p.forwardSpeed, vz = F.z * p.forwardSpeed;
       if (!vis.tr) vis.tr = [this.trails.get(), this.trails.get()];
       if (drifting) {
-        const c = p.drift.charge, lv = c < 28 ? 0 : c < 70 ? 1 : 2, col = ['#ffc21f', '#2fb4ff', '#ff4fe0'][lv];
+        const c = p.drift.charge, lv = c < 28 ? 0 : c < 70 ? 1 : 2, col = (vis.sparkCol || ['#ffc21f', '#2fb4ff', '#ff4fe0'])[lv];
         // 단계가 오르면 바퀴에서 별이 터짐
         if (lv > vis.lv) for (const sx of [-0.8, 0.8]) { const w = at(sx, 0.35, -0.95); P.pop(w, T.TWINKLE, col, 1.5, 0.3, { up: 0, add: 1 }); P.burst(w, [col, '#ffffff'], me ? 7 : 3, 5, 0.34, 0.45, { tile: T.STAR, up: 0 }); if (me && sx > 0) audio.play('charge', { rate: 1 + lv * 0.18, vol: 0.5 }); }
         vis.lv = lv;
@@ -212,13 +212,14 @@ export class RaceView {
         if (vis.skid && vis.skid.a[0].distanceToSquared(a[0]) > 0.2 && vis.skid.a[0].distanceToSquared(a[0]) < 16) { this.skids.add(vis.skid.a[0], vis.skid.a[1], a[0], a[1]); this.skids.add(vis.skid.b[0], vis.skid.b[1], b[0], b[1]); vis.skid = { a, b }; }
         else if (!vis.skid || vis.skid.a[0].distanceToSquared(a[0]) >= 16) vis.skid = { a, b };
       } else { vis.skid = null; vis.lv = 0; }
+      const FC = kind === 'nitro' && vis.flameCol || FLAME[kind];
       // 리본: 부스터 = 뒤 끝 양쪽에서, 색은 부스터 종류
       const rib = near && fx.fall <= 0 && (kind === 'nitro' || kind === 'mini' || kind === 'exceed');
-      vis.tr.forEach((tr, k) => this.trails.push(tr, at(k ? 0.72 : -0.72, 0.52, -1.35), R, rib, rib ? FLAME[kind][0] : '#fff', kind === 'exceed' ? 0.2 : 0.13, dt));
+      vis.tr.forEach((tr, k) => this.trails.push(tr, at(k ? 0.72 : -0.72, 0.52, -1.35), R, rib, rib ? FC[0] : '#fff', kind === 'exceed' ? 0.2 : 0.13, dt));
       if (near && bk > 0.6) for (const o of vis.fl.pts) {
         const w = at(o.x, o.y, o.z - 0.7);
-        for (let k = cnt(kind === 'exceed' ? 26 : 16); k > 0; k--) P.emit(w.x, w.y, w.z, vx * 0.55 - F.x * 5 + rnd(3), vy * 0.55 + 0.8 + rnd(2), vz * 0.55 - F.z * 5 + rnd(3), FLAME[kind][Math.random() < 0.6 ? 0 : 1], 0.36 + Math.random() * 0.24, 0.26, -2, { tile: Math.random() < 0.3 ? T.TWINKLE : T.FLAME, add: 0.75, grow: 0.4, rot: rnd(1), vr: rnd(6) });
-        if (Math.random() < 0.8) P.emit(w.x, w.y, w.z, vx, vy, vz, FLAME[kind][0], 1.7 * bk, 0.05, 0, { tile: T.GLOW, add: 1, alpha: 0.65 });
+        for (let k = cnt(kind === 'exceed' ? 26 : 16); k > 0; k--) P.emit(w.x, w.y, w.z, vx * 0.55 - F.x * 5 + rnd(3), vy * 0.55 + 0.8 + rnd(2), vz * 0.55 - F.z * 5 + rnd(3), FC[Math.random() < 0.6 ? 0 : 1], 0.36 + Math.random() * 0.24, 0.26, -2, { tile: Math.random() < 0.3 ? T.TWINKLE : T.FLAME, add: 0.75, grow: 0.4, rot: rnd(1), vr: rnd(6) });
+        if (Math.random() < 0.8) P.emit(w.x, w.y, w.z, vx, vy, vz, FC[0], 1.7 * bk, 0.05, 0, { tile: T.GLOW, add: 1, alpha: 0.65 });
         for (let k = cnt(kind === 'mini' ? 5 : 9); k > 0; k--) { const z = at(o.x, 0.2, -1.9); P.emit(z.x, z.y, z.z, vx * 0.1 + rnd(2), 0.8, vz * 0.1 + rnd(2), '#ffffff', 0.55, 0.42, -1, { tile: T.PUFF, grow: 2.1, rot: Math.random() * 6, vr: rnd(2), alpha: 0.75 }); }
       }
       // 최고 속도 가까이에서 바퀴 흙먼지 · 쇼크로 작아졌을 때 찌릿찌릿 · 자석에 끌릴 때
@@ -378,6 +379,8 @@ export class RaceView {
           case 'jump': audio.play('jump'); break;
           case 'land': audio.play('land'); this.shake = Math.max(this.shake, 0.35); break;
           case 'hit': if (v === 'bubble') audio.play('bubble'); else if (v === 'spin' || v === 'flip') { audio.play('hit'); audio.play('spin'); } else audio.play('hit'); this.shake = 0.8; this.note(v === 'bubble' ? '버블에 갇혔어요!' : v === 'shock' ? '몸이 작아졌어요!' : '맞았어요!'); break;
+          case 'block': audio.play('shieldbreak', { vol: 0.7 }); this.note({ missile: '미사일', bubble: '버블', peel: '바닥 조각', mine: '지뢰', shock: '쇼크', fog: '안개' }[v] + ' 막기 성공!'); break;
+          case 'pet': { const w = { guard: ['shield', '펫이 실드를 씌워 줬어요!'], feed: ['item', '펫이 아이템을 가져왔어요!'], after: ['nitro', '다시 튀어 나가요!'], keep: ['gauge', '아이템이 그대로 남았어요!'], back: ['shock', '되갚기 성공!'] }[v]; audio.play(w[0], { vol: 0.8 }); this.note(w[1]); break; }
           case 'shieldbreak': audio.play('shieldbreak'); this.note('실드가 막았어요!'); break;
           case 'use': audio.play({ missile: 'missile', bubble: 'shoot', peel: 'drop', mine: 'drop', shield: 'shield', magnet: 'magnet' }[v] || 'ui'); break;
         }
@@ -385,6 +388,7 @@ export class RaceView {
         if (type === 'boom') { if (pos) this.boom(pos, q, this.tfx.boom, 1.2); audio.play('explode', { vol: this.volAt(r) }); if (me) this.shake = 1; }
         if (type === 'hit' && v === 'shock' && pos && !this.low || type === 'hit' && v === 'shock' && me) { const b = makeBolt(pos, new THREE.Vector3(0, 1, 0)); this.bolts.push(b); this.root.add(b); }
         if (!seen) continue;
+        if (type === 'pet' && r.visual.extra) r.visual.extra.cheer();
         const tail = () => new THREE.Vector3(0, 0.6, -1.6).applyQuaternion(q).add(pos), front = () => new THREE.Vector3(0, 0.6, 1.3).applyQuaternion(q).add(pos);
         switch (type) {
           case 'miniboost': { const w = tail(), pf = v === 'perfect'; P.pop(w, T.TWINKLE, pf ? '#ffe23f' : '#ffffff', pf ? 4.2 : 3, 0.26, { up: 0, add: 1 }); P.burst(w, pf ? ['#ffd21f', '#ff7a1f', '#ffffff'] : ['#ffb01f', '#ffffff'], pf ? 12 : 7, 7, 0.42, 0.5, { tile: T.STAR, up: 0 }); this.waves.add(pos, q, pf ? '#ffd21f' : '#ff9a2f', pf ? 6.5 : 5, 0.35); break; }
@@ -393,6 +397,8 @@ export class RaceView {
           case 'exready': P.burst(pos, ['#ff5fe0', '#ffd83f'], 10, 4, 0.4, 0.7, { tile: T.TWINKLE, add: 0.8, grav: -2, up: 1 }); break;
           case 'box': { const cs = this.tfx.cols; P.pop(front(), T.POW, '#ffffff', 2.2, 0.22, { up: 0.5 }); P.burst(front(), cs, this.low ? 6 : 14, 8, 0.42, 0.6, { tile: T.PAPER, up: 0.6 }); P.burst(front(), ['#ffe23f', '#ffffff'], 6, 6, 0.45, 0.55, { tile: T.STAR, up: 0.6 }); break; }
           case 'hit': if (v === 'spin' || v === 'flip') { P.pop(pos, T.POW, '#ffd21f', 3, 0.28); P.burst(pos, ['#ffd21f', '#ffffff'], 10, 8, 0.45, 0.6, { tile: T.STAR }); } else if (v === 'bubble') P.burst(pos, [this.tfx.bub, '#ffffff'], 12, 5, 0.5, 0.7, { tile: T.BUBBLE, grav: -2 }); else P.burst(pos, ['#ffe23f', '#ffffff'], 10, 9, 0.6, 0.4, { tile: T.BOLT }); this.waves.add(pos, q, '#ffd21f', 5, 0.35); break;
+          case 'block': P.burst(pos, ['#ffffff', '#ffe23f', '#7fffd8'], 12, 8, 0.45, 0.5, { tile: T.STAR }); P.pop(pos, T.RING, '#ffffff', 3, 0.3, { add: 0.6, grow: 2 }); break;
+          case 'pet': P.burst(pos, ['#ff8ab8', '#ffe23f', '#ffffff'], 10, 5, 0.4, 0.7, { tile: T.TWINKLE, add: 0.8, grav: -2, up: 1 }); break;
           case 'shieldbreak': P.burst(pos, ['#4fd8ff', '#ffffff'], 16, 9, 0.42, 0.6, { tile: T.HEX }); P.pop(pos, T.RING, '#4fd8ff', 3, 0.35, { add: 0.6, grow: 2 }); break;
           case 'use': if (v === 'missile') P.burst(front(), ['#ffffff', '#dcd8ea'], 8, 4, 0.7, 0.5, { tile: T.PUFF, grow: 2, grav: -1, drag: 2 }); else if (v === 'shield') { P.pop(pos, T.RING, '#4fd8ff', 4, 0.35, { add: 0.6, grow: 0.7 }); P.burst(pos, '#bff0ff', 10, 4, 0.35, 0.5, { tile: T.CROSS, grav: -3 }); } else if (v === 'shock') this.waves.add(pos, q, '#ffe23f', 16, 0.7); else if (v === 'fog') P.burst(pos, ['#6a5a8a', '#8f7fb0'], 16, 9, 1.3, 0.9, { tile: T.PUFF, grow: 2.4, grav: -1, drag: 1.5 }); else if (v === 'magnet') this.waves.add(pos, q, '#ff4f6e', 9, 0.5); break;
           case 'wall': { const sd = Math.sign(r.d) || 1, w = new THREE.Vector3(sd * Math.cos(r.heading) * 0.95, 0.5, 0.5 + sd * Math.sin(r.heading) * 0.5).applyQuaternion(q).add(pos); P.burst(w, ['#ffd21f', '#fff4c0', '#ff9a2f'], Math.round(6 + v * 14), 9, 0.17, 0.34, { tile: T.STREAK, add: 1, stretch: 0.2, up: 0, vr: 0 }); P.burst(w, '#ffffff', 3 + Math.round(v * 5), 3, 0.5, 0.45, { tile: T.PUFF, up: 0, grow: 2, grav: -1 }); if (v > 0.35) { P.pop(w, T.POW, '#ffffff', 1.4 + v * 1.6, 0.2, { up: 0.2 }); P.burst(w, '#ffd21f', 4, 6, 0.36, 0.5, { tile: T.STAR, up: 0 }); } break; }
