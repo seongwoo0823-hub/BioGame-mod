@@ -1659,14 +1659,17 @@ function cashOut(){
     if(chal('bossLevel')){const hs=shuffle(HANDS.filter(h=>!h.hidden||G.lv[h.id].played>0).map(h=>h.id)).slice(0,2);hs.forEach(h=>levelUp(h,1,true));toast('백신 실험: '+hs.map(h=>HI[h].n).join('·')+' 레벨 +1');}
     G.ante++;setupAnte();
     if(chal('senesce')&&G.hs>5){G.hs--;toast('세포 노화: 손패 -1');}
-    if(wasFinal&&G.ch){G.won=true;const d=chalDone();if(!d.includes(G.ch)){d.push(G.ch);try{localStorage.setItem('biotroChal',JSON.stringify(d));}catch(e){}}openShop();render();save();showWin();return;}
+    if(wasFinal&&G.ch){G.won=true;const d=chalDone();if(!d.includes(G.ch)){d.push(G.ch);try{localStorage.setItem('biotroChal',JSON.stringify(d));}catch(e){}}openShop();render();save();showWin();window.BioGoal&&BioGoal.result('biotro-chal',8,chalRank());return;}
     if(wasFinal){window.BioGoal&&BioGoal.result('biotro',8,btRank(8,'앤티 8 클리어!'));G.won=true;const S=stats();S.wins++;S.stakeWin=Math.max(S.stakeWin||0,stake());saveStats(S);openShop();render();save();showWin();return;}
   }else G.blind++;
   openShop();render();save();
 }
+// 챌린지 랭킹(biotro-chal): 챌린지마다 따로 — 클리어 → 앤티 → 최고 핸드 점수
+function chalRank(){const b=isFinite(G.st&&G.st.best)?Math.floor(G.st.best):0,c=CHB[G.ch],w=!!G.won,a=Math.max(1,G.ante|0);
+  return {text:`${c.n} · ${w?(a>8?'클리어 (앤티 '+a+')':'클리어'):'앤티 '+a}`,ok:w||undefined,rank:{cat:c.n,v:BioGoal.key([[w?1:0,2,1],[a,64,1],[Math.min(b,9e12),1e13,1]]),f:{res:w?'클리어':'앤티 '+a,ante:a,score:b,done:chalDone().length}}};}
 function btRank(a,txt){const b=isFinite(G.st&&G.st.best)?Math.floor(G.st.best):0,o={text:(txt||'앤티 '+a)+' · 최고 핸드 '+fmt(b)+'점',rank:{v:BioGoal.key([[a,100,1],[Math.min(b,9e12),1e13,1]]),f:{ante:a,score:b}}};if(txt)o.ok=true;return o;}
 function gameOver(){
-  G.over=true;G.phase='over';if(!G.ch)window.BioGoal&&BioGoal.result('biotro',G.ante,btRank(G.ante));sfx('lose');shake(7);flash('#c0203a',.4,700);{const b=ctr($('#scoreBox'));burst(b.x,b.y,40,CG.red,{sp:260,life:.9});}
+  G.over=true;G.phase='over';window.BioGoal&&(G.ch?BioGoal.result('biotro-chal',G.ante,chalRank()):BioGoal.result('biotro',G.ante,btRank(G.ante)));sfx('lose');shake(7);flash('#c0203a',.4,700);{const b=ctr($('#scoreBox'));burst(b.x,b.y,40,CG.red,{sp:260,life:.9});}
   try{localStorage.removeItem('biotroRun');}catch(e){}
   const mp=mostPlayed();
   modal(`<h2 style="color:var(--mult)">게임 오버</h2>
@@ -2374,7 +2377,7 @@ function helpModal(){
   <p>점수 계산 순서: ① 족보의 기본 칩·배수 → ② 점수 계산되는 카드마다 랭크 칩(2~10은 숫자, J·Q·K 10, A 11)과 강화·인장·에디션, 그리고 \'카드마다\' 발동하는 조커 → ③ 손에 남은 카드마다 발동하는 효과 → ④ 그 외 조커를 왼쪽부터 차례로 (+배수 조커는 왼쪽, ×배수 조커는 오른쪽에 두는 게 유리해요) → ⑤ 천문대 바우처</p>
   <p>카드에는 <b>강화</b>(영양·촉매·줄기세포·유리·키틴·화석·ATP·돌연변이), <b>인장</b>(황금·붉은·파란·보라), <b>에디션</b>(포일·홀로그래픽·폴리크롬)이 붙을 수 있어요. 같은 종류를 다시 붙이면 기존 효과를 덮어써요.</p>
   <p>앤티마다 <b>스몰 → 빅 → 보스</b> 블라인드가 나와요. 스몰·빅은 건너뛰고 태그를 받을 수 있고, 보스는 특별한 방해 효과가 있어요. <b>앤티 8</b>의 보스를 이기면 승리, 그 뒤로는 무한 모드!</p>
-  <p><b>챌린지</b>에서는 특별한 규칙(조커 금지, 손패 노화, 카드 증식 등) 13가지로 앤티 8에 도전할 수 있어요. 챌린지 기록은 랭킹에 올라가지 않아요.</p>
+  <p><b>챌린지</b>에서는 특별한 규칙(조커 금지, 손패 노화, 카드 증식 등) 13가지로 앤티 8에 도전할 수 있어요. 챌린지 기록은 '바이오트로 챌린지' 랭킹에 따로 올라가요.</p>
   <p>라운드가 끝나면 상점에서 <b>조커</b>, <b>소기관 카드</b>(족보 레벨 업), <b>시약 카드</b>(카드 강화·변환), 부스터 팩, 바우처를 살 수 있어요. 남은 핸드 1개당 $1, 보유 금액 $5당 이자 $1을 받아요.</p>
   <p>조커와 손패는 끌어서 순서를 바꿀 수 있어요. 키보드 <b>Enter</b>로 핸드 플레이.</p>
   <h3>족보 (기본 칩 × 배수, 레벨업 증가치)</h3><table class="htab">${rows}</table>
@@ -2612,7 +2615,7 @@ function chalModal(){
   const done=chalDone();
   const rows=CHALS.map((c,i)=>`<button data-chal="${c.id}" class="chrow" style="--cc:${c.col}"><span class="chn"><b>${i+1}. ${c.n}</b>${done.includes(c.id)?' <span class="gold">✔ 클리어</span>':''}</span><small>${fmtDesc(c.d).replace(/<br>/g,' · ')}</small></button>`).join('');
   modal(`<h2>챌린지 <small style="font-size:16px;color:var(--dim)">${done.length}/${CHALS.length} 클리어</small></h2>
-   <p style="text-align:center;font-size:15px;color:var(--dim);margin:0 0 6px">특별한 규칙으로 앤티 8을 넘기는 도전 · 기본 세포 덱 · 흰색 판돈<br>챌린지 기록은 사이트 랭킹에 올라가지 않아요</p>
+   <p style="text-align:center;font-size:15px;color:var(--dim);margin:0 0 6px">특별한 규칙으로 앤티 8을 넘기는 도전 · 기본 세포 덱 · 흰색 판돈<br>챌린지마다 순위가 따로 있어요 · <a href="../index.html?rank=biotro-chal" style="color:var(--gold)">챌린지 랭킹 보기</a></p>
    <div class="chlist">${rows}</div><div class="mb"><button class="btn big" data-m="close">닫기</button></div>`);
 }
 $('#tChal').onclick=()=>{auInit();sfx('click');chalModal();};

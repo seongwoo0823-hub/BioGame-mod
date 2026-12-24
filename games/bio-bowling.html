@@ -213,39 +213,40 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 let RNG = mulberry32(1);   // 투구 물리는 시드 난수 → 온라인에서 모두 같은 장면
 const rand = (a, b) => a + RNG() * (b - a);
-const pickR = a => a[Math.floor(Math.random() * a.length)];
+const pickR = a => a && a[Math.floor(Math.random() * a.length)];
 
 /* ---------------- 규격 (미터) ---------------- */
 const LANE_W = 1.05, HALF = LANE_W / 2, GUT = 0.12, HEAD_Z = 18.29, PIN_GAP = 0.305, PIN_R = 0.061, DECK_END = HEAD_Z + 1.05;
-const PIN_POS = (() => { const p = []; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) p.push([(i - r / 2) * PIN_GAP, HEAD_Z + r * PIN_GAP * 0.866]); return p; })();
+// 화면 왼쪽이 +x 예요 (카메라가 레인 끝(+z)을 바라봄). 핀 번호는 실제 볼링처럼 2번이 왼쪽, 3번이 오른쪽
+const PIN_POS = (() => { const p = []; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) p.push([(r / 2 - i) * PIN_GAP, HEAD_Z + r * PIN_GAP * 0.866]); return p; })();
 const PLAYER_COL = ['#ffd23a', '#3ee6c8', '#ff5aa8', '#8a8aff'];
 
 /* ---------------- 면역세포 볼링공 8종 ---------------- */
 const BALLS = {
-  plain:  { name: '일반', col: '#2c3c9c', col2: '#7a4ad8', r: 0.109, m: 7.2, plain: true, stat: [3, 3, 3], tag: '기본', desc: '특수 능력이 없는 보통 볼링공. 무게가 안정적이라 똑바로 잘 굴러가요.', fact: '실제 볼링공은 손가락 구멍이 3개 있고, 무게는 보통 2.7~7.3kg이에요.' },
-  neutro: { name: '호중구', col: '#5cc8ff', col2: '#3a7ae0', r: 0.109, m: 7, speedMul: 1.15, stat: [5, 3, 3], tag: '스피드', desc: '가장 빠른 공. 던지는 속도가 15% 빨라요.', fact: '백혈구의 절반 이상을 차지하고 감염 부위에 가장 먼저 도착해요.' },
-  macro:  { name: '대식세포', col: '#b07aff', col2: '#5a2aa8', r: 0.13, m: 11, speedMul: 0.92, stat: [2, 5, 2], tag: '파워', desc: '크고 무거운 공. 부딪힌 핀은 무조건 삼켜서 쓰러뜨려요.', fact: '병원체를 통째로 삼키는 거대한 식세포예요.' },
-  nk:     { name: 'NK세포', col: '#8a5cff', col2: '#ffe14a', r: 0.109, m: 7, stat: [4, 3, 3], tag: '번개', desc: '첫 핀에 닿으면 가장 가까운 핀 2개에 번개를 쏴요.', fact: '배우지 않아도 이상한 세포를 바로 처치하는 자연살해세포예요.' },
-  comp:   { name: '보체', col: '#ff5a3a', col2: '#ffd23a', r: 0.105, m: 6.5, stat: [3, 3, 3], tag: '폭발', desc: '첫 핀에 닿으면 펑! 주변 핀을 날려 버려요.', fact: '보체 단백질은 세균 막에 구멍을 뚫는 막 공격 복합체를 만들어요.' },
-  killer: { name: '킬러 T세포', col: '#3a6ae8', col2: '#ff3b4a', r: 0.109, m: 7, pierce: 3, stat: [4, 4, 2], tag: '관통', desc: '핀 3개까지 속도가 줄지 않고 뚫고 나가요.', fact: '감염된 세포를 찾아 퍼포린으로 제거하는 세포독성 T세포예요.' },
-  bcell:  { name: 'B세포', col: '#ff7ac0', col2: '#ffd84a', r: 0.109, m: 7, stat: [3, 3, 3], tag: '항체', desc: '던지자마자 항체를 뿌려 모든 핀이 잘 쓰러지게 해요.', fact: '항체로 병원체에 표시를 달아 다른 면역세포가 공격하게 도와요.' },
-  dend:   { name: '수지상세포', col: '#5ee07a', col2: '#2a8a4a', r: 0.109, m: 7, guide: true, stat: [3, 3, 5], tag: '유도', desc: '1번 핀 옆 "포켓"으로 공이 스스로 길을 찾아 휘어 들어가요.', fact: '항원을 T세포에게 보여 주며 면역 반응의 길을 안내해요.' },
-  mast:   { name: '비만세포', col: '#ffcf3a', col2: '#9a4ad0', r: 0.109, m: 7, cloud: true, stat: [3, 3, 3], tag: '구름', desc: '핀 앞에서 히스타민 구름을 터뜨려 근처 핀을 흔들어 쓰러뜨려요.', fact: '히스타민을 분비해 염증 반응을 일으키는 세포예요.' },
+  plain:  { name: '일반', col: '#2c3c9c', col2: '#7a4ad8', r: 0.109, m: 6.8, plain: true, stat: [3, 3, 3], tag: '기본', desc: '특수 능력이 없는 보통 볼링공. 균형이 좋아 조준한 대로 굴러가요.', fact: '실제 볼링공은 손가락 구멍이 3개 있고, 무게는 보통 2.7~7.3kg이에요.' },
+  neutro: { name: '호중구', col: '#5cc8ff', col2: '#3a7ae0', r: 0.109, m: 6.2, speedMul: 1.14, curveMul: 0.7, stat: [5, 2, 2], tag: '스피드', desc: '가장 빠른 공. 대신 가볍고 잘 휘지 않아요.', fact: '백혈구의 절반 이상을 차지하고 감염 부위에 가장 먼저 도착해요.' },
+  macro:  { name: '대식세포', col: '#b07aff', col2: '#5a2aa8', r: 0.12, m: 8.6, speedMul: 0.85, curveMul: 0.55, stat: [2, 5, 1], tag: '파워', desc: '크고 무거워 핀에 맞아도 덜 밀려요. 대신 느리고 거의 휘지 않아요.', fact: '병원체를 통째로 삼키는 거대한 식세포예요.' },
+  nk:     { name: 'NK세포', col: '#8a5cff', col2: '#ffe14a', r: 0.109, m: 6.5, stat: [4, 3, 3], tag: '번개', desc: '첫 핀에 닿으면 뒤쪽 핀 1개에 번개를 쏴 밀쳐요.', fact: '배우지 않아도 이상한 세포를 바로 처치하는 자연살해세포예요.' },
+  comp:   { name: '보체', col: '#ff5a3a', col2: '#ffd23a', r: 0.105, m: 6, stat: [3, 3, 3], tag: '폭발', desc: '첫 핀에 닿으면 펑! 바로 옆 핀들을 살짝 밀어내요.', fact: '보체 단백질은 세균 막에 구멍을 뚫는 막 공격 복합체를 만들어요.' },
+  killer: { name: '킬러 T세포', col: '#3a6ae8', col2: '#ff3b4a', r: 0.109, m: 6.4, pierce: 2, stat: [4, 4, 2], tag: '관통', desc: '처음 만난 핀 2개까지는 속도가 줄지 않고 뚫고 나가요.', fact: '감염된 세포를 찾아 퍼포린으로 제거하는 세포독성 T세포예요.' },
+  bcell:  { name: 'B세포', col: '#ff7ac0', col2: '#ffd84a', r: 0.109, m: 6.5, stat: [3, 3, 3], tag: '항체', desc: '항체가 핀 3개에 붙어, 그 핀은 부딪힐 때 더 크게 튕겨요.', fact: '항체로 병원체에 표시를 달아 다른 면역세포가 공격하게 도와요.' },
+  dend:   { name: '수지상세포', col: '#5ee07a', col2: '#2a8a4a', r: 0.109, m: 6.5, guide: true, stat: [3, 3, 5], tag: '유도', desc: '레인 뒤쪽에서 1번 핀 옆 "포켓"으로 조금씩 끌려가요. 조준이 크게 빗나가면 못 따라가요.', fact: '항원을 T세포에게 보여 주며 면역 반응의 길을 안내해요.' },
+  mast:   { name: '비만세포', col: '#ffcf3a', col2: '#9a4ad0', r: 0.109, m: 6.5, cloud: true, stat: [3, 3, 3], tag: '구름', desc: '핀 앞에서 히스타민 구름을 터뜨려 앞에 있는 핀 몇 개를 흔들어요.', fact: '히스타민을 분비해 염증 반응을 일으키는 세포예요.' },
 };
 const BALL_KEYS = Object.keys(BALLS);
 /* ---------------- 병원체 핀 6종 ---------------- */
 const PINS = {
-  plain:  { name: '일반', col: '#f7f5ef', col2: '#d8203a', m: 1.55, th: 0.72, plain: true, desc: '특수 능력이 없는 보통 볼링핀이에요.', fact: '볼링핀은 단단한 단풍나무로 만들고, 높이는 약 38cm예요.' },
-  cold:   { name: '감기 바이러스', col: '#6ee04a', col2: '#ff4d5e', m: 1.5, th: 0.7, desc: '평범한 핀. 머리의 돌기 왕관이 특징이에요.', fact: '감기는 200종이 넘는 바이러스가 일으켜요.' },
-  tb:     { name: '결핵균', col: '#d8c09a', col2: '#fff4dc', m: 2.6, th: 1.15, desc: '왁스 갑옷 때문에 무겁고 잘 안 쓰러져요.', fact: '결핵균은 기름진 세포벽으로 자신을 보호해요.' },
-  capsid: { name: '캡시드 바이러스', col: '#9aa4c4', col2: '#e0e6ff', m: 1.6, th: 0.75, armor: true, desc: '단백질 투구를 써서 첫 충돌은 투구만 깨져요.', fact: '바이러스의 유전 물질은 캡시드라는 단백질 껍질에 싸여 있어요.' },
-  spore:  { name: '곰팡이 포자', col: '#48c86a', col2: '#c8ff9a', m: 1.4, th: 0.62, burst: true, desc: '쓰러지면 포자가 펑 터져 옆 핀을 밀어요.', fact: '곰팡이는 포자를 퍼뜨려 번식해요.' },
-  ecoli:  { name: '대장균', col: '#e0904a', col2: '#7a4a2a', m: 0.9, th: 0.5, slide: true, desc: '가볍고 미끄러워서 멀리 튕겨 나가요.', fact: '대장균은 편모로 헤엄쳐 다녀요.' },
-  hiv:    { name: 'HIV', col: '#b8b0e0', col2: '#ffd23a', m: 1.5, th: 0.7, nullify: true, desc: '공에 닿으면 공의 특수 능력을 꺼 버려요.', fact: 'HIV는 면역세포를 공격해 면역계를 약하게 만들어요.' },
+  plain:  { name: '일반', col: '#f7f5ef', col2: '#d8203a', m: 1.55, plain: true, desc: '특수 능력이 없는 보통 볼링핀이에요.', fact: '볼링핀은 단단한 단풍나무로 만들고, 높이는 약 38cm예요.' },
+  cold:   { name: '감기 바이러스', col: '#6ee04a', col2: '#ff4d5e', m: 1.5, desc: '공이 다가오면 재채기로 공을 옆으로 밀어내요. 조금 비켜서 조준하세요.', fact: '감기는 200종이 넘는 바이러스가 일으켜요.' },
+  tb:     { name: '결핵균', col: '#d8c09a', col2: '#fff4dc', m: 2.5, rim: 0.036, desc: '왁스 갑옷 때문에 무겁고 밑이 넓어 잘 안 넘어져요. 공으로 직접 맞히세요.', fact: '결핵균은 기름진 세포벽으로 자신을 보호해요.' },
+  capsid: { name: '캡시드 바이러스', col: '#9aa4c4', col2: '#e0e6ff', m: 1.6, armor: true, desc: '단백질 투구가 첫 충돌을 거의 다 막아요. 두 번 맞아야 넘어져요.', fact: '바이러스의 유전 물질은 캡시드라는 단백질 껍질에 싸여 있어요.' },
+  spore:  { name: '곰팡이 포자', col: '#48c86a', col2: '#c8ff9a', m: 1.4, burst: true, desc: '공에 직접 맞지 않고 넘어지면 포자에서 다시 자라나 한 번 일어서요.', fact: '곰팡이는 포자를 퍼뜨려 번식해요.' },
+  ecoli:  { name: '대장균', col: '#e0904a', col2: '#7a4a2a', m: 1.05, slide: true, desc: '공이 가까이 오면 편모로 헤엄쳐 옆으로 살짝 피해요. 가벼워서 멀리 튕겨요.', fact: '대장균은 편모로 헤엄쳐 다녀요.' },
+  hiv:    { name: 'HIV', col: '#b8b0e0', col2: '#ffd23a', m: 1.5, nullify: true, desc: '공에 닿으면 공의 특수 능력을 끄고 속도까지 떨어뜨려요.', fact: 'HIV는 면역세포를 공격해 면역계를 약하게 만들어요.' },
 };
 const PIN_KEYS = Object.keys(PINS);
 const SP_BALLS = BALL_KEYS.filter(k => !BALLS[k].plain), SP_PINS = PIN_KEYS.filter(k => !PINS[k].plain);
-// 일반 공·핀이 더 자주 나와요 (공 60% · 핀 62%)
+// 일반 공·핀이 더 자주 나와요 (공 60% · 핀 55%)
 const pickBall = () => Math.random() < 0.6 ? 'plain' : pickR(SP_BALLS);
 
 /* ---------------- 저장 ---------------- */
@@ -254,30 +255,58 @@ try { const s = JSON.parse(localStorage.getItem('bioBowling2') || 'null'); if (s
 const OPT = Object.assign({ sfx: 0.8, music: 0.5 }, SAVE.opt || {});
 const save = () => { SAVE.opt = OPT; try { localStorage.setItem('bioBowling2', JSON.stringify(SAVE)); } catch (e) {} };
 
-/* ---------------- 소리 ---------------- */
+/* ---------------- 소리: 나무 핀·레인 울림을 직접 합성해요 ---------------- */
 const SND = (() => {
-  let ac = null, g = null, mg = null, roll = null, mus = null;
-  const init = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); g = ac.createGain(); mg = ac.createGain(); g.connect(ac.destination); mg.connect(ac.destination); vol(); music(); } catch (e) { ac = null; } };
-  const vol = () => { if (g) { g.gain.value = OPT.sfx * 0.6; mg.gain.value = OPT.music * 0.22; } };
-  const tone = (f, d, type = 'square', v = 0.15, f2, dest) => { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d); a.gain.setValueAtTime(v, t); a.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(a); a.connect(dest || g); o.start(t); o.stop(t + d + 0.02); };
-  const noise = (d, v = 0.2, lp = 2000, hp = 0) => { if (!ac) return; const t = ac.currentTime, n = ac.createBufferSource(), b = ac.createBuffer(1, Math.ceil(ac.sampleRate * d), ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; n.buffer = b; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; const x = ac.createGain(); x.gain.setValueAtTime(v, t); x.gain.exponentialRampToValueAtTime(0.001, t + d); n.connect(f); if (hp) { const h = ac.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = hp; f.connect(h); h.connect(x); } else f.connect(x); x.connect(g); n.start(t); };
-  function music() { if (!ac || mus) return; const sc = [0, 3, 5, 7, 10], root = 50; let i = 0; const r = mulberry32(7), mel = Array.from({ length: 32 }, () => r() < 0.6 ? sc[Math.floor(r() * 5)] + (r() < 0.3 ? 12 : 0) : null), mf = n => 440 * Math.pow(2, (n - 69) / 12);
-    mus = setInterval(() => { if (!ac || ac.state !== 'running' || document.hidden) return; const m = mel[i % 32]; if (m != null) tone(mf(root + 24 + m), 0.14, 'triangle', 0.06, null, mg);
-      if (i % 4 === 0) tone(mf(root + [0, 0, 5, 3][Math.floor(i / 8) % 4]), 0.28, 'square', 0.05, null, mg);
-      if (i % 8 === 4) { const t = ac.currentTime, n = ac.createBufferSource(), b = ac.createBuffer(1, 2205, 44100), a = b.getChannelData(0); for (let k = 0; k < a.length; k++) a[k] = (Math.random() * 2 - 1) * (1 - k / a.length); n.buffer = b; const x = ac.createGain(); x.gain.value = 0.12; n.connect(x); x.connect(mg); n.start(t); }
-      if (i % 4 === 0) { const t = ac.currentTime, o = ac.createOscillator(), a = ac.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12); a.gain.setValueAtTime(0.3, t); a.gain.exponentialRampToValueAtTime(0.001, t + 0.14); o.connect(a); a.connect(mg); o.start(t); o.stop(t + 0.15); }
-      i++; }, 60000 / 112 / 2); }
-  let lastClack = 0;
+  let ac = null, g = null, mg = null, wet = null, roll = null, gut = null, mus = null, B = {};
+  const SR = () => ac.sampleRate, buf = (d, fn) => { const n = Math.ceil(SR() * d), b = ac.createBuffer(1, n, SR()), a = b.getChannelData(0); fn(a, n, SR()); return b; };
+  // 단단한 나무(단풍나무) 두드림: 짧은 접촉음 + 빨리 사라지는 고유 진동 여러 개
+  const wood = (f0, dec, click) => buf(0.42, (a, n, sr) => { const M = [[1, 1, 1], [1.58, 0.7, 0.8], [2.41, 0.55, 0.6], [3.3, 0.4, 0.45], [4.7, 0.25, 0.3], [6.1, 0.14, 0.22]].map(([m, v, d]) => [f0 * m * (0.985 + Math.random() * 0.03), v, dec * d, Math.random() * 6]); let lp = 0;
+    for (let i = 0; i < n; i++) { const t = i / sr; let s = 0; for (const [f, v, d, ph] of M) s += Math.sin(6.2832 * f * t + ph) * v * Math.exp(-t / d); const w = Math.random() * 2 - 1; lp += (w - lp) * 0.55; s = s * 0.3 + (w - lp) * click * Math.exp(-t / 0.0035) + lp * click * 0.5 * Math.exp(-t / 0.012); a[i] = Math.tanh(s * 1.3) * Math.min(1, i / 12); } });
+  const build = () => {
+    B.pin = [820, 905, 985, 1070, 1160, 1260].map(f => wood(f, 0.05, 1.1)); B.ballPin = [430, 480, 540].map(f => wood(f, 0.055, 1.5)); B.floor = [210, 250, 300].map(f => wood(f, 0.045, 0.5));
+    // 여러 핀이 한꺼번에 와르르 쏟아지는 소리
+    B.crash = [0, 1].map(() => { const src = [...B.pin, ...B.floor].map(b => b.getChannelData(0)); return buf(1.5, (a, n, sr) => { for (let k = 0; k < 46; k++) { const t = 0.004 + Math.pow(Math.random(), 1.9) * 1.05, s = src[Math.floor(Math.random() * src.length)], o = Math.floor(t * sr), v = (0.75 - t * 0.5) * (0.35 + Math.random() * 0.65), rt = 0.85 + Math.random() * 0.4; for (let i = 0; i * rt < s.length - 1 && o + i < n; i++) a[o + i] += s[Math.floor(i * rt)] * v * 0.5; } for (let i = 0; i < n; i++) a[i] = Math.tanh(a[i]); }); });
+    B.pit = buf(0.7, (a, n, sr) => { let l = 0; for (let i = 0; i < n; i++) { const t = i / sr; l += (Math.random() * 2 - 1 - l) * 0.05; a[i] = Math.tanh((Math.sin(6.2832 * (62 * t + 9 * Math.exp(-t * 18))) * Math.exp(-t / 0.13) + l * 2.4 * Math.exp(-t / 0.16)) * 1.2); } });
+    B.drop = buf(0.35, (a, n, sr) => { let l = 0; for (let i = 0; i < n; i++) { const t = i / sr; l += (Math.random() * 2 - 1 - l) * 0.12; a[i] = Math.sin(6.2832 * 105 * t) * Math.exp(-t / 0.05) * 0.9 + l * 1.6 * Math.exp(-t / 0.03) + Math.sin(6.2832 * 232 * t) * Math.exp(-t / 0.035) * 0.5; a[i] = Math.tanh(a[i] * 0.8); } });
+    // 레인 위 구름 소리: 낮은 우르릉 + 널빤지 이음새
+    B.roll = buf(3, (a, n, sr) => { let l1 = 0, l2 = 0, l3 = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; l1 += (w - l1) * 0.012; l2 += (l1 - l2) * 0.03; l3 += (w - l3) * 0.09; const am = 0.82 + 0.18 * Math.sin(6.2832 * i / sr * 11); a[i] = Math.tanh((l2 * 13 + l1 * 3.2 + (l3 - l1) * 0.26) * am * 0.45); } const x = Math.floor(sr * 0.1); for (let i = 0; i < x; i++) { const k = i / x; a[i] = a[i] * k + a[n - x + i] * (1 - k); } });
+    B.gut = buf(2, (a, n, sr) => { let l = 0, h = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1; l += (w - l) * 0.05; h += (l - h) * 0.012; const t = i / sr; a[i] = (l - h) * 1.7 * (0.75 + 0.25 * Math.sin(6.2832 * 7 * t)) + Math.sin(6.2832 * 148 * t) * l * 1.2; } });
+    B.clap = buf(2.4, (a, n, sr) => { for (let k = 0; k < 190; k++) { const t = Math.random() * 1.9, o = Math.floor(t * sr), v = (0.2 + Math.random() * 0.5) * Math.min(1, t * 5) * (1 - t / 2.1), f = 900 + Math.random() * 900; let y1 = 0, y2 = 0; const r = 0.93, c = 2 * r * Math.cos(6.2832 * f / sr); for (let i = 0; i < 700 && o + i < n; i++) { const x = (Math.random() * 2 - 1) * Math.exp(-i / 90), y = x + c * y1 - r * r * y2; y2 = y1; y1 = y; a[o + i] += y * v * 0.09; } } });
+    B.air = buf(0.5, (a, n) => { for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; });
+    // 넓은 볼링장 울림
+    const cv = ac.createConvolver(), ir = ac.createBuffer(2, Math.ceil(SR() * 1.1), SR()); for (let c = 0; c < 2; c++) { const a = ir.getChannelData(c); let l = 0; for (let i = 0; i < a.length; i++) { const t = i / SR(); l += (Math.random() * 2 - 1 - l) * (0.55 - Math.min(0.4, t * 0.5)); a[i] = l * Math.exp(-t / 0.24) * (t < 0.012 ? 0 : 1); } }
+    cv.buffer = ir; wet = ac.createGain(); wet.gain.value = 0.3; wet.connect(cv); cv.connect(g);
+  };
+  const init = () => { if (ac) { if (ac.state === 'suspended') ac.resume(); return; } try { ac = new (window.AudioContext || window.webkitAudioContext)(); g = ac.createGain(); const cp = ac.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; cp.attack.value = 0.002; cp.release.value = 0.12; g.connect(cp); cp.connect(ac.destination); mg = ac.createGain(); mg.connect(ac.destination); build(); vol(); music(); } catch (e) { ac = null; } };
+  const vol = () => { if (g) { g.gain.value = OPT.sfx * 0.95; mg.gain.value = OPT.music * 0.2; } };
+  const play = (b, v = 1, rate = 1, pan = 0, w = 0.5, lp = 0, when = 0) => { if (!ac || !b) return; const n = ac.createBufferSource(), a = ac.createGain(); n.buffer = b; n.playbackRate.value = rate; a.gain.value = v; let o = n; if (lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; o.connect(f); o = f; } o.connect(a); o = a; if (ac.createStereoPanner) { const s = ac.createStereoPanner(); s.pan.value = clamp(pan, -1, 1); a.connect(s); o = s; } o.connect(g); if (w) { const x = ac.createGain(); x.gain.value = w; o.connect(x); x.connect(wet); } n.start(ac.currentTime + when); return n; };
+  const tone = (f, d, type = 'triangle', v = 0.12, f2, dest) => { if (!ac) return; const t = ac.currentTime, o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + d); a.gain.setValueAtTime(0.0001, t); a.gain.linearRampToValueAtTime(v, t + 0.006); a.gain.exponentialRampToValueAtTime(0.0008, t + d); o.connect(a); a.connect(dest || g); if (!dest && wet) a.connect(wet); o.start(t); o.stop(t + d + 0.02); };
+  // 배경 음악: 볼링장 스피커에서 나오는 듯한 낮은 펑크 베이스와 전기 피아노
+  function music() { if (!ac || mus) return; const mf = n => 440 * Math.pow(2, (n - 69) / 12), bass = [33, 0, 33, 36, 0, 38, 40, 0, 29, 0, 29, 33, 0, 36, 31, 0], ch = [[57, 60, 64, 67], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 65]]; let i = 0;
+    mus = setInterval(() => { if (!ac || ac.state !== 'running' || document.hidden || !OPT.music) return; const b = bass[i % 16]; if (b) tone(mf(b + 12), 0.24, 'triangle', 0.34, null, mg);
+      if (i % 8 === 2 || i % 16 === 13) for (const n of ch[Math.floor(i / 8) % 4]) tone(mf(n), 0.5, 'sine', 0.075, null, mg);
+      if (i % 4 === 0) tone(110, 0.13, 'sine', 0.4, 42, mg);
+      if (B.air && (i % 2 === 0 || i % 8 === 4)) { const n = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(), t = ac.currentTime, sn = i % 8 === 4; n.buffer = B.air; f.type = 'highpass'; f.frequency.value = sn ? 1500 : 7500; a.gain.setValueAtTime(sn ? 0.16 : 0.05, t); a.gain.exponentialRampToValueAtTime(0.0008, t + (sn ? 0.13 : 0.04)); n.connect(f); f.connect(a); a.connect(mg); n.start(t); n.stop(t + 0.15); }
+      i++; }, 60000 / 104 / 2); }
+  const loop = b => { const n = ac.createBufferSource(), f = ac.createBiquadFilter(), x = ac.createGain(); n.buffer = b; n.loop = true; f.type = 'lowpass'; f.frequency.value = 500; x.gain.value = 0; n.connect(f); f.connect(x); x.connect(g); const w = ac.createGain(); w.gain.value = 0.35; x.connect(w); w.connect(wet); n.start(); return { n, f, x }; };
+  const stop = l => { if (l) { try { const t = ac.currentTime; l.x.gain.cancelScheduledValues(t); l.x.gain.setTargetAtTime(0, t, 0.05); l.n.stop(t + 0.3); } catch (e) {} } };
+  let voices = [], crashT = 0;
   return {
-    init, vol,
-    rollStart() { if (!ac) return; this.rollStop(); const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), a = b.getChannelData(0); let l = 0; for (let i = 0; i < a.length; i++) { l = l * 0.97 + (Math.random() * 2 - 1) * 0.03; a[i] = l * 6; } n.buffer = b; n.loop = true; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const x = ac.createGain(); x.gain.value = 0.5; n.connect(f); f.connect(x); x.connect(g); n.start(); roll = { n, x }; },
-    rollVol(v) { if (roll) roll.x.gain.value = v; }, rollStop() { if (roll) { try { roll.n.stop(); } catch (e) {} roll = null; } },
-    clack(v = 1) { const now = performance.now(); if (now - lastClack < 25) return; lastClack = now; noise(0.12 + v * 0.1, 0.12 + v * 0.25, 4500, 900); tone(500 + Math.random() * 400, 0.06, 'triangle', 0.08 * v); },
-    gutter() { noise(0.6, 0.15, 400); }, zap() { tone(1400, 0.25, 'sawtooth', 0.08, 200); },
-    boom() { noise(0.5, 0.35, 900); tone(130, 0.4, 'sawtooth', 0.14, 40); }, shell() { noise(0.1, 0.2, 6000, 2000); },
-    strike() { [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'square', 0.1), i * 80)); noise(1.2, 0.08, 3000, 800); },
-    spare() { [659, 880, 1175].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'square', 0.1), i * 90)); },
-    click() { tone(700, 0.04, 'square', 0.05); }, throw() { noise(0.15, 0.15, 1200); },
+    init, vol, get buffers() { return B; },
+    rollStart() { if (!ac) return; this.rollStop(); roll = loop(B.roll); },
+    // v: 속도(m/s) · z: 멀어질수록 작고 둔탁하게
+    rollVol(v, z) { if (!roll) return; const t = ac.currentTime, far = clamp((z || 0) / 19, 0, 1); roll.x.gain.setTargetAtTime(v > 0.1 && !gut ? clamp(v / 9, 0.15, 1) * (0.95 - far * 0.5) : 0, t, 0.04); roll.f.frequency.setTargetAtTime((260 + v * 85) * (1 - far * 0.4), t, 0.05); roll.n.playbackRate.setTargetAtTime(0.65 + v * 0.05, t, 0.05); if (gut) { gut.x.gain.setTargetAtTime(v > 0.1 ? 0.6 - far * 0.25 : 0, t, 0.04); gut.f.frequency.setTargetAtTime(1500, t, 0.05); } },
+    rollStop() { stop(roll); stop(gut); roll = gut = null; },
+    clack(v = 1, ball, x = 0) { if (!ac) return; const now = ac.currentTime; voices = voices.filter(t => now - t < 0.09); if (voices.length > 7) return; voices.push(now); const k = clamp(v / 5, 0.05, 1), pan = -x * 0.8;
+      if (ball) { play(pickR(B.ballPin), 0.35 + k * 0.75, 0.94 + Math.random() * 0.12, pan, 0.6); if (v > 3 && now - crashT > 1.2) { crashT = now; play(pickR(B.crash), 0.28 + k * 0.5, 0.95 + Math.random() * 0.1, pan * 0.5, 0.8, 0, 0.015); } }
+      else play(pickR(B.pin), Math.pow(k, 0.75) * 0.75, 0.9 + Math.random() * 0.22, pan, 0.55, 2200 + k * 9000); },
+    thud(v, x = 0) { if (!ac) return; const now = ac.currentTime; voices = voices.filter(t => now - t < 0.09); if (voices.length > 9) return; voices.push(now); play(pickR(B.floor), clamp(v / 4, 0.08, 0.6), 0.9 + Math.random() * 0.25, -x * 0.8, 0.5); },
+    pit() { play(B.pit, 0.7, 1, 0, 0.6); }, gutter() { if (!ac) return; play(B.drop, 0.8, 1.15); stop(gut); gut = loop(B.gut); },
+    zap() { play(B.air, 0.16, 1.6, 0, 0.5); tone(1700, 0.18, 'sawtooth', 0.05, 180); }, boom() { play(B.pit, 1, 0.8, 0, 0.9); play(B.air, 0.25, 0.4, 0, 0.9, 900); }, shell() { play(pickR(B.pin), 0.6, 1.9, 0, 0.6); play(pickR(B.pin), 0.4, 2.5, 0.2, 0.6, 0, 0.05); },
+    puff() { play(B.air, 0.16, 0.7, 0, 0.5, 1400); }, pop() { tone(320, 0.16, 'sine', 0.14, 760); },
+    strike() { play(B.clap, 1, 1, 0, 0.6, 0, 0.25); [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.55, 'sine', 0.09), 250 + i * 90)); },
+    spare() { play(B.clap, 0.6, 1.05, 0, 0.6, 0, 0.2); [659, 880].forEach((f, i) => setTimeout(() => tone(f, 0.45, 'sine', 0.09), 200 + i * 110)); },
+    click() { play(B.pin && B.pin[3], 0.12, 1.5, 0, 0); }, throw() { play(B.drop, 0.9, 0.95 + Math.random() * 0.1, 0, 0.6); },
   };
 })();
 
@@ -323,10 +352,10 @@ function frameState(rolls) {
 const G = { mode: 'solo', players: [], cur: 0, phase: 'title', pins: [], ball: null, pos: 0, ang: 0, curve: 0, curBall: 'neutro', layout: [], t: 0, gutter: false, power: 0, charging: false, chDir: 1, events: [], practice: { roll: 0 }, pendingRes: null, waitRes: false };
 const meIdx = () => G.mode === 'online' ? G.players.findIndex(p => p.id === NET.myId) : G.cur;
 const myTurn = () => G.mode !== 'online' || (G.players[G.cur] && G.players[G.cur].id === NET.myId);
-function newLayout() { return PIN_POS.map(() => Math.random() < 0.62 ? 'plain' : pickR(SP_PINS)); }
-function mkPin(i, type) { const p = PIN_POS[i]; return { i, type, x: p[0], z: p[1], vx: 0, vz: 0, down: false, gone: false, armor: !!PINS[type].armor, fallT: 0, tdir: 0, wob: 0, spin: 0, counted: false, opson: false }; }
+function newLayout() { return PIN_POS.map(() => Math.random() < 0.55 ? 'plain' : pickR(SP_PINS)); }
+function mkPin(i, type) { const p = { i, type, down: false, gone: false, armor: !!PINS[type].armor, fallT: 0, counted: false, opson: false, ballHit: false, acted: false, revived: false, regrow: 0, dodge: 0 }; pinBody(p); standPin(p, PIN_POS[i][0], PIN_POS[i][1]); return p; }
 function resetPins(layout) { G.layout = layout; G.pins = layout.map((t, i) => mkPin(i, t)); }
-function keepPins() { G.pins.forEach(p => { if (p.down) p.gone = true; else { p.x = PIN_POS[p.i][0]; p.z = PIN_POS[p.i][1]; p.vx = p.vz = 0; p.wob = 0; p.opson = false; } }); }
+function keepPins() { G.pins.forEach(p => { if (p.down) p.gone = true; else { standPin(p, PIN_POS[p.i][0], PIN_POS[p.i][1]); p.opson = false; p.ballHit = false; p.acted = false; p.regrow = 0; p.dodge = 0; } }); }
 
 function startGame(mode, players) {
   G.mode = mode; G.cur = 0; G.pos = 0; G.ang = 0; G.curve = 0; G.practice = { roll: 0 }; G.pendingRes = null; G.waitRes = false;
@@ -360,86 +389,115 @@ function doThrow(tp, remote) {
   RNG = mulberry32(tp.seed);
   G.pos = tp.pos; G.ang = tp.ang; G.ball.x = tp.pos;
   G.ball.vx = Math.sin(tp.ang) * tp.speed; G.ball.vz = Math.cos(tp.ang) * tp.speed; G.ball.spin = tp.spin;
-  G.phase = 'roll'; G.t = 0; SND.throw(); SND.rollStart(); hint('');
-  if (G.curBall === 'bcell') { G.pins.forEach(p => { if (!p.down && !p.gone) p.opson = true; }); popAt(G.ball.x, 0.4, 2, '항체 발사!', '#ffd84a'); }
+  G.phase = 'roll'; G.t = 0; G.pitT = 0; SND.throw(); SND.rollStart(); hint('');
+  if (G.curBall === 'bcell') { { const up = G.pins.filter(p => !p.down && !p.gone); for (let i = 0; i < 3 && up.length; i++) up.splice(Math.floor(RNG() * up.length), 1)[0].opson = true; } popAt(G.ball.x, 0.4, 2, '항체 발사!', '#ffd84a'); }
   if (G.mode === 'online' && !remote) NET.send({ t: 'throw', tp, cur: G.cur });
 }
-/* ---------------- 물리 ---------------- */
-const DT = 1 / 240;
-function knock(p, imp, dirx, dirz, src) {
-  if (p.down || p.gone) return false;
-  const d = PINS[p.type]; let th = d.th * (p.opson ? 0.6 : 1); if (src === 'macro') th = 0;
-  if (p.armor && imp > 0.15) { p.armor = false; ev('shell', p); if (imp < th * 2 && src !== 'macro') { p.wob = 0.6; return false; } }
-  if (imp >= th) { const sc = imp * 0.35; p.vx += rand(-sc, sc); p.down = true; p.fallT = 0; p.tdir = Math.atan2(dirx, dirz); ev('fall', p, imp); if (d.burst) ev('burst', p); return true; }
-  if (imp > th * 0.35) p.wob = Math.min(1, p.wob + imp / th);
-  return false;
+/* ---------------- 물리 (3D 강체) ----------------
+   핀은 실제 볼링핀처럼 무게중심·관성을 가진 강체예요. 몸통은 공 6개를 세로로 이은 모양,
+   바닥은 둥근 테두리 8점으로 서 있고, 기울기가 바닥 테두리를 넘어가야 넘어져요. */
+const DT = 1 / 240, COM = 0.147, GRAV = 9.81, KICK = HALF + GUT + 0.06;
+const PSPH = [[0.046, 0.044], [0.085, 0.056], [0.125, 0.0605], [0.18, 0.05], [0.245, 0.029], [0.335, 0.032]].map(([y, r]) => [y - COM, r]);
+const RIM = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
+function setQ(p) { const { qx: x, qy: y, qz: z, qw: w } = p; p.ax = 2 * (x * y - w * z); p.ay = 1 - 2 * (x * x + z * z); p.az = 2 * (y * z + w * x); }
+function standPin(p, x, z) { Object.assign(p, { x, y: COM, z, vx: 0, vy: 0, vz: 0, wx: 0, wy: 0, wz: 0, qx: 0, qy: 1, qz: 0, qw: 0, awake: false, still: 0, wob: 0 }); setQ(p); p.ax = 0; p.ay = 1; p.az = 0; }
+function pinBody(p) { const d = PINS[p.type], m = d.m; p.im = 1 / m; p.iT = 1 / (m * 0.0092); p.iA = 1 / (m * 0.0011); p.rim = d.rim || 0.028; }
+const angV = (p, cx, cy, cz) => { const k = (p.ax * cx + p.ay * cy + p.az * cz) * (p.iA - p.iT); return [cx * p.iT + p.ax * k, cy * p.iT + p.ay * k, cz * p.iT + p.az * k]; };
+function kick(p, ix, iz, h) { p.awake = true; p.still = 0; const m = p.im * PINS[p.type].m * (p.opson ? 1.6 : 1); p.vx += ix * m; p.vz += iz * m; const l = (h || 0.12) / 0.0092 * 0.35; p.wx += iz * m * l; p.wz -= ix * m * l; }   // 속도(m/s)로 밀기 + 넘어지는 쪽으로 회전
+let CT = [];
+function addC(A, B, nx, ny, nz, px, py, pz, pen, e, mu, bInf) { CT.push({ A, B, nx, ny, nz, px, py, pz, pen, e, mu, bInf, jn: 0, j1: 0, j2: 0 }); }
+const velAt = (b, r) => b.isBall ? [b.vx, 0, b.vz] : [b.vx + b.wy * r[2] - b.wz * r[1], b.vy + b.wz * r[0] - b.wx * r[2], b.vz + b.wx * r[1] - b.wy * r[0]];
+function effM(c, d) { let k = 0; for (const [b, r, inf] of [[c.A, c.ra], [c.B, c.rb, c.bInf]]) { if (!b || inf) continue; if (b.isBall) { k += (d[0] * d[0] + d[2] * d[2]) / b.m; continue; } const cx = r[1] * d[2] - r[2] * d[1], cy = r[2] * d[0] - r[0] * d[2], cz = r[0] * d[1] - r[1] * d[0], a = angV(b, cx, cy, cz); k += b.im + cx * a[0] + cy * a[1] + cz * a[2]; } return k > 0 ? 1 / k : 0; }
+function applyJ(b, r, d, j, inf) { if (!b || inf) return; if (b.isBall) { b.vx += d[0] * j / b.m; b.vz += d[2] * j / b.m; return; }
+  b.vx += d[0] * j * b.im; b.vy += d[1] * j * b.im; b.vz += d[2] * j * b.im; const a = angV(b, (r[1] * d[2] - r[2] * d[1]) * j, (r[2] * d[0] - r[0] * d[2]) * j, (r[0] * d[1] - r[1] * d[0]) * j); b.wx += a[0]; b.wy += a[1]; b.wz += a[2]; }
+function relV(c, d) { const a = velAt(c.A, c.ra), b = c.B ? velAt(c.B, c.rb) : [0, 0, 0]; return (a[0] - b[0]) * d[0] + (a[1] - b[1]) * d[1] + (a[2] - b[2]) * d[2]; }   // 법선은 B → A
+function solveContacts() {
+  for (const c of CT) { c.ra = [c.px - c.A.x, c.py - (c.A.isBall ? c.A.r : c.A.y), c.pz - c.A.z]; if (c.B) c.rb = [c.px - c.B.x, c.py - (c.B.isBall ? c.B.r : c.B.y), c.pz - c.B.z];
+    c.n = [c.nx, c.ny, c.nz]; c.t1 = Math.abs(c.ny) > 0.9 ? [1, 0, 0] : (() => { const l = Math.hypot(c.nx, c.nz) || 1; return [-c.nz / l, 0, c.nx / l]; })();
+    c.t2 = [c.ny * c.t1[2] - c.nz * c.t1[1], c.nz * c.t1[0] - c.nx * c.t1[2], c.nx * c.t1[1] - c.ny * c.t1[0]];
+    c.mn = effM(c, c.n); c.m1 = effM(c, c.t1); c.m2 = effM(c, c.t2); const v = relV(c, c.n); c.vin = v; c.tgt = (v < -0.25 ? -c.e * v : 0) + Math.min(1.2, Math.max(0, c.pen - 0.0006) * 0.12 / DT); }
+  for (let it = 0; it < 9; it++) for (const c of CT) {
+    let j = (c.tgt - relV(c, c.n)) * c.mn; const o = c.jn; c.jn = Math.max(0, o + j); j = c.jn - o; if (j) { applyJ(c.A, c.ra, c.n, j); applyJ(c.B, c.rb, c.n, -j, c.bInf); }
+    const L = c.mu * c.jn;
+    for (const [t, m, k] of [[c.t1, c.m1, 'j1'], [c.t2, c.m2, 'j2']]) { const o2 = c[k]; c[k] = clamp(o2 - relV(c, t) * m, -L, L); const jj = c[k] - o2; if (jj) { applyJ(c.A, c.ra, t, jj); applyJ(c.B, c.rb, t, -jj, c.bInf); } } }
 }
+const floorAt = (x, z) => z > DECK_END ? -9 : Math.abs(x) > HALF ? -0.07 : 0;
+// 공이 옆으로 휘는 힘: 앞쪽 절반은 기름이 있어 거의 안 휘고, 뒤쪽 마른 곳에서 휘어요 (예상 점선도 같은 식을 써요)
+function ballAx(k, spin, x, z, vx, nulled) { const d = BALLS[k]; let ax = spin * 0.8 * (d.curveMul || 1) * (z > HEAD_Z * 0.55 ? 1 : 0.14); if (d.guide && !nulled && z > 8) { const tx = spin >= 0 ? -0.06 : 0.06; ax += clamp((tx - x) * 0.7 - vx * 0.45, -0.22, 0.22); } return ax; }
 function stepPhys() {
-  const b = G.ball, bd = BALLS[G.curBall];
+  const b = G.ball, bd = BALLS[G.curBall], ps = G.pins; b.isBall = true;
   if (!b.done) {
-    const hook = b.z > HEAD_Z * 0.5 ? 1 : 0.18; let ax = (b.spin || 0) * 0.85 * hook;
-    if (bd.guide && !b.nulled && b.z > 6 && b.z < HEAD_Z) { const tx = (b.spin || 0) >= 0 ? -0.07 : 0.07; ax += clamp((tx - b.x) * 1.1 - b.vx * 0.7, -0.7, 0.7); }
-    if (!b.inGutter) b.vx += ax * DT;
+    if (!b.inGutter) b.vx += ballAx(G.curBall, b.spin || 0, b.x, b.z, b.vx, b.nulled) * DT;
     b.vz -= 0.18 * DT; b.x += b.vx * DT; b.z += b.vz * DT;
     if (!b.inGutter && Math.abs(b.x) > HALF - 0.01 && b.z < HEAD_Z - 0.3) { b.inGutter = true; b.vx = 0; ev('gutter'); }
     if (b.inGutter) b.x = Math.sign(b.x) * (HALF + GUT / 2);
-    if (bd.cloud && !b.nulled && b.z > HEAD_Z - 0.5 && !b.cloudDone) { b.cloudDone = true; ev('cloud', { x: b.x, z: b.z }); }
-    if (b.z > DECK_END + 0.6 || b.vz < 0.3) b.done = true;
+    if (!b.inGutter && Math.abs(b.x) > KICK - b.r) { b.x = Math.sign(b.x) * (KICK - b.r); b.vx *= -0.4; }
+    if (bd.cloud && !b.nulled && !b.inGutter && b.z > HEAD_Z - 0.45 && !b.cloudDone) { b.cloudDone = true; ev('cloud', { x: b.x, z: b.z }); histamine(b); }
+    if (!b.inGutter && b.z > HEAD_Z - 1.7 && b.z < HEAD_Z + 0.6) for (const p of ps) {   // 공이 다가올 때 쓰는 핀 능력
+      if (p.down || p.gone || p.acted) continue; const dz = p.z - b.z, dx = p.x - b.x;
+      if (p.type === 'cold' && dz < 1.25 && dz > 0.2 && Math.abs(dx) < 0.5) { p.acted = true; const s = dx > 0 ? -1 : 1; b.vx += s * 0.2; ev('sneeze', p, s); }
+      if (p.type === 'ecoli' && dz < 0.62 && dz > 0.05 && Math.abs(dx) < 0.24) { p.acted = true; p.dodge = (dx >= 0 ? 1 : -1) * 0.11; ev('dodge', p); } }
+    if (b.z > DECK_END + 0.6 || (b.vz < 0.25 && b.z > 1)) b.done = true;
   }
-  if (!b.done && !b.inGutter) for (const p of G.pins) {
-    if (p.gone) continue;
-    const dx = p.x - b.x, dz = p.z - b.z, dist = Math.hypot(dx, dz), md = b.r + PIN_R;
-    if (dist < md && dist > 1e-6) {
-      const nx = dx / dist, nz = dz / dist, rel = (b.vx - p.vx) * nx + (b.vz - p.vz) * nz;
-      if (rel > 0) {
-        const pm = PINS[p.type].m, j = (1.7 * rel) / (1 / b.m + 1 / pm), pierce = bd.pierce && !b.nulled && b.hits < bd.pierce;
-        if (!pierce) { b.vx -= j / b.m * nx; b.vz -= j / b.m * nz; }
-        p.vx += j / pm * nx; p.vz += j / pm * nz; b.hits++;
-        if (PINS[p.type].nullify && !b.nulled && !b.used) { b.nulled = true; ev('nullify', p); }
-        knock(p, j / pm, nx, nz, (G.curBall === 'macro' && !b.nulled) ? 'macro' : 'ball');
-        if (!p.down) { p.vx *= 0.15; p.vz *= 0.15; }
-        ev('clack', p, j / pm);
-        if (!b.used && !b.nulled) { b.used = true; ability(p); }
-      }
-      const push = md - dist; p.x += nx * push; p.z += nz * push;
-    }
-  }
-  const ps = G.pins;
-  for (let a = 0; a < ps.length; a++) { const p = ps[a]; if (p.gone) continue;
-    for (let c = a + 1; c < ps.length; c++) { const q = ps[c]; if (q.gone || (!p.down && !q.down)) continue;
-      const dx = q.x - p.x, dz = q.z - p.z, dist = Math.hypot(dx, dz), md = PIN_R * 2 + 0.07;
-      if (dist < md && dist > 1e-6) {
-        const nx = dx / dist, nz = dz / dist, rel = (p.vx - q.vx) * nx + (p.vz - q.vz) * nz;
-        if (rel > 0) { const m1 = PINS[p.type].m, m2 = PINS[q.type].m, j = (1.32 * rel) / (1 / m1 + 1 / m2);
-          p.vx -= j / m1 * nx; p.vz -= j / m1 * nz; q.vx += j / m2 * nx; q.vz += j / m2 * nz;
-          if (!q.down && !knock(q, j / m2, nx, nz)) { q.vx *= 0.15; q.vz *= 0.15; }
-          if (!p.down && !knock(p, j / m1, -nx, -nz)) { p.vx *= 0.15; p.vz *= 0.15; }
-          if (j > 0.3) ev('clack', q, j / m2 * 0.6); }
-        const push = (md - dist) / 2; p.x -= nx * push; p.z -= nz * push; q.x += nx * push; q.z += nz * push;
-      } } }
+  let any = false;
   for (const p of ps) { if (p.gone) continue;
-    if (p.down) { p.fallT += DT; const sp = Math.hypot(p.vx, p.vz), f = (PINS[p.type].slide ? 1.2 : 2.6) * DT; if (sp > f) { p.vx -= p.vx / sp * f; p.vz -= p.vz / sp * f; } else p.vx = p.vz = 0; p.spin += sp * DT * 6; }
-    else { p.vx *= 0.9; p.vz *= 0.9; if (p.wob > 0) p.wob = Math.max(0, p.wob - DT * 0.9); }
-    p.x += p.vx * DT; p.z += p.vz * DT;
-    if (p.z > DECK_END + 0.1 || Math.abs(p.x) > HALF + GUT || p.z < HEAD_Z - 1.4) { if (!p.down) { p.down = true; p.fallT = 0; ev('fall', p, 0); } p.gone = p.z > DECK_END + 0.4 || Math.abs(p.x) > HALF + GUT + 0.1; }
+    if (p.dodge && !p.awake) { const s = Math.sign(p.dodge) * Math.min(Math.abs(p.dodge), 1.5 * DT), nx = p.x + s; if (Math.abs(nx) < HALF - 0.04 && !ps.some(q => q !== p && !q.gone && Math.hypot(q.x - nx, q.z - p.z) < 0.127)) p.x = nx; p.dodge -= s; if (Math.abs(p.dodge) < 1e-6) p.dodge = 0; }
+    if (!p.awake) continue; any = true; p.vy -= GRAV * DT; const wd = 1 - (p.down ? 1.1 : 0.35) * DT, vd = 1 - 0.12 * DT; p.wx *= wd; p.wy *= wd; p.wz *= wd; p.vx *= vd; p.vz *= vd; }
+  if (!any && (b.done || b.inGutter || b.z < HEAD_Z - 0.4)) { return; }
+  CT = [];
+  for (const p of ps) { if (p.gone) continue;
+    // 공 ↔ 핀
+    if (!b.done && !b.inGutter && Math.hypot(p.x - b.x, p.z - b.z) < 0.48) for (const [h, r] of PSPH) { const x = p.x + p.ax * h, y = p.y + p.ay * h, z = p.z + p.az * h, dx = x - b.x, dy = y - b.r, dz = z - b.z, d2 = dx * dx + dy * dy + dz * dz, md = b.r + r;
+      if (d2 < md * md && d2 > 1e-9) { const d = Math.sqrt(d2); if (!p.ballHit) { p.ballHit = true; b.hits++; p.pierce = !!bd.pierce && !b.nulled && b.hits <= bd.pierce; firstTouch(p); }
+        const wake = !p.awake; p.awake = true; p.still = 0; addC(p, b, dx / d, dy / d, dz / d, b.x + dx / d * b.r, b.r + dy / d * b.r, b.z + dz / d * b.r, md - d, 0.62, 0.12, p.pierce); if (wake || p.armor) CT[CT.length - 1].first = true; } }
+    if (!p.awake) continue;
+    // 바닥: 서 있는 밑테두리 + 몸통
+    if (p.y < 0.45) {
+      const ux = p.ay * 1 - 0, l0 = Math.hypot(p.ay, p.ax) || 1, ex = p.ay / l0, ey = -p.ax / l0, fx = -p.az * ey, fy = p.az * ex, fz = p.ax * ey - p.ay * ex;   // 축에 수직인 두 방향
+      const bx = p.x - p.ax * COM, by = p.y - p.ay * COM, bz = p.z - p.az * COM;
+      for (const [c, s] of RIM) { const x = bx + (ex * c + fx * s) * p.rim, y = by + (ey * c + fy * s) * p.rim, z = bz + fz * s * p.rim, f = floorAt(x, z), pen = f - y; if (pen > -0.0005 && pen < 0.06) addC(p, null, 0, 1, 0, x, f, z, pen, 0.12, 0.3); }
+      for (const [h, r] of PSPH) { const x = p.x + p.ax * h, y = p.y + p.ay * h, z = p.z + p.az * h, f = floorAt(x, z), pen = f - (y - r); if (pen > 0 && pen < 0.08) addC(p, null, 0, 1, 0, x, f, z, pen, 0.38, 0.22); } }
+    for (const [h, r] of [PSPH[0], PSPH[2], PSPH[5]]) { const x = p.x + p.ax * h; if (Math.abs(x) + r > KICK) addC(p, null, -Math.sign(x), 0, 0, Math.sign(x) * KICK, p.y + p.ay * h, p.z + p.az * h, Math.abs(x) + r - KICK, 0.45, 0.2); }
   }
+  // 핀 ↔ 핀
+  for (let a = 0; a < ps.length; a++) { const p = ps[a]; if (p.gone) continue;
+    for (let c = a + 1; c < ps.length; c++) { const q = ps[c]; if (q.gone || (!p.awake && !q.awake)) continue;
+      const X = p.x - q.x, Y = p.y - q.y, Z = p.z - q.z; if (X * X + Y * Y + Z * Z > 0.22) continue;
+      for (const [h, r] of PSPH) { const x = p.x + p.ax * h, y = p.y + p.ay * h, z = p.z + p.az * h;
+        for (const [g, s] of PSPH) { const dx = x - q.x - q.ax * g, dy = y - q.y - q.ay * g, dz = z - q.z - q.az * g, d2 = dx * dx + dy * dy + dz * dz, md = r + s;
+          if (d2 < md * md && d2 > 1e-9) { const d = Math.sqrt(d2); p.awake = q.awake = true; p.still = q.still = 0; addC(p, q, dx / d, dy / d, dz / d, x - dx / d * r, y - dy / d * r, z - dz / d * r, md - d, 0.6, 0.18); } } } } }
+  const pre = new Map(); for (const c of CT) for (const o of [c.A, c.B]) if (o && o.armor && c.B) pre.set(o, [o.vx, o.vz]);
+  solveContacts();
+  // 캡시드 투구: 첫 충돌의 힘을 대부분 막아요
+  for (const [p] of pre) { const hit = CT.some(c => (c.A === p || c.B === p) && c.B && c.vin < -0.5); if (!hit) continue; p.armor = false; p.vx *= 0.12; p.vz *= 0.12; p.vy = 0; p.wx *= 0.1; p.wy *= 0.1; p.wz *= 0.1; ev('shell', p); }
+  for (const c of CT) if (c.vin < -0.45) { const ball = c.B && c.B.isBall; if (ball || c.B) { ev('clack', c.A, -c.vin, ball ? 'ball' : 'pin'); if (c.A.opson || (c.B && c.B.opson)) for (const o of [c.A, c.B]) if (o && o.opson) { o.opson = false; o.vx *= 1.35; o.vz *= 1.35; o.wx *= 1.5; o.wz *= 1.5; } } else if (c.vin < -0.9) ev('thud', c.A, -c.vin); }
+  for (const p of ps) { if (p.gone || !p.awake) continue;
+    p.x += p.vx * DT; p.y += p.vy * DT; p.z += p.vz * DT;
+    const h = DT / 2, { qx, qy, qz, qw, wx, wy, wz } = p; p.qx += h * (wx * qw + wy * qz - wz * qy); p.qy += h * (wy * qw + wz * qx - wx * qz); p.qz += h * (wz * qw + wx * qy - wy * qx); p.qw += h * (-wx * qx - wy * qy - wz * qz);
+    const n = 1 / Math.hypot(p.qx, p.qy, p.qz, p.qw); p.qx *= n; p.qy *= n; p.qz *= n; p.qw *= n; setQ(p);
+    if (!p.down && p.ay < 0.72) { p.down = true; p.fallT = 0; ev('fall', p); if (PINS[p.type].burst && !p.ballHit && !p.revived) p.regrow = 0.9; }
+    if (p.down) p.fallT += DT;
+    if (p.y < -0.5) { p.gone = true; if (!p.down) { p.down = true; ev('fall', p); } ev('pit', p); continue; }
+    const mv = Math.hypot(p.vx, p.vy, p.vz) + Math.hypot(p.wx, p.wy, p.wz) * 0.05; p.still = mv < 0.05 ? p.still + DT : 0; if (p.still > 0.18) { p.awake = false; p.vx = p.vy = p.vz = p.wx = p.wy = p.wz = 0; if (!p.down) { const x = p.x, z = p.z; standPin(p, x, z); } } }
+  // 곰팡이: 공에 직접 맞지 않고 넘어지면 포자에서 다시 자라나 한 번 일어서요
+  for (const p of ps) if (p.regrow > 0) { p.regrow -= DT; if (p.gone || Math.abs(p.x) > HALF - 0.05 || p.z > DECK_END - 0.05) p.regrow = 0; else if (p.regrow <= 0) { if (ps.some(q => q !== p && !q.gone && Math.hypot(q.x - p.x, q.z - p.z) < 0.14)) { p.regrow = 0.12; p.tries = (p.tries || 0) + 1; if (p.tries > 10) p.regrow = 0; } else { p.down = false; p.revived = true; standPin(p, p.x, p.z); ev('regrow', p); } } }
 }
-function ability(p) {
-  const k = G.curBall;
-  if (k === 'nk') { const near = G.pins.filter(q => !q.down && !q.gone && q !== p).sort((a, c) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z)).slice(0, 2);
-    for (const q of near) { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1; q.vx += dx / d * 1.6; q.vz += dz / d * 1.6 + 0.4; knock(q, 9, dx / d, dz / d); ev('zap', q, 0, p); } }
-  if (k === 'comp') { ev('boom', p); for (const q of G.pins) { if (q.gone || q === p) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 0.34) { const f = (0.34 - d) / 0.34 * 3 + 0.6; q.vx += dx / (d || 1) * f; q.vz += dz / (d || 1) * f; knock(q, f, dx, dz); } } }
+function firstTouch(p) {
+  const b = G.ball, k = G.curBall;
+  if (PINS[p.type].nullify && !b.nulled) { if (!b.used || BALLS[k].pierce || BALLS[k].guide) b.nulled = true; b.vx *= 0.72; b.vz *= 0.72; ev('nullify', p); }
+  if (b.used) return; b.used = true; if (b.nulled) return;
+  const near = R0 => G.pins.filter(q => !q.down && !q.gone && q !== p).map(q => ({ q, dx: q.x - p.x, dz: q.z - p.z, d: Math.hypot(q.x - p.x, q.z - p.z) || 1 })).filter(o => o.d < R0).sort((a, c) => a.d - c.d);
+  if (k === 'nk') { const o = near(0.75).pop(); if (o) { kick(o.q, o.dx / o.d * 1.1, o.dz / o.d * 1.1, 0.16); ev('zap', o.q, 0, p); } }   // 닿을 만한 핀 중 가장 먼 핀
+  if (k === 'comp') { ev('boom', p); for (const o of near(0.36)) kick(o.q, o.dx / o.d * 0.75, o.dz / o.d * 0.75, 0.12); }
 }
 function ev(type, p, v, q) { G.events.push({ type, p, v, q }); }
-function burstSpore(p) { for (const q of G.pins) { if (q.gone || q === p || q.down) continue; const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < 0.36) { q.vx += dx / d * 1.1; q.vz += dz / d * 1.1; knock(q, 0.9, dx, dz); } } }
-function histamine(b) { for (const q of G.pins) { if (q.gone || q.down) continue; if (Math.abs(q.x - b.x) < 0.3) { q.wob = 1; if (RNG() < 0.55) { knock(q, 9, rand(-0.5, 0.5), 1); q.vz += 0.5; } } } }
-function settled() { return G.ball.done && G.pins.every(p => p.gone || Math.hypot(p.vx, p.vz) < 0.04) && G.pins.every(p => p.gone || !p.down || p.fallT > 0.6); }
-// 효과 이벤트 중 물리에 영향을 주는 것은 소리·그림과 상관없이 바로 처리 (온라인 일치)
-function physEvents() { for (const e of G.events) { if (e.done) continue; if (e.type === 'burst') { burstSpore(e.p); e.phys = 1; } if (e.type === 'cloud') { histamine(e.p); e.phys = 1; } if (e.type === 'gutter') G.gutter = true; e.done = true; } }
+function histamine(b) { for (const q of G.pins) { if (q.gone || q.down || Math.abs(q.x - b.x) > 0.34) continue; if (RNG() < 0.4) kick(q, rand(-0.35, 0.35), rand(0.3, 0.75), 0.16); else q.wob = 1; } }
+function settled() { return G.ball.done && G.pins.every(p => p.gone || (!p.awake && !(p.regrow > 0))); }
+function physEvents() { for (const e of G.events) if (e.type === 'gutter') G.gutter = true; }
 
 /* ---------------- 투구 끝 ---------------- */
 function pinSnapshot() { return G.pins.map(p => [p.down || p.gone ? 1 : 0, +p.x.toFixed(4), +p.z.toFixed(4), p.armor ? 1 : 0]); }
-function applySnapshot(s) { s.forEach((a, i) => { const p = G.pins[i]; if (!p) return; if (a[0] && !p.down) { p.down = true; p.fallT = 1; } if (!a[0]) { p.down = false; p.gone = false; p.x = a[1]; p.z = a[2]; p.wob = 0; } p.armor = !!a[3]; }); }
+function applySnapshot(s) { s.forEach((a, i) => { const p = G.pins[i]; if (!p) return; if (a[0] && !p.down) { p.down = true; p.gone = true; } if (!a[0]) { p.down = false; p.gone = false; standPin(p, a[1], a[2]); } p.armor = !!a[3]; }); }
 function finishRoll() {
   // 온라인: 던진 사람 기기가 결과를 정해서 모두에게 알려 줌
   if (G.mode === 'online') { if (myTurn()) { const res = { t: 'result', snap: pinSnapshot(), cur: G.cur, gutter: G.gutter }; NET.send(res); endRoll(res); } else { G.waitRes = true; showWait('결과 기다리는 중…'); } return; }
@@ -615,12 +673,11 @@ function predictPath(show) {   // 핀 없이 공 길만 계산해서 점선으�
   if (!show) { R.pathDots.forEach(d => d.visible = false); return; }
   const bd = BALLS[G.curBall], sp = powerSpeed(0.8) * (bd.speedMul || 1);
   let x = G.pos, z = 0.1, vx = Math.sin(G.ang) * sp, vz = Math.cos(G.ang) * sp; const pts = [];
-  for (let t = 0; t < 5 && z < HEAD_Z + 0.2; t += 1 / 60) {
-    const hook = z > HEAD_Z * 0.5 ? 1 : 0.18; let ax = G.curve * 0.85 * hook;
-    if (bd.guide && z > 6) { const tx = G.curve >= 0 ? -0.07 : 0.07; ax += clamp((tx - x) * 1.1 - vx * 0.7, -0.7, 0.7); }
+  for (let t = 0; t < 5 && z < 13.5; t += 1 / 60) {
+    const ax = ballAx(G.curBall, G.curve, x, z, vx, false);
     vx += ax / 60; vz -= 0.18 / 60; x += vx / 60; z += vz / 60; pts.push([x, z]); if (Math.abs(x) > HALF) break; }
   const ph = (performance.now() / 600) % 1;
-  R.pathDots.forEach((d, i) => { const k = Math.floor(((i + ph) / R.pathDots.length) * (pts.length - 1)), p = pts[k]; d.visible = !!p; if (p) { d.position.set(p[0], 0.025, p[1]); d.material.color.set(Math.abs(p[0]) > HALF - 0.03 ? '#ff4d5e' : '#ffffff'); } });
+  R.pathDots.forEach((d, i) => { const k = Math.floor(((i + ph) / R.pathDots.length) * (pts.length - 1)), p = pts[k]; d.visible = !!p; if (p) { d.position.set(p[0], 0.025, p[1]); d.material.opacity = 0.9 * clamp((14.5 - p[1]) / 5, 0.12, 1); d.material.color.set(Math.abs(p[0]) > HALF - 0.03 ? '#ff4d5e' : '#ffffff'); } });
 }
 /* ---------------- 병원체 핀 캐릭터 ---------------- */
 const GEO = {};
@@ -721,11 +778,9 @@ function setBallMesh() {
 function syncPins() {
   const now = performance.now();
   for (const p of G.pins) { const m = p.mesh; if (!m) continue;
-    m.visible = !(p.gone && (p.z > DECK_END + 0.5 || Math.abs(p.x) > HALF + GUT + 0.15));
-    m.rotation.order = 'YXZ';
-    if (p.down) { const tilt = Math.min(Math.PI / 2 * 0.98, p.fallT * 9); m.rotation.set(tilt, p.tdir + p.spin, 0); m.position.set(p.x, PIN_R * 0.8 * Math.sin(tilt), p.z); }
-    else { const tilt = p.wob > 0 ? Math.sin(now / 55) * p.wob * 0.12 : 0; m.rotation.set(tilt, Math.PI + Math.sin(now / 700 + p.i) * 0.15, 0); m.position.set(p.x, Math.abs(Math.sin(now / 320 + p.i * 1.3)) * 0.004, p.z); }
-    if (p.gone && p.z > DECK_END) m.position.y = -0.25;
+    m.visible = !p.gone; if (p.gone) continue;
+    if (p.awake || p.down) { m.quaternion.set(p.qx, p.qy, p.qz, p.qw); m.position.set(p.x - p.ax * COM, p.y - p.ay * COM, p.z - p.az * COM); }
+    else { if (p.wob > 0) p.wob = Math.max(0, p.wob - 0.02); m.rotation.set(p.wob > 0 ? Math.sin(now / 45) * p.wob * 0.08 : 0, Math.PI + Math.sin(now / 700 + p.i) * 0.12, p.dodge ? -Math.sign(p.dodge) * 0.12 : 0); m.position.set(p.x, 0, p.z); }
     if (m.userData.shell) m.userData.shell.visible = p.armor;
     if (m.userData.flag) m.userData.flag.rotation.z = Math.sin(now / 150 + p.i) * 0.3;
     if (p.ring) p.ring.visible = p.opson && !p.down;
@@ -758,10 +813,14 @@ function stepFx(dt) {
 function handleEvents() {
   for (const e of G.events) { const p = e.p;
     switch (e.type) {
-      case 'clack': SND.clack(clamp(e.v || 0.5, 0.2, 1.5)); if (G.ball.hits === 1 && !G.ball.nulled && !G.ball.firstPop) { G.ball.firstPop = true; if (G.curBall === 'killer') popAt(p.x, 0.5, p.z, '관통!', '#7aa8ff'); if (G.curBall === 'macro') popAt(p.x, 0.5, p.z, '꿀꺽!', '#c8a8ff'); } break;
+      case 'clack': SND.clack(e.v || 0.5, e.q === 'ball', p.x); if (G.ball.hits === 1 && !G.ball.nulled && !G.ball.firstPop) { G.ball.firstPop = true; if (G.curBall === 'killer') popAt(p.x, 0.5, p.z, '관통!', '#7aa8ff'); if (G.curBall === 'macro') popAt(p.x, 0.5, p.z, '묵직!', '#c8a8ff'); } break;
       case 'fall': fxBurst(p.x, 0.15, p.z, PINS[p.type].col, 7, 0.7); break;
       case 'shell': SND.shell(); fxBurst(p.x, 0.3, p.z, PINS.capsid.col2, 12, 0.9, 0.018); popAt(p.x, 0.45, p.z, '투구 깨짐!', '#e0e6ff'); break;
-      case 'burst': fxBurst(p.x, 0.12, p.z, '#c8ff9a', 20, 1.2, 0.012); popAt(p.x, 0.45, p.z, '포자 폭발!', '#c8ff9a'); break;
+case 'regrow': SND.pop(); fxBurst(p.x, 0.15, p.z, '#c8ff9a', 20, 0.9, 0.012); popAt(p.x, 0.45, p.z, '포자에서 다시 자람!', '#c8ff9a'); break;
+      case 'sneeze': SND.puff(); fxBurst(p.x, 0.25, p.z - 0.2, '#b8ff9a', 18, 0.9, 0.012); popAt(p.x, 0.5, p.z, '에취!', '#9af07a'); break;
+      case 'dodge': SND.puff(); popAt(p.x, 0.45, p.z, '헤엄쳐 피함!', '#ffc08a'); break;
+      case 'thud': SND.thud(e.v, p.x); break;
+      case 'pit': if (!G.pitT || G.t - G.pitT > 0.12) { G.pitT = G.t; SND.pit(); } break;
       case 'gutter': SND.gutter(); break;
       case 'nullify': popAt(p.x, 0.5, p.z, 'HIV가 능력을 막았어요!', '#ff8aa0'); SND.shell(); break;
       case 'zap': zapLine(e.q, p); SND.zap(); fxBurst(p.x, 0.2, p.z, '#ffe14a', 8, 0.8); if (!G.ball.zapPop) { G.ball.zapPop = true; popAt(p.x, 0.5, p.z, 'NK 번개!', '#ffe14a'); } break;
@@ -791,8 +850,8 @@ function updCam(dt) {
   const b = G.ball, por = R.cam.aspect < 0.9;
   if (G.phase === 'title' || !b) { const t = performance.now() / 5000; _v1.set(Math.sin(t) * 1.2, 0.75 + Math.sin(t * 1.3) * 0.15, HEAD_Z - 3.4); _v2.set(0, 0.2, HEAD_Z + 0.4); }
   else if (G.phase === 'aim' || (G.phase === 'wait' && b.z < 1)) { _v1.set(G.pos * 0.7, por ? 1.05 : 0.85, por ? -2.2 : -1.75); _v2.set(G.pos * 0.3 + Math.sin(G.ang) * 4, por ? -0.35 : -0.3, 7); }
-  else { const z = Math.min(b.z, HEAD_Z - 3.2); _v1.set(b.x * 0.5, 0.95 + Math.max(0, (b.z - 10) * 0.03), z - 2.0); _v2.set(b.x * 0.3, 0.15, Math.min(z + 6, HEAD_Z + 0.5));
-    if (b.z > HEAD_Z - 4 || b.done) { _v1.set(0, por ? 1.25 : 1.0, HEAD_Z - (por ? 3.6 : 3.2)); _v2.set(0, 0.1, HEAD_Z + 0.35); } }
+  else { const z = Math.min(b.z, HEAD_Z - 2.2); _v1.set(b.x * 0.5, 0.95 + Math.max(0, (b.z - 10) * 0.03), z - 2.0); _v2.set(b.x * 0.3, 0.15, Math.min(z + 6, HEAD_Z + 0.5));
+    if (b.z > HEAD_Z - 4 || b.done) { _v1.set(0, por ? 1.35 : 0.95, HEAD_Z - (por ? 2.6 : 1.75)); _v2.set(0, 0.08, HEAD_Z + 0.4); } }
   const k = 1 - Math.pow(0.002, dt); R.camPos.lerp(_v1, k); R.camLook.lerp(_v2, k);
   R.cam.position.copy(R.camPos); if (R.shake > 0) { R.shake -= dt; R.cam.position.x += (Math.random() - 0.5) * R.shake * 0.08; R.cam.position.y += (Math.random() - 0.5) * R.shake * 0.08; }
   R.cam.lookAt(R.camLook);
@@ -867,7 +926,7 @@ function showWait(t) { const w = $('#wait'); w.textContent = t; w.style.display 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 2600); }
 function show(id) { document.body.dataset.screen = id; $('#title').classList.toggle('on', id === 'title'); $('#hud').classList.toggle('on', id === 'play'); $('#sheet').classList.remove('on'); $('#modal').classList.remove('on'); setTimeout(resize, 0); }
 function modal(html, noClose, wide) { $('#modalBox').onclick = null; $('#modalBox').innerHTML = html + (noClose ? '' : '<div class="btns"><button class="gb d" data-act="close">닫기</button></div>'); $('#modalBox').classList.toggle('wide', !!wide); $('#modal').classList.add('on'); $('#sheet').classList.remove('on'); }
-function setCurveUI() { document.querySelectorAll('#curve button').forEach(b => b.classList.toggle('on', +b.dataset.cv === G.curve)); }
+function setCurveUI() { document.querySelectorAll('#curve button').forEach(b => b.classList.toggle('on', +b.dataset.cv === (-G.curve || 0))); }
 function dexModal() {
   const bs = BALL_KEYS.map(k => { const d = BALLS[k]; return `<div class="dx"><img src="${ICON['b_' + k]}" alt=""><div><b>${d.name} 볼</b><div class="stat"><span style="background:${d.col};color:#1a1040">${d.tag}</span><span>속도 ${'●'.repeat(d.stat[0])}</span><span>무게 ${'●'.repeat(d.stat[1])}</span></div><small>${d.desc}</small><small class="f">${d.fact}</small></div></div>`; }).join('');
   const ps = PIN_KEYS.map(k => { const d = PINS[k]; return `<div class="dx"><img src="${ICON['p_' + k]}" alt=""><div><b>${d.name} 핀</b><small>${d.desc}</small><small class="f">${d.fact}</small></div></div>`; }).join('');
@@ -875,7 +934,7 @@ function dexModal() {
 }
 function helpModal() {
   modal(`<h2>게임 방법</h2>
-  <p><b>1. 조준</b> — <b>위치</b> ◀ ▶ 로 서는 자리를, <b>방향</b> 버튼으로 노란 화살표를 돌려요. 흰 점선은 공이 굴러갈 길이에요 (빨간 점 = 거터 위험).</p>
+  <p><b>1. 조준</b> — <b>위치</b> ◀ ▶ 로 서는 자리를, <b>방향</b> 버튼으로 노란 화살표를 돌려요. 흰 점선은 레인 중간까지 공이 굴러갈 길이에요 (빨간 점 = 거터 위험).</p>
   <p><b>2. 휘기</b> — 공을 왼쪽·오른쪽으로 얼마나 휘게 할지 골라요. 1번 핀 바로 옆 "포켓"에 맞히면 스트라이크가 잘 나와요.</p>
   <p><b>3. 던지기</b> — <b>던지기 버튼을 꾹 누르면</b> 둥근 힘 게이지가 차올랐다 내려가요. 원하는 힘에서 손을 떼면 던져요. 초록 구간(75~92%)이 가장 좋아요. 너무 세게 던지면 방향이 살짝 흔들려요.</p>
   <p><b>PC</b> — ← → 위치, A·D 방향, Q·E 휘기, <b>스페이스를 누르고 있다가 떼기</b>.</p>
@@ -985,8 +1044,8 @@ NET.listen('fail', () => { if (document.body.dataset.screen !== 'play') onlineMo
 
 /* ---------------- 입력 ---------------- */
 function act(c) { if (G.phase !== 'aim' || !myTurn() || G.charging) return;
-  if (c === 'left') G.pos = clamp(G.pos - 0.03, -HALF + 0.13, HALF - 0.13); if (c === 'right') G.pos = clamp(G.pos + 0.03, -HALF + 0.13, HALF - 0.13);
-  if (c === 'rotL') G.ang = clamp(G.ang - 0.004, -0.05, 0.05); if (c === 'rotR') G.ang = clamp(G.ang + 0.004, -0.05, 0.05);
+  if (c === 'left') G.pos = clamp(G.pos + 0.03, -HALF + 0.13, HALF - 0.13); if (c === 'right') G.pos = clamp(G.pos - 0.03, -HALF + 0.13, HALF - 0.13);
+  if (c === 'rotL') G.ang = clamp(G.ang + 0.002, -0.05, 0.05); if (c === 'rotR') G.ang = clamp(G.ang - 0.002, -0.05, 0.05);
   G.ang = Math.round(G.ang * 1000) / 1000; G.ball.x = G.pos; }
 function startCharge() { if (G.phase !== 'aim' || !myTurn() || G.charging) return; SND.init(); G.charging = true; G.power = 0; G.chT0 = performance.now(); $('#throwBtn').classList.add('hold'); hint(''); }
 function updPower() { const ph = ((performance.now() - G.chT0) / 1050) % 2; G.power = ph < 1 ? ph : 2 - ph; }   // 1.05초에 가득 → 다시 내려감 (실제 시간 기준)
@@ -995,7 +1054,8 @@ function releaseCharge() { if (!G.charging) return; updPower(); G.charging = fal
   doThrow(throwParams(p)); }
 const RING_LEN = 2 * Math.PI * 54;
 function setRing(p) { $('#ringFill').style.strokeDasharray = `${RING_LEN * p} ${RING_LEN}`; }
-function setCurve(v) { if (G.phase !== 'aim' || !myTurn()) return; G.curve = v; setCurveUI(); SND.click(); }
+// v: -1 = 화면 왼쪽으로 휘기, 1 = 오른쪽 → 물리 x축은 반대
+function setCurve(v) { if (G.phase !== 'aim' || !myTurn()) return; G.curve = -v || 0; setCurveUI(); SND.click(); }
 function bindInput() {
   const z = $('#ringZone'); z.style.strokeDasharray = `${RING_LEN * 0.17} ${RING_LEN}`; z.style.strokeDashoffset = `${-RING_LEN * 0.75}`; setRing(0);
   const tb = $('#throwBtn');
@@ -1010,7 +1070,7 @@ function bindInput() {
   const keys = {};
   addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space') e.preventDefault(); if (keys[e.code]) return; keys[e.code] = true; SND.init();
     if (e.code === 'Space') startCharge();
-    if (e.code === 'KeyQ') setCurve(clamp(G.curve - 0.5, -1, 1)); if (e.code === 'KeyE') setCurve(clamp(G.curve + 0.5, -1, 1));
+    if (e.code === 'KeyQ') setCurve(clamp(-G.curve - 0.5, -1, 1)); if (e.code === 'KeyE') setCurve(clamp(-G.curve + 0.5, -1, 1));
     if (e.code === 'Escape') $('#modal').classList.remove('on'); });
   addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') releaseCharge(); });
   setInterval(() => { if (keys.ArrowLeft) act('left'); if (keys.ArrowRight) act('right'); if (keys.KeyA) act('rotL'); if (keys.KeyD) act('rotR'); }, 60);
@@ -1043,7 +1103,7 @@ function titleStat() { $('#tStat').textContent = SAVE.games ? `최고 ${SAVE.bes
 let last = performance.now();
 function rollTick(dt) {
   for (let i = 0, n = Math.round(dt / DT); i < n; i++) { stepPhys(); physEvents(); }
-  G.t += dt; handleEvents(); SND.rollVol(G.ball.done ? 0 : clamp(Math.hypot(G.ball.vx, G.ball.vz) / 9, 0.1, 0.6));
+  G.t += dt; handleEvents(); SND.rollVol(G.ball.done ? 0 : Math.hypot(G.ball.vx, G.ball.vz), G.ball.z);
   if (G.ball.done && !G.ball.doneT) G.ball.doneT = G.t;
   if ((G.ball.done && settled() && G.t - G.ball.doneT > 0.8) || G.t > 12) {
     G.phase = 'count';
