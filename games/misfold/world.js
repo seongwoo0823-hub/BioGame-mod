@@ -143,7 +143,8 @@ export class World {
     const [n, px, pz, ro = 0] = p, x = r.x + px, z = r.z + pz, s = SOLID[n], tb = new Bag(), te = new Bag(); PROP[n](tb, te, this.R);
     let cx = x + 0.5, cz = z + 0.5; if (s) { const w = ro % 2 ? s[1] : s[0], h = ro % 2 ? s[0] : s[1]; cx = x + w / 2; cz = z + h / 2; for (let i = 0; i < w; i++) for (let k = 0; k < h; k++) this.blk[this.k(x + i, z + k)] = TALL[n] ? 3 : 1; }
     const m = new T.Matrix4().makeRotationY(ro * Math.PI / 2 + (s ? 0 : this.R() * 6)).setPosition(cx, 0, cz), put = (a, o) => { if (a.empty) return; const g = a.geo(), c = a.c; const o0 = o.p.length / 3; o.add(g, m, 0xffffff); for (let i = 0; i < c.length; i++) o.c[o0 * 3 + i] = c[i]; }; put(tb, b); put(te, e);
-    if (n === 'tank') { const g = new T.Mesh(TANK, this.glass); g.position.set(cx, 1.26, cz); this.groups[r.i].add(g); }
+    if (n === 'tank') { const g = new T.Mesh(TANK, this.glass); g.position.set(cx, 1.26, cz); this.groups[r.i].add(g); (this.tanks = this.tanks || []).push({ g, x: cx, z: cz, i: r.i }); }
+    p.c = [cx, cz];
   }
   mkDoor(d) {
     const w = d.w || 2, g = new T.Group(), H = 2.5, b = new Bag(), ax = d.d === 'x'; const cx = ax ? d.x + 0.5 : d.x + w / 2, cz = ax ? d.z + w / 2 : d.z + 0.5; g.position.set(cx, 0, cz); if (ax) g.rotation.y = Math.PI / 2;

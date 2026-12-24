@@ -4,28 +4,37 @@ import {BLOCKS, tileUV, isOpaque, isLiquid, atlasTexture, DEVICES} from './block
 import {stampStructures} from './structures.js';
 
 export const CS = 16, CH = 128, SEA = 44;
+// 블록 성질을 숫자 배열로 (메시를 만들 때 객체를 들여다보지 않도록)
+export const LIGHT = new Uint8Array(256), OPQ = new Uint8Array(256); for (let i = 1; i < BLOCKS.length; i++) if (BLOCKS[i]) { LIGHT[i] = BLOCKS[i].light; OPQ[i] = isOpaque(i) ? 1 : 0; }
 const IDX = (x, y, z) => (y * CS + z) * CS + x;
 
 /* ── 노이즈 (심플렉스, 씨앗값으로 섞음) ── */
 function makeNoise(seed) {
   const p = new Uint8Array(512), r = (() => { let s = seed >>> 0 || 7; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })();
   const q = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; } for (let i = 0; i < 512; i++) p[i] = q[i & 255];
-  const g3 = [[1, 1, 0], [-1, 1, 0], [1, -1, 0], [-1, -1, 0], [1, 0, 1], [-1, 0, 1], [1, 0, -1], [-1, 0, -1], [0, 1, 1], [0, -1, 1], [0, 1, -1], [0, -1, -1]];
-  const F2 = .5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6;
+  const G = new Float64Array([1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1, 0, 1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, -1, 0, 1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1]);
+  const pm = new Uint8Array(512); for (let i = 0; i < 512; i++) pm[i] = (p[i] % 12) * 3;
+  const F2 = .5 * (Math.sqrt(3) - 1), G2 = (3 - Math.sqrt(3)) / 6, F3 = 1 / 3, G3 = 1 / 6;
   function n2(xin, yin) {
     const s = (xin + yin) * F2, i = Math.floor(xin + s), j = Math.floor(yin + s), t = (i + j) * G2, x0 = xin - (i - t), y0 = yin - (j - t);
     const i1 = x0 > y0 ? 1 : 0, j1 = 1 - i1, x1 = x0 - i1 + G2, y1 = y0 - j1 + G2, x2 = x0 - 1 + 2 * G2, y2 = y0 - 1 + 2 * G2, ii = i & 255, jj = j & 255;
-    let n = 0; for (const [xx, yy, gi] of [[x0, y0, p[ii + p[jj]] % 12], [x1, y1, p[ii + i1 + p[jj + j1]] % 12], [x2, y2, p[ii + 1 + p[jj + 1]] % 12]]) { let tt = .5 - xx * xx - yy * yy; if (tt > 0) { tt *= tt; n += tt * tt * (g3[gi][0] * xx + g3[gi][1] * yy); } }
+    let n = 0, g, tt = .5 - x0 * x0 - y0 * y0;
+    if (tt > 0) { g = pm[ii + p[jj]]; tt *= tt; n += tt * tt * (G[g] * x0 + G[g + 1] * y0); }
+    tt = .5 - x1 * x1 - y1 * y1; if (tt > 0) { g = pm[ii + i1 + p[jj + j1]]; tt *= tt; n += tt * tt * (G[g] * x1 + G[g + 1] * y1); }
+    tt = .5 - x2 * x2 - y2 * y2; if (tt > 0) { g = pm[ii + 1 + p[jj + 1]]; tt *= tt; n += tt * tt * (G[g] * x2 + G[g + 1] * y2); }
     return 70 * n;
   }
+  const corner = (xx, yy, zz, h) => { let tt = .6 - xx * xx - yy * yy - zz * zz; if (tt <= 0) return 0; const g = pm[h]; tt *= tt; return tt * tt * (G[g] * xx + G[g + 1] * yy + G[g + 2] * zz); };
   function n3(x, y, z) {
-    const F3 = 1 / 3, G3 = 1 / 6, s = (x + y + z) * F3, i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s), t = (i + j + k) * G3;
+    const s = (x + y + z) * F3, i = Math.floor(x + s), j = Math.floor(y + s), k = Math.floor(z + s), t = (i + j + k) * G3;
     const x0 = x - i + t, y0 = y - j + t, z0 = z - k + t; let i1, j1, k1, i2, j2, k2;
     if (x0 >= y0) { if (y0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 1; k2 = 0; } else if (x0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 0; k2 = 1; } else { i1 = 0; j1 = 0; k1 = 1; i2 = 1; j2 = 0; k2 = 1; } }
     else { if (y0 < z0) { i1 = 0; j1 = 0; k1 = 1; i2 = 0; j2 = 1; k2 = 1; } else if (x0 < z0) { i1 = 0; j1 = 1; k1 = 0; i2 = 0; j2 = 1; k2 = 1; } else { i1 = 0; j1 = 1; k1 = 0; i2 = 1; j2 = 1; k2 = 0; } }
-    const c = [[x0, y0, z0, 0, 0, 0], [x0 - i1 + G3, y0 - j1 + G3, z0 - k1 + G3, i1, j1, k1], [x0 - i2 + 2 * G3, y0 - j2 + 2 * G3, z0 - k2 + 2 * G3, i2, j2, k2], [x0 - 1 + .5, y0 - 1 + .5, z0 - 1 + .5, 1, 1, 1]];
-    const ii = i & 255, jj = j & 255, kk = k & 255; let n = 0;
-    for (const [xx, yy, zz, a, b, cc] of c) { let tt = .6 - xx * xx - yy * yy - zz * zz; if (tt > 0) { const g = g3[p[ii + a + p[jj + b + p[kk + cc]]] % 12]; tt *= tt; n += tt * tt * (g[0] * xx + g[1] * yy + g[2] * zz); } }
+    const ii = i & 255, jj = j & 255, kk = k & 255;
+    let n = corner(x0, y0, z0, ii + p[jj + p[kk]]);
+    n += corner(x0 - i1 + G3, y0 - j1 + G3, z0 - k1 + G3, ii + i1 + p[jj + j1 + p[kk + k1]]);
+    n += corner(x0 - i2 + 2 * G3, y0 - j2 + 2 * G3, z0 - k2 + 2 * G3, ii + i2 + p[jj + j2 + p[kk + k2]]);
+    n += corner(x0 - 1 + .5, y0 - 1 + .5, z0 - 1 + .5, ii + 1 + p[jj + 1 + p[kk + 1]]);
     return 32 * n;
   }
   return {n2, n3};
@@ -51,10 +60,16 @@ export class World {
   constructor(seed, diffs) {
     this.seed = seed; this.N = makeNoise(seed); this.N2 = makeNoise(seed * 7 + 3); this.N3 = makeNoise(seed * 13 + 11);
     this.chunks = new Map(); this.diffs = diffs || {}; // diffs: {"cx,cz": {idx: id}}
-    this.sea = SEA; this.splans = new Map(); this.loot = {}; this.nests = {}; this.facing = {}; this.devs = new Set();
+    this.sea = SEA; this.splans = new Map(); this.loot = {}; this.nests = {}; this.facing = {}; this.devs = new Set(); this.bmemo = new Map(); this.onSet = null;
   }
   key(cx, cz) { return cx + ',' + cz; }
-  biomeAt(x, z) {
+  biomeAt(x, z) { // 한 칸의 바이오옴은 바뀌지 않으므로 한 번만 계산해 기억 (높이를 섞을 때 같은 칸을 여러 번 물어봄)
+    if (x !== Math.floor(x) || z !== Math.floor(z)) return this.biomeCalc(x, z);
+    const cx = x >> 4, cz = z >> 4, k = (cx + 32768) * 65536 + cz + 32768; let m = this.bmemo.get(k);
+    if (!m) { if (this.bmemo.size > 6000) this.bmemo.clear(); m = new Uint8Array(256).fill(255); this.bmemo.set(k, m); }
+    const i = (z & 15) * 16 + (x & 15); return m[i] !== 255 ? m[i] : (m[i] = this.biomeCalc(x, z));
+  }
+  biomeCalc(x, z) {
     const t = fbm(this.N2.n2, x / 520, z / 520, 2), h = fbm(this.N3.n2, x / 460 + 40, z / 460, 2), c = this.N.n2(x / 700, z / 700);
     if (c < -.42) return 4; // 바다
     if (t > .42 && h < -.1) return 6; if (t > .35) return 3; if (t < -.45) return 5;
@@ -77,20 +92,18 @@ export class World {
       const a = this.N.n3(wx / 42, wy / 28, wz / 42), b = this.N2.n3(wx / 42, wy / 28, wz / 42), ch = this.N3.n3(wx / 70, wy / 40, wz / 70);
       cave[(iy * gx + iz) * gx + ix] = Math.max(.12 - Math.hypot(a, b), wy < 40 ? ch - .55 : -1);
     }
-    const caveAt = (x, y, z) => { const fx = x / S, fy = y / S, fz = z / S, ix = Math.floor(fx), iy = Math.floor(fy), iz = Math.floor(fz), tx = fx - ix, ty = fy - iy, tz = fz - iz;
-      const g = (a, b, c) => cave[((iy + b) * gx + iz + c) * gx + ix + a];
-      const l = (a, b, t) => a + (b - a) * t;
-      return l(l(l(g(0, 0, 0), g(1, 0, 0), tx), l(g(0, 0, 1), g(1, 0, 1), tx), tz), l(l(g(0, 1, 0), g(1, 1, 0), tx), l(g(0, 1, 1), g(1, 1, 1), tx), tz), ty); };
+    const col = new Float32Array(gy); // 한 세로줄의 동굴 값 (가로는 미리 섞어 둠)
+    const mixCol = (x, z) => { const ix = x >> 2, iz = z >> 2, tx = x / S - ix, tz = z / S - iz; for (let iy = 0; iy < gy; iy++) { const o = (iy * gx + iz) * gx + ix, a = cave[o] + (cave[o + 1] - cave[o]) * tx, b = cave[o + gx] + (cave[o + gx + 1] - cave[o + gx]) * tx; col[iy] = a + (b - a) * tz; } };
     for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
-      const h = hm[z * CS + x], bi = BIOMES[bm[z * CS + x]];
-      for (let y = 0; y < CH; y++) {
+      const h = hm[z * CS + x], bi = BIOMES[bm[z * CS + x]], yEnd = Math.min(CH - 1, Math.max(h, SEA)); mixCol(x, z);
+      for (let y = 0; y <= yEnd; y++) {
         let id = 0;
         if (y === 0) id = 5;
         else if (y <= h) {
           const depth = h - y;
           id = depth === 0 ? (h < SEA - 1 ? (bi.top === 1 || bi.top === 8 || bi.top === 33 ? 6 : bi.top) : bi.top) : depth < 4 ? bi.fill : (bi.deep && depth < 12 ? bi.deep : (y < 22 + Math.floor(hash(x0 + x, z0 + z) * 3) ? 4 : 3));
           if (y < 3 && hash(x0 + x, y, z0 + z) < .5) id = 5;
-          if (y > 2 && caveAt(x, y, z) > 0 && !(depth < 3 && h < SEA + 1)) id = y < 11 ? 11 : 0;
+          if (y > 2 && col[y >> 2] + (col[(y >> 2) + 1] - col[y >> 2]) * (y / S - (y >> 2)) > 0 && !(depth < 3 && h < SEA + 1)) id = y < 11 ? 11 : 0;
         } else if (y <= SEA) id = bi === BIOMES[5] && y === SEA ? 9 : 10;
         d[IDX(x, y, z)] = id;
       }
@@ -122,31 +135,46 @@ export class World {
     // 저장된 변경 적용
     const df = this.diffs[this.key(cx, cz)]; if (df) for (const k in df) d[+k] = df[k];
     for (let i = 0; i < d.length; i++) if (DEVICES.has(d[i]) || d[i] === 63) this.devs.add((i % CS + x0) + ',' + Math.floor(i / (CS * CS)) + ',' + (Math.floor(i / CS) % CS + z0));
-    const c = {cx, cz, d, hm: null, mesh: null, dirty: true}; this.chunks.set(this.key(cx, cz), c); this.calcHeight(c); return c;
+    const c = {cx, cz, d, hm: null, mesh: null, dirty: true, live: true, bl: null, top: 0}; this.calcHeight(c); return this.put(c);
   }
-  calcHeight(c) { const hm = new Int16Array(CS * CS); for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) { let y = CH - 1; while (y > 0 && !isOpaque(c.d[IDX(x, y, z)])) y--; hm[z * CS + x] = y; } c.hm = hm; }
-  get(x, y, z) { if (y < 0) return 5; if (y >= CH) return 0; const cx = Math.floor(x / CS), cz = Math.floor(z / CS), c = this.chunks.get(cx + ',' + cz); if (!c) return 0; return c.d[IDX(x - cx * CS, y, z - cz * CS)]; }
+  calcHeight(c) { const hm = new Int16Array(CS * CS); for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) { let y = CH - 1; while (y > 0 && !isOpaque(c.d[IDX(x, y, z)])) y--; hm[z * CS + x] = y; } c.hm = hm; let i = c.d.length - 1; while (i > 0 && !c.d[i]) i--; c.top = Math.floor(i / (CS * CS)); }
+  // 가장 자주 불리는 함수라, 바로 앞에 본 청크를 기억해서 글자 키를 만드는 일을 줄임
+  at(cx, cz) { const l = this.last; if (l && l.cx === cx && l.cz === cz && l.live) return l; const c = this.chunks.get(cx + ',' + cz); if (c) this.last = c; return c; }
+  get(x, y, z) { if (y < 0) return 5; if (y >= CH) return 0; const c = this.at(Math.floor(x / CS), Math.floor(z / CS)); if (!c) return 0; return c.d[IDX(x - c.cx * CS, y, z - c.cz * CS)]; }
+  put(c) { const k = this.key(c.cx, c.cz); this.forget(k); this.chunks.set(k, c); return c; }
+  ensure(cx, cz) { if (!this.chunks.has(cx + ',' + cz)) this.generate(cx, cz); }
+  forget(k) { const c = this.chunks.get(k); if (c) { c.live = false; this.chunks.delete(k); } }
+  forgetAll() { for (const c of this.chunks.values()) c.live = false; this.chunks.clear(); this.last = null; }
   faceOf(x, y, z) { const f = this.facing[x + ',' + y + ',' + z]; return f === undefined ? -1 : f; }
-  chunk(x, z) { return this.chunks.get(Math.floor(x / CS) + ',' + Math.floor(z / CS)); }
+  chunk(x, z) { return this.at(Math.floor(x / CS), Math.floor(z / CS)); }
   surface(x, z) { const c = this.chunk(x, z); if (!c) return 0; return c.hm[(z - c.cz * CS) * CS + (x - c.cx * CS)]; }
+  // 블록 바꾸기는 모두 이 함수를 지나감 (온라인 전송도 onSet에서)
   set(x, y, z, id) {
-    if (y < 1 || y >= CH) return false; const cx = Math.floor(x / CS), cz = Math.floor(z / CS), c = this.chunks.get(cx + ',' + cz); if (!c) return false;
-    const lx = x - cx * CS, lz = z - cz * CS, i = IDX(lx, y, lz), old = c.d[i]; c.d[i] = id;
+    if (y < 1 || y >= CH) return false; const cx = Math.floor(x / CS), cz = Math.floor(z / CS), c = this.at(cx, cz); if (!c) return false;
+    const lx = x - cx * CS, lz = z - cz * CS, i = IDX(lx, y, lz), old = c.d[i]; c.d[i] = id; if (id && y > c.top) c.top = y;
     const k = this.key(cx, cz); (this.diffs[k] || (this.diffs[k] = {}))[i] = id;
     let yy = CH - 1; while (yy > 0 && !isOpaque(c.d[IDX(lx, yy, lz)])) yy--; c.hm[lz * CS + lx] = yy;
     if (DEVICES.has(id) || id === 63) this.devs.add(x + ',' + y + ',' + z);
     c.dirty = true; const mark = (a, b) => { const n = this.chunks.get(a + ',' + b); if (n) n.dirty = true; return n; };
     if (lx === 0) mark(cx - 1, cz); if (lx === CS - 1) mark(cx + 1, cz); if (lz === 0) mark(cx, cz - 1); if (lz === CS - 1) mark(cx, cz + 1);
-    if ((old && BLOCKS[old].light) || (id && BLOCKS[id].light)) { c.lamps = null; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) mark(cx + a, cz + b); }
+    // 빛이 달라지면 그 빛이 닿던 이웃 청크도 다시 그림
+    const lo = old ? BLOCKS[old].light : 0, ln = id ? BLOCKS[id].light : 0; let reach = Math.max(lo, ln);
+    if (lo || ln) c.lamps = null;
+    if (!!isOpaque(old) !== !!isOpaque(id)) for (const [a, b, e] of N6) reach = Math.max(reach, this.blockLight(x + a, y + b, z + e));
+    if (reach > 1) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const ddx = a < 0 ? lx + 1 : a > 0 ? CS - lx : 0, ddz = b < 0 ? lz + 1 : b > 0 ? CS - lz : 0; if (ddx + ddz < reach) mark(cx + a, cz + b); }
+    if (this.onSet && old !== id) this.onSet(x, y, z, id, old);
     return true;
   }
-  // 빛: 하늘빛(높이 지도 기준으로 깊을수록 어둡게) + 주변 발광 블록
-  lights(cx, cz) { // 이 청크와 이웃에서 빛나는 블록 목록
-    const L = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = this.chunks.get((cx + a) + ',' + (cz + b)); if (!c) continue; if (!c.lamps) { c.lamps = []; for (let i = 0; i < c.d.length; i++) { const id = c.d[i]; if (id && BLOCKS[id].light) c.lamps.push([i % CS + c.cx * CS, Math.floor(i / (CS * CS)), Math.floor(i / CS) % CS + c.cz * CS, BLOCKS[id].light]); } } L.push(...c.lamps); }
-    return L;
+  // 다른 사람이 바꾼 블록 (아직 불러오지 않은 곳이면 기록만)
+  setRemote(x, y, z, id) {
+    const cx = Math.floor(x / CS), cz = Math.floor(z / CS), f = this.onSet; this.onSet = null; const ok = this.set(x, y, z, id); this.onSet = f; if (ok) return true;
+    if (y < 1 || y >= CH) return false; const k = this.key(cx, cz); (this.diffs[k] || (this.diffs[k] = {}))[IDX(x - cx * CS, y, z - cz * CS)] = id; return false;
   }
+  lampsOf(c) { if (!c.lamps) { const L = c.lamps = [], d = c.d; for (let i = 0; i < d.length; i++) if (LIGHT[d[i]]) L.push(i); } return c.lamps; }
+  // 메시를 만들 때 계산해 둔 블록 빛 (0~15)
+  blockLight(x, y, z) { if (y < 0 || y >= CH) return 0; const c = this.chunk(x, z); return c && c.bl ? c.bl[IDX(x - c.cx * CS, y, z - c.cz * CS)] : 0; }
 }
+const N6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 /* ── 5단계: 혈류 차원 (끓는 혈장 바다 + 혈소판 섬 + 열 지대 + 요새) ── */
 export const BSEA = 40;
@@ -186,7 +214,7 @@ export class BloodWorld extends World {
     stampStructures(this, cx, cz, d, IDX, CS, CH);
     const df = this.diffs[this.key(cx, cz)]; if (df) for (const k in df) d[+k] = df[k];
     for (let i = 0; i < d.length; i++) if (DEVICES.has(d[i]) || d[i] === 63) this.devs.add((i % CS + x0) + ',' + Math.floor(i / (CS * CS)) + ',' + (Math.floor(i / CS) % CS + z0));
-    const c = {cx, cz, d, hm: null, mesh: null, dirty: true}; this.chunks.set(this.key(cx, cz), c); this.calcHeight(c); return c;
+    const c = {cx, cz, d, hm: null, mesh: null, dirty: true, live: true, bl: null, top: 0}; this.calcHeight(c); return this.put(c);
   }
 }
 
@@ -220,7 +248,7 @@ export class AbyssWorld extends World {
     // 도착 발판
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const lx = ARRIVE.x + a - x0, lz = ARRIVE.z + b - z0; if (lx >= 0 && lz >= 0 && lx < CS && lz < CS) d[IDX(lx, ARRIVE.y - 1, lz)] = 81; }
     const df = this.diffs[this.key(cx, cz)]; if (df) for (const k in df) d[+k] = df[k];
-    const c = {cx, cz, d, hm: null, mesh: null, dirty: true}; this.chunks.set(this.key(cx, cz), c); this.calcHeight(c); return c;
+    const c = {cx, cz, d, hm: null, mesh: null, dirty: true, live: true, bl: null, top: 0}; this.calcHeight(c); return this.put(c);
   }
 }
 
@@ -236,60 +264,156 @@ const FACES = [ // 방향, 꼭짓점 4개, 밝기
 const UVS = [[0, 0], [0, 1], [1, 1], [1, 0]];
 
 export const material = new THREE.ShaderMaterial({
-  uniforms: {map: {value: atlasTexture}, uDay: {value: 1}, uFog: {value: new THREE.Color('#ffd8e4')}, uFogNear: {value: 40}, uFogFar: {value: 90}, uAlpha: {value: 1}, uCut: {value: 1}},
-  vertexShader: `attribute vec3 aL; varying vec2 vUv; varying vec3 vL; varying float vDist;
-    void main(){ vUv=uv; vL=aL; vec4 mv=modelViewMatrix*vec4(position,1.); vDist=length(mv.xyz); gl_Position=projectionMatrix*mv; }`,
-  fragmentShader: `uniform sampler2D map; uniform float uDay,uFogNear,uFogFar,uAlpha,uCut; uniform vec3 uFog; varying vec2 vUv; varying vec3 vL; varying float vDist;
+  uniforms: {map: {value: atlasTexture}, uDay: {value: 1}, uFog: {value: new THREE.Color('#ffd8e4')}, uFogNear: {value: 40}, uFogFar: {value: 90}, uAlpha: {value: 1}, uCut: {value: 1}, uFlick: {value: 1}},
+  vertexShader: `attribute vec4 aL; varying vec2 vUv; varying vec3 vL; varying float vDist;
+    void main(){ vUv=uv; vL=aL.xyz; vec4 mv=modelViewMatrix*vec4(position/256.,1.); vDist=length(mv.xyz); gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `uniform sampler2D map; uniform float uDay,uFogNear,uFogFar,uAlpha,uCut,uFlick; uniform vec3 uFog; varying vec2 vUv; varying vec3 vL; varying float vDist;
     void main(){ vec4 t=texture2D(map,vUv); if(t.a<.5*uCut) discard;
-      float sky=vL.x*uDay, blk=vL.y; float l=max(max(sky,blk),.045)*vL.z;
+      float sky=vL.x*uDay, blk=vL.y*uFlick; float l=max(max(sky,blk),.045)*vL.z;
       vec3 c=t.rgb*l + t.rgb*blk*vec3(.18,.1,-.02)*vL.z;
       float f=smoothstep(uFogNear,uFogFar,vDist); gl_FragColor=vec4(mix(c,uFog,f),uAlpha); }`,
 });
 material.toneMapped = false;
 export const waterMat = material.clone(); waterMat.uniforms = THREE.UniformsUtils.clone(material.uniforms); waterMat.uniforms.map.value = atlasTexture; waterMat.uniforms.uAlpha.value = .72; waterMat.uniforms.uCut.value = 0; waterMat.transparent = true; waterMat.depthWrite = false; waterMat.side = THREE.DoubleSide;
 
-export function buildMesh(world, c) {
-  const P = [], U = [], L = [], I = [], wP = [], wU = [], wL = [], wI = [];
-  const x0 = c.cx * CS, z0 = c.cz * CS, lamps = world.lights(c.cx, c.cz);
-  const nearL = lamps.length ? lamps.filter(l => l[0] > x0 - 15 && l[0] < x0 + CS + 15 && l[2] > z0 - 15 && l[2] < z0 + CS + 15) : [];
-  let maxY = 0; for (let i = 0; i < c.hm.length; i++) maxY = Math.max(maxY, c.hm[i]); maxY = Math.min(CH - 1, maxY + 10);
-  const g = (x, y, z) => (x >= 0 && x < CS && z >= 0 && z < CS && y >= 0 && y < CH) ? c.d[IDX(x, y, z)] : world.get(x0 + x, y, z0 + z);
-  const skyAt = (wx, y, wz) => { const s = world.surface(wx, wz); if (y > s) return 1; return Math.max(.0, 1 - (s - y + 1) * .16); };
-  const blockAt = (wx, y, wz) => { let m = 0; for (const l of nearL) { const dd = Math.abs(l[0] - wx) + Math.abs(l[1] - y) + Math.abs(l[2] - wz); const v = (l[3] - dd) / 15; if (v > m) m = v; } return m; };
-  const occ = (x, y, z) => isOpaque(g(x, y, z)) ? 1 : 0;
-  for (let y = 0; y <= maxY; y++) for (let z = 0; z < CS; z++) for (let x = 0; x < CS; x++) {
-    const id = c.d[IDX(x, y, z)]; if (!id) continue; const b = BLOCKS[id], wx = x0 + x, wz = z0 + z;
-    if (b.kind === 'plant') {
-      const [u0, v0, u1, v1] = tileUV(b.side), s = skyAt(wx, y, wz), bl = blockAt(wx, y, wz), base = P.length / 3;
-      for (const [ax, az, bx, bz] of [[.15, .15, .85, .85], [.85, .15, .15, .85]]) { const o = P.length / 3; P.push(x + ax, y, z + az, x + ax, y + .9, z + az, x + bx, y + .9, z + bz, x + bx, y, z + bz); U.push(u0, v0, u0, v1, u1, v1, u1, v0); for (let k = 0; k < 4; k++) L.push(s, bl, .9); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); }
-      continue;
-    }
-    if (b.kind === 'flat' || b.kind === 'panel') {
-      const [u0, v0, u1, v1] = tileUV(b.kind === 'flat' ? b.top : b.side), s = skyAt(wx, y, wz), bl = Math.max(blockAt(wx, y, wz), b.light / 15), o = P.length / 3;
-      if (b.kind === 'flat') { const h = id === 41 || id === 42 ? (id === 42 ? .04 : .07) : .025; P.push(x, y + h, z + 1, x + 1, y + h, z + 1, x + 1, y + h, z, x, y + h, z); U.push(u0, v0, u0, v1, u1, v1, u1, v0); for (let k = 0; k < 4; k++) L.push(s, bl, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
-      else { const f = world.faceOf(wx, y, wz), alongX = f === 4 || f === 5 || f < 0, q = .1; if (alongX) P.push(x, y, z + q, x, y + 1, z + q, x + 1, y + 1, z + q, x + 1, y, z + q); else P.push(x + q, y, z, x + q, y + 1, z, x + q, y + 1, z + 1, x + q, y, z + 1); U.push(u0, v0, u0, v1, u1, v1, u1, v0); for (let k = 0; k < 4; k++) L.push(s, bl, .9); I.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2); }
-      continue;
-    }
-    const liquid = b.kind === 'liquid' || b.kind === 'portal', portal = b.kind === 'portal', fdir = b.front !== undefined || b.topDir ? world.faceOf(wx, y, wz) : -1;
-    let fi = -1;
-    for (const f of FACES) {
-      fi++; const nx = x + f.d[0], ny = y + f.d[1], nz = z + f.d[2], n = g(nx, ny, nz);
-      if (portal) { if (n === id || isOpaque(n)) continue; } else if (liquid) { if (n === id || isOpaque(n) || (f.d[1] === -1 && n)) continue; }
-      else if (isOpaque(n) || (n === id && b.kind === 'cut' && id === 23)) continue;
-      let tex = f.d[1] === 1 ? b.top : f.d[1] === -1 ? b.bot : b.side; if (b.front !== undefined && fi === (fdir < 0 ? 4 : fdir)) tex = b.front; if (b.topDir && fi === 2) tex = b.topDir[fdir < 0 ? 0 : fdir] ?? tex; const [u0, v0, u1, v1] = tileUV(tex);
-      const s0 = skyAt(wx + f.d[0], ny, wz + f.d[2]), bl = Math.max(blockAt(wx + f.d[0], ny, wz + f.d[2]), b.light / 15);
-      const PP = liquid ? wP : P, UU = liquid ? wU : U, LL = liquid ? wL : L, II = liquid ? wI : I, o = PP.length / 3, ao = [];
-      for (let k = 0; k < 4; k++) {
-        const v = f.v[k]; let vy = v[1]; if (liquid && !portal && vy === 1 && g(x, y + 1, z) !== id) vy = .88;
-        PP.push(x + v[0], y + vy, z + v[2]); UU.push(UVS[k][0] ? u1 : u0, UVS[k][1] ? v1 : v0);
-        // 모서리 그늘(AO)
-        let a = 1; if (!liquid) { const sx = v[0] ? 1 : -1, sy = v[1] ? 1 : -1, sz = v[2] ? 1 : -1; const ax = f.d[0] ? [0, sy, 0] : [sx, 0, 0], az = f.d[2] ? [0, sy, 0] : f.d[1] ? [0, 0, sz] : [0, 0, sz];
-          const s1 = occ(nx + ax[0], ny + ax[1], nz + ax[2]), s2 = occ(nx + az[0], ny + az[1], nz + az[2]), cc = occ(nx + ax[0] + az[0], ny + ax[1] + az[1], nz + ax[2] + az[2]); a = 1 - (s1 && s2 ? 3 : s1 + s2 + cc) * .17; }
-        ao.push(a); LL.push(s0, bl, f.s * a);
-      }
-      if (ao[0] + ao[2] < ao[1] + ao[3]) II.push(o + 1, o + 2, o + 3, o + 1, o + 3, o); else II.push(o, o + 1, o + 2, o, o + 2, o + 3);
+/* 메시 만들기
+ * 1) 청크와 둘레 한 칸을 숫자 배열(PAD)에 복사 2) 불빛을 46×46칸 둘레로 물처럼 퍼뜨림(벽에 막힘)
+ * 3) 보이는 면만 정수 버퍼에 씀. 배열은 모두 한 번 만들어 계속 다시 써서 쓰레기 청소로 끊기지 않게 함 */
+const PW = CS + 2, PA = PW * PW, PAD = new Uint8Array(PA * (CH + 2)), PH_ = new Int16Array(PA);      // 둘레 한 칸 (y도 위아래 한 칸)
+const LR = 15, LW = CS + LR * 2, LA = LW * LW, LB = new Uint8Array(LA * CH), LO = new Uint8Array(LA * CH); // 빛 계산 칸
+let LQ = new Int32Array(1 << 16);
+let cap = 1 << 14, bufP = new Uint16Array(cap * 4), bufU = new Uint16Array(cap * 2), bufL = new Uint8Array(cap * 4), bufI = new Uint32Array(cap * 2), vn = 0, inn = 0;
+let wcap = 1 << 12, wP = new Uint16Array(wcap * 4), wU = new Uint16Array(wcap * 2), wL = new Uint8Array(wcap * 4), wI = new Uint32Array(wcap * 2), wv = 0, wi = 0;
+const grow = (a, n) => { const b = new a.constructor(n); b.set(a); return b; };
+const UVQ = []; // 타일마다 [u0,v0,u1,v1] 정수
+const uvq = i => UVQ[i] || (UVQ[i] = tileUV(i).map(v => Math.round(v * 65535)));
+// 면마다 꼭짓점 4개의 (위치, 그늘을 보는 세 칸) — PAD 번호 차이로 미리 계산
+const PIDX = (x, y, z) => y * PA + z * PW + x;
+const FQ = FACES.map((f, fi) => ({fi, d: f.d, s: f.s, dn: PIDX(f.d[0], f.d[1], f.d[2]), v: f.v.map((v, k) => {
+  const sx = v[0] ? 1 : -1, sy = v[1] ? 1 : -1, sz = v[2] ? 1 : -1, a = f.d[0] ? [0, sy, 0] : [sx, 0, 0], b = f.d[2] ? [0, sy, 0] : [0, 0, sz];
+  return {x: v[0], y: v[1], z: v[2], u: UVS[k][0], w: UVS[k][1], a: PIDX(a[0], a[1], a[2]), b: PIDX(b[0], b[1], b[2]), la: (a[1] * LW + a[2]) * LW + a[0], lb: (b[1] * LW + b[2]) * LW + b[0], ha: a[2] * PW + a[0], hb: b[2] * PW + b[0], ya: a[1], yb: b[1]}; })}));
+
+function fillPad(world, c) {
+  const near = []; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) near.push(a || b ? world.chunks.get((c.cx + a) + ',' + (c.cz + b)) : c);
+  PAD.fill(5, 0, PA); PAD.fill(0, PA * (CH + 1));
+  const top = Math.min(CH - 1, Math.max(...near.map(n => n ? n.top : 0)) + 2);
+  for (let z = -1; z <= CS; z++) {
+    const bz = z < 0 ? 0 : z >= CS ? 2 : 1, lz = (z + CS) % CS;
+    for (const [bx, x0, lx, n] of [[0, 0, CS - 1, 1], [1, 1, 0, CS], [2, CS + 1, 0, 1]]) {
+      const q = near[bz * 3 + bx], ho = (z + 1) * PW + x0;
+      for (let i = 0; i < n; i++) PH_[ho + i] = q ? q.hm[lz * CS + lx + i] : 0;
+      for (let y = 0; y <= top; y++) { const o = (y + 1) * PA + ho; if (!q) { for (let i = 0; i < n; i++) PAD[o + i] = 0; } else { const s = IDX(lx, y, lz); if (n === 1) PAD[o] = q.d[s]; else for (let i = 0; i < n; i++) PAD[o + i] = q.d[s + i]; } }
     }
   }
-  const mk = (P, U, L, I, m) => { if (!I.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aL', new THREE.Float32BufferAttribute(L, 3)); g.setIndex(I); g.computeBoundingSphere(); const me = new THREE.Mesh(g, m); me.position.set(x0, 0, z0); me.matrixAutoUpdate = false; me.updateMatrix(); return me; };
-  return {solid: mk(P, U, L, I, material), water: mk(wP, wU, wL, wI, waterMat)};
+  for (let y = top + 1; y < CH; y++) PAD.fill(0, (y + 1) * PA, (y + 2) * PA);
+  return near;
+}
+// 불빛 퍼뜨리기: 밝은 칸부터 너비 우선. 불투명한 블록은 통과하지 못함
+function flood(world, c, near) {
+  let any = false, lo = CH, hi = 0;
+  for (const q of near) if (q) { const L = world.lampsOf(q); for (const i of L) { const y = Math.floor(i / (CS * CS)); if (y < lo) lo = y; if (y > hi) hi = y; any = true; } }
+  if (!any) { c.bl = null; return false; }
+  lo = Math.max(0, lo - LR); hi = Math.min(CH - 1, hi + LR);
+  LB.fill(0, lo * LA, (hi + 1) * LA); LO.fill(1, lo * LA, (hi + 1) * LA);
+  // 막힌 칸 표시 (불러오지 않은 청크는 막힌 것으로)
+  for (let bz = 0; bz < 3; bz++) for (let bx = 0; bx < 3; bx++) { const q = near[bz * 3 + bx]; if (!q) continue;
+    const ox = LR + (bx - 1) * CS, oz = LR + (bz - 1) * CS, xa = Math.max(1, ox), xb = Math.min(LW - 1, ox + CS), za = Math.max(1, oz), zb = Math.min(LW - 1, oz + CS), d = q.d;
+    for (let y = lo; y <= hi; y++) for (let z = za; z < zb; z++) { let s = IDX(xa - ox, y, z - oz), o = (y * LW + z) * LW + xa; for (let x = xa; x < xb; x++, s++, o++) LO[o] = OPQ[d[s]]; } }
+  // 밝기별 바구니 대신, 밝은 등부터 넣는 한 줄 (등 밝기 종류가 적어 정렬로 충분)
+  let qa = 0, qb = 0; const seeds = [];
+  near.forEach((q, n) => { if (!q) return; const ox = LR + (n % 3 - 1) * CS, oz = LR + (Math.floor(n / 3) - 1) * CS; for (const i of q.lamps) { const x = i % CS + ox, z = Math.floor(i / CS) % CS + oz, y = Math.floor(i / (CS * CS)); if (x < 1 || z < 1 || x >= LW - 1 || z >= LW - 1) continue; seeds.push((y * LW + z) * LW + x, LIGHT[q.d[i]]); } });
+  const by = Array.from({length: 16}, () => []); for (let i = 0; i < seeds.length; i += 2) by[seeds[i + 1]].push(seeds[i]);
+  const push = i => { if (qb >= LQ.length) LQ = grow(LQ, LQ.length * 2); LQ[qb++] = i; };
+  const loI = lo * LA, hiI = (hi + 1) * LA;
+  for (let lv = 15; lv > 1; lv--) { // 밝기 lv인 칸을 모두 처리하고 다음 밝기로
+    for (const i of by[lv]) if (LB[i] < lv) { LB[i] = lv; push(i); }
+    const end = qb, v = lv - 1;
+    while (qa < end) { const i = LQ[qa++]; if (LB[i] !== lv) continue; const x = i % LW, z = Math.floor(i / LW) % LW;
+      if (x > 1 && !LO[i - 1] && LB[i - 1] < v) { LB[i - 1] = v; push(i - 1); } if (x < LW - 2 && !LO[i + 1] && LB[i + 1] < v) { LB[i + 1] = v; push(i + 1); }
+      if (z > 1 && !LO[i - LW] && LB[i - LW] < v) { LB[i - LW] = v; push(i - LW); } if (z < LW - 2 && !LO[i + LW] && LB[i + LW] < v) { LB[i + LW] = v; push(i + LW); }
+      if (i - LA >= loI && !LO[i - LA] && LB[i - LA] < v) { LB[i - LA] = v; push(i - LA); } if (i + LA < hiI && !LO[i + LA] && LB[i + LA] < v) { LB[i + LA] = v; push(i + LA); } }
+  }
+  const bl = c.bl || (c.bl = new Uint8Array(CS * CS * CH)); bl.fill(0);
+  for (let y = lo; y <= hi; y++) for (let z = 0; z < CS; z++) { const o = (y * LW + z + LR) * LW + LR; for (let x = 0, t = IDX(0, y, z); x < CS; x++) bl[t + x] = LB[o + x]; }
+  flLo = lo; flHi = hi; return true;
+}
+let flLo = 0, flHi = 0;
+const SKY = Float32Array.from({length: CH + 2}, (_, i) => Math.max(0, 1 - i * .16)); // 땅속 깊이 → 하늘빛
+const skyP = (h, y) => y > h ? 1 : SKY[h - y + 1];
+
+function quad(x, y, z, pts, uv, s, b, shade, two) { // 식물·횃불처럼 자유로운 면. pts: 12개 숫자, uv: [u0,v0,u1,v1]
+  if (vn + 4 > cap) growSolid(); const o = vn, S = s * 255, L = b * 255, H = shade * 255;
+  for (let k = 0; k < 4; k++) { const p = vn * 4, u = vn * 2; bufP[p] = (x + pts[k * 3]) * 256; bufP[p + 1] = (y + pts[k * 3 + 1]) * 256; bufP[p + 2] = (z + pts[k * 3 + 2]) * 256; bufU[u] = UVS[k][0] ? uv[2] : uv[0]; bufU[u + 1] = UVS[k][1] ? uv[3] : uv[1]; bufL[p] = S; bufL[p + 1] = L; bufL[p + 2] = H; vn++; }
+  if (inn + 12 > bufI.length) bufI = grow(bufI, bufI.length * 2);
+  bufI[inn++] = o; bufI[inn++] = o + 1; bufI[inn++] = o + 2; bufI[inn++] = o; bufI[inn++] = o + 2; bufI[inn++] = o + 3;
+  if (two) { bufI[inn++] = o; bufI[inn++] = o + 2; bufI[inn++] = o + 1; bufI[inn++] = o; bufI[inn++] = o + 3; bufI[inn++] = o + 2; }
+}
+function growSolid() { cap *= 2; bufP = grow(bufP, cap * 4); bufU = grow(bufU, cap * 2); bufL = grow(bufL, cap * 4); if (bufI.length < cap * 2) bufI = grow(bufI, cap * 2); }
+function growWater() { wcap *= 2; wP = grow(wP, wcap * 4); wU = grow(wU, wcap * 2); wL = grow(wL, wcap * 4); wI = grow(wI, wcap * 2); }
+
+// 횃불: 가는 막대(2×10×2 도트). 벽에 달면 기울어짐
+export const TORCH = 88;
+export function torchTip(f) { return f >= 0 && f !== 2 ? [.5 - TD[f][0] * .2, .78, .5 - TD[f][2] * .2] : [.5, .68, .5]; }
+const TD = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+function torch(x, y, z, f, s, b, uv) {
+  const w = 1 / 16, wall = f >= 0 && f !== 2, D = wall ? TD[f] : [0, 0, 0], y0 = wall ? .2 : 0, y1 = y0 + .625, k0 = wall ? -.47 : 0, k1 = wall ? -.22 : 0; // f = 벽에서 바깥쪽
+  const bx = .5 + D[0] * k0, bz = .5 + D[2] * k0, tx = .5 + D[0] * k1, tz = .5 + D[2] * k1, U = i => uv[0] + (uv[2] - uv[0]) * i / 16, V = i => uv[3] - (uv[3] - uv[1]) * i / 16;
+  const side = [U(7), V(16), U(9), V(6)], top = [U(7), V(8), U(9), V(6)];
+  for (const [ax, az, cx, cz, sh] of [[w, -w, w, w, .85], [-w, w, -w, -w, .85], [w, w, -w, w, .95], [-w, -w, w, -w, .95]]) quad(x, y, z, [bx + ax, y0, bz + az, tx + ax, y1, tz + az, tx + cx, y1, tz + cz, bx + cx, y0, bz + cz], side, s, b, sh);
+  quad(x, y, z, [tx - w, y1, tz + w, tx + w, y1, tz + w, tx + w, y1, tz - w, tx - w, y1, tz - w], top, 1, 1, 1);
+}
+
+export function buildMesh(world, c) {
+  vn = inn = wv = wi = 0; const x0 = c.cx * CS, z0 = c.cz * CS, near = fillPad(world, c), lit = flood(world, c, near), maxY = Math.min(CH - 1, c.top), torches = [];
+  const bAt = (y, i) => lit && y >= flLo && y <= flHi ? LB[i] : 0;
+  for (let y = 0; y <= maxY; y++) for (let z = 0; z < CS; z++) {
+    let pi = PIDX(1, y + 1, z + 1), ci = IDX(0, y, z);
+    for (let x = 0; x < CS; x++, pi++, ci++) {
+      const id = c.d[ci]; if (!id) continue;
+      if (OPQ[id] && OPQ[PAD[pi + 1]] && OPQ[PAD[pi - 1]] && OPQ[PAD[pi + PA]] && OPQ[PAD[pi - PA]] && OPQ[PAD[pi + PW]] && OPQ[PAD[pi - PW]]) continue; // 완전히 묻힘
+      const b = BLOCKS[id], kind = b.kind, hi = (z + 1) * PW + x + 1, li = (y * LW + z + LR) * LW + x + LR;
+      if (kind === 'plant' || kind === 'flat' || kind === 'panel' || kind === 'torch') {
+        const s = skyP(PH_[hi], y), bl = Math.max(bAt(y, li), b.light) / 15, uv = uvq(kind === 'flat' ? b.top : b.side);
+        if (kind === 'plant') { quad(x, y, z, [.15, 0, .15, .15, .9, .15, .85, .9, .85, .85, 0, .85], uv, s, bl, .9, true); quad(x, y, z, [.85, 0, .15, .85, .9, .15, .15, .9, .85, .15, 0, .85], uv, s, bl, .9, true); }
+        else if (kind === 'torch') { const f = world.faceOf(x0 + x, y, z0 + z); torch(x, y, z, f, s, 1, uv); torches.push(x0 + x, y, z0 + z, f); }
+        else if (kind === 'flat') { const h = id === 42 ? .04 : id === 41 ? .07 : .025; quad(x, y, z, [0, h, 1, 1, h, 1, 1, h, 0, 0, h, 0], uv, s, bl, 1); }
+        else { const f = world.faceOf(x0 + x, y, z0 + z), q = .1; quad(x, y, z, f >= 4 || f < 0 ? [0, 0, q, 0, 1, q, 1, 1, q, 1, 0, q] : [q, 0, 0, q, 1, 0, q, 1, 1, q, 0, 1], uv, s, bl, .9, true); }
+        continue;
+      }
+      const portal = kind === 'portal', liquid = portal || kind === 'liquid', fdir = b.front !== undefined || b.topDir ? world.faceOf(x0 + x, y, z0 + z) : -1;
+      for (let fi = 0; fi < 6; fi++) {
+        const f = FQ[fi], ni = pi + f.dn, n = PAD[ni];
+        if (OPQ[n]) continue;
+        if (liquid) { if (n === id || (!portal && fi === 3 && n)) continue; } else if (n === id && id === 23) continue;
+        let tex = fi === 2 ? b.top : fi === 3 ? b.bot : b.side; if (b.front !== undefined && fi === (fdir < 0 ? 4 : fdir)) tex = b.front; if (b.topDir && fi === 2) tex = b.topDir[fdir < 0 ? 0 : fdir] ?? tex;
+        const uv = uvq(tex), ny = y + f.d[1], nh = hi + f.d[2] * PW + f.d[0], nl = li + (f.d[1] * LW + f.d[2]) * LW + f.d[0], self = b.light, s0 = skyP(PH_[nh], ny), b0 = ny >= 0 && ny < CH ? bAt(ny, nl) : 0;
+        if (liquid) {
+          if (wv + 4 > wcap) growWater(); const o = wv, low = !portal && PAD[pi + PA] !== id ? .88 : 1, bb = Math.max(b0, self) * 17;
+          for (let k = 0; k < 4; k++) { const v = f.v[k], p = wv * 4, u = wv * 2; wP[p] = (x + v.x) * 256; wP[p + 1] = (y + (v.y ? low : 0)) * 256; wP[p + 2] = (z + v.z) * 256; wU[u] = v.u ? uv[2] : uv[0]; wU[u + 1] = v.w ? uv[3] : uv[1]; wL[p] = s0 * 255; wL[p + 1] = bb; wL[p + 2] = f.s * 255; wv++; }
+          wI[wi++] = o; wI[wi++] = o + 1; wI[wi++] = o + 2; wI[wi++] = o; wI[wi++] = o + 2; wI[wi++] = o + 3; continue;
+        }
+        if (vn + 4 > cap) growSolid(); const o = vn; let a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+        for (let k = 0; k < 4; k++) {
+          const v = f.v[k], o1 = OPQ[PAD[ni + v.a]], o2 = OPQ[PAD[ni + v.b]], o3 = OPQ[PAD[ni + v.a + v.b]], ao = 1 - (o1 && o2 ? 3 : o1 + o2 + o3) * .17;
+          // 꼭짓점 빛 = 둘레 네 칸의 평균 (횃불 빛이 부드럽게 번짐)
+          let sk = s0, bk = b0, cnt = 1;
+          if (!o1) { sk += skyP(PH_[nh + v.ha], ny + v.ya); bk += lit ? bAt(ny + v.ya, nl + v.la) : 0; cnt++; } if (!o2) { sk += skyP(PH_[nh + v.hb], ny + v.yb); bk += lit ? bAt(ny + v.yb, nl + v.lb) : 0; cnt++; }
+          if (!o3 && !(o1 && o2)) { sk += skyP(PH_[nh + v.ha + v.hb], ny + v.ya + v.yb); bk += lit ? bAt(ny + v.ya + v.yb, nl + v.la + v.lb) : 0; cnt++; }
+          const p = vn * 4, u = vn * 2; bufP[p] = (x + v.x) * 256; bufP[p + 1] = (y + v.y) * 256; bufP[p + 2] = (z + v.z) * 256; bufU[u] = v.u ? uv[2] : uv[0]; bufU[u + 1] = v.w ? uv[3] : uv[1];
+          bufL[p] = sk / cnt * 255; bufL[p + 1] = Math.max(bk / cnt, self) * 17; bufL[p + 2] = f.s * ao * 255; vn++;
+          if (k === 0) a0 = ao; else if (k === 1) a1 = ao; else if (k === 2) a2 = ao; else a3 = ao;
+        }
+        if (inn + 6 > bufI.length) bufI = grow(bufI, bufI.length * 2);
+        if (a0 + a2 < a1 + a3) { bufI[inn++] = o + 1; bufI[inn++] = o + 2; bufI[inn++] = o + 3; bufI[inn++] = o + 1; bufI[inn++] = o + 3; bufI[inn++] = o; }
+        else { bufI[inn++] = o; bufI[inn++] = o + 1; bufI[inn++] = o + 2; bufI[inn++] = o; bufI[inn++] = o + 2; bufI[inn++] = o + 3; }
+      }
+    }
+  }
+  const mk = (P, U, L, I, n, m, mat) => { if (!m) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P.slice(0, n * 4), 4)); g.setAttribute('uv', new THREE.BufferAttribute(U.slice(0, n * 2), 2, true)); g.setAttribute('aL', new THREE.BufferAttribute(L.slice(0, n * 4), 4, true));
+    g.setIndex(new THREE.BufferAttribute(n < 65536 ? Uint16Array.from(I.subarray(0, m)) : I.slice(0, m), 1));
+    let lo = 65535, hi = 0; for (let i = 1; i < n * 4; i += 4) { if (P[i] < lo) lo = P[i]; if (P[i] > hi) hi = P[i]; }
+    // 위치는 1/256칸 정수, 화면 밖 판정용 공은 실제 칸 단위
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(8, (lo + hi) / 512, 8), Math.hypot(8, (hi - lo) / 512, 8) + .1);
+    const me = new THREE.Mesh(g, mat); me.position.set(x0, 0, z0); me.matrixAutoUpdate = false; me.updateMatrix(); return me; };
+  return {solid: mk(bufP, bufU, bufL, bufI, vn, inn, material), water: mk(wP, wU, wL, wI, wv, wi, waterMat), torches};
 }

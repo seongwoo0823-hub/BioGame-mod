@@ -210,7 +210,7 @@
     if (m.hop) { const h = t / (m.st + m.ac + 6); f.y = h < 1 ? Math.max(0, 4 * h * (1 - h)) * (m.ht === 'L' ? 0.42 : 0.34) : 0; if (f.y < 0.02) f.y = 0; }
     // 연속기 이어가기
     if (m.nx && !f.next && t > 2 && t <= m.st + m.ac + 12) {
-      if (c.press && !lock) { const n = c.press & B.LP ? '1' : c.press & B.RP ? '2' : c.press & B.LK ? '3' : c.press & B.RK ? '4' : ''; if (n && m.nx[n]) { f.next = m.nx[n]; f.buf = null; f.bufT = 0; } }
+      const pb = c.press || (f.buf && f.bufT > 0 && !f.next ? f.buf.b : 0); if (pb && !lock) { const n = pb & B.LP ? '1' : pb & B.RP ? '2' : pb & B.LK ? '3' : pb & B.RK ? '4' : ''; if (n && m.nx[n]) { f.next = m.nx[n]; f.buf = null; f.bufT = 0; } }
       if (c.force && Object.values(m.nx).indexOf(c.force) >= 0) f.next = c.force;
     }
     if (f.next && t >= m.st + m.ac + 1) { const id = f.next; f.next = null; const s = f.lastCmd; start(g, f, id, o); f.t = 0; return; }

@@ -1,12 +1,13 @@
 // 바이오 월드 · 렌더·청크 관리·플레이어·조작·캐기/놓기·낮밤·저장 + 2단계(제작·도구·배양기·보관함·생존) + 3단계(생물) + 4단계(구조물·회로·교환·미니 보스)
 import * as THREE from 'three';
 import {BLOCKS, PALETTE, blockColor, isSolid, isLiquid, CRACK, tileUV, atlasTexture} from './blocks.js';
-import {World, BloodWorld, AbyssWorld, AY, FACTORIES, ARRIVE, BSEA, BIOMES, CS, CH, SEA, buildMesh, material, waterMat} from './world.js';
+import {World, BloodWorld, AbyssWorld, AY, FACTORIES, ARRIVE, BSEA, BIOMES, CS, CH, SEA, buildMesh, material, waterMat, TORCH, torchTip} from './world.js';
 import {IT, itemIcon, itemName, itemFact, maxStack, toolOf, foodOf, digInfo, RECIPES, SMELT, CREATIVE_ITEMS, isBlockItem, armorOf, bowOf, drugOf, toolId, armorId, TOOL_TYPES, ARMOR_PARTS} from './items.js';
 import {makeMobs, MOBS, DIFF} from './mobs.js';
 import {makeUI, tickIncubator} from './inv.js';
 import {makeCircuit, opposite} from './circuit.js';
 import {structsNear, STYPES} from './structures.js';
+import {makeOnline} from './online.js';
 
 const $ = s => document.querySelector(s);
 const DEV = window.BioDevice || {type: 'pc', touch: false, lowPower: false, maxDpr: 2};
@@ -57,7 +58,7 @@ const texCache = {};
 function itemTex(id) { if (texCache[id]) return texCache[id]; const t = new THREE.TextureLoader().load(itemIcon(id, 32)); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return (texCache[id] = t); }
 const flatGeo = new THREE.PlaneGeometry(1, 1);
 function itemMesh(id) {
-  if (isBlockItem(id)) { const b = BLOCKS[id]; if (b.kind === 'plant') return new THREE.Mesh(flatGeo, new THREE.MeshBasicMaterial({map: itemTex(id), alphaTest: .5, side: THREE.DoubleSide})); return new THREE.Mesh(blockGeo(id), plainMat); }
+  if (isBlockItem(id)) { const b = BLOCKS[id]; if (b.kind === 'plant' || b.kind === 'torch') return new THREE.Mesh(flatGeo, new THREE.MeshBasicMaterial({map: itemTex(id), alphaTest: .5, side: THREE.DoubleSide})); return new THREE.Mesh(blockGeo(id), plainMat); }
   return new THREE.Mesh(flatGeo, new THREE.MeshBasicMaterial({map: itemTex(id), alphaTest: .5, side: THREE.DoubleSide}));
 }
 
@@ -68,7 +69,7 @@ function updateHand() {
   const it = inv[sel]; const id = it ? it.id : 0; if (id === handId) return; handId = id;
   if (handMesh) { hand.remove(handMesh); handMesh = null; }
   if (!id) { handMesh = new THREE.Mesh(new THREE.BoxGeometry(.11, .11, .4), new THREE.MeshBasicMaterial({color: '#f2c8b8'})); handMesh.position.set(.1, -.06, .05); handMesh.rotation.set(.3, .2, 0); }
-  else if (isBlockItem(id) && BLOCKS[id].kind !== 'plant') { handMesh = itemMesh(id); handMesh.scale.setScalar(.2); handMesh.position.set(.04, -.02, 0); handMesh.rotation.set(.12, .75, 0); }
+  else if (isBlockItem(id) && BLOCKS[id].kind !== 'plant' && BLOCKS[id].kind !== 'torch') { handMesh = itemMesh(id); handMesh.scale.setScalar(.2); handMesh.position.set(.04, -.02, 0); handMesh.rotation.set(.12, .75, 0); }
   else { handMesh = itemMesh(id); handMesh.scale.setScalar(.26); handMesh.position.set(.02, .02, -.08); handMesh.rotation.set(0, -.45, .2); }
   hand.add(handMesh);
 }
@@ -149,17 +150,18 @@ function hurtPlayer(n, cause, from, mob) {
   lastHitBy = mob ? mob.def.name : cause === 'spike' ? '바늘 방산충' : cause === 'trap' ? '가시 발사기' : null;
   damage(Math.max(1, Math.round(real)), cause === 'blast' ? 'blast' : 'mob');
 }
-function breakBlockBy(x, y, z, dropIt) { const id = world.get(x, y, z); if (!id) return; world.set(x, y, z, 0); removeTileAt(x, y, z); if (dropIt && BLOCKS[id].drop) spawnDrop({id: BLOCKS[id].drop, n: 1}, x + .5, y + .5, z + .5, true); markSave(); }
+function breakBlockBy(x, y, z, dropIt) { const id = world.get(x, y, z); if (!id) return; world.set(x, y, z, 0); removeTileAt(x, y, z); dropTorches(x, y, z); if (dropIt && BLOCKS[id].drop) spawnDrop({id: BLOCKS[id].drop, n: 1}, x + .5, y + .5, z + .5, true); markSave(); }
 const MC = { // 생물에게 넘겨주는 정보·기능
   get world() { return world; }, get dim() { return dim; }, P, get day() { return dayLevel; }, get diff() { return diff; }, get survival() { return survival(); }, get holding() { return inv[sel] && inv[sel].id; },
   blockGrief: true, sfx: (n, a) => AU[n] && AU[n](a), drop: (st, x, y, z) => spawnDrop(st, x, y, z), xp: n => giveXp(n), give: st => addItem(st),
-  hurtPlayer, breakBlock: breakBlockBy, shake: v => { shake = Math.max(shake, v); }, blind: t => { if (survival()) P.blind = Math.max(P.blind, t); },
-  bossDown: m => bossDown(m), killed: t => { stats.kills = stats.kills || {}; stats.kills[t] = (stats.kills[t] || 0) + 1; }, toast: t => toast(t), coreHit: (x, y, z) => { if (world.get(x, y, z) === 87) { world.set(x, y, z, 0); coreDestroyed(x, y, z); } },
+  hurtPlayer, breakBlock: breakBlockBy, everyone: () => ON.everyone(), targetFor: p => ON.targetFor(p), nearest: p => ON.nearest(p), hitRep: (m, d, f, c) => ON.hitRep(m, d, f, c), get crowd() { return ON.here().length + 1; },
+  ctxOf: id => { const o = ON.others.get(id); return o && ON.everyone().find(q => q !== MC && q.P === o.pp); }, shake: v => { shake = Math.max(shake, v); }, blind: t => { if (survival()) P.blind = Math.max(P.blind, t); },
+  bossDown: m => bossDown(m), killed: (t, by) => { if (by && ON.others.has(by)) { ON.killed(by, t); return; } stats.kills = stats.kills || {}; stats.kills[t] = (stats.kills[t] || 0) + 1; }, toast: t => toast(t), coreHit: (x, y, z) => { if (world.get(x, y, z) === 87) { world.set(x, y, z, 0); coreDestroyed(x, y, z); } },
   get abyss() { return dim === 2 ? {y: AY, cores: FACTORIES.filter(F => world.get(F.x, F.top + 1, F.z) === 87).map(F => ({x: F.x, y: F.top + 1, z: F.z}))} : null; }
 };
 let dayLevel = 1;
 function attackMob(hit) {
-  if (P.atkCD > 0) return; P.atkCD = .45; swing = 1;
+  if (P.atkCD > 0) return; P.atkCD = .45; swing = 1; ON.swing();
   const s = inv[sel], t = s && toolOf(s.id); let dmg = (t ? t.dmg : 1) + (P.fx && P.fx.str > 0 ? 3 : 0);
   const crit = !P.onGround && P.vel.y < -1 && !P.inWater; if (crit) dmg *= 1.5;
   hit.m.killedByPlayer = true;
@@ -169,21 +171,42 @@ function attackMob(hit) {
 /* ── 청크 관리 ── */
 const meshes = new Map();
 function chunkKey(cx, cz) { return cx + ',' + cz; }
+let chunkHere = '';
 function updateChunks(budgetMs) {
   const t0 = performance.now(), pcx = Math.floor(P.pos.x / CS), pcz = Math.floor(P.pos.z / CS), R = OPT.dist;
-  const need = [];
-  for (let dz = -R - 1; dz <= R + 1; dz++) for (let dx = -R - 1; dx <= R + 1; dx++) { if (dx * dx + dz * dz > (R + 1.5) * (R + 1.5)) continue; const k = chunkKey(pcx + dx, pcz + dz); if (!world.chunks.has(k)) need.push([dx * dx + dz * dz, pcx + dx, pcz + dz]); }
+  const need = [], here = pcx + ',' + pcz + ',' + R + ',' + dim;
+  if (here !== chunkHere) for (let dz = -R - 1; dz <= R + 1; dz++) for (let dx = -R - 1; dx <= R + 1; dx++) { if (dx * dx + dz * dz > (R + 1.5) * (R + 1.5)) continue; const k = chunkKey(pcx + dx, pcz + dz); if (!world.chunks.has(k)) need.push([dx * dx + dz * dz, pcx + dx, pcz + dz]); }
   need.sort((a, b) => a[0] - b[0]);
   for (const [, cx, cz] of need) { world.generate(cx, cz); if (performance.now() - t0 > budgetMs * .5) break; }
+  if (here !== chunkHere && performance.now() - t0 <= budgetMs * .5) chunkHere = here; // 둘레가 다 만들어졌으면 자리를 옮길 때까지 다시 찾지 않음
   const todo = [];
   for (const c of world.chunks.values()) { const dx = c.cx - pcx, dz = c.cz - pcz; if (dx * dx + dz * dz > (R + .5) * (R + .5)) continue; if (!c.dirty) continue;
     if (!world.chunks.has(chunkKey(c.cx + 1, c.cz)) || !world.chunks.has(chunkKey(c.cx - 1, c.cz)) || !world.chunks.has(chunkKey(c.cx, c.cz + 1)) || !world.chunks.has(chunkKey(c.cx, c.cz - 1))) continue;
     todo.push([dx * dx + dz * dz, c]); }
   todo.sort((a, b) => a[0] - b[0]);
   for (const [, c] of todo) { remesh(c); if (performance.now() - t0 > budgetMs) break; }
-  for (const [k, c] of world.chunks) { const dx = c.cx - pcx, dz = c.cz - pcz; if (dx * dx + dz * dz > (R + 3.5) * (R + 3.5)) { dropMesh(k); world.chunks.delete(k); } }
+  for (const [k, c] of world.chunks) { const dx = c.cx - pcx, dz = c.cz - pcz; if (dx * dx + dz * dz > (R + 3.5) * (R + 3.5)) { dropMesh(k); world.forget(k); } }
 }
 function remesh(c) { const k = chunkKey(c.cx, c.cz); dropMesh(k); const m = buildMesh(world, c); if (m.solid) scene.add(m.solid); if (m.water) scene.add(m.water); meshes.set(k, m); c.dirty = false; }
+/* ── 횃불 불꽃: 가까운 횃불만 점 하나씩 (그리기 1번) ── */
+const FLN = 160, flGeo = new THREE.BufferGeometry(); flGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FLN * 3), 3).setUsage(THREE.DynamicDrawUsage)); flGeo.setDrawRange(0, 0);
+const flMat = new THREE.ShaderMaterial({transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {t: {value: 0}, px: {value: 600}},
+  vertexShader: 'uniform float px,t; varying float vS; void main(){ vS=fract(sin(dot(floor(position),vec3(12.9,78.2,37.7)))*43758.5)*6.28; vec4 m=modelViewMatrix*vec4(position,1.); gl_PointSize=clamp(px*.62/-m.z,2.,420.); gl_Position=projectionMatrix*m; }',
+  fragmentShader: `uniform float t; varying float vS;
+    void main(){ vec2 p=gl_PointCoord*2.-1.; p.y=-p.y; float gl=exp(-dot(p,p)*3.2)*.34; p*=2.6; p.y+=.35; p=floor(p*9.)/9.; // 도트 느낌
+      float w=sin(t*9.+vS+p.y*4.)*.16*max(p.y,0.); p.x+=w; float h=1.05+.18*sin(t*13.+vS*3.); float r=.52*(1.-smoothstep(-.4,h,p.y))*smoothstep(-.62,-.2,p.y);
+      float d=abs(p.x)/max(r,.001); float f=step(d,1.)*step(p.y,h)*step(-.6,p.y); vec3 c=mix(vec3(1.,.95,.62),mix(vec3(1.,.66,.14),vec3(1.,.3,.06),smoothstep(.1,.95,p.y)),smoothstep(.15,.75,d+max(p.y,0.)*.35));
+      gl_FragColor=vec4(c*f+vec3(1.,.55,.18)*gl,1.); if(f+gl<.02) discard; }`});
+const flames = new THREE.Points(flGeo, flMat); flames.frustumCulled = false; scene.add(flames); let flT = 0;
+function updateFlames(dt, now) {
+  flMat.uniforms.t.value = now / 1000 % 1000; flMat.uniforms.px.value = renderer.domElement.height / 1.45;
+  material.uniforms.uFlick.value = waterMat.uniforms.uFlick.value = 1 + Math.sin(now * .011) * .018 + Math.sin(now * .027) * .014;
+  flT -= dt; if (flT > 0) return; flT = .2; const a = flGeo.attributes.position.array, L = [];
+  for (const m of meshes.values()) if (m.torches) for (let i = 0; i < m.torches.length; i += 4) { const d = Math.hypot(m.torches[i] - P.pos.x, m.torches[i + 1] - P.pos.y, m.torches[i + 2] - P.pos.z); if (d < 56) L.push([d, m.torches[i], m.torches[i + 1], m.torches[i + 2], m.torches[i + 3]]); }
+  if (L.length > FLN) L.sort((p, q) => p[0] - q[0]); const n = Math.min(FLN, L.length);
+  for (let i = 0; i < n; i++) { const q = torchTip(L[i][4]); a[i * 3] = L[i][1] + q[0]; a[i * 3 + 1] = L[i][2] + q[1] + .06; a[i * 3 + 2] = L[i][3] + q[2]; if (L[i][0] < 14 && Math.random() < .05) mobs.puff(L[i][1] + q[0], L[i][2] + q[1] + .1, L[i][3] + q[2], '#8a7a80', 1, .3); }
+  flGeo.setDrawRange(0, n); flGeo.attributes.position.needsUpdate = true;
+}
 function dropMesh(k) { const m = meshes.get(k); if (!m) return; for (const me of [m.solid, m.water]) if (me) { scene.remove(me); me.geometry.dispose(); } meshes.delete(k); }
 
 /* ── 생존: 피해·회복·에너지 ── */
@@ -205,7 +228,7 @@ function giveXp(n) {
 const DEATH = {fall: '높은 곳에서 떨어져', lysis: '용해액에 녹아', drown: '산소가 모자라', starve: '에너지(ATP)가 바닥나', void: '세계 밖으로 떨어져', blast: '용해 아메바가 터져서', mob: '생물의 공격을 받아', heat: '열수 분출구에 데어', plasma: '뜨거운 혈장에 데어'};
 function die(why) {
   P.dead = true; state = 'dead'; if (survival()) stats.deaths++; breakHold = false; useHold = false; for (const k in keys) keys[k] = false;
-  if (ui.open) ui.closeUI();
+  if (ui.open) ui.closeUI(); doneTile();
   document.exitPointerLock && document.exitPointerLock();
   // 가진 것을 그 자리에 떨어뜨림
   for (let i = 0; i < 40; i++) if (inv[i]) { spawnDrop(inv[i], P.pos.x, P.pos.y + 1, P.pos.z, true); inv[i] = null; }
@@ -222,7 +245,7 @@ function respawn() {
   P.pos.set(s[0], s[1], s[2]); ensureAround(); if (isSolid(world.get(Math.floor(P.pos.x), Math.floor(P.pos.y), Math.floor(P.pos.z))) || !bed) P.pos.y = world.surface(Math.floor(P.pos.x), Math.floor(P.pos.z)) + 1.01;
   $('#death').classList.add('hidden'); state = 'play'; lockPointer(); renderStats();
 }
-function ensureAround() { const pcx = Math.floor(P.pos.x / CS), pcz = Math.floor(P.pos.z / CS); for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) world.generate(pcx + dx, pcz + dz); }
+function ensureAround() { const pcx = Math.floor(P.pos.x / CS), pcz = Math.floor(P.pos.z / CS); for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) world.ensure(pcx + dx, pcz + dz); }
 
 function survivalTick(dt) {
   if (!survival()) { P.hp = 20; P.energy = 20; P.air = 10; return; }
@@ -312,11 +335,12 @@ function raycast(maxD) {
 
 /* ── 떨어진 아이템 ── */
 const drops = [];
-function spawnDrop(st, x, y, z, scatter, vel) {
-  if (!st || !st.id || st.n <= 0) return;
-  const m = itemMesh(st.id); const flat = !isBlockItem(st.id) || BLOCKS[st.id].kind === 'plant'; m.scale.setScalar(flat ? .38 : .24); scene.add(m);
+function spawnDrop(st, x, y, z, scatter, vel, remote) {
+  if (!st || !st.id || st.n <= 0) return null;
+  const m = itemMesh(st.id); const flat = !isBlockItem(st.id) || BLOCKS[st.id].kind === 'plant' || BLOCKS[st.id].kind === 'torch'; m.scale.setScalar(flat ? .38 : .24); scene.add(m);
   const v = vel ? vel.clone() : new THREE.Vector3((Math.random() - .5) * (scatter ? 5 : 2), 3 + Math.random() * 2, (Math.random() - .5) * (scatter ? 5 : 2));
   drops.push({st: {...st}, m, flat, pos: new THREE.Vector3(x, y, z), v, age: 0, pick: vel ? 1.5 : .5, spin: Math.random() * 6});
+  const d = drops[drops.length - 1]; if (!remote) ON.dropNew(d); return d;
 }
 function throwStack(st) { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(6); d.y += 1.5; spawnDrop(st, camera.position.x, camera.position.y - .3, camera.position.z, false, d); }
 function updateDrops(dt) {
@@ -339,13 +363,15 @@ function updateDrops(dt) {
       const dx = P.pos.x - d.pos.x, dy = P.pos.y + .8 - d.pos.y, dz = P.pos.z - d.pos.z, dist = Math.hypot(dx, dy, dz);
       if (dist < 2.4) {
         if (dist > .6) { d.pos.x += dx * dt * 8; d.pos.y += dy * dt * 8; d.pos.z += dz * dt * 8; }
-        else { const left = addItem(d.st); if (left < d.st.n) { AU.pop(); if (ui.open) ui.refresh(); } if (!left) { killDrop(i); continue; } d.st.n = left; }
+        else if (ON.on() && d.own !== ON.N.me) { if (canHold(d.st)) ON.dropWant(d); }
+        else { const had = d.st.n, left = addItem(d.st); if (left < had) { AU.pop(); if (ui.open) ui.refresh(); } if (!left) { ON.dropGone(d); killDrop(i); continue; } if (left < had) { ON.dropGone(d); d.st.n = left; ON.dropNew(d); } }
       }
     }
     d.m.position.set(d.pos.x, d.pos.y + Math.sin(d.age * 2.5) * .06 + .08, d.pos.z);
     if (d.flat) d.m.rotation.set(0, Math.atan2(camera.position.x - d.pos.x, camera.position.z - d.pos.z), 0); else d.m.rotation.set(0, d.spin, 0);
   }
 }
+function canHold(st) { return inv.slice(0, 36).some(s => !s || (s.id === st.id && !st.d && !s.d && s.n < maxStack(st.id))); }
 function killDrop(i) { const d = drops[i]; scene.remove(d.m); if (d.m.material !== plainMat) d.m.material.dispose(); drops.splice(i, 1); }
 
 /* ── 캐기·놓기·쓰기 ── */
@@ -370,7 +396,7 @@ function useTool(slotI, amount = 1) {
 }
 function removeTileAt(x, y, z) {
   const k = tkey(x, y, z), t = tiles[k]; if (!t) return; delete tiles[k];
-  if (ui.open && ui.tile === t) ui.closeUI();
+  if (ui.open && ui.tile === t) { ui.closeUI(); openTile = null; ON.unlock(); if (state === 'ui') { state = 'play'; lockPointer(); } }
   const list = t.type === 'box' ? t.slots : t.type === 'inc' ? [t.in, t.fuel, t.out] : [];
   for (const s of list) if (s) spawnDrop(s, x + .5, y + .5, z + .5, true);
   if (t.type === 'inc' && t.xp >= 1) giveXp(Math.floor(t.xp));
@@ -380,10 +406,11 @@ function doBreak(t) {
   const info = digInfo(id, inv[sel] && inv[sel].id, !survival());
   const k0 = tkey(t.x, t.y, t.z), tile0 = tiles[k0];
   if (id === 26 && !tile0 && world.loot[k0] && survival()) tiles[k0] = lootTile(world.loot[k0]);
-  world.set(t.x, t.y, t.z, 0); burst(t.x, t.y, t.z, id); AU.brk(id); swing = 1; exhaust(.005);
+  world.set(t.x, t.y, t.z, 0); burst(t.x, t.y, t.z, id); AU.brk(id); swing = 1; ON.swing(); exhaust(.005);
   removeTileAt(t.x, t.y, t.z);
   breakLinked(t.x, t.y, t.z, id, tile0);
   const above = world.get(t.x, t.y + 1, t.z); if (above && (BLOCKS[above].kind === 'plant' || BLOCKS[above].kind === 'flat')) { world.set(t.x, t.y + 1, t.z, 0); delete tiles[tkey(t.x, t.y + 1, t.z)]; if (survival()) for (const st of blockDrops(above, true)) spawnDrop(st, t.x + .5, t.y + 1.3, t.z + .5); }
+  dropTorches(t.x, t.y, t.z);
   for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) { const n = world.get(t.x + dx, t.y + dy, t.z + dz); if (isLiquid(n)) { flowQ.push([t.x, t.y, t.z, n, 4]); break; } }
   if (survival()) {
     for (const st of blockDrops(id, info.ok)) spawnDrop(st, t.x + .5, t.y + .4, t.z + .5);
@@ -392,6 +419,12 @@ function doBreak(t) {
     if (!info.ok && BLOCKS[id].tier) toast(BLOCKS[id].tier > 1 ? `${['', '', '뼈', '헤모 철'][BLOCKS[id].tier]} 이상의 채굴 집게가 있어야 얻을 수 있어요` : '채굴 집게로 캐야 얻을 수 있어요');
   }
   markSave();
+}
+// 받치던 블록이 사라진 횃불은 떨어짐
+function dropTorches(x, y, z) {
+  if (isSolid(world.get(x, y, z))) return;
+  for (const [f, dx, dy, dz] of [[2, 0, 1, 0], [0, 1, 0, 0], [1, -1, 0, 0], [4, 0, 0, 1], [5, 0, 0, -1]]) { const X = x + dx, Y = y + dy, Z = z + dz; if (world.get(X, Y, Z) !== TORCH) continue; const g = world.faceOf(X, Y, Z); if ((g < 0 ? 2 : g) !== f) continue;
+    world.set(X, Y, Z, 0); delete world.facing[tkey(X, Y, Z)]; if (survival()) spawnDrop({id: TORCH, n: 1}, X + .5, Y + .3, Z + .5); }
 }
 // 문 두 칸·근육 팔처럼 붙어 있는 블록 같이 정리
 function breakLinked(x, y, z, id, tile0) {
@@ -405,25 +438,30 @@ function breakLinked(x, y, z, id, tile0) {
 }
 const flowQ = []; let flowT = 0;
 function flow(dt) { flowT -= dt; if (flowT > 0 || !flowQ.length) return; flowT = .35; const n = flowQ.splice(0, 24);
-  for (const [x, y, z, id, life] of n) { if (world.get(x, y, z)) continue; world.set(x, y, z, id); if (life <= 0) continue; if (!world.get(x, y - 1, z)) flowQ.push([x, y - 1, z, id, life]); else for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!world.get(x + dx, y, z + dz) && world.get(x + dx, y - 1, z + dz)) flowQ.push([x + dx, y, z + dz, id, life - 1]); } }
+  for (const [x, y, z, id, life] of n) { const was = world.get(x, y, z); if (was && was !== TORCH) continue; if (was) { delete world.facing[tkey(x, y, z)]; if (survival() && id === 10) spawnDrop({id: TORCH, n: 1}, x + .5, y + .5, z + .5); AU.hiss(); } world.set(x, y, z, id); if (life <= 0) continue; if (!world.get(x, y - 1, z) || world.get(x, y - 1, z) === TORCH) flowQ.push([x, y - 1, z, id, life]); else for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if ((!world.get(x + dx, y, z + dz) || world.get(x + dx, y, z + dz) === TORCH) && world.get(x + dx, y - 1, z + dz)) flowQ.push([x + dx, y, z + dz, id, life - 1]); } }
 function doPlace(t) {
   const it = inv[sel]; if (!it || !isBlockItem(it.id)) return false; const id = it.id, b = BLOCKS[id];
   const x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
   const cur = world.get(x, y, z); if (cur && !isLiquid(cur) && BLOCKS[cur].kind !== 'plant') return false;
   if (b.kind === 'plant') { const below = world.get(x, y - 1, z); if (!isSolid(below) || (id === 35 && ![1, 2, 8].includes(below)) || (id === 56 && ![55, 1, 2].includes(below))) return false; }
   if (b.kind === 'flat' && BLOCKS[world.get(x, y - 1, z)]?.kind !== 'solid') return false;
+  let tf = 2; if (b.kind === 'torch') { // 바닥 또는 바라본 벽에 붙임 (tf: 벽에서 바깥을 보는 방향)
+    const holds = (a, bb, c) => isSolid(world.get(a, bb, c)); if (cur && isLiquid(cur)) { toast('물속에서는 횃불이 꺼져요'); return false; }
+    if (t.n[1] === 0 && holds(t.x, t.y, t.z)) tf = t.n[0] > 0 ? 0 : t.n[0] < 0 ? 1 : t.n[2] > 0 ? 4 : 5;
+    else if (!holds(x, y - 1, z)) { tf = [0, 1, 4, 5].find(f => holds(x - circuit.DIRS[f][0], y, z - circuit.DIRS[f][2])) ?? -1; if (tf < 0) return false; } }
   if (id === 50) { const up = world.get(x, y + 1, z); if ((up && !isLiquid(up) && BLOCKS[up].kind !== 'plant') || y + 1 >= CH) return false; const p = P.pos; if (x + 1 > p.x - HW && x < p.x + HW && z + 1 > p.z - HW && z < p.z + HW && y + 2 > p.y && y < p.y + PH) return false; }
   if (isSolid(id)) { const p = P.pos; if (x + 1 > p.x - HW && x < p.x + HW && z + 1 > p.z - HW && z < p.z + HW && y + 1 > p.y && y < p.y + PH) return false; }
   if (y < 1 || y >= CH) return false;
   if (dim === 1 && id === 10) { burst(x, y, z, 10); AU.splash(); toast('너무 뜨거워서 체액이 금세 증발했어요'); if (survival()) { it.n--; if (it.n <= 0) inv[sel] = null; renderHotbar(); } return true; }
   const fk = tkey(x, y, z);
-  if (id === 43) world.facing[fk] = lookFace();
+  if (id === TORCH) world.facing[fk] = tf; else if (id === 43) world.facing[fk] = lookFace();
   else if (id === 45 || id === 52) world.facing[fk] = P.pitch > .85 ? 3 : P.pitch < -.85 ? 2 : opposite(lookFace());
   else if (id === 50) { world.facing[fk] = world.facing[tkey(x, y + 1, z)] = lookFace(); world.set(x, y + 1, z, 50); }
-  world.set(x, y, z, id); AU.place(); swing = 1;
+  world.set(x, y, z, id); AU.place(); swing = 1; ON.swing();
   if (id === 26) tiles[tkey(x, y, z)] = {type: 'box', slots: Array(27).fill(null)};
   if (id === 25) tiles[tkey(x, y, z)] = {type: 'inc', in: null, fuel: null, out: null, burn: 0, burnMax: 0, prog: 0, xp: 0};
   if (id === 35) tiles[tkey(x, y, z)] = {type: 'sap', t: 60 + Math.random() * 90};
+  ON.sendTile(fk, tiles[fk]);
   if (survival()) { it.n--; if (it.n <= 0) inv[sel] = null; renderHotbar(); }
   if (isLiquid(id)) flowQ.push([x, y - 1, z, id, 4]);
   markSave(); return true;
@@ -437,10 +475,11 @@ function useAction(fromHold) {
   if (t && !P.sneak && !fromHold) {
     const id = t.id;
     if (id === 24) { openScreen('table'); return; }
-    if (id === 25 || id === 36) { const k = tkey(t.x, t.y, t.z); tiles[k] = tiles[k] || {type: 'inc', in: null, fuel: null, out: null, burn: 0, burnMax: 0, prog: 0, xp: 0}; openScreen('inc', tiles[k]); return; }
-    if (id === 26) { const k = tkey(t.x, t.y, t.z); tiles[k] = tiles[k] || (world.loot[k] ? lootTile(world.loot[k]) : {type: 'box', slots: Array(27).fill(null)}); AU.door(); openScreen('box', tiles[k]); markSave(); return; }
+    if ((id === 25 || id === 36 || id === 26) && !fromHold) { const who = ON.lockedBy(tkey(t.x, t.y, t.z)); if (who) { toast(`${who}님이 쓰는 중이에요. 잠시 기다려 주세요`); return; } }
+    if (id === 25 || id === 36) { const k = tkey(t.x, t.y, t.z); tiles[k] = tiles[k] || {type: 'inc', in: null, fuel: null, out: null, burn: 0, burnMax: 0, prog: 0, xp: 0}; ON.lock(k); openTile = k; openScreen('inc', tiles[k]); return; }
+    if (id === 26) { const k = tkey(t.x, t.y, t.z); tiles[k] = tiles[k] || (world.loot[k] ? lootTile(world.loot[k]) : {type: 'box', slots: Array(27).fill(null)}); AU.door(); ON.lock(k); openTile = k; ON.sendTile(k, tiles[k]); openScreen('box', tiles[k]); markSave(); return; }
     if (id === 39 || id === 40) { world.set(t.x, t.y, t.z, id === 39 ? 40 : 39); AU.click(); swing = 1; markSave(); return; }
-    if (id === 43 || id === 44) { const k = tkey(t.x, t.y, t.z), tt = tiles[k] || (tiles[k] = {}); tt.delay = (tt.delay || 1) % 4 + 1; AU.click(); toast(`시냅스 지연: ${tt.delay}틱 (${(tt.delay * .1).toFixed(1)}초)`); markSave(); return; }
+    if (id === 43 || id === 44) { const k = tkey(t.x, t.y, t.z), tt = tiles[k] || (tiles[k] = {}); tt.delay = (tt.delay || 1) % 4 + 1; ON.sendTile(k, tt); AU.click(); toast(`시냅스 지연: ${tt.delay}틱 (${(tt.delay * .1).toFixed(1)}초)`); markSave(); return; }
     if (id === 50 || id === 51) { circuit.toggleDoor(t.x, t.y, t.z); swing = 1; markSave(); return; }
     if (id === 62) { openNote('연구 일지', journalText(t.x * 31 + t.z)); return; }
     if (id === 34) { useCapsule(t); return; }
@@ -454,7 +493,7 @@ function useAction(fromHold) {
   if (s && drugOf(s.id) && !fromHold) { useDrug(s); return; }
   if (s && s.id === 339 && !fromHold) { if (t) plantSeed(t); else toast('칼슘 블록 받침을 바라보고 심어요'); return; }
   if (s && s.id === 335 && !fromHold) { openNote('연구 일지', journalText(Math.floor(Math.random() * 1e6))); return; }
-  if (mobTarget && s && !fromHold) { const m = mobTarget.m; if (m.def.food === s.id && m.age >= 0) { if (m.loveCD > 0 || m.love > 0) { toast('지금은 쉬고 싶어 해요'); return; } m.love = 30; if (survival()) { s.n--; if (!s.n) inv[sel] = null; renderHotbar(); } AU.love(); return; } }
+  if (mobTarget && s && !fromHold) { const m = mobTarget.m; if (m.def.food === s.id && m.age >= 0) { if (m.loveCD > 0 || m.love > 0) { toast('지금은 쉬고 싶어 해요'); return; } m.love = 30; if (m.rep) ON.feed(m); if (survival()) { s.n--; if (!s.n) inv[sel] = null; renderHotbar(); } AU.love(); return; } }
   if (s && armorOf(s.id) && !fromHold) { const k = armorOf(s.id).slot; const old = inv[36 + k]; inv[36 + k] = s; inv[sel] = old; AU.place(); renderHotbar(); renderStats(true); markSave(); return; }
   if (s && bowOf(s.id)) { if (!fromHold && !charging) { if (survival() && !inv.slice(0, 36).some(x => x && x.id === 274)) { toast('바늘 가시가 없어요'); return; } charging = {t: 0, slot: sel}; } return; }
   if (s && foodOf(s.id) && survival()) { if (P.energy < 20 && !eating) eating = {slot: sel, id: s.id, t: 0}; else if (P.energy >= 20 && !fromHold) toast('배가 불러서 지금은 못 먹어요'); return; }
@@ -465,16 +504,19 @@ function useCapsule(t) {
   if (isNight() && diff > 0 && mobs.list.some(m => m.def.kind === 'hostile' && m.pos.distanceTo(P.pos) < 10)) { toast('근처에 위험한 생물이 있어서 잘 수 없어요'); return; }
   bed = [t.x, t.y, t.z];
   if (!isNight()) { toast('부활 지점을 이 휴면 캡슐로 정했어요 (잠은 밤에만 잘 수 있어요)'); markSave(); return; }
+  if (ON.on()) { state = 'sleep'; sleepT = 0; $('#sleepFade').classList.add('on'); ON.sleep(); return; }
   state = 'sleep'; const f = $('#sleepFade'); f.classList.add('on'); toast('휴면 상태로 대사를 줄이고 잠들어요…');
   setTimeout(() => { time = .02; f.classList.remove('on'); state = 'play'; lockPointer(); toast('좋은 아침! 부활 지점이 저장됐어요'); saveWorld(); }, 1800);
 }
+let sleepT = 0;
+function stopSleep(why) { if (state !== 'sleep') return; $('#sleepFade').classList.remove('on'); state = 'play'; lockPointer(); if (why) toast(why); }
 function fireBow() {
   const c = charging; charging = null; if (!c) return; const s = inv[c.slot]; if (!s || !bowOf(s.id)) return;
   const k = Math.min(1, c.t / 1); if (k < .15) return;
   if (survival()) { const i = inv.slice(0, 36).findIndex(x => x && x.id === 274); if (i < 0) return; inv[i].n--; if (!inv[i].n) inv[i] = null; s.d = (s.d || 0) + 1; if (s.d >= bowOf(s.id).dur) { inv[c.slot] = null; AU.broke(); } renderHotbar(); }
   const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
   mobs.shoot('spike', camera.position.clone().addScaledVector(d, .5), d.multiplyScalar(10 + k * 22), 'player', Math.round(2 + k * 7));
-  AU.shoot(); swing = .6;
+  AU.shoot(); swing = .6; ON.swing();
 }
 // 새싹 → 나무
 function growTree(x, y, z) {
@@ -487,7 +529,7 @@ function growTree(x, y, z) {
 /* ── 4단계: 신경 회로 ── */
 function occupied(x, y, z) {
   const inCell = (p, hw, h) => p.x + hw > x && p.x - hw < x + 1 && p.z + hw > z && p.z - hw < z + 1 && p.y < y + .45 && p.y + h > y;
-  if (!P.dead && inCell(P.pos, HW, PH)) return true;
+  if (!P.dead && inCell(P.pos, HW, PH)) return true; for (const o of ON.here()) if (!o.pp.dead && inCell(o.to, HW, PH)) return true;
   for (const m of mobs.list) if (!m.dead && inCell(m.pos, m.def.w * (m.scale || 1) / 2, m.def.h * (m.scale || 1))) return true;
   return false;
 }
@@ -502,7 +544,7 @@ function fireTrap(x, y, z, f) {
   mobs.shoot('spike', from, v, 'trap', 3); mobs.puff(from.x, from.y, from.z, '#f4f0e8', 4, 1); AU.shoot();
 }
 const circuit = makeCircuit({get world() { return world; }, get tiles() { return tiles; }, tkey, occupied,
-  setBlock: (x, y, z, id) => { world.set(x, y, z, id); markSave(); }, fire: fireTrap, sfx: n => AU[n] && AU[n](), pushEntities});
+  mine: (x, z) => ON.mine(x, z), setBlock: (x, y, z, id) => { world.set(x, y, z, id); markSave(); }, fire: fireTrap, sfx: n => AU[n] && AU[n](), pushEntities});
 
 /* ── 4단계: 구조물 보물·일지·교환·나침반·미니 보스 ── */
 const LOOT = {
@@ -561,8 +603,8 @@ function useCompass() {
   toast(`🧭 ${p.name}: ${dn}쪽으로 약 ${d}칸`);
 }
 function bossDown(m) {
-  if (m.type === 'capsid') { win(m); return; }
-  if (m.sid) cleared[m.sid] = true;
+  if (m.type === 'capsid') { ON.event('win'); win(m); return; }
+  if (m.sid) { cleared[m.sid] = true; ON.event('clear', m.sid); } ON.event('toast', `${m.def.name}을(를) 물리쳤어요!`);
   const g = STYPES[Object.keys(STYPES).find(k => STYPES[k].boss === m.type)] || {};
   AU.bossDown(); toast(`${m.def.name}을(를) 물리쳤어요! ${g.genome ? itemName(g.genome) + '을(를) 얻었어요' : ''}${m.type === 'rtgolem' ? ' — 최종 열쇠 재료예요!' : ''}`); saveWorld();
 }
@@ -572,19 +614,19 @@ function tickStructures(dt) {
   for (const p of near) {
     const d2 = Math.hypot(p.cx - P.pos.x, p.cz - P.pos.z);
     if (p.type === 'village' && d2 < 64 && p.villagers) {
-      p.villagers.forEach((v, i) => { if (!world.chunk(v.x, v.z) || mobs.list.some(m => m.village === p.id && m.vi === i)) return; if (p.seen && Math.hypot(v.x - P.pos.x, v.z - P.pos.z) < 24) return;
+      p.villagers.forEach((v, i) => { if (!ON.mine(v.x, v.z) || !world.chunk(v.x, v.z) || mobs.list.some(m => m.village === p.id && m.vi === i)) return; if (p.seen && Math.hypot(v.x - P.pos.x, v.z - P.pos.z) < 24) return;
         const m = mobs.spawn(v.type, v.x, v.y + .05, v.z); m.village = p.id; m.vi = i; m.home = {x: v.x, z: v.z}; });
       p.seen = true;
     }
-    if (p.boss && !cleared[p.id] && survival() && !P.dead) {
-      const b = p.boss, d3 = Math.hypot(b.x - P.pos.x, b.y - P.pos.y, b.z - P.pos.z);
-      if (d3 < 14 && !mobs.list.some(m => m.sid === p.id)) { const T = STYPES[p.type], m = mobs.spawn(T.boss, b.x, b.y, b.z); m.sid = p.id; m.engagedT = 8; toast(`⚠ ${m.def.name}이(가) 깨어났어요!`); AU.boom(); shake = Math.max(shake, .4); }
+    if (p.boss && !cleared[p.id] && survival() && ON.mine(p.boss.x, p.boss.z)) {
+      const b = p.boss, near14 = ON.anyNear(new THREE.Vector3(b.x, b.y, b.z), 14);
+      if (near14 && !mobs.list.some(m => m.sid === p.id)) { const T = STYPES[p.type], m = mobs.spawn(T.boss, b.x, b.y, b.z); m.sid = p.id; m.engagedT = 8; toast(`⚠ ${m.def.name}이(가) 깨어났어요!`); AU.boom(); shake = Math.max(shake, .4); }
     }
   }
   // 감염 둥지
   if (diff > 0) for (const k in world.nests) {
     const [x, y, z] = k.split(',').map(Number); if (Math.abs(x - P.pos.x) > 24 || Math.abs(z - P.pos.z) > 24 || Math.abs(y - P.pos.y) > 16) continue;
-    if (world.get(x, y, z) !== 63) continue;
+    if (world.get(x, y, z) !== 63 || !ON.mine(x, z)) continue;
     nestT[k] = (nestT[k] ?? 2) - step; if (nestT[k] > 0) continue; nestT[k] = 7 + Math.random() * 5;
     if (mobs.list.filter(m => m.nest === k).length >= 3) continue;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!world.get(x + dx, y, z + dz) && !world.get(x + dx, y + 1, z + dz) && isSolid(world.get(x + dx, y - 1, z + dz))) { const m = mobs.spawn(world.nests[k], x + dx + .5, y + .02, z + dz + .5); m.nest = k; mobs.puff(m.pos.x, m.pos.y + .5, m.pos.z, '#8a5bb0', 8); break; } }
@@ -605,7 +647,7 @@ function plantSeed(t) {
   let lys = false; for (let dx = -4; dx <= 4 && !lys; dx++) for (let dz = -4; dz <= 4 && !lys; dz++) for (let dy = -2; dy <= 1; dy++) if (world.get(t.x + dx, t.y + dy, t.z + dz) === 11) { lys = true; break; }
   if (!lys) { toast('용해액 웅덩이 옆(4칸 안)이어야 씨앗이 싹 터요'); return; }
   const y = t.y + 1; for (let v = 0; v <= 4; v++) if (world.get(t.x, y + v, t.z)) { toast('씨앗 위에 관문이 자랄 빈 공간(5칸)이 필요해요'); return; }
-  const f = lookFace(); world.set(t.x, y, t.z, 76); tiles[tkey(t.x, y, t.z)] = {type: 'vseed', t: survival() ? 30 : 3, a: f >= 4 ? 'x' : 'z'};
+  const f = lookFace(); world.set(t.x, y, t.z, 76); tiles[tkey(t.x, y, t.z)] = {type: 'vseed', t: survival() ? 30 : 3, a: f >= 4 ? 'x' : 'z'}; ON.sendTile(tkey(t.x, y, t.z), tiles[tkey(t.x, y, t.z)]);
   const s = inv[sel]; if (survival()) { s.n--; if (!s.n) inv[sel] = null; renderHotbar(); }
   AU.place(); swing = 1; toast('혈관 씨앗을 심었어요! 30초 뒤 관문이 열려요'); markSave();
 }
@@ -622,13 +664,14 @@ function closePortalNear(x, y, z) { // 테가 깨지면 이어진 관문 블록�
   for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) if (world.get(x + dx, y + dy, z + dz) === 74) q.push([x + dx, y + dy, z + dz]);
   let n = 0; while (q.length && n < 60) { const [a, b, c] = q.pop(), k = tkey(a, b, c); if (seen.has(k) || world.get(a, b, c) !== 74) continue; seen.add(k); world.set(a, b, c, 0); n++; mobs.puff(a + .5, b + .5, c + .5, '#ff4a6a', 3, 1.5);
     for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) q.push([a + dx, b + dy, c + dz]); }
-  if (n) { AU.broke(); portals[dim] = portals[dim].filter(p => world.get(p.x, p.y + 1, p.z) === 74); markSave(); }
+  if (n) { AU.broke(); portals[dim] = portals[dim].filter(p => world.get(p.x, p.y + 1, p.z) === 74); ON.event('portals', portals); markSave(); }
 }
 function switchDim(to, pos) {
   if (to === dim) { P.pos.copy(pos); return; }
+  ON.handover(true); ON.flush();
   mobsBy[dim] = mobs.save(); mobs.clear(); for (let i = drops.length - 1; i >= 0; i--) killDrop(i);
-  for (const k of [...meshes.keys()]) dropMesh(k); world.chunks.clear();
-  dim = to; world = worlds[to]; tiles = tilesBy[to]; nestT = {}; compassT = 0; mobTarget = null; target = null;
+  for (const k of [...meshes.keys()]) dropMesh(k); world.forgetAll(); chunkHere = '';
+  dim = to; world = worlds[to]; tiles = tilesBy[to]; hookWorlds(); nestT = {}; compassT = 0; mobTarget = null; target = null;
   P.pos.copy(pos); P.vel.set(0, 0, 0); P.fallTop = null; ensureAround(); mobs.load(mobsBy[to]);
 }
 function findPortalY(x, z) {
@@ -642,9 +685,9 @@ function travel() {
   switchDim(to, new THREE.Vector3(tx + .5, 70, tz + .5));
   const range = to === 1 ? 24 : 64; let pt = null, best = 1e9;
   for (const p of [...portals[to]]) { const d = Math.hypot(p.x - tx, p.z - tz); if (d > range || d >= best) continue;
-    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) world.generate(Math.floor(p.x / CS) + dx, Math.floor(p.z / CS) + dz);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) world.ensure(Math.floor(p.x / CS) + dx, Math.floor(p.z / CS) + dz);
     if (world.get(p.x, p.y + 1, p.z) === 74) { pt = p; best = d; } else portals[to].splice(portals[to].indexOf(p), 1); }
-  if (!pt) { const y = findPortalY(tx, tz); pt = {x: tx, y, z: tz, a}; buildPortal(tx, y, tz, a, true); portals[to].push(pt); }
+  if (!pt) { const y = findPortalY(tx, tz); pt = {x: tx, y, z: tz, a}; buildPortal(tx, y, tz, a, true); portals[to].push(pt); ON.event('portals', portals); }
   const off = 2.5; P.pos.set(pt.a === 'x' ? pt.x + .5 : pt.x + off, pt.y + .02, pt.a === 'x' ? pt.z + off : pt.z + .5);
   if (isSolid(world.get(Math.floor(P.pos.x), Math.floor(P.pos.y), Math.floor(P.pos.z))) || isSolid(world.get(Math.floor(P.pos.x), Math.floor(P.pos.y) + 1, Math.floor(P.pos.z)))) { world.set(Math.floor(P.pos.x), Math.floor(P.pos.y), Math.floor(P.pos.z), 0); world.set(Math.floor(P.pos.x), Math.floor(P.pos.y) + 1, Math.floor(P.pos.z), 0); }
   P.yaw = pt.a === 'x' ? 0 : -Math.PI / 2; ensureAround();
@@ -724,25 +767,25 @@ function exitAbyss() {
 let abyssT = 0;
 function tickAbyss(dt) {
   if (dim !== 2) return; abyssT -= dt; if (abyssT > 0) return; abyssT = 1;
-  if (!stats.won && survival() && !P.dead && !mobs.list.some(m => m.type === 'capsid')) { const m = mobs.spawn('capsid', 0, AY + 30, 0); m.scale = 1.6; m.g.scale.setScalar(1.6); m.engagedT = 10; AU.boom(); shake = Math.max(shake, .5); toast('⚠ 캡시드 여왕이 나타났어요!'); }
+  if (!stats.won && survival() && !P.dead && ON.mine(0, 0) && !mobs.list.some(m => m.type === 'capsid')) { const m = mobs.spawn('capsid', 0, AY + 30, 0); m.scale = 1.6; m.g.scale.setScalar(1.6); m.engagedT = 10; AU.boom(); shake = Math.max(shake, .5); toast('⚠ 캡시드 여왕이 나타났어요!'); }
 }
 function exitGate() { // 가운데 섬 위 돌아가는 관문
   const y = world.surface(0, 0);
   for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const edge = Math.abs(a) === 2 || Math.abs(b) === 2; world.set(a, y, b, edge ? 81 : 83); if (!edge) world.set(a, y - 1, b, 81); for (let k = 1; k <= 3; k++) world.set(a, y + k, b, 0); }
   world.set(0, y + 1, 3, 22);
 }
-function win(m) {
-  stats.won = true; stats.winT = Math.round(stats.t); AU.bossDown(); shake = Math.max(shake, .8);
+function win(m, guest) {
+  stats.won = true; if (ON.on()) stats.coop = true; stats.winT = Math.round(stats.t); AU.bossDown(); shake = Math.max(shake, .8);
   for (let i = 0; i < 6; i++) setTimeout(() => { mobs.puff(m.pos.x, m.pos.y + 4, m.pos.z, ['#c8a0ff', '#ff8ad0', '#ffe46a'][i % 3], 30, 7); AU.boom(); }, i * 300);
   for (const o of [...mobs.list]) if (o.def.dim === 2 && o !== m) { mobs.puff(o.pos.x, o.pos.y, o.pos.z, '#ffffff', 8); mobs.remove(o); }
-  exitGate(); toast('🏆 캡시드 여왕을 물리쳤어요! 행성의 감염이 멈추고 있어요…'); saveWorld();
+  if (!guest) exitGate(); toast('🏆 캡시드 여왕을 물리쳤어요! 행성의 감염이 멈추고 있어요…'); saveWorld();
   setTimeout(showEnding, 3800);
 }
 const fmtT = t => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + '시간 ' : '') + m + '분 ' + s + '초'; };
 function showEnding() {
   state = 'ui'; breakHold = false; useHold = false; for (const k in keys) keys[k] = false; document.exitPointerLock && document.exitPointerLock();
-  const e = $('#ending'); $('#endStats').innerHTML = `처치 시간 <b>${fmtT(stats.winT)}</b> · 쓰러진 횟수 <b>${stats.deaths}번</b> · 난이도 <b>${DIFF[diff].name}</b>`;
-  $('#endRank').classList.toggle('hidden', !(window.BioGoal && survival()));
+  const e = $('#ending'); $('#endStats').innerHTML = `처치 시간 <b>${fmtT(stats.winT)}</b> · 쓰러진 횟수 <b>${stats.deaths}번</b> · 난이도 <b>${DIFF[diff].name}</b>${stats.coop ? ' · 함께 해냈어요 (온라인 기록은 랭킹에 올리지 않아요)' : ''}`;
+  $('#endRank').classList.toggle('hidden', !(window.BioGoal && survival() && !stats.coop));
   e.classList.remove('hidden'); const sc = $('#endScroll'); sc.style.animation = 'none'; void sc.offsetWidth; sc.style.animation = '';
 }
 $('#endRank').onclick = () => { if (!window.BioGoal) return; const v = BioGoal.key([[stats.winT, 1e7, -1], [stats.deaths, 1000, -1]]);
@@ -756,10 +799,10 @@ function tickTiles(dt) {
   tileT += dt; if (tileT < .1) return; const step = tileT; tileT = 0;
   for (const k in tiles) {
     const t = tiles[k]; const [x, y, z] = k.split(',').map(Number);
-    if (!world.chunk(x, z)) continue;
+    if (!world.chunk(x, z) || !ON.ticks(k)) continue;
     if (t.type === 'inc') { const lit = tickIncubator(t, step); const cur = world.get(x, y, z); if (lit && cur === 25) world.set(x, y, z, 36); else if (!lit && cur === 36) world.set(x, y, z, 25); if (ui.open && ui.tile === t) ui.refresh(); }
     else if (t.type === 'vseed') { t.t -= step; if (Math.random() < step * 3) mobs.puff(x + .5, y + .6, z + .5, '#ff4a6a', 2, 1.2);
-      if (t.t <= 0) { delete tiles[k]; if (world.get(x, y, z) === 76) { buildPortal(x, y, z, t.a || 'x', false); portals[dim].push({x, y, z, a: t.a || 'x'}); AU.boom(); shake = Math.max(shake, .3); toast('혈관 관문이 열렸어요! 안에 서 있으면 혈류 차원으로 이동해요'); markSave(); } } }
+      if (t.t <= 0) { delete tiles[k]; if (world.get(x, y, z) === 76) { buildPortal(x, y, z, t.a || 'x', false); portals[dim].push({x, y, z, a: t.a || 'x'}); ON.event('portals', portals); AU.boom(); shake = Math.max(shake, .3); toast('혈관 관문이 열렸어요! 안에 서 있으면 혈류 차원으로 이동해요'); markSave(); } } }
     else if (t.type === 'sap') { t.t -= step; if (t.t <= 0) { if (world.get(x, y, z) === 35 && growTree(x, y, z)) { delete tiles[k]; markSave(); } else t.t = 20; } }
   }
 }
@@ -807,13 +850,15 @@ function selectSlot(i) { sel = (i + 9) % 9; renderHotbar(); }
 $('#hotbar').addEventListener('pointerdown', e => { const b = e.target.closest('.hs'); if (!b) return; e.stopPropagation(); selectSlot(+b.dataset.i); });
 
 /* ── 가방·조립대·보관함·배양기 화면 ── */
-const ui = makeUI({inv, sel: () => sel, creative: () => !survival(), addItem, throwStack, changed: () => { renderHotbar(); markSave(); }, giveXp, sfx: n => AU[n] && AU[n](), traded: () => { giveXp(1); AU.trade(); }});
+const ui = makeUI({inv, sel: () => sel, creative: () => !survival(), addItem, throwStack, changed: () => { if (openTile && ui.open && ui.tile && tiles[openTile] === ui.tile) ON.sendTile(openTile, ui.tile); renderHotbar(); markSave(); }, giveXp, sfx: n => AU[n] && AU[n](), traded: () => { giveXp(1); AU.trade(); }});
+let openTile = null;
 function openScreen(kind, tile) {
   if (kind === 'bag' && !survival()) kind = 'creative';
   state = 'ui'; breakHold = false; useHold = false; for (const k in keys) keys[k] = false;
   document.exitPointerLock && document.exitPointerLock(); ui.openUI(kind, tile);
 }
-function closeScreen() { const note = $('#note'); if (!note.classList.contains('hidden')) { note.classList.add('hidden'); if (!ui.open) { state = 'play'; lockPointer(); return; } } if (!ui.open) return; ui.closeUI(); state = 'play'; lockPointer(); }
+function closeScreen() { const note = $('#note'); if (!note.classList.contains('hidden')) { note.classList.add('hidden'); if (!ui.open) { state = 'play'; lockPointer(); return; } } if (!ui.open) return; ui.closeUI(); doneTile(); state = 'play'; lockPointer(); }
+function doneTile() { if (openTile) { ON.sendTile(openTile, tiles[openTile]); ON.unlock(); openTile = null; } }
 $('#scClose').onclick = closeScreen;
 // ── 7단계: 생명 도감 (제작·배양·편집대·생물·블록/아이템) + 발견 기록
 let seenSet = new Set();
@@ -936,6 +981,9 @@ function lockPointer() { if (!TOUCH && state === 'play' && cvs.requestPointerLoc
 document.addEventListener('pointerlockchange', () => { if (!TOUCH && !document.pointerLockElement && state === 'play') pause(); });
 addEventListener('keydown', e => {
   if (state === 'title' || state === 'dead') return;
+  if (state === 'sleep' && ON.on()) { ON.wake(); stopSleep('일어났어요'); return; }
+  if (e.code === 'KeyT' && state === 'play' && ON.on()) { e.preventDefault(); toggleSay(); return; }
+  if (sayOpen && e.code.startsWith('Digit')) { const n = +e.code.slice(5) - 1; ON.say(n); toggleSay(false); return; }
   if (!$('#book').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyB')) { e.preventDefault(); closeBook(); return; }
   if (e.code === 'KeyB' && state === 'play') { e.preventDefault(); openBook(); return; }
   if (e.code === 'KeyE' && (state === 'play' || state === 'ui')) { e.preventDefault(); state === 'ui' ? closeScreen() : openScreen('bag'); return; }
@@ -960,6 +1008,7 @@ addEventListener('wheel', e => { if (state === 'play') selectSlot(sel + (e.delta
 // 터치: 왼쪽 조이스틱 · 오른쪽 시점 + 탭(쓰기/놓기)/꾹(캐기)
 const touches = new Map(); const joy = $('#joy'), knob = $('#knob');
 function onTouchStart(e) {
+  if (state === 'sleep' && ON.on()) { ON.wake(); stopSleep('일어났어요'); return; }
   if (state !== 'play') return; AU.init();
   for (const t of e.changedTouches) {
     const left = t.clientX < innerWidth * .4 && !touches.has('joy');
@@ -997,12 +1046,12 @@ tbtn('#tPause', () => pause());
 function pause() { if (state !== 'play') return; state = 'pause'; breakHold = false; useHold = false; for (const k in keys) keys[k] = false; $('#pause').classList.remove('hidden'); saveWorld(); }
 function resume() { $('#pause').classList.add('hidden'); state = 'play'; lockPointer(); }
 $('#resumeBtn').onclick = resume;
-$('#saveQuit').onclick = () => { saveWorld(); location.reload(); };
+$('#saveQuit').onclick = () => { saveWorld(); if (ON.on()) { ON.leave(); $('#saveQuit').disabled = true; setTimeout(() => location.reload(), 450); } else location.reload(); };
 $('#respawnBtn').onclick = () => respawn();
 $('#distR').oninput = e => { OPT.dist = +e.target.value; $('#distV').textContent = OPT.dist; saveOpt(); updateFog(); };
 $('#sensR').oninput = e => { OPT.sens = +e.target.value; saveOpt(); };
 $('#sndBtn').onclick = () => { OPT.sound = OPT.sound ? 0 : 1; saveOpt(); $('#sndBtn').textContent = OPT.sound ? '소리 켜짐' : '소리 꺼짐'; };
-$('#modeBtn').onclick = () => { mode = mode === 'creative' ? 'survival' : 'creative'; P.fly = false; $('#modeBtn').textContent = mode === 'creative' ? '창작 모드 (바꾸기)' : '탐험 모드 (바꾸기)'; lastStats = ''; renderHotbar(); renderStats(); toast(mode === 'creative' ? '창작 모드: 블록이 무한, 스페이스 두 번으로 날기' : '탐험 모드: 캐고 만들고 살아남기'); };
+$('#modeBtn').onclick = () => { if (ON.isGuest()) { toast('방장만 바꿀 수 있어요'); return; } mode = mode === 'creative' ? 'survival' : 'creative'; ON.event('rule', [mode, diff]); P.fly = false; $('#modeBtn').textContent = mode === 'creative' ? '창작 모드 (바꾸기)' : '탐험 모드 (바꾸기)'; lastStats = ''; renderHotbar(); renderStats(); toast(mode === 'creative' ? '창작 모드: 블록이 무한, 스페이스 두 번으로 날기' : '탐험 모드: 캐고 만들고 살아남기'); };
 $('#distR').value = OPT.dist; $('#distV').textContent = OPT.dist; $('#sensR').value = OPT.sens; $('#sndBtn').textContent = OPT.sound ? '소리 켜짐' : '소리 꺼짐';
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('show'), 2600); }
 function updateFog() { const far = OPT.dist * CS; material.uniforms.uFogNear.value = waterMat.uniforms.uFogNear.value = far * .55; material.uniforms.uFogFar.value = waterMat.uniforms.uFogFar.value = far * .95; camera.far = far + 60; camera.updateProjectionMatrix(); }
@@ -1010,10 +1059,11 @@ function updateFog() { const far = OPT.dist * CS; material.uniforms.uFogNear.val
 /* ── 저장 ── */
 let saveDirty = false, saveT = 0;
 function markSave() { saveDirty = true; }
+let guests = {}; // 온라인 손님의 가방·위치 (방장의 저장 칸에 함께 보관)
 function saveWorld() {
-  if (!world) return;
+  if (!world) return; if (ON.isGuest() || visitor) { ON.saveMe(); saveDirty = false; return; }
   mobsBy[dim] = mobs.save();
-  const data = {v: 4, stats, fx: P.fx, diffs2: worlds[2].diffs, facing2: worlds[2].facing, tiles2: tilesBy[2], mobs2: mobsBy[2], name: worldName, seed: worlds[0].seed, mode, time, diffs: worlds[0].diffs, inv, sel, tiles: tilesBy[0], spawn, bed,
+  const data = {v: 4, guests, stats, fx: P.fx, diffs2: worlds[2].diffs, facing2: worlds[2].facing, tiles2: tilesBy[2], mobs2: mobsBy[2], name: worldName, seed: worlds[0].seed, mode, time, diffs: worlds[0].diffs, inv, sel, tiles: tilesBy[0], spawn, bed,
     diff, mobs: mobsBy[0], facing: worlds[0].facing, cleared, dim, portals, diffs1: worlds[1].diffs, facing1: worlds[1].facing, tiles1: tilesBy[1], mobs1: mobsBy[1], p: [P.pos.x, P.pos.y, P.pos.z, P.yaw, P.pitch], s: {hp: P.hp, energy: P.energy, sat: P.sat, exh: P.exh, xp: P.xp, lvl: P.lvl, dead: P.dead}, at: Date.now()};
   try { localStorage.setItem(SLOT_KEY(slot), JSON.stringify(data)); saveDirty = false; } catch (e) { toast('저장 공간이 부족해요. 다른 세계를 지워 주세요.'); }
 }
@@ -1025,19 +1075,22 @@ function findSpawn() {
   for (let r = 0; r < 60; r++) for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, x = Math.round(Math.cos(a) * r * 24), z = Math.round(Math.sin(a) * r * 24); const b = world.biomeAt(x, z); if (b !== 4 && world.heightAt(x, z) > SEA + 1) return [x + .5, z + .5]; }
   return [.5, .5];
 }
-function startWorld(n, fresh, opts) {
-  slot = n; const d = fresh ? null : loadSlot(n);
+let visitor = false;
+function hookWorlds() { for (const k of [0, 1, 2]) if (worlds[k]) worlds[k].onSet = (x, y, z, id) => ON.onSet(k, x, y, z, id); }
+function startWorld(n, fresh, opts, given) {
+  slot = n; const d = given || (fresh ? null : loadSlot(n)); guests = d && !given && d.guests || {}; visitor = !!given;
   const seed = d ? d.seed : (opts.seed || Math.floor(Math.random() * 1e9));
-  for (const k of [...meshes.keys()]) dropMesh(k);
+  for (const k of [...meshes.keys()]) dropMesh(k); chunkHere = '';
   worlds = {0: new World(seed, d ? d.diffs : {}), 1: new BloodWorld(seed, d && d.diffs1 ? d.diffs1 : {}), 2: new AbyssWorld(seed, d && d.diffs2 ? d.diffs2 : {})};
-  stats = d && d.stats ? d.stats : {t: 0, deaths: 0, won: false, winT: 0}; seenSet = new Set(stats.seen || []); P.fx = d && d.fx ? d.fx : {}; $('#ending').classList.add('hidden');
+  hookWorlds(); stats = d && d.stats ? d.stats : {t: 0, deaths: 0, won: false, winT: 0}; seenSet = new Set(stats.seen || []); P.fx = d && d.fx ? d.fx : {}; $('#ending').classList.add('hidden');
   if (d && d.facing) Object.assign(worlds[0].facing, d.facing); if (d && d.facing1) Object.assign(worlds[1].facing, d.facing1); if (d && d.facing2) Object.assign(worlds[2].facing, d.facing2);
   dim = d && d.dim ? d.dim : 0; world = worlds[dim]; portals = d && d.portals ? d.portals : {0: [], 1: []}; mobsBy = {0: d && d.mobs || [], 1: d && d.mobs1 || [], 2: d && d.mobs2 || []}; portalT = 0; portalCD = 2; cleared = d && d.cleared ? d.cleared : {}; compassT = 0; nestT = {}; mode = d ? d.mode : opts.mode; worldName = d ? d.name : opts.name; time = d ? d.time : .3;
   for (let i = 0; i < 40; i++) inv[i] = d && d.inv ? d.inv[i] ?? null : null; sel = d ? d.sel || 0 : 0;
   tilesBy = {0: d && d.tiles ? d.tiles : {}, 1: d && d.tiles1 ? d.tiles1 : {}, 2: d && d.tiles2 ? d.tiles2 : {}}; tiles = tilesBy[dim]; bed = d ? d.bed || null : null; diff = d ? (d.diff ?? 2) : (opts.diff ?? 2); mobs.clear();
   if (d && d.inv && d.inv.length < 40) for (let i = 36; i < 40; i++) inv[i] = null;
   if (mode === 'creative' && !d) [1, 13, 12, 23, 22, 3, 7, 24, 14].forEach((id, i) => inv[i] = {id, n: 64});
-  if (d) { P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; P.pitch = d.p[4]; if (d.s) Object.assign(P, d.s); }
+  if (given && !d.p) { const q = d.spawn || [.5, 70, .5]; P.pos.set(q[0], q[1], q[2]); P.yaw = 0; P.pitch = -.1; Object.assign(P, {hp: 20, energy: 20, sat: 5, exh: 0, xp: 0, lvl: 0, dead: false}); }
+  else if (d) { P.pos.set(d.p[0], d.p[1], d.p[2]); P.yaw = d.p[3]; P.pitch = d.p[4]; if (d.s) Object.assign(P, d.s); }
   else { const [x, z] = findSpawn(); P.pos.set(x, 0, z); P.yaw = 0; P.pitch = -.1; Object.assign(P, {hp: 20, energy: 20, sat: 5, exh: 0, xp: 0, lvl: 0, dead: false}); }
   ensureAround();
   if (!d) { P.pos.y = world.surface(Math.floor(P.pos.x), Math.floor(P.pos.z)) + 1.01; spawn = [P.pos.x, P.pos.y, P.pos.z]; } else spawn = d.spawn || [P.pos.x, P.pos.y, P.pos.z];
@@ -1048,27 +1101,69 @@ function startWorld(n, fresh, opts) {
   mobs.load(mobsBy[dim]);
   $('#diffBtn').textContent = '난이도: ' + DIFF[diff].name;
   if (P.dead) { P.dead = false; respawn(); }
-  toast(fresh ? (mode === 'creative' ? '창작 모드 — 스페이스 두 번: 날기 · E: 블록 고르기' : '탐험 모드 — 나무(세포벽 줄기)를 캐서 섬유판과 조립대를 만들어 보세요') : `${worldName} — 이어서 시작`);
+  if (given) { if (!d.p || isSolid(world.get(Math.floor(P.pos.x), Math.floor(P.pos.y), Math.floor(P.pos.z)))) P.pos.y = world.surface(Math.floor(P.pos.x), Math.floor(P.pos.z)) + 1.01; }
+  toast(given ? `${worldName}에 들어왔어요!` : fresh ? (mode === 'creative' ? '창작 모드 — 스페이스 두 번: 날기 · E: 블록 고르기' : '탐험 모드 — 나무(세포벽 줄기)를 캐서 섬유판과 조립대를 만들어 보세요') : `${worldName} — 이어서 시작`);
 }
 function renderSlots() {
   const L = $('#slots'); L.innerHTML = '';
   for (let n = 0; n < 3; n++) { const d = loadSlot(n), el = document.createElement('div'); el.className = 'slot';
-    el.innerHTML = d ? `<div class="sn"><b>${d.name}</b><small>${d.mode === 'creative' ? '창작' : '탐험'} · ${new Date(d.at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</small></div><button class="btn big" data-go="${n}">이어하기</button><button class="btn sm" data-del="${n}">지우기</button>`
+    el.innerHTML = d ? `<div class="sn"><b>${d.name}</b><small>${d.mode === 'creative' ? '창작' : '탐험'} · ${new Date(d.at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</small></div><button class="btn big" data-go="${n}">이어하기</button><button class="btn sm" data-host="${n}">친구와</button><button class="btn sm" data-del="${n}">지우기</button>`
       : `<div class="sn"><b>빈 세계 ${n + 1}</b><small>새로 만들 수 있어요</small></div><button class="btn big" data-new="${n}">새 세계</button>`;
     L.appendChild(el); }
 }
 $('#slots').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.go) startWorld(+b.dataset.go, false);
+  if (b.dataset.go) startWorld(+b.dataset.go, false); else if (b.dataset.host) { if (nickOk()) { startWorld(+b.dataset.host, false); openRoom(); } }
   else if (b.dataset.del) { if (confirm('이 세계를 지울까요? 되돌릴 수 없어요.')) { localStorage.removeItem(SLOT_KEY(+b.dataset.del)); renderSlots(); } }
   else if (b.dataset.new) { $('#newBox').classList.remove('hidden'); $('#newBox').dataset.n = b.dataset.new; $('#wName').value = '나의 바이옴 ' + (+b.dataset.new + 1); }
 });
 document.querySelectorAll('[data-diff]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-diff]').forEach(x => x.classList.toggle('on', x === b)); });
-$('#diffBtn').onclick = () => { diff = (diff + 1) % 4; $('#diffBtn').textContent = '난이도: ' + DIFF[diff].name; markSave(); toast(['평화로움: 적대 생물이 나오지 않아요', '쉬움: 적이 약해요', '보통', '어려움: 적이 세고 굶주리면 쓰러질 수 있어요'][diff]); };
+$('#diffBtn').onclick = () => { if (ON.isGuest()) { toast('방장만 바꿀 수 있어요'); return; } diff = (diff + 1) % 4; ON.event('rule', [mode, diff]); $('#diffBtn').textContent = '난이도: ' + DIFF[diff].name; markSave(); toast(['평화로움: 적대 생물이 나오지 않아요', '쉬움: 적이 약해요', '보통', '어려움: 적이 세고 굶주리면 쓰러질 수 있어요'][diff]); };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === b)); });
 $('#createBtn').onclick = () => { const n = +$('#newBox').dataset.n, s = $('#wSeed').value.trim(); let seed = 0; if (s) { seed = /^\d+$/.test(s) ? +s : [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); } $('#newBox').classList.add('hidden'); startWorld(n, true, {seed: seed || 0, mode: document.querySelector('[data-mode].on').dataset.mode, diff: +document.querySelector('[data-diff].on').dataset.diff, name: $('#wName').value.trim() || '나의 바이옴'}); };
 $('#newCancel').onclick = () => $('#newBox').classList.add('hidden');
 $('#hubBtn').onclick = () => { location.href = '../index.html'; };
+/* ── 온라인 (규칙은 online.js) ── */
+const NICK = 'bioWorldNick'; try { $('#nick').value = localStorage.getItem(NICK) || ''; } catch (e) {}
+const onMsg = t => { $('#onMsg').textContent = t || ''; };
+function nickOk() { const v = $('#nick').value.trim().slice(0, 8); if (!v) { onMsg('먼저 내 이름을 적어 주세요'); $('#nick').focus(); return ''; } try { localStorage.setItem(NICK, v); } catch (e) {} onMsg(''); return v; }
+async function openRoom() { const v = nickOk() || '연구원'; roomBox('방을 여는 중…'); const code = await ON.N.host(v); if (!code) return; toast(`방을 열었어요! 코드 ${code}`); drawRoom(); }
+function roomBox(html) { $('#roomBox').innerHTML = html; }
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+function drawRoom() {
+  const N = ON.N; if (!ON.on()) { roomBox('<button class="btn big" id="openRoom">이 세계에 친구 부르기</button><small>방을 열면 친구가 코드로 들어올 수 있어요</small>'); $('#openRoom').onclick = openRoom; return; }
+  roomBox(`<small>방 코드</small><div class="code">${N.code}</div>${N.players.map(p => esc(p.name)).join(' · ')} <small>${N.players.length}/${ON.MAXP}명${ON.isHost() && !N.online ? ' · 인터넷 연결이 안 돼서 이 브라우저의 다른 탭에서만 들어올 수 있어요' : ''}${ON.isGuest() ? ' · 세계는 방장의 기기에 저장돼요' : ''}</small>`);
+}
+let sayOpen = false; function toggleSay(v) { sayOpen = v ?? !sayOpen; $('#sayBox').classList.toggle('hidden', !sayOpen); if (sayOpen && !$('#sayBox').children.length) $('#sayBox').innerHTML = ON.SAY.map((t, i) => `<button data-say="${i}"><b>${i + 1}</b>${t}</button>`).join(''); }
+$('#sayBox').addEventListener('click', e => { const b = e.target.closest('[data-say]'); if (b) { ON.say(+b.dataset.say); toggleSay(false); } });
+tbtn('#tSay', () => toggleSay());
+$('#joinBtn').onclick = () => { const v = nickOk(); if (!v) return; onMsg('방을 찾는 중…'); ON.N.join($('#codeIn').value, v); };
+$('#codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#joinBtn').click(); });
+const ON = makeOnline({P, scene, mobs, drops, MC, AU, itemMesh, addItem, killDrop, spawnDrop, burst, toast, giveXp, hurtPlayer, markSave,
+  get world() { return world; }, get worlds() { return worlds; }, get dim() { return dim; }, get tiles() { return tiles; }, get tilesBy() { return tilesBy; }, get state() { return state; }, get time() { return time; }, get days() { return worldDays; },
+  held: () => inv[sel] ? inv[sel].id : 0, uiRefresh: () => { if (ui.open) ui.refresh(); }, tileChanged: t => { if (ui.open && ui.tile === t) ui.refresh(); }, tileGone: t => { if (ui.open && ui.tile === t) closeScreen(); },
+  setTime: (t, d) => { if (Math.abs(t - time) > .002) time = t; worldDays = d; },
+  // 들어온 손님에게 줄 세계
+  pack: id => ({name: worldName, seed: worlds[0].seed, mode, diff, time, days: worldDays, spawn, portals, cleared, won: stats.won, w: [0, 1, 2].map(k => [worlds[k].diffs, worlds[k].facing, tilesBy[k]]), me: guests[id] || null}),
+  packMe: () => ({inv, sel, dim, bed, fx: P.fx, stats, p: [P.pos.x, P.pos.y, P.pos.z, P.yaw, P.pitch], s: {hp: P.hp, energy: P.energy, sat: P.sat, exh: P.exh, xp: P.xp, lvl: P.lvl, dead: P.dead}}),
+  keepGuest: (id, v) => { guests[id] = v; const ks = Object.keys(guests); if (ks.length > 24) delete guests[ks[0]]; markSave(); },
+  enter: d => { const m = d.me || {}; onMsg(''); startWorld(-1, false, null, {name: d.name, seed: d.seed, mode: d.mode, diff: d.diff, time: d.time, spawn: d.spawn, portals: d.portals, cleared: d.cleared, diffs: d.w[0][0], diffs1: d.w[1][0], diffs2: d.w[2][0], facing: d.w[0][1], facing1: d.w[1][1], facing2: d.w[2][1], tiles: d.w[0][2], tiles1: d.w[1][2], tiles2: d.w[2][2],
+    inv: m.inv || Array(40).fill(null), sel: m.sel || 0, dim: m.dim || 0, bed: m.bed || null, fx: m.fx, p: m.p, s: m.s, stats: Object.assign(m.stats || {t: 0, deaths: 0, winT: 0}, {won: d.won})}); worldDays = d.days || 0; if (d.mode === 'creative' && !d.me) [1, 13, 12, 23, 22, 3, 7, 24, 14].forEach((id, i) => { inv[i] = {id, n: 64}; }); renderHotbar(); drawRoom(); },
+  progress: k => onMsg(k > 0 ? `세계를 받는 중… ${Math.round(k * 100)}%` : '방에 들어가는 중…'), fail: why => { if (state === 'title') onMsg(why); else toast(why); },
+  closed: why => { visitor = true; if (state === 'title') { onMsg(why); return; } $('#pause').classList.add('hidden'); if (ui.open) ui.closeUI(); state = 'pause'; document.exitPointerLock && document.exitPointerLock(); openNoteClosed(why); },
+  lobby: N => { drawRoom(); $('#tSay').classList.toggle('hidden', !ON.on()); lastCrew = ''; try { if (window.BioRelay && BioRelay.setInfo && ON.isHost() && N.peer) BioRelay.setInfo(N.peer, {name: N.name + '의 세계', playing: false}); } catch (e) {} },
+  event: (k, v, who) => {
+    if (k === 'toast') toast(v); else if (k === 'clear') cleared[v] = true; else if (k === 'portals') portals = v; else if (k === 'rule') { mode = v[0]; diff = v[1]; P.fly = false; lastStats = ''; renderHotbar(); renderStats(); toast(`방장이 바꿨어요: ${mode === 'creative' ? '창작 모드' : '탐험 모드'} · ${DIFF[diff].name}`); $('#diffBtn').textContent = '난이도: ' + DIFF[diff].name; }
+    else if (k === 'wake') { time = .02; if (state === 'sleep') { stopSleep('좋은 아침! 부활 지점이 저장됐어요'); saveWorld(); } else toast('좋은 아침이에요!'); }
+    else if (k === 'win') { if (dim === 2) win({pos: new THREE.Vector3(0, AY + 6, 0)}, true); else { stats.won = true; toast(`${who}님이 캡시드 여왕을 물리쳤어요!`); } }
+  },
+  hud: (N, others, trim) => {
+    const el = $('#crew'); el.classList.toggle('hidden', state === 'title'); const h = `<span class="cd">${N.code}</span>` + N.players.map((p, i) => { const o = others.get(p.id); let t = p.id === N.me ? ' (나)' : ''; if (o && o.ready) { if (o.d !== dim) t = ` · ${['원래 세계', '혈류 차원', '원형질 심연'][o.d] || ''}`; else if (o.pp.dead) t = ' · 쓰러짐'; else { const dx = o.to.x - P.pos.x, dz = o.to.z - P.pos.z, a = Math.atan2(dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw), -dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)); t = ` · ${Math.round(Math.hypot(dx, dz))}칸<svg viewBox="0 0 10 10" style="transform:rotate(${(Math.round(a * 12) / 12).toFixed(2)}rad)"><path d="M5 0 L9 9 L5 7 L1 9Z" fill="${trim(i)}"/></svg>`; } } else if (o || p.id !== N.me) t = ' · 들어오는 중'; return `<div><i style="background:${trim(i)}"></i>${esc(p.name)}${t}</div>`; }).join('');
+    if (h !== lastCrew) { lastCrew = h; el.innerHTML = h; }
+  }});
+let lastCrew = '';
+function openNoteClosed(why) { $('#noteTitle').textContent = '방이 닫혔어요'; $('#noteText').textContent = why + '\n세계와 내 가방은 방장의 기기에 저장되어 있어요. 방장이 다시 방을 열면 이어서 할 수 있어요.'; $('#note').classList.remove('hidden'); $('#noteClose').onclick = () => location.reload(); }
+drawRoom();
 renderSlots();
 
 /* ── 루프 ── */
@@ -1086,11 +1181,12 @@ function frame(now) {
   requestAnimationFrame(frame); const rawDt = (now - last) / 1000, dt = Math.max(0, Math.min(.05, rawDt)); last = now; autoQuality(rawDt); if (state === 'play' || state === 'ui') MU.tick(dt);
   fpsN++; fpsT += dt; if (fpsT > .5) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
   if (!world) { renderer.setClearColor('#2a1430'); renderer.render(scene, camera); return; }
-  const live = state === 'play' || state === 'ui' || state === 'sleep';
+  const live = state === 'play' || state === 'ui' || state === 'sleep' || (ON.on() && (state === 'pause' || state === 'dead'));
   if (live) {
     { const nt = time + dt / DAY; if (nt >= 1) worldDays++; time = nt % 1; }
-    if (state !== 'sleep') physics(dt);
-    flow(dt); survivalTick(dt); tickTiles(dt); portalTick(dt); tickAbyss(dt); if (survival() && !P.dead) stats.t += dt; bookT -= dt; if (bookT <= 0) { bookT = 1; markSeen(); markMet(); } updateDrops(dt); mobs.update(dt, MC); P.atkCD = Math.max(0, P.atkCD - dt);
+    if (state === 'sleep' && ON.on()) { sleepT += dt; if (sleepT > 14) { ON.wake(); stopSleep('다 함께 자야 아침이 와요. 친구들에게 알려 보세요'); } }
+    if (state !== 'sleep' && !P.dead) physics(dt);
+    flow(dt); if (!P.dead) survivalTick(dt); tickTiles(dt); portalTick(dt); tickAbyss(dt); if (survival() && !P.dead) stats.t += dt; bookT -= dt; if (bookT <= 0) { bookT = 1; markSeen(); markMet(); } updateDrops(dt); mobs.update(dt, MC); P.atkCD = Math.max(0, P.atkCD - dt);
     target = state === 'play' ? raycast(survival() ? 5 : 7) : null;
     { const o = camera.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); const reach = survival() ? 3.5 : 6;
       mobTarget = state === 'play' ? mobs.pick(o, dir, reach) : null;
@@ -1098,7 +1194,7 @@ function frame(now) {
       if (mobTarget) target = null; }
     $('#cross').classList.toggle('mob', !!mobTarget);
     if (charging) { charging.t += dt; if (charging.slot !== sel) charging = null; else if (Math.floor(charging.t * 4) !== Math.floor((charging.t - dt) * 4) && charging.t < 1.1) AU.bow(Math.min(1, charging.t)); }
-    if (target) { hl.visible = true; hl.position.set(target.x + .5, target.y + .5, target.z + .5); } else hl.visible = false;
+    if (target) { hl.visible = true; hl.position.set(target.x + .5, target.y + .5, target.z + .5); if (target.id === TORCH) { const q = torchTip(world.faceOf(target.x, target.y, target.z)); hl.scale.set(.3, .7, .3); hl.position.set(target.x + (q[0] + .5) / 2, target.y + q[1] / 2, target.z + (q[2] + .5) / 2); } else hl.scale.setScalar(1); } else hl.visible = false;
     // 캐기
     const wantBreak = state === 'play' && (breakHold || touchBreaking()) && target && !eating;
     if (wantBreak) {
@@ -1140,7 +1236,7 @@ function frame(now) {
   sunM.visible = moonM.visible = clouds.visible = dim === 0;
   clouds.position.set(Math.floor(camera.position.x / 150) * 150, 118, Math.floor(camera.position.z / 150) * 150); cloudTex.offset.x = (now / 1000 * .002) % 1; clouds.material.opacity = .2 + day * .55;
   for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.t -= dt; p.v.y -= 15 * dt; p.m.position.addScaledVector(p.v, dt); if (p.t <= 0) { scene.remove(p.m); p.m.material.dispose(); parts.splice(i, 1); } }
-  updateChunks(state === 'play' ? (DEV.type === 'pc' ? 8 : 6) : 4);
+  ON.update(dt); updateFlames(dt, now); updateChunks(state === 'play' ? (DEV.type === 'pc' ? 8 : 6) : 4);
   // 화면 표시
   hurtFlash = Math.max(0, hurtFlash - dt); $('#hurt').style.opacity = Math.max(hurtFlash, (P.lysisT > 0 || plasmaT > 0) && survival() ? .35 : 0);
   const bi = BIOMES[world.biomeAt(Math.floor(P.pos.x), Math.floor(P.pos.z))];
@@ -1152,5 +1248,5 @@ function frame(now) {
   if (saveDirty) { saveT += dt; if (saveT > 20) { saveT = 0; saveWorld(); } }
   renderer.render(scene, camera);
 }
+window.__bw = {ON, get visitor() { return visitor; }, hand, openBook, closeBook, MU, BK, get seen() { return seenSet; }, useAltar, useDrug, get stats() { return stats; }, enterAbyss, exitAbyss, win, showEnding, checkAltar, nearestAltar, useKey, openEditor, AY, FACTORIES, get dim() { return dim; }, switchDim, travel, plantSeed, buildPortal, get portals() { return portals; }, get worlds() { return worlds; }, get portalT() { return portalT; }, circuit, structsNear: (c = 2, t) => structsNear(world, P.pos.x, P.pos.z, c, t), get cleared() { return cleared; }, openTrade, useCompass, lootTile, mobs, MC, get mobTarget() { return mobTarget; }, attackMob, get diff() { return diff; }, set diff(v) { diff = v; }, get charging() { return charging; }, fireBow, get eating() { return eating; }, get world() { return world; }, P, inv, get state() { return state; }, startWorld, raycast: () => raycast(6), doBreak, doPlace, useAction, get target() { return target; }, keys, meshes, get tiles() { return tiles; }, drops, ui, openScreen, closeScreen, addItem, damage, get time() { return time; }, set time(v) { time = v; }, selectSlot, saveWorld};
 requestAnimationFrame(frame);
-window.__bw = {hand, openBook, closeBook, MU, BK, get seen() { return seenSet; }, useAltar, useDrug, get stats() { return stats; }, enterAbyss, exitAbyss, win, showEnding, checkAltar, nearestAltar, useKey, openEditor, AY, FACTORIES, get dim() { return dim; }, switchDim, travel, plantSeed, buildPortal, get portals() { return portals; }, get worlds() { return worlds; }, get portalT() { return portalT; }, circuit, structsNear: (c = 2, t) => structsNear(world, P.pos.x, P.pos.z, c, t), get cleared() { return cleared; }, openTrade, useCompass, lootTile, mobs, MC, get mobTarget() { return mobTarget; }, attackMob, get diff() { return diff; }, set diff(v) { diff = v; }, get charging() { return charging; }, fireBow, get eating() { return eating; }, get world() { return world; }, P, inv, get state() { return state; }, startWorld, raycast: () => raycast(6), doBreak, doPlace, useAction, get target() { return target; }, keys, meshes, get tiles() { return tiles; }, drops, ui, openScreen, closeScreen, addItem, damage, get time() { return time; }, set time(v) { time = v; }, selectSlot, saveWorld};

@@ -392,7 +392,7 @@ function drop(cid, from) {
 const SRV_GAMES = {
   'bio-beat':      {file: 'games/bio-beat.html',      prefix: 'biobeat-v1-'},
   'cell-brawl':    {file: 'games/cell-brawl.html',    prefix: 'cellbrawl-v2-'},
-  'bio-strike':    {file: 'games/bio-strike.html',    prefix: 'biostrike-v1-'},
+  'bio-strike':    {file: 'games/bio-strike.html',    prefix: 'biostrike-v2-'},
   'bio-tower':     {file: 'games/bio-tower.html',     prefix: 'biotower-v1-'},
 };
 const MAX_SRV_ROOMS = +process.env.SRV_ROOMS || +process.env.KART_ROOMS || 16;   // 측정 결과(i7-1255U: 카트 방 여유 22개)보다 낮게 잡음

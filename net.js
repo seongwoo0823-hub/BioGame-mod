@@ -237,7 +237,7 @@
     return fetch(httpBase + '/__rooms?p=' + encodeURIComponent(prefix) + '&t=' + Date.now(), {cache: 'no-store'})
       .then(function (r) { return r.json(); }).then(function (j) { return j && j.ok ? j.rooms : null; }).catch(function () { return null; });
   }
-  //  opts: {prefix: 'biostrike-v1-', input: '#codeIn', join: 버튼 선택자 또는 함수(code), after: 목록을 붙일 요소(기본: 입력칸이 든 줄),
+  //  opts: {prefix: 'biostrike-v2-', input: '#codeIn', join: 버튼 선택자 또는 함수(code), after: 목록을 붙일 요소(기본: 입력칸이 든 줄),
   //         hide: 숨길 코드 판별 함수(code) 선택, title: 제목}
   var panelCss = false;
   function roomPanel(o) {

@@ -289,7 +289,7 @@ function los(W, a, b) { const d = b.clone().sub(a), L = d.length(); d.normalize(
 
 /* ── 관리자 ── */
 export function makeMobs(scene) {
-  const list = [], shots = [], puffs = [];
+  const list = [], shots = [], puffs = [], api = {};
   let spawnT = 2, passT = 1, uid = 1;
   const puffGeo = new THREE.BoxGeometry(.14, .14, .14);
   function puff(x, y, z, col, n = 8, sp = 2) { for (let i = 0; i < n; i++) { const m = new THREE.Mesh(puffGeo, plain(col, {transparent: true, opacity: .9})); m.position.set(x + (Math.random() - .5) * .5, y + Math.random() * .5, z + (Math.random() - .5) * .5); scene.add(m); puffs.push({m, v: new THREE.Vector3((Math.random() - .5) * sp, Math.random() * sp, (Math.random() - .5) * sp), t: .5 + Math.random() * .5}); } }
@@ -306,8 +306,7 @@ export function makeMobs(scene) {
 
   function lightAt(C, x, y, z) {
     const W = C.world, s = W.surface(Math.floor(x), Math.floor(z)), sky = y >= s ? 1 : Math.max(0, 1 - (s - y + 1) * .2);
-    let blk = 0; const cx = Math.floor(x / 16), cz = Math.floor(z / 16);
-    for (const [lx, ly, lz, l] of W.lights(cx, cz)) { const d = Math.abs(lx + .5 - x) + Math.abs(ly + .5 - y) + Math.abs(lz + .5 - z); const v = (l - d) / 15; if (v > blk) blk = v; }
+    const blk = W.blockLight(Math.floor(x), Math.floor(y), Math.floor(z)) / 15;
     return {sky, blk, v: Math.max(sky * C.day, blk)};
   }
 
@@ -317,8 +316,9 @@ export function makeMobs(scene) {
   const fallAt = (W, x, y, z) => { let d = 0; while (d < 6 && !isSolid(W.get(Math.floor(x), Math.floor(y) - 1 - d, Math.floor(z))) && !isLiquid(W.get(Math.floor(x), Math.floor(y) - d, Math.floor(z)))) d++; return d; };
 
   function hurt(m, dmg, from, C, cause) {
+    if (m.rep) return C.hitRep ? C.hitRep(m, dmg, from, cause) : false; // 온라인: 다른 사람이 움직이는 생물
     if (m.dead || m.invuln > 0) return false;
-    if (m.def.kind === 'boss' && m.stun > 0) dmg *= 2;
+    if (m.def.kind === 'boss') { if (C.crowd > 1) dmg /= 1 + (C.crowd - 1) * .35; if (m.stun > 0) dmg *= 2; }
     if (m.def.boss === 'capsid') { if (m.shield > 0) dmg *= .3; if (m.landed) dmg *= 1.6; }
     m.hp -= dmg; m.invuln = .45; m.hurtT = .3;
     if (from && m.def.kind === 'boss') { m.engagedT = 15; }
@@ -330,11 +330,12 @@ export function makeMobs(scene) {
     return true;
   }
   function die(m, C) {
+    if (m.rep) { puff(m.pos.x, m.pos.y + .3, m.pos.z, '#f4f0ff', 12, 2.5); remove(m); return; }
     puff(m.pos.x, m.pos.y + .3, m.pos.z, '#f4f0ff', 12, 2.5);
     if (m.age >= 0) {
       for (const [id, a, b, ch] of m.def.drops) { if (ch && Math.random() > ch) continue; const n = a + Math.floor(Math.random() * (b - a + 1)); if (n > 0) C.drop({id, n}, m.pos.x, m.pos.y + .4, m.pos.z); }
       if (m.def.kind === 'boss' && C.bossDown) C.bossDown(m);
-      if ((m.killedByPlayer || m.def.kind === 'boss') && C.killed) C.killed(m.type);
+      if ((m.killedByPlayer || m.def.kind === 'boss') && C.killed) C.killed(m.type, m.killer);
       if (m.killedByPlayer || m.def.kind === 'boss') C.xp(m.def.xp[0] + Math.floor(Math.random() * (m.def.xp[1] - m.def.xp[0] + 1)));
     }
     remove(m);
@@ -349,8 +350,8 @@ export function makeMobs(scene) {
       const bx = Math.floor(cx + x), by = Math.floor(cy + y), bz = Math.floor(cz + z), id = C.world.get(bx, by, bz);
       if (!id || isLiquid(id) || BLOCKS[id].h === Infinity) continue; C.breakBlock(bx, by, bz, Math.random() < .3);
     }
-    const pd = Math.hypot(C.P.pos.x - cx, C.P.pos.y + .9 - cy, C.P.pos.z - cz);
-    if (pd < r * 2) C.hurtPlayer(Math.round((1 - pd / (r * 2)) * 16), 'blast', new THREE.Vector3(cx, cy, cz), m);
+    for (const Q of C.everyone ? C.everyone() : [C]) { const pd = Math.hypot(Q.P.pos.x - cx, Q.P.pos.y + .9 - cy, Q.P.pos.z - cz);
+    if (pd < r * 2) Q.hurtPlayer(Math.round((1 - pd / (r * 2)) * 16), 'blast', new THREE.Vector3(cx, cy, cz), m); }
     for (const o of list) if (o !== m && !o.dead) { const d = o.pos.distanceTo(m.pos); if (d < r * 2) hurt(o, Math.round((1 - d / (r * 2)) * 14), m.pos, C, 'blast'); }
     remove(m);
   }
@@ -359,6 +360,7 @@ export function makeMobs(scene) {
   const spikeGeo = new THREE.BoxGeometry(.05, .05, .5), sporeGeo = new THREE.BoxGeometry(.3, .3, .3), rockGeo = new THREE.BoxGeometry(.5, .5, .5);
   const SHOT_LOOK = {spore: [sporeGeo, '#b8a8d8'], heat: [sporeGeo, '#ff8a3a'], virus: [sporeGeo, '#ff4aa0'], rock: [rockGeo, '#dcd2b8'], spike: [spikeGeo, '#f4f0e8']};
   function shoot(kind, from, vel, owner, dmg) {
+    if (owner !== 'ghost' && api.onShoot) api.onShoot(kind, from, vel);
     const [geo, col] = SHOT_LOOK[kind] || SHOT_LOOK.spike, soft = kind === 'spore' || kind === 'heat' || kind === 'virus';
     const mesh = new THREE.Mesh(geo, plain(col, soft ? {transparent: true, opacity: .85} : {})); mesh.position.copy(from); scene.add(mesh);
     shots.push({kind, pos: from.clone(), v: vel.clone(), owner, dmg, mesh, life: soft ? 4 : kind === 'rock' ? 6 : 60, stuck: false});
@@ -371,7 +373,7 @@ export function makeMobs(scene) {
         if (s.owner === 'player' && s.pos.distanceTo(new THREE.Vector3(C.P.pos.x, C.P.pos.y + .5, C.P.pos.z)) < 1.6) { if (!C.give({id: 274, n: 1})) { C.sfx('pop'); scene.remove(s.mesh); shots.splice(i, 1); } }
         continue;
       }
-      if (s.kind !== 'spore' && s.kind !== 'heat' && s.kind !== 'virus') s.v.y -= (s.kind === 'rock' ? 18 : 14) * dt; else if (s.owner !== 'player') { const to = new THREE.Vector3(C.P.pos.x, C.P.pos.y + 1.4, C.P.pos.z).sub(s.pos).normalize().multiplyScalar(5); s.v.lerp(to, dt * .8); }
+      if (s.kind !== 'spore' && s.kind !== 'heat' && s.kind !== 'virus') s.v.y -= (s.kind === 'rock' ? 18 : 14) * dt; else if (s.owner !== 'player') { const Q = C.targetFor ? C.targetFor(s.pos) : C, to = new THREE.Vector3(Q.P.pos.x, Q.P.pos.y + 1.4, Q.P.pos.z).sub(s.pos).normalize().multiplyScalar(5); s.v.lerp(to, dt * .8); }
       const steps = Math.ceil(s.v.length() * dt / .25); let done = false;
       for (let k = 0; k < steps && !done; k++) {
         s.pos.addScaledVector(s.v, dt / steps);
@@ -379,7 +381,7 @@ export function makeMobs(scene) {
         if (id === 87 && s.owner === 'player' && C.coreHit) { C.coreHit(Math.floor(s.pos.x), Math.floor(s.pos.y), Math.floor(s.pos.z)); scene.remove(s.mesh); shots.splice(i, 1); done = true; break; }
         if (isSolid(id)) { if (s.kind === 'rock') { puff(s.pos.x, s.pos.y, s.pos.z, '#dcd2b8', 10, 3); C.sfx('hit'); scene.remove(s.mesh); shots.splice(i, 1); } else if (s.kind === 'spore' || s.kind === 'heat' || s.kind === 'virus') { puff(s.pos.x, s.pos.y, s.pos.z, s.kind === 'virus' ? '#ff4aa0' : '#b8a8d8', 6); scene.remove(s.mesh); shots.splice(i, 1); } else { s.stuck = true; s.life = s.owner === 'player' ? 60 : 5; s.pos.addScaledVector(s.v, -dt / steps * .5); } done = true; break; }
         if (s.owner === 'player' || s.owner === 'trap') { let hitM = false; for (const m of list) { if (m.dead) continue; const hw = m.def.w * m.scale / 2 + .1; if (Math.abs(s.pos.x - m.pos.x) < hw && Math.abs(s.pos.z - m.pos.z) < hw && s.pos.y > m.pos.y && s.pos.y < m.pos.y + m.def.h * m.scale) { if (s.owner === 'player') m.killedByPlayer = true; hurt(m, s.dmg, s.pos.clone().sub(s.v.clone().normalize()), C); scene.remove(s.mesh); shots.splice(i, 1); done = true; hitM = true; break; } } if (hitM || s.owner === 'player') continue; }
-        { const P = C.P.pos; if (Math.abs(s.pos.x - P.x) < .4 && Math.abs(s.pos.z - P.z) < .4 && s.pos.y > P.y && s.pos.y < P.y + 1.8) { if (s.kind === 'spore') { C.blind(6); puff(s.pos.x, s.pos.y, s.pos.z, '#b8a8d8', 12, 3); } else C.hurtPlayer(s.dmg, s.kind === 'rock' || s.kind === 'heat' || s.kind === 'virus' ? 'boss' : s.owner === 'trap' ? 'trap' : 'spike', s.pos.clone().sub(s.v.clone().normalize()), s.boss || null); if (s.kind === 'heat' || s.kind === 'virus') puff(s.pos.x, s.pos.y, s.pos.z, s.kind === 'virus' ? '#ff4aa0' : '#ff8a3a', 10, 3); scene.remove(s.mesh); shots.splice(i, 1); done = true; } }
+        if (s.owner !== 'ghost') for (const Q of C.everyone ? C.everyone() : [C]) { const P = Q.P.pos; if (Math.abs(s.pos.x - P.x) < .4 && Math.abs(s.pos.z - P.z) < .4 && s.pos.y > P.y && s.pos.y < P.y + 1.8) { if (s.kind === 'spore') { Q.blind(6); puff(s.pos.x, s.pos.y, s.pos.z, '#b8a8d8', 12, 3); } else Q.hurtPlayer(s.dmg, s.kind === 'rock' || s.kind === 'heat' || s.kind === 'virus' ? 'boss' : s.owner === 'trap' ? 'trap' : 'spike', s.pos.clone().sub(s.v.clone().normalize()), s.boss || null); if (s.kind === 'heat' || s.kind === 'virus') puff(s.pos.x, s.pos.y, s.pos.z, s.kind === 'virus' ? '#ff4aa0' : '#ff8a3a', 10, 3); scene.remove(s.mesh); shots.splice(i, 1); done = true; break; } }
       }
       if (!done || s.stuck) { s.mesh.position.copy(s.pos); if (!s.stuck || s.kind !== 'spore') s.mesh.lookAt(s.pos.clone().add(s.v)); }
     }
@@ -642,20 +644,32 @@ export function makeMobs(scene) {
     }
   }
 
+  // 온라인: 다른 사람이 움직이는 생물을 따라 그리기만 함
+  function replica(m, dt, C) {
+    const k = Math.min(1, dt * 9); m.g.visible = !!C.world.chunk(Math.floor(m.pos.x), Math.floor(m.pos.z)); m.t += dt; m.invuln = Math.max(0, m.invuln - dt); m.hurtT = Math.max(0, m.hurtT - dt);
+    if (m.dead) { m.dead -= dt; m.g.rotation.z = Math.min(1.57, (.6 - m.dead) * 4); if (m.dead <= 0) { die(m, C); return; } tint(m); return; }
+    if (Math.hypot(m.nx - m.pos.x, m.ny - m.pos.y, m.nz - m.pos.z) > 8) m.pos.set(m.nx, m.ny, m.nz); else { m.pos.x += (m.nx - m.pos.x) * k; m.pos.y += (m.ny - m.pos.y) * k; m.pos.z += (m.nz - m.pos.z) * k; }
+    m.yaw += Math.atan2(Math.sin(m.nyaw - m.yaw), Math.cos(m.nyaw - m.yaw)) * k; for (const q of ['atk', 'wind', 'charge', 'lunge', 'throwT', 'fuse', 'engagedT']) if (m[q] > 0) m[q] = Math.max(0, m[q] - dt);
+    m.lightT -= dt; if (m.lightT <= 0) { m.lightT = .3; const L = lightAt(C, m.pos.x, m.pos.y + m.def.h * .6, m.pos.z); m.light = L.sky; m.bright = Math.max(.1, L.v); }
+    m.g.position.copy(m.pos); m.g.rotation.set(m.pitch || 0, m.yaw, 0, 'YXZ'); m.model.anim(m.t, m); tint(m);
+    if (m.love > 0 && Math.random() < dt * 3) puff(m.pos.x, m.pos.y + m.def.h + .2, m.pos.z, '#ff6a9a', 1, .6);
+  }
+
   function update(dt, C) {
     const P = C.P.pos;
     spawnT -= dt; if (spawnT <= 0) { spawnT = .5; trySpawn(C); }
     if (C.diff === 0) for (const m of [...list]) if (m.def.kind === 'hostile') { puff(m.pos.x, m.pos.y + .5, m.pos.z, '#ffffff', 6); remove(m); }
-    for (const m of [...list]) {
-      const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
+    const C0 = C; for (const m of [...list]) {
+      if (m.rep) { replica(m, dt, C0); continue; }
+      const C = C0.targetFor ? C0.targetFor(m.pos) : C0, d = C0.nearest ? C0.nearest(m.pos) : Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
       if (m.def.kind === 'hostile' && !m.nest && !m.minionOf && (d > 72 || (d > 36 && Math.random() < dt * .03))) { remove(m); continue; }
       if (((m.def.kind === 'boss' && !m.def.keep) || m.nest) && d > 64) { remove(m); continue; }
       if (d > 110 && !m.def.keep) { remove(m); continue; }
-      const loaded = C.world.chunk(Math.floor(m.pos.x), Math.floor(m.pos.z)); m.g.visible = !!loaded; if (!loaded) continue;
+      const loaded = C0.world.chunk(Math.floor(m.pos.x), Math.floor(m.pos.z)); m.g.visible = !!loaded; if (!loaded) continue;
       m.t += dt; m.invuln = Math.max(0, m.invuln - dt); m.hurtT = Math.max(0, m.hurtT - dt);
       if (m.age < 0) { m.age += dt; m.g.scale.setScalar(m.age < 0 ? .55 : 1); }
       m.lightT -= dt; if (m.lightT <= 0) { m.lightT = .3; const L = lightAt(C, m.pos.x, m.pos.y + m.def.h * .6, m.pos.z); m.light = L.sky; m.bright = Math.max(.1, L.v); }
-      if (m.dead) { m.dead -= dt; m.g.rotation.z = Math.min(1.57, (0.6 - m.dead) * 4); if (m.dead <= 0) die(m, C); else { m.g.position.copy(m.pos); tint(m); } continue; }
+      if (m.dead) { m.dead -= dt; m.g.rotation.z = Math.min(1.57, (0.6 - m.dead) * 4); if (m.dead <= 0) die(m, m.killer && C0.ctxOf ? C0.ctxOf(m.killer) || C0 : C0); else { m.g.position.copy(m.pos); tint(m); } continue; }
       if ((m.def.kind === 'boss' ? bossThink(m, dt, C) : think(m, dt, C)) === 'gone') continue;
       m.g.position.copy(m.pos); m.g.rotation.set(m.pitch || 0, m.yaw, 0, 'YXZ');
       m.model.anim(m.t, m); tint(m);
@@ -685,5 +699,5 @@ export function makeMobs(scene) {
   function save() { return list.filter(m => m.def.kind === 'passive' && !m.dead).slice(0, 60).map(m => [m.type, +m.pos.x.toFixed(2), +m.pos.y.toFixed(2), +m.pos.z.toFixed(2), m.hp, Math.round(m.age)]); }
   function load(arr) { clear(); for (const [t, x, y, z, hp, age] of arr || []) if (MOBS[t]) spawn(t, x, y, z, {hp, age}); }
   function clear() { for (const m of [...list]) remove(m); for (const s of shots) scene.remove(s.mesh); shots.length = 0; }
-  return {list, spawn, update, hurt, pick, shoot, save, load, clear, puff, remove, boss, MOBS};
+  Object.assign(api, {list, spawn, update, hurt, pick, shoot, save, load, clear, puff, remove, boss, MOBS, bright: (C, x, y, z) => Math.min(1, Math.max(.12, lightAt(C, x, y, z).v))}); return api;
 }

@@ -126,7 +126,7 @@
   }
   function fireMesh(list) {
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('iP', new T.InstancedBufferAttribute(new Float32Array([].concat(...list)), 4)); g.instanceCount = list.length;
-    const m = new T.ShaderMaterial({ uniforms: { uT: time }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, vertexShader: `attribute vec4 iP;uniform float uT;varying vec2 u;varying float s;void main(){u=position.xy;s=iP.x*3.1+iP.z;vec4 v=viewMatrix*vec4(iP.xyz,1.);v.xy+=vec2(position.x,position.y*1.35-.12)*iP.w;gl_Position=projectionMatrix*v;}`,
+    const m = new T.ShaderMaterial({ uniforms: { uT: time, uNz: window.BioFX.NZ }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, vertexShader: `attribute vec4 iP;uniform float uT;varying vec2 u;varying float s;void main(){u=position.xy;s=iP.x*3.1+iP.z;vec4 v=viewMatrix*vec4(iP.xyz,1.);v.xy+=vec2(position.x,position.y*1.35-.12)*iP.w;gl_Position=projectionMatrix*v;}`,
       fragmentShader: `varying vec2 u;varying float s;uniform float uT;` + window.BioFX.NOISE + `void main(){float y=u.y,x=u.x*2.;x+=(fb(vec2(x*2.+s,y*2.4-uT*2.6))-.5)*y*1.7;float w=(1.-y)*(.62+.38*sin(y*3.1));float d=1.-abs(x)/max(w,.01);float n=fb(vec2(x*3.+s,y*3.-uT*3.4));float a=smoothstep(0.,.55,d*(.6+n*.9))*smoothstep(1.,.5,y+n*.2);vec3 c=mix(vec3(1.,.28,.05),vec3(1.,.86,.42),smoothstep(.2,1.,d*n*2.2-y*.5));gl_FragColor=vec4(c*a,a);}` });
     const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 8; return o;
   }

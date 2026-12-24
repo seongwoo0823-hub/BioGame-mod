@@ -10,7 +10,7 @@
 | BIOTRO · 세포 포커 | 포커 덱빌딩 로그라이크 | `games/biotro.html` |
 | 셀 브롤 : 면역 대작전 | 3D 실시간 난투 (3대3 · 생존) | `games/cell-brawl.html` |
 | ONLY UP : 거꾸로 소화 대탈출 | 3D 점프 플랫포머 | `games/only-up.html` |
-| 바이오 스트라이크 BIO STRIKE | 3D 1인칭 슈팅 (스토리 5장 · 생존 · 온라인 8인) | `games/bio-strike.html` |
+| 바이오 스트라이크 BIO STRIKE | 카툰 3D 1인칭 슈팅 (실험 도구 7종 · 연구원 6명 · 병원균 14종 · 스토리 5장 · 생존 · 온라인 8인) | `games/bio-strike.html` |
 | 세포 개척단 CELL FRONTIER | 땅따먹기 아케이드 (나라 4 · 지역 16 · 숨은 그림 16장 · 보스 8) | `games/cell-frontier.html` |
 | 바이오 타워 BIO TOWER | 물리 탑 쌓기 대결 (조각 48종 · 멈추면 고정 · 온라인 최대 4명 · CPU · 한 기기) | `games/bio-tower.html` |
 | 바이오 피라미드 타이쿤 | 3D 생명과학 타이쿤 (펫 뽑기 · 온천 · 엔딩) | `games/bio-pyramid.html` |

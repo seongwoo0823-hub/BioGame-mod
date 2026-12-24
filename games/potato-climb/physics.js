@@ -19,7 +19,8 @@ export const MAT = {
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 export class World {
-  constructor(shapes) {
+  constructor(shapes, fields = []) {
+    this.open = new Set(); this.fields = fields;
     this.shapes = shapes.map(s => {
       let a = 0; const p = s.poly;
       for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; }
@@ -30,13 +31,13 @@ export class World {
         e.push([u[0], u[1], dx / l, dy / l, l]);
         x0 = Math.min(x0, u[0]); x1 = Math.max(x1, u[0]); y0 = Math.min(y0, u[1]); y1 = Math.max(y1, u[1]);
       });
-      return {e, x0, y0, x1, y1, m: MAT[s.mat] || MAT.wood, mat: s.mat, id: s.id};
+      return {e, x0, y0, x1, y1, m: MAT[s.mat] || MAT.wood, mat: s.mat, id: s.id, gate: s.gate};
     });
   }
   // 원과 도형의 겹침: cb(nx, ny, 겹친 깊이, 도형)
   hit(x, y, r, cb) {
     for (const s of this.shapes) {
-      if (x + r < s.x0 || x - r > s.x1 || y + r < s.y0 || y - r > s.y1) continue;
+      if (x + r < s.x0 || x - r > s.x1 || y + r < s.y0 || y - r > s.y1 || s.gate && !this.open.has(s.gate)) continue;
       let best = 1e9, bx = 0, by = 0, nx = 0, ny = 0, inside = false;
       for (const [ax, ay, dx, dy, l] of s.e) {
         const t = clamp((x - ax) * dx + (y - ay) * dy, 0, l), px = ax + dx * t, py = ay + dy * t, d = (x - px) ** 2 + (y - py) ** 2;
@@ -83,6 +84,7 @@ export class Sim {
     if (this.wantBite) this.tryBite(); else if (this.bite > 0) this.release();
     if (this.bite > 0) { this.bite -= h; if (this.bite <= 0) { this.bite = 1e-9; this.release(); this.wantBite = false; } }
     this.vy -= C.g * h;
+    for (const f of w.fields) if (w.open.has(f.gate) && this.x > f.x && this.x < f.x + f.w && this.y > f.y && this.y < f.y + f.h && this.vy < f.vmax) this.vy += f.ay * h;
     const dr = 1 - C.air * h; this.vx *= dr; this.vy *= dr;
     const pin = this.bite > 0, im = 1, it = pin ? 0 : 1 / C.mt;
     if (pin) { this.tvx = this.tvy = 0; }

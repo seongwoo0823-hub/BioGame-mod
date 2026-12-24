@@ -1,0 +1,1 @@
+for g in ${*:-virus,corona,adeno,bacteria,phage amoeba,staph,ministaph,prion hpylori,tb,candida,strep,boss}; do ../hero/venv/bin/python gm.py $g fb > gm_${g%%,*}.log 2>&1 & done; wait; grep -hv -E "render|^$" gm_*.log|tail -30; ../hero/venv/bin/python gg.py

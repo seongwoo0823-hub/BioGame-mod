@@ -149,10 +149,25 @@
         $('game-screen').classList.remove('hidden');
         await new Promise(r => setTimeout(r, 30));
         startBioAramMatch(draft.bluePicks, draft.redPicks, draft.side, draft.diff);
-        match.pauses.add('load'); $('ld-fill').style.width = '100%';
+        match.pauses.add('load'); await prewarm(); $('ld-fill').style.width = '100%';
         await new Promise(r => setTimeout(r, Math.max(350, (DEBUG ? 0 : 1600) - (performance.now() - t0))));
         match.pauses.delete('load'); LD.classList.add('hidden'); launching = false;
         snd('bn_start');
+      }
+
+      // 적이 처음 보이거나 스킬을 처음 쓰는 순간에 멈칫하지 않도록, 로딩 화면 뒤에서 이번 판에 쓸 그림·셰이더·모델을 모두 올려 둠
+      async function prewarm() {
+        const rest = () => new Promise(r => setTimeout(r, 0)), T = new Set(), back = [];
+        try {
+          for (const c of match.champions) c.root.traverse(o => { if (o.isMesh && o.material.map) T.add(o.material.map); });
+          SK.marks(match.champions.map(c => c.def.id)).forEach(n => T.add(FX.emblem(n)));
+          for (const t of T) { renderer.initTexture(t); await rest(); }
+          scene.traverse(o => { if (o.isMesh || o.isPoints) { if (o.frustumCulled) { o.frustumCulled = false; back.push([o, 'frustumCulled', true]); } if (!o.visible) { o.visible = true; back.push([o, 'visible', false]); } } });
+          match.champions.forEach(c => { c.root.visible = true; });
+          renderer.compile(scene, camera); await rest();
+          renderer.render(scene, camera);
+        } catch (e) { if (DEBUG) console.error(e); }
+        back.forEach(([o, k, v]) => { o[k] = v; });
       }
 
       function setBanSlot(id, c) {
@@ -321,8 +336,9 @@
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(40, (vp.clientWidth || 800) / (vp.clientHeight || 520), 0.5, 220);
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         if (window.BioDevice && BioDevice.tuneGL && !renderer.__bioT) BioDevice.tuneGL(renderer);
+        BioHero.tuneShadow(renderer);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         vp.appendChild(renderer.domElement);
