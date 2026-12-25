@@ -242,10 +242,11 @@
 
   /* ───────── 방 위 조명: 비네팅 · 떠다니는 미세 입자 ───────── */
   const motes = [];
-  CR.roomOverlay = function (c, t, st) {
+  CR.roomOverlay = function (c, t, st, noVig) {
     if (!P(st)) return;
     if (!motes.length) for (let i = 0; i < 26; i++) motes.push({ x: Math.random() * RW, y: Math.random() * RH, s: 0.3 + Math.random() * 0.7, p: Math.random() * 6 });
     if (A.overlay[st]) A.overlay[st](c, t, P(st)); else for (const m of motes) { const x = (m.x + t * 4 * m.s) % RW, y = (m.y + Math.sin(t * 0.8 + m.p) * 6 + RH) % RH; if (x < T || y < T || x > RW - T || y > RH - T) continue; c.fillStyle = 'rgba(255,236,220,' + (0.25 + 0.25 * Math.sin(t * 2 + m.p)) + ')'; c.fillRect(Math.round(x), Math.round(y), 1, 1); }
+    if (noVig) return;      // 새 방 그림에는 어두운 가장자리가 이미 들어 있음
     const vk = '_vig' + st; if (!CR[vk]) { const v = document.createElement('canvas'); v.width = RW; v.height = RH; const vc = v.getContext('2d'); const g = vc.createRadialGradient(RW / 2, RH / 2, RH * 0.35, RW / 2, RH / 2, RW * 0.62); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, (P(st).vig || 'rgba(30,6,10,0.45)')); vc.fillStyle = g; vc.fillRect(0, 0, RW, RH); CR[vk] = v; }
     c.drawImage(CR[vk], 0, 0);
   };

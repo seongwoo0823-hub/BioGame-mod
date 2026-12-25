@@ -5,7 +5,7 @@
   const W = 384, H = 216, RX = 40, RY = 32, T = CR.T, COLS = CR.COLS, ROWS = CR.ROWS, RW = CR.RW, RH = CR.RH;
   CR.W = W; CR.H = H; CR.RX = RX; CR.RY = RY;
   const cv = document.getElementById('game'), ctx = cv.getContext('2d');
-  cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false;
+  cv.width = W * CR.K; cv.height = H * CR.K; ctx.imageSmoothingEnabled = false;   // 좌표는 384×216 그대로, 화면은 2배 촘촘하게
   const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), ri = (a, b) => Math.floor(rand(a, b + 1));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), ang = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
   const pickW = (arr) => { let s = 0; arr.forEach(x => s += x[1]); let r = Math.random() * s; for (const x of arr) { r -= x[1]; if (r <= 0) return x[0]; } return arr[0][0]; };
@@ -408,7 +408,7 @@
   const ATK_PATS = new Set(['aim', 'ring', 'scatter', 'spiral', 'spread', 'burst', 'fan', 'cross', 'wave']);
   function finishKill(e) {
     const d = e.def, P = G.P; e.dead = true; AU.sfx('edie');
-    { const fr = []; for (let i = 0; i < CR.ANIM.death.n; i++) fr.push(CR.mobFrame(d.shape, d.S || 16, e.tint || d.col, { c2: d.c2, angry: d.angry || e.boss, crown: d.crown && e.boss }, 'death', i)); G.fx.push({ frames: fr, x: e.x, y: e.y + (d.S || 16) / 2 - 2, t: 0, life: fr.length / CR.ANIM.death.fps, flip: e.vx < 0, s: e.scale || 1 }); }
+    { const fr = []; for (let i = 0; i < CR.ANIM.death.n; i++) fr.push(CR.mobFrame(d.shape, d.S || 16, e.tint || d.col, { id: d.id, tint: e.tint, c2: d.c2, angry: d.angry || e.boss, crown: d.crown && e.boss }, 'death', i)); G.fx.push({ frames: fr, x: e.x, y: e.y + (fr[0].b ? fr[0].b * (e.scale || 1) : (d.S || 16) / 2 - 2), t: 0, life: fr.length / CR.ANIM.death.fps, flip: e.vx < 0, s: e.scale || 1 }); }
     burstFx(e.x, e.y, d.col, e.boss ? 24 : 4); CR.fxAt(G, 'gore', e.x, e.y, d.col, { s: (e.boss ? 2.2 : 1) * (e.scale || 1) }); if (e.boss) CR.fxAt(G, 'boom', e.x, e.y, d.col, { S: 56, s: 1.6 }); G.fx.push({ splat: 1, x: e.x, y: e.y, t: 0, life: 8, col: CR.shade(d.col, -0.35), r: e.r + 2 });
     if (!d.id.endsWith('s') && d.kind === 'enemy') G.killedTypes.add(d.id);
     if (e.boss) G.killedTypes.add(d.id);
@@ -992,25 +992,13 @@
   function whiteOf(c) { if (white.has(c)) return white.get(c); const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; const x = o.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#fff'; x.fillRect(0, 0, o.width, o.height); white.set(c, o); return o; }
   CR.whiteOf = whiteOf;
   function drawSpr(c, img, x, y, o) {
-    o = o || {}; const w = img.width * (o.s || 1), h = img.height * (o.s || 1);
-    c.save(); c.translate(Math.round(x), Math.round(y)); if (o.flip) c.scale(-1, 1); if (o.alpha != null) c.globalAlpha = o.alpha;
-    c.drawImage(o.white ? whiteOf(img) : img, Math.round(-w / 2), Math.round(-h / 2), Math.round(w), Math.round(h)); c.restore();
+    o = o || {}; const w = CR.dw(img) * (o.s || 1), h = CR.dh(img) * (o.s || 1), q = v => Math.round(v * 2) / 2;
+    c.save(); c.translate(q(x), q(y)); if (o.flip) c.scale(-1, 1); if (o.alpha != null) c.globalAlpha = o.alpha;
+    c.drawImage(o.white ? whiteOf(img) : img, q(-w / 2), q(-h / 2), q(w), q(h)); c.restore();
   }
-  // 탄환: 바닥 그림자 · 구슬 명암 · 반짝임 (적 탄은 붉은 테두리 빛)
-  const orbCache = new Map();
-  function orbSpr(col, r, enemy) {
-    const key = col + r + (enemy ? 'e' : 'p'); if (orbCache.has(key)) return orbCache.get(key);
-    const S = r * 2 + 7, cv = document.createElement('canvas'); cv.width = S; cv.height = S; const x = cv.getContext('2d'), m = r + 3;
-    if (enemy) { const g = x.createRadialGradient(m + 0.5, m + 0.5, r * 0.6, m + 0.5, m + 0.5, r + 3); g.addColorStop(0, hexA(col, 0.55)); g.addColorStop(1, hexA(col, 0)); x.fillStyle = g; x.fillRect(0, 0, S, S); }
-    else { x.fillStyle = 'rgba(0,0,0,0.22)'; x.beginPath(); x.ellipse(m + 0.5, m + r + 1.5, r * 0.9, r * 0.35 + 0.3, 0, 0, TAU); x.fill(); }
-    x.fillStyle = enemy ? '#2a0a14' : CR.shade(col, -0.5); x.beginPath(); x.arc(m + 0.5, m + 0.5, r + 0.9, 0, TAU); x.fill();
-    const g2 = x.createRadialGradient(m + 0.5 - r * 0.35, m + 0.5 - r * 0.4, 0.3, m + 0.5, m + 0.5, r + 0.2); g2.addColorStop(0, CR.shade(col, 0.55)); g2.addColorStop(0.45, col); g2.addColorStop(1, CR.shade(col, -0.3));
-    x.fillStyle = g2; x.beginPath(); x.arc(m + 0.5, m + 0.5, r, 0, TAU); x.fill();
-    x.fillStyle = '#ffffff'; x.fillRect(Math.round(m - r * 0.45), Math.round(m - r * 0.5), r >= 3 ? 2 : 1, 1); if (r >= 3) x.fillRect(Math.round(m - r * 0.45), Math.round(m - r * 0.5) + 1, 1, 1);
-    orbCache.set(key, cv); return cv;
-  }
-  function shadow(c, x, y, r) { c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(Math.round(x), Math.round(y), r, r * 0.45, 0, 0, TAU); c.fill(); }
+  function shadow(c, x, y, r) { c.fillStyle = 'rgba(6,0,8,0.2)'; c.beginPath(); c.ellipse(x + 1.5, y + 0.5, r * 1.15, r * 0.55, 0, 0, TAU); c.fill(); c.beginPath(); c.ellipse(x + 0.7, y, r * 0.85, r * 0.38, 0, 0, TAU); c.fill(); }
   function drawCostume(c, k, x, y, dir, t) {
+    if (CR.artHas('common')) { if (k === 'goggle') y += 1; else if (k === 'halo' || k === 'crown' || k === 'horns' || k === 'antenna') y += 3; }
     const side = dir === 'left' ? -1 : 1;
     switch (k) {
       case 'goggle': if (dir !== 'up') { c.fillStyle = '#ff3d6e'; c.fillRect(x - 6, y - 7, 12, 3); c.fillStyle = '#ffd0dc'; c.fillRect(x - 5, y - 7, 2, 1); } break;
@@ -1033,7 +1021,7 @@
     const ch = P.char || CR.CHARS[0];
     const want = G.mode === 'over' && !(G.over && G.over.win) ? 'death' : P.hurtT > 0 ? 'hit' : P.skT > 0 ? 'skill' : moving ? 'walk' : (P.anim && P.anim.s === 'attack' && P.anim.t < 0.3) ? 'attack' : 'idle';
     const fi = CR.animStep(P, want, 1 / 60), img = CR.charFrame(ch, P.dir, tint, want, fi, moving && P.shootT > 0);
-    CR.drawFrame(c, img, x, y + 6.5 * sc, { s: sc, j: P.jy || 0 });
+    CR.drawFrame(c, img, x, y + 6.5 * sc, { s: img.b ? sc / (ch.look.scale || 1) : sc, j: P.jy || 0 });
     P.costumes.filter(k => !['aura', 'wings', 'tail'].includes(k)).forEach(k => drawCostume(c, k, x, y, P.dir, t));
     if (P.room.vaccine) { c.strokeStyle = 'rgba(160,255,190,0.7)'; c.beginPath(); c.arc(x, y - 3, 11, 0, TAU); c.stroke(); }
     if (P.chg > 0.05) CR.drawCharge(c, x + Math.cos(P.aimA || 0) * 9 * sc, y - 3 + Math.sin(P.aimA || 0) * 9 * sc, P.chg, t);
@@ -1045,12 +1033,13 @@
     const mv = e.lx != null && Math.hypot(e.x - e.lx, e.y - e.ly) > 0.12; e.lx = e.x; e.ly = e.y;
     const want = e.hitT > 0 ? 'hit' : e.skT > 0 ? 'skill' : e.atkT > 0 ? 'attack' : (mv || e.z > 0) ? 'walk' : 'idle';
     const fi = CR.animStep(e, want, 1 / 60);
-    const img = CR.mobFrame(d.shape, S, e.tint || d.col, { c2: d.c2, open: d.armor && !e.shut, angry: d.angry || e.boss, crown: d.crown && e.boss, look: d.shape === 'eye' ? [Math.round(Math.cos(ang(e, P))), Math.round(Math.sin(ang(e, P)))] : null, glow: e.boss ? '#ff6b8a' : null }, want, fi);
-    shadow(c, ox + e.x, oy + e.y + S * 0.3 * sc, S * 0.32 * sc);
-    if (e.trail) for (let i = 84; i >= 12; i -= 12) { const p = e.trail[i]; drawSpr(c, CR.mob('coccus', 16, CR.shade(d.col, -0.08 * (i / 12)), {}, (f + i) % 2), ox + p.x, oy + p.y); }
+    const img = CR.mobFrame(d.shape, S, e.tint || d.col, { id: d.id, tint: e.tint, c2: d.c2, open: d.armor && !e.shut, angry: d.angry || e.boss, crown: d.crown && e.boss, look: d.shape === 'eye' ? [Math.round(Math.cos(ang(e, P))), Math.round(Math.sin(ang(e, P)))] : null, glow: e.boss ? '#ff6b8a' : null }, want, fi);
+    const foot = img.b ? img.b * sc : S / 2 - 1;      // 발 위치: 그림 한가운데가 맞는 범위의 중심에 오도록
+    shadow(c, ox + e.x, oy + e.y + (img.b ? foot - 1 : S * 0.3 * sc), S * (img.b ? 0.38 : 0.32) * sc);
+    if (e.trail) for (let i = 84; i >= 12; i -= 12) { const p = e.trail[i]; const sg = CR.artMob('seg', 'idle', Math.floor(G.time * 5) + i / 12); drawSpr(c, sg || CR.mob('coccus', 16, CR.shade(d.col, -0.08 * (i / 12)), {}, (f + i) % 2), ox + p.x, oy + p.y, { s: sg ? 1.05 - i / 210 : 1 }); }
     const alpha = e.dormant ? 0.45 : (e.fade != null ? e.fade : (d.move === 'ghost' ? 0.7 : 1));
     if (e.boss && e.shell) { c.fillStyle = 'rgba(160,200,255,0.35)'; c.beginPath(); c.arc(ox + e.x, oy + e.y, S * 0.55 * sc, 0, TAU); c.fill(); }
-    CR.drawFrame(c, img, ox + e.x, oy + e.y + S / 2 - 1 - (e.z || 0), { s: sc, j: e.jy || 0, flip: e.vx < 0 || (e.boss && P.x < e.x && d.shape !== 'eye'), white: e.flash > 0 && want !== 'hit', alpha });
+    CR.drawFrame(c, img, ox + e.x, oy + e.y + foot - (e.z || 0), { s: sc, j: e.jy || 0, flip: e.vx < 0 || (e.boss && P.x < e.x && d.shape !== 'eye'), white: e.flash > 0 && want !== 'hit', alpha });
     if (e.freezeT > 0) { c.fillStyle = 'rgba(180,230,255,0.45)'; c.fillRect(ox + e.x - S / 2 * sc, oy + e.y - S / 2 * sc, S * sc, S * sc); }
     if (e.stunT > 0) { c.fillStyle = '#ffe36b'; for (let k = 0; k < 3; k++) { const a = G.time * 6 + k * 2.1; c.fillRect(ox + e.x + Math.cos(a) * 6, oy + e.y - S * 0.55 + Math.sin(a) * 2, 2, 2); } }
     if (e.poisonT > 0 && Math.random() < 0.2) G.fx.push({ x: e.x + rand(-4, 4), y: e.y - 4, vx: 0, vy: -15, t: 0, life: 0.4, col: '#9ef07a', s: 1 });
@@ -1063,42 +1052,41 @@
   function titleScene(c) {
     const t = performance.now() / 1000, per = 7, k = Math.floor(t / per), st = (k % 6) + 1, f = (t % per) / per;
     const room = tsRooms[st] || (tsRooms[st] = (() => { const r = { key: 'title' + st, type: 'start', doors: {} }; CR.layoutRoom(r, st, CR.rng(st * 101)); return r; })());
-    c.drawImage(CR.roomBg(room, st), RX, RY);
+    CR.dimg(c, CR.roomBg(room, st), RX, RY);
     c.save(); c.translate(RX, RY);
     if (tsMobs.st !== st) { tsMobs.length = 0; tsMobs.st = st; const pool = CR.ENEMIES.filter(e => e.st === st); for (let i = 0; i < 9; i++) { const d = pool[i % pool.length]; tsMobs.push({ d, y: 34 + (i % 5) * 26 + Math.random() * 8, x: -20 - i * 38, v: 18 + Math.random() * 14 }); } }
     c.save(); c.beginPath(); c.rect(T, T, RW - 2 * T, RH - 2 * T); c.clip();
-    for (const m of tsMobs) { const x = ((m.x + t * m.v) % (RW + 80) + RW + 80) % (RW + 80) - 30, fr = Math.floor(t * 5 + m.y) % 2, img = CR.mob(m.d.shape, m.d.S || 16, m.d.col, { c2: m.d.c2 }, fr); shadow(c, x, m.y + 5, 5); c.drawImage(img, Math.round(x - img.width / 2), Math.round(m.y - img.height / 2)); }
+    for (const m of tsMobs) { const x = ((m.x + t * m.v) % (RW + 80) + RW + 80) % (RW + 80) - 30, fr = Math.floor(t * 5 + m.y) % 2, img = CR.artMob(m.d.id, 'walk', Math.floor(t * 10 + m.y) % 6) || CR.mob(m.d.shape, m.d.S || 16, m.d.col, { c2: m.d.c2 }, fr); shadow(c, x, m.y + 5, 5); drawSpr(c, img, x, m.y); }
     const ch = CR.CHARS[k % CR.CHARS.length], px = RW / 2 + Math.sin(t * 0.7) * 30, py = RH / 2 + 30;
-    shadow(c, px, py + 4, 6); drawSpr(c, CR.charBody(ch, 'down', Math.floor(t * 6) % 2), px, py + 2); drawSpr(c, CR.charHead(ch, 'down', false), px, py - 5);
+    shadow(c, px, py + 4, 6); const ci = CR.artChar(ch.id, Math.cos(t * 0.7) > 0 ? 'right' : 'left', 'walk', Math.floor(t * 11) % 6); if (ci) CR.drawFrame(c, ci, px, py + 6); else drawSpr(c, CR.charBody(ch, 'down', Math.floor(t * 6) % 2), px, py + 2); if (!ci) drawSpr(c, CR.charHead(ch, 'down', false), px, py - 5);
     c.restore();
     if (CR.roomOverlay) CR.roomOverlay(c, t, st);
     c.restore();
     const fade = f < 0.08 ? 1 - f / 0.08 : f > 0.92 ? (f - 0.92) / 0.08 : 0; if (fade > 0) { c.fillStyle = 'rgba(11,7,20,' + fade + ')'; c.fillRect(0, 0, W, H); }
   }
   function render() {
-    const c = ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#0b0714'; c.fillRect(0, 0, W, H);
+    const c = ctx; c.setTransform(CR.K, 0, 0, CR.K, 0, 0); c.fillStyle = '#0b0714'; c.fillRect(0, 0, W, H);
     if (G.mode === 'title' || !G.room || !G.P) { titleScene(c); return; }
     const st = G.stage, sx = G.shake > 0 ? Math.round(rand(-G.shake, G.shake) / 3) : 0, sy = G.shake > 0 ? Math.round(rand(-G.shake, G.shake) / 3) : 0, ox = RX + sx, oy = RY + sy, t = G.time;
-    c.drawImage(CR.roomBg(G.room, st), ox, oy);
+    CR.dimg(c, CR.roomBg(G.room, st), ox, oy);
     c.save(); c.translate(ox, oy);
     for (const d in G.room.doors) CR.drawDoor(c, G.room, d, st, G.room.cleared, t);
     CR.drawProps(c, G.room, st, t);
     // 장판
     for (const k of G.creeps) {
       const fade = Math.min(1, (k.life - k.t) / 0.6) * (k.delay && k.t < k.delay ? 0.35 : 1);
-      const col = { acid: 'rgba(190,230,60,0.45)', cloud: 'rgba(200,180,240,0.38)', web: 'rgba(240,230,200,0.35)', pacid: 'rgba(140,220,255,0.35)', pweb: 'rgba(255,240,200,0.3)', radio: 'rgba(170,255,90,0.12)' }[k.kind] || 'rgba(255,255,255,0.2)';
-      c.globalAlpha = fade; c.fillStyle = k.col && k.kind === 'cloud' ? hexA(k.col, 0.38) : col; c.beginPath(); c.arc(k.x, k.y, k.r, 0, TAU); c.fill(); c.globalAlpha = 1;
+      c.globalAlpha = fade; const gi = CR.goo(k.kind, k.r, k.col); c.drawImage(gi, k.x - k.r, k.y - k.r, k.r * 2, k.r * 2); c.globalAlpha = 1;
     }
     // 바닥 자국
-    for (const f of G.fx) if (f.splat) { c.globalAlpha = Math.min(1, (f.life - f.t) / 2) * 0.55; c.fillStyle = f.col; c.beginPath(); c.ellipse(f.x, f.y + 3, f.r, f.r * 0.5, 0, 0, TAU); c.fill(); c.globalAlpha = 1; }
+    for (const f of G.fx) if (f.splat) { c.globalAlpha = Math.min(1, (f.life - f.t) / 2) * (f.life < 7 ? 0.5 : 0.75); const si = CR.splat(f.col, f.r, Math.round(f.x + f.y) % 4); c.drawImage(si, Math.round((f.x - CR.dw(si) / 2) * 2) / 2, Math.round((f.y + 3 - CR.dh(si) / 2) * 2) / 2, CR.dw(si), CR.dh(si)); c.globalAlpha = 1; }
     for (const f of G.fx) if (f.warn) { c.strokeStyle = Math.floor(f.t * 12) % 2 ? '#ff3d5a' : '#ffd0d8'; c.beginPath(); c.arc(f.x, f.y, f.r * (0.5 + f.t / f.life * 0.5), 0, TAU); c.stroke(); }
     // 구멍 · 트로피
-    if (G.hatch && G.room.key === G.floor.boss) { c.fillStyle = '#05030a'; c.beginPath(); c.ellipse(G.hatch.x, G.hatch.y, 11, 7, 0, 0, TAU); c.fill(); c.strokeStyle = CR.STAGES[st - 1].acc; c.stroke(); CR.text(c, 'NEXT', G.hatch.x - 7, G.hatch.y - 14, '#ffffff'); }
+    if (G.hatch && G.room.key === G.floor.boss) { const hi = CR.art('hatch'); if (hi) drawSpr(c, hi, G.hatch.x, G.hatch.y); else { c.fillStyle = '#05030a'; c.beginPath(); c.ellipse(G.hatch.x, G.hatch.y, 11, 7, 0, 0, TAU); c.fill(); c.strokeStyle = CR.STAGES[st - 1].acc; c.stroke(); } CR.text(c, 'NEXT', G.hatch.x - 7, G.hatch.y - 18, '#ffffff'); }
     if (G.trophy && G.room.type === 'boss') { drawSpr(c, CR.icon('dna', '#ffd75e', '#fff3b0'), G.trophy.x, G.trophy.y - 4 + Math.sin(t * 3) * 2, { s: 1.4 }); G.fx.push({ x: G.trophy.x + rand(-8, 8), y: G.trophy.y + rand(-10, 4), vx: 0, vy: -12, t: 0, life: 0.5, col: '#ffe066', s: 1 }); }
     // 받침대
     for (const it of G.room.items) {
       if (it.taken) continue;
-      c.fillStyle = CR.shade(CR.STAGES[st - 1].wall, 0.25); c.fillRect(it.x - 7, it.y + 2, 14, 6); c.fillStyle = CR.shade(CR.STAGES[st - 1].wall, 0.5); c.fillRect(it.x - 7, it.y + 2, 14, 2);
+      const pd = CR.art('ped' + st); if (pd) { shadow(c, it.x, it.y + 7, 8); drawSpr(c, pd, it.x, it.y + 4); } else { c.fillStyle = CR.shade(CR.STAGES[st - 1].wall, 0.25); c.fillRect(it.x - 7, it.y + 2, 14, 6); c.fillStyle = CR.shade(CR.STAGES[st - 1].wall, 0.5); c.fillRect(it.x - 7, it.y + 2, 14, 2); }
       const by = it.y - 6 + Math.sin(t * 3 + it.bob) * 1.5;
       if (it.pk) drawSpr(c, CR.pickup(it.pk), it.x, by);
       else { const d = CR.ALL[it.id]; if (d.tier === 4) { c.globalAlpha = 0.3 + Math.sin(t * 4) * 0.15; c.fillStyle = '#ffd75e'; c.beginPath(); c.arc(it.x, by, 11, 0, TAU); c.fill(); c.globalAlpha = 1; }
@@ -1118,8 +1106,8 @@
     // 플라스미드 고리
     if (G.fams.some(f => f.kind === 'ring')) { c.strokeStyle = 'rgba(255,125,240,0.7)'; c.setLineDash([3, 3]); c.lineDashOffset = -t * 20; c.beginPath(); c.arc(G.P.x, G.P.y - 2, 26, 0, TAU); c.stroke(); c.setLineDash([]); }
     // 탄환
-    for (const b of G.pb) { if (b.card) { c.fillStyle = '#fffbe0'; c.fillRect(b.x - 3, b.y - 4, 6, 8); continue; } c.drawImage(orbSpr(b.col, Math.max(1, Math.round(b.r)), false), Math.round(b.x - b.r - 3), Math.round(b.y - b.r - 3)); }
-    for (const b of G.eb) c.drawImage(orbSpr(b.col, Math.max(1, Math.round(b.r)), true), Math.round(b.x - b.r - 3), Math.round(b.y - b.r - 3));
+    for (const b of G.pb) { if (b.card) { c.fillStyle = '#fffbe0'; c.fillRect(b.x - 3, b.y - 4, 6, 8); continue; } const o = CR.orb(b.col, Math.max(1, Math.round(b.r)), false); c.fillStyle = 'rgba(0,0,0,0.22)'; c.beginPath(); c.ellipse(b.x + 0.5, b.y + b.r + 2, b.r * 0.9, b.r * 0.35 + 0.3, 0, 0, TAU); c.fill(); drawSpr(c, o, b.x, b.y); }
+    for (const b of G.eb) drawSpr(c, CR.orb(b.col, Math.max(1, Math.round(b.r)), true), b.x, b.y);
     // 광선
     for (const L of G.lasers) {
       const x2 = L.x + Math.cos(L.a) * L.len, y2 = L.y + Math.sin(L.a) * L.len;
@@ -1150,6 +1138,8 @@
   function drawFam(c, f, t) {
     if (f.kind === 'ring') return;
     const img = { shooter: () => CR.mob('phage', 12, '#ffd36b', {}, Math.floor(t * 5) % 2), guard: () => CR.mob('cell', 16, '#e8d6ff', {}, Math.floor(t * 4) % 2), seeker: () => CR.mob('protein', 12, '#ffb0e0', {}, Math.floor(t * 5) % 2), creepy: () => CR.mob('coccus', 12, '#a0d8ff', {}, Math.floor(t * 5) % 2), microbe: () => CR.mob('rod', 12, '#7cf07c', {}, Math.floor(t * 5) % 2), clone: () => CR.charHead(G.P.char || CR.CHARS[0], G.P.dir, G.P.shootT > 0, '#ffe0ff') }[f.kind];
+    const fr = Math.floor(t * 6) % 4, st = f.shootT > 0 ? 'attack' : 'idle', ai = f.kind === 'clone' ? CR.artChar((G.P.char || CR.CHARS[0]).id, G.P.dir, 'idle', fr, '#ffc0ff') : CR.artMob({ shooter: 'F_phage', guard: 'F_cell', seeker: 'F_protein', creepy: 'F_coccus', microbe: 'F_rod' }[f.kind], st, fr);
+    if (ai) { drawSpr(c, ai, f.x, f.y - 4, { alpha: f.kind === 'clone' ? 0.75 : 1 }); return; }
     if (img) drawSpr(c, img(), f.x, f.y - 4, { alpha: f.kind === 'clone' ? 0.75 : 1 });
   }
   // HUD: 왼쪽 패널(액티브·물건·능력치·수술도구) · 위(체력·타이머) · 오른쪽(미니맵·진단서/호르몬)
@@ -1161,19 +1151,19 @@
     c.fillStyle = CR.shade(S.wall, 0.2); c.fillRect(RX - 3, 0, 1, H); c.fillRect(W - RX + 2, 0, 1, H);
     // 액티브
     c.fillStyle = '#1d1430'; c.fillRect(3, 3, 22, 22); c.strokeStyle = '#5a4a80'; c.strokeRect(3.5, 3.5, 21, 21);
-    if (P.active) { const d = CR.ALL[P.active.id], full = P.active.charge >= P.active.max; c.globalAlpha = full ? 1 : 0.55; c.drawImage(CR.icon(d.glyph, d.col), 6, 6); c.globalAlpha = 1;
+    if (P.active) { const d = CR.ALL[P.active.id], full = P.active.charge >= P.active.max; c.globalAlpha = full ? 1 : 0.55; CR.dimg(c, CR.icon(d.glyph, d.col), 6, 6); c.globalAlpha = 1;
       const segs = Math.max(1, P.active.max); for (let i = 0; i < segs; i++) { const h = Math.floor(20 / segs) - 1; c.fillStyle = i < P.active.charge ? (full ? '#7dffb2' : '#ffd36b') : '#2a2040'; c.fillRect(28, 24 - (i + 1) * (h + 1), 6, h); }
       if (full && Math.floor(G.time * 3) % 2) CR.text(c, 'SPC', 4, 27, '#7dffb2'); }
     else CR.text(c, 'SPC', 6, 11, '#3a3050', 1, false);
     // 물건
     const rows = [['coin', P.coins], ['bomb', P.bombs], ['key', P.keys]];
-    rows.forEach(([k, v], i) => { c.drawImage(CR.pickup(k), 3, 40 + i * 12); CR.text(c, String(v).padStart(2, '0'), 17, 43 + i * 12, '#ffffff'); });
+    rows.forEach(([k, v], i) => { drawSpr(c, CR.pickup(k), 9, 45.5 + i * 12, { s: CR.artHas('common') ? 0.85 : 1 }); CR.text(c, String(v).padStart(2, '0'), 17, 43 + i * 12, '#ffffff'); });
     // 능력치
     const s = P.st, statRows = [['DMG', s.dmg.toFixed(1)], ['TRS', s.rate.toFixed(1)], ['RNG', (s.range / 16).toFixed(1)], ['SPD', s.speed.toFixed(2)], ['SHT', s.sspd.toFixed(1)], ['CRT', Math.round(s.crit) + '%']];
     statRows.forEach(([k, v], i) => { CR.text(c, k, 2, 82 + i * 9, '#8f86b0', 1, false); CR.text(c, v, 15, 82 + i * 9, '#ffffff', 1, false); });
     // 수술도구
     CR.text(c, 'TOOL', 3, 150, '#8f86b0', 1, false);
-    P.tools.forEach((id, i) => { const d = CR.ALL[id]; c.drawImage(CR.icon(d.glyph, d.col), 3 + i * 17, 158); });
+    P.tools.forEach((id, i) => { const d = CR.ALL[id]; CR.dimg(c, CR.icon(d.glyph, d.col), 3 + i * 17, 158); });
     // 체력
     const hx = RX + 2;
     let i = 0;
@@ -1187,7 +1177,7 @@
     CR.drawMinimap(c, G.floor, G.room.key, W - RX + 4, 3, 3, 3, has('mapReveal'), toolFx('showSecret'));
     // 진단서·호르몬
     CR.text(c, 'Q', W - RX + 5, 150, '#8f86b0', 1, false);
-    P.cons.forEach((id, k) => { const d = CR.ALL[id]; c.drawImage(d.kind === 'hormone' ? CR.icon('pill', d.col, d.col2) : CR.icon('card', d.col), W - RX + 5 + k * 17, 158); });
+    P.cons.forEach((id, k) => { const d = CR.ALL[id]; CR.dimg(c, d.kind === 'hormone' ? CR.icon('pill', d.col, d.col2) : CR.icon('card', d.col), W - RX + 5 + k * 17, 158); });
     // 보스 체력
     const bs = G.room.ents.filter(e => e.boss && !e.dead);
     if (bs.length) { let hp = 0, mx = 0; bs.forEach(b => { hp += Math.max(0, b.hp); mx += b.maxHp; }); const w = 180, x = W / 2 - w / 2, y = RY + RH - 9;
@@ -1218,11 +1208,12 @@
     CR.text(c, 'MAP  STAGE ' + G.stage, RX + 8, RY + 6, '#ffe066');
   }
   function drawHeart(c, x, y, v, col, sh) {
+    const ah = CR.artHeart(v, sh); if (ah) { CR.dimg(c, ah, x - 0.5, y - 0.5); return; }
     const img = CR.spr('hh|' + v + '|' + col, 8, 7, g => {
       const pts = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
       pts.forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch !== 'X') return; const filled = v === 2 || (v === 1 && xx <= 3); g.set(xx, yy, filled ? (yy === 1 && xx === 1 ? CR.shade(col, 0.5) : col) : '#3a2030'); }));
     });
-    c.drawImage(img, x, y);
+    CR.dimg(c, img, x, y);
   }
 
   /* ───────── 루프 ───────── */

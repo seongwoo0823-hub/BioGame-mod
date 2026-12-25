@@ -74,7 +74,7 @@
     if (p.burst) g = burst(src, p, W, H, CR.hashStr(key) + i);
     else { g = warp(src, p, W, H); if (p.crack) crack(g, CR.hashStr(key)); g.outline(); }
     if (state === 'skill') aura(g, i, glow || '#9effe0');
-    const cv = g.toCanvas(); cv.ax = W / 2; cv.ay = H - 2; cache.set(ck, cv); return cv;
+    const cv = g.toCanvas2(); cv.ax = W / 2; cv.ay = H - 2; cache.set(ck, cv); return cv;
   }
   // 그리드 하나 그리기 (음영까지, 외곽선은 변형 뒤에)
   function shaded(w, h, fn, str) { const g = new Grid(w, h); fn(g); if (CR.volumeOn !== false) g.volume(str == null ? 1 : str); return g; }
@@ -82,6 +82,7 @@
   /* ───────── 병원체 · 보스 ───────── */
   CR.mobFrame = function (shape, S, col, opt, state, i) {
     opt = opt || {}; state = ST[state] ? state : 'idle';
+    if (opt.id && CR.artMob) { const a = CR.artMob(opt.id, state, Math.min(i, ST[state].n - 1), opt); if (a) return a; }   // 고해상 도트가 준비됐으면 그쪽을 씀
     const key = 'am|' + shape + '|' + S + '|' + col + '|' + (opt.c2 || '') + '|' + (opt.open ? 1 : 0) + '|' + (opt.angry ? 1 : 0) + '|' + (opt.crown ? 1 : 0) + '|' + (opt.look || '');
     return makeFrame(key, (f, st, fi) => shaded(S, S, g => {
       CR.POSE = { s: st, i: fi, glow: opt.glow };
@@ -93,6 +94,7 @@
   /* ───────── 플레이어 캐릭터 (몸통 + 머리를 한 장으로) ───────── */
   CR.charFrame = function (ch, dir, tint, state, i, shootHead) {
     state = ST[state] ? state : 'idle';
+    if (CR.artChar) { const a = CR.artChar(ch.id, dir, state, Math.min(i, ST[state].n - 1), tint, shootHead); if (a) return a; }
     const key = 'ac|' + ch.id + '|' + dir + '|' + (tint || '') + '|' + (shootHead ? 1 : 0);
     return makeFrame(key, (f, st, fi) => {
       const shoot = st === 'attack' ? fi >= 1 && fi <= 2 : !!shootHead;
@@ -120,9 +122,9 @@
   CR.jkick = function (o, amt) { o.jv = (o.jv || 0) + amt * 9; };
   // 프레임 그리기: 발밑(ax, ay)을 (x, y)에 맞춤, 젤리 스프링 배율 적용
   CR.drawFrame = function (c, img, x, y, o) {
-    o = o || {}; const s = o.s || 1, j = o.j || 0, sx = s * (1 + j), sy = s * (1 - j);
-    c.save(); c.translate(Math.round(x), Math.round(y)); if (o.flip) c.scale(-1, 1); if (o.alpha != null) c.globalAlpha = o.alpha;
-    c.drawImage(o.white ? CR.whiteOf(img) : img, Math.round(-img.ax * sx), Math.round(-img.ay * sy), Math.round(img.width * sx), Math.round(img.height * sy));
+    o = o || {}; const s = o.s || 1, j = o.j || 0, sx = s * (1 + j), sy = s * (1 - j), k = img.k || 1;
+    c.save(); c.translate(Math.round(x * 2) / 2, Math.round(y * 2) / 2); if (o.flip) c.scale(-1, 1); if (o.alpha != null) c.globalAlpha = o.alpha;
+    c.drawImage(o.white ? CR.whiteOf(img) : img, Math.round(-img.ax * sx * 2) / 2, Math.round(-img.ay * sy * 2) / 2, Math.round(img.width / k * sx * 2) / 2, Math.round(img.height / k * sy * 2) / 2);
     c.restore();
   };
 })();

@@ -69,23 +69,24 @@
 
   /* ───────── 그리기 (불꽃·반짝임은 매 프레임) ───────── */
   CR.drawProps = function (c, room, st, t) {
+    const D = (id, img, x, y) => { const a = CR.art && CR.art(id); if (a) c.drawImage(a, x + 8 - CR.dw(a) / 2, y + 7 - CR.dh(a) / 2, CR.dw(a), CR.dh(a)); else CR.dimg(c, img(), x, y); };      // 고해상 도트 → 없으면 예전 그림
     const tl = room.tiles, thp = room.thp || (room.thp = {});
-    if (room.ash) for (const a of room.ash) { c.fillStyle = 'rgba(30,24,24,0.55)'; c.beginPath(); c.ellipse(a.x, a.y + 4, 7, 3, 0, 0, 7); c.fill(); c.drawImage(logsSpr(st, false), a.x - 8, a.y - 8); }
+    if (room.ash) for (const a of room.ash) { c.fillStyle = 'rgba(30,24,24,0.55)'; c.beginPath(); c.ellipse(a.x, a.y + 4, 7, 3, 0, 0, 7); c.fill(); D('logx', () => logsSpr(st, false), a.x - 8, a.y - 8); }
     for (let y = 1; y < ROWS - 1; y++) for (let x = 1; x < COLS - 1; x++) {
       const i = y * COLS + x, v = tl[i]; if (!CR.isBreak(v)) continue;
       const px = x * T, py = y * T, hp = thp[i] != null ? thp[i] : DEF[v].hp;
       c.fillStyle = 'rgba(15,5,8,0.45)'; c.beginPath(); c.ellipse(px + 8.5, py + 14, 7, 2.8, 0, 0, 7); c.fill();
-      if (v === 5) c.drawImage(poopSpr(st, hp), px, py);
-      else if (v === 8) { const s = 1 + Math.sin(t * 5 + x) * 0.04; c.save(); c.translate(px + 8, py + 9); c.scale(s, 1 / s); c.drawImage(sacSpr(st, hp), -8, -9); c.restore(); }
+      if (v === 5) D('poop' + (st === 3 ? 'g' : '') + hp, () => poopSpr(st, hp), px, py);
+      else if (v === 8) { const s = 1 + Math.sin(t * 5 + x) * 0.04; c.save(); c.translate(px + 8, py + 9); c.scale(s, 1 / s); D('sac' + hp, () => sacSpr(st, hp), -8, -9); c.restore(); }
       else if (v === 9) {
         const g = 0.35 + Math.sin(t * 3 + x * 2) * 0.15; c.fillStyle = `rgba(90,220,255,${g * 0.5})`; c.beginPath(); c.arc(px + 8, py + 8, 10, 0, 7); c.fill();
-        c.drawImage(crystalSpr(st), px, py);
+        D('xtal', () => crystalSpr(st), px, py);
         if (Math.floor(t * 3 + x + y) % 4 === 0) { c.fillStyle = '#ffffff'; const sx = px + 4 + ((x * 5 + Math.floor(t * 3)) % 8), sy = py + 2 + ((y * 3 + Math.floor(t * 3)) % 8); c.fillRect(sx, sy - 1, 1, 3); c.fillRect(sx - 1, sy, 3, 1); }
       }
       else if (v === 6) {
-        c.drawImage(logsSpr(st, true), px, py);
+        D('log', () => logsSpr(st, true), px, py);
         const k = hp / 3, fl = (dx, w, h, col, ph) => { const hh = h * k * (0.85 + Math.sin(t * 14 + ph + x) * 0.15); c.fillStyle = col; c.beginPath(); c.moveTo(px + 8 + dx - w, py + 12); c.quadraticCurveTo(px + 8 + dx - w * 0.6, py + 12 - hh * 0.6, px + 8 + dx + Math.sin(t * 9 + ph) * 1.5, py + 12 - hh); c.quadraticCurveTo(px + 8 + dx + w * 0.6, py + 12 - hh * 0.6, px + 8 + dx + w, py + 12); c.fill(); };
-        c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,140,40,0.18)'; c.beginPath(); c.arc(px + 8, py + 8, 15, 0, 7); c.fill(); c.globalCompositeOperation = 'source-over';
+        c.globalCompositeOperation = 'lighter'; c.fillStyle = 'rgba(255,130,40,0.07)'; for (const q of [19, 15, 11, 7]) { c.beginPath(); c.arc(px + 8, py + 8, q + Math.sin(t * 9 + x) * 0.6, 0, 7); c.fill(); } c.globalCompositeOperation = 'source-over';
         fl(0, 5, 14, '#e8481c', 0); fl(-1, 3.6, 10, '#ff8a2a', 1.3); fl(0.5, 2.2, 6.5, '#ffd34d', 2.1); fl(0, 1, 3, '#fff6c8', 3);
       }
     }

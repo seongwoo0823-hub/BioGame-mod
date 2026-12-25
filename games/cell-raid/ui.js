@@ -42,7 +42,7 @@
   const introEl = $('#bossIntro');
   ui.bossIntro = def => {
     if (!def) { introEl.classList.remove('on'); return; }
-    introEl.querySelector('img').src = CR.url(CR.mob(def.shape, 32, def.col, { c2: def.c2, angry: 1, crown: def.crown }, 0));
+    introEl.querySelector('img').src = CR.artUrl(def.id, def.id === 'B20' ? 64 : 0) || CR.url(CR.mob(def.shape, 32, def.col, { c2: def.c2, angry: 1, crown: def.crown }, 0));
     introEl.querySelector('b').textContent = def.name; introEl.querySelector('span').textContent = def.desc;
     introEl.classList.add('on');
   };
@@ -63,7 +63,7 @@
   const portraits = {};
   function openChars() {
     AU.init(); AU.sfx('menu'); show('#chars');
-    $('#charGrid').innerHTML = CR.CHARS.map(ch => { if (!portraits[ch.id]) portraits[ch.id] = CR.charPortrait(ch, 4).toDataURL(); return `<button type="button" class="cc ${ch.id === pick ? 'on' : ''}" data-ch="${ch.id}"><img src="${portraits[ch.id]}" alt=""><b>${ch.name}</b><small>${ch.role}</small></button>`; }).join('');
+    $('#charGrid').innerHTML = CR.CHARS.map(ch => { if (!portraits[ch.id]) { const u = CR.artUrl(ch.id, 0, 144, 192); portraits[ch.id] = u || CR.charPortrait(ch, 4).toDataURL(); if (!u) setTimeout(() => { delete portraits[ch.id]; }); } return `<button type="button" class="cc ${ch.id === pick ? 'on' : ''}" data-ch="${ch.id}"><img src="${portraits[ch.id]}" alt=""><b>${ch.name}</b><small>${ch.role}</small></button>`; }).join('');
     $('#charGrid').querySelectorAll('.cc').forEach(b => b.onclick = () => { pick = b.dataset.ch; try { localStorage.setItem('cellRaidChar', pick); } catch (e) {} AU.sfx('menu'); $('#charGrid').querySelectorAll('.cc').forEach(x => x.classList.toggle('on', x === b)); charInfo(); });
     charInfo();
   }
@@ -121,8 +121,8 @@
   ];
   let tab = 'passive', codexFrom = 'title';
   function iconOf(x) {
-    if (x.kind === 'enemy') return CR.url(CR.mob(x.shape, x.S || 16, x.col, { c2: x.c2, angry: x.angry }, 0));
-    if (x.kind === 'boss') return CR.url(CR.mob(x.shape, 32, x.col, { c2: x.c2, angry: 1, crown: x.crown }, 0));
+    if (x.kind === 'enemy') return CR.artUrl(x.id, 0) || CR.url(CR.mob(x.shape, x.S || 16, x.col, { c2: x.c2, angry: x.angry }, 0));
+    if (x.kind === 'boss') return CR.artUrl(x.id, x.id === 'B20' ? 64 : 0) || CR.url(CR.mob(x.shape, 32, x.col, { c2: x.c2, angry: 1, crown: x.crown }, 0));
     if (x.kind === 'hormone') return CR.url(CR.icon('pill', x.col, x.col2));
     return CR.url(CR.icon(x.glyph, x.col, x.col2));
   }
@@ -133,6 +133,7 @@
     show('#codex'); renderCodex();
   }
   ui.openCodex = openCodex;
+  CR.artAll.then(() => { if ($('#codex').classList.contains('on') && (tab === 'enemy' || tab === 'boss')) renderCodex(); });
   function closeCodex() { AU.sfx('menu'); show(codexFrom === 'pause' ? '#pause' : '#title'); }
   $('#codexClose').onclick = closeCodex;
   function renderCodex() {

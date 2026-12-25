@@ -107,6 +107,15 @@
       }
       this.c = out; return this;
     }
+    // 2배 밀도로 매끈하게 키우기 (계단진 모서리만 채우는 도트 확대)
+    toCanvas2() {
+      const g = new Grid(this.w * 2, this.h * 2), G = (x, y) => this.get(x, y);
+      for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+        const p = G(x, y), a = G(x, y - 1), b = G(x + 1, y), c = G(x - 1, y), d = G(x, y + 1), o = (y * 2) * g.w + x * 2;
+        g.c[o] = c === a && c !== d && a !== b ? a : p; g.c[o + 1] = a === b && a !== c && b !== d ? b : p; g.c[o + g.w] = d === c && d !== b && c !== a ? c : p; g.c[o + g.w + 1] = b === d && b !== a && d !== c ? d : p;
+      }
+      const cv = g.toCanvas(); cv.k = 2; return cv;
+    }
     toCanvas() {
       const cv = document.createElement('canvas'); cv.width = this.w; cv.height = this.h;
       const cx = cv.getContext('2d'), im = cx.createImageData(this.w, this.h);
@@ -116,11 +125,12 @@
   }
   CR.Grid = Grid;
   const cache = new Map();
-  const FLAT = /^(crust|kspike|staple|spike|metal|rock|env)/;
+  const FLAT = /^(crust|kspike|staple|spike|metal|rock|env)/, LOW = /^(poop|logs|sac|xtal)/;
   function spr(key, w, h, fn, noOutline) {
     if (cache.has(key)) return cache.get(key);
+    if (key[0] === 'i' && key[1] === '|' && CR.Relief) { const r = new CR.Relief(w, h); fn(r); const cv = r.toCanvas(); cache.set(key, cv); return cv; }   // 아이템 그림은 입체로 굽기
     const g = new Grid(w, h); fn(g); if (!FLAT.test(key) && CR.volumeOn !== false) g.volume(key[0] === 'i' ? 0.8 : 1); if (!noOutline) g.outline();
-    const cv = g.toCanvas(); cache.set(key, cv); return cv;
+    const cv = FLAT.test(key) || LOW.test(key) ? g.toCanvas() : g.toCanvas2(); cache.set(key, cv); return cv;
   }
   CR.spr = spr;
   CR.FLAT = FLAT;
@@ -249,7 +259,7 @@
   GL.eye = (g, c) => { g.blob(8, 8, 6.5, 4.5, '#f4f0f2'); g.blob(8, 8, 3, 3, c); g.blob(8, 8, 1.4, 1.4, '#140a1c', true); g.set(7, 7, '#fff'); };
   GL.shield = (g, c) => { for (let y = 2; y < 14; y++) { const w = y < 9 ? 5.5 : 5.5 - (y - 8) * 1.1; for (let x = -w; x <= w; x++) g.set(8 + x, y, x < 0 ? shade(c, 0.2) : c); } g.line(8, 4, 8, 11, shade(c, 0.6)); g.line(5, 7, 11, 7, shade(c, 0.6)); };
   GL.bolt = (g, c) => { const p = [[10, 1], [4, 9], [8, 9], [6, 15], [12, 6], [8, 6], [10, 1]]; for (let i = 0; i < p.length - 1; i++) g.line(p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], c, 2); g.blob(8, 8, 1.5, 3, c, true); };
-  GL.drop = (g, c) => { g.blob(8, 10, 4.5, 4.2, c); for (let y = 2; y < 9; y++) { const w = (y - 2) * 0.6; for (let x = -w; x <= w; x++) g.set(8 + x, y, c); } g.set(6, 9, '#fff'); };
+  GL.drop = (g, c) => { if (g.tear) return g.tear(c); g.blob(8, 10, 4.5, 4.2, c); for (let y = 2; y < 9; y++) { const w = (y - 2) * 0.6; for (let x = -w; x <= w; x++) g.set(8 + x, y, c); } g.set(6, 9, '#fff'); };
   GL.flask = (g, c) => { g.rect(6, 1, 4, 5, '#d8e6f2'); for (let y = 6; y < 14; y++) { const w = 1.5 + (y - 6) * 0.7; for (let x = -w; x <= w; x++) g.set(8 + x, y, y > 8 ? c : '#d8e6f2'); } g.set(7, 10, '#fff'); };
   GL.gear = (g, c) => { for (let k = 0; k < 8; k++) { const a = k * 0.785; g.rect(Math.round(8 + Math.cos(a) * 5.5) - 1, Math.round(8 + Math.sin(a) * 5.5) - 1, 3, 3, c); } g.blob(8, 8, 5, 5, c); g.blob(8, 8, 2, 2, '#2a2433', true); };
   GL.leaf = (g, c) => { for (let t = 0; t < 1; t += 0.05) { const w = Math.sin(t * Math.PI) * 4.5; for (let s = -w; s <= w; s++) g.set(3 + t * 10 + s * 0.6, 13 - t * 10 + s * 0.6, s < 0 ? shade(c, 0.25) : c); } g.line(3, 13, 12, 4, shade(c, -0.3)); };
