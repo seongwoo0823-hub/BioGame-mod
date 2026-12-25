@@ -5,6 +5,7 @@ import { BioKartPhysics } from './physics.js';
 import { combinedStats, physicsConfig, gaugeRate, rollItem, KARTS, STAT_KEYS, STAT_MAX } from './data.js';
 import { gearAbility } from './shopdata.js';
 import { moverAt } from './layout.js';
+import { drive } from './brain.js';
 
 export const FIXED = 1 / 120;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -33,6 +34,7 @@ export class Racer {
     this.baseMax = this.cfg.maxForwardSpeed;
     this.weight = this.stats.w;
     this.skill = o.skill ?? 1;
+    this.brain = o.brain || null;           // 배운 AI 의 신경망 (있으면 정해진 규칙 대신 이것이 운전)
     this.lap = -1; this.s = 0; this.prevS = 0; this.progress = 0; this.place = 1;
     this.finished = false; this.finishTime = 0; this.dnf = false;
     this.items = []; this.maxItems = 2;
@@ -120,6 +122,7 @@ export class Race {
       const thr = !!r.input.throttle;
       if (r.isPlayer && thr && !r._thrPrev) r.startPress = this.time;
       r._thrPrev = thr;
+      if (r.isAI && (r.brain || this.noBand)) r.aiStart = 9;   // 연구소 레이스: 배운 AI 는 스타트 부스터를 배우지 않았으니 기본 AI 도 안 씀
       if (r.isAI && r.aiStart == null) {
         const sk = 0.35 + 0.25 * this.difficulty + 0.2 * (r.skill || 1);
         r.aiStart = Math.random() < sk ? -0.1 + Math.random() * 0.14 : -0.32 + Math.random() * 0.45;
@@ -590,6 +593,7 @@ export class Race {
     return target;
   }
   think(r, dt) {
+    if (r.brain) { r.aiSpeedMul = 1; drive(this, r, dt); return; }
     const ai = r.ai, tr = this.track, p = r.phys;
     ai.think -= dt;
     if (ai.think > 0) return;
@@ -675,7 +679,7 @@ export class Race {
     if (r.finished) { r.input.throttle = v < 20; r.input.drift = false; }
     // 고무줄 보정 (단일 플레이 재미용)
     const pl = this.player;
-    if (pl && !this.online) {
+    if (pl && !this.online && !this.noBand) {
       const gap = r.progress - pl.progress;
       const dif = [0.9, 0.97, 1.02][this.difficulty] ?? 0.97;
       r.aiSpeedMul = dif * (0.97 + 0.03 * skill) * (gap > 60 ? 0.97 : gap < -60 ? 1.05 : 1);
