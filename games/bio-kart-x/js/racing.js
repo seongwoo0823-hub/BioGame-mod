@@ -1,4 +1,5 @@
 // 레이스 화면: 트랙·카트 그리기 · 카메라 · 효과 · 소리 · HUD · 미니맵
+import { labStart } from './brain.js';
 import * as Look from './look.js';
 import { toonU } from './toon.js';
 import * as THREE from 'three';
@@ -331,7 +332,39 @@ export class RaceView {
     const asp = cam.aspect;
     let fov = 66 + Math.min(11, v / 5.5) + (pl.phys.boost.exceedActive ? 10 : boost ? 8 : pl.phys.boost.miniActive ? 4 : 0);
     if (asp < 1.2) fov = Math.min(100, 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov * 1.25) / 2) / asp) * 180 / Math.PI);
+    if (this.film && this.film.cam && !falling) fov = this.filmCam(pl, pos, F, U, T, R, dt, asp);
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
+  }
+
+  // ---------- 1등 AI 영상: 연습장에서 가장 빨랐던 그 판을 같은 조건으로 그대로 다시 달림
+  startFilm(run) {
+    const race = this.race, r = race.racers[0], M = this.film = { cam: 0, sp: 1, acc: 0, half: false, end: 0, hits: 0, nitro: 0, mini: 0, spot: null };
+    labStart(race, r, run.d, run.t0); this.focus = r;
+    race.update = dt => {
+      if (race.state === 'finish') return; M.acc += Math.min(dt, 0.05) * M.sp;
+      while (M.acc >= 1 / 120) {
+        M.acc -= 1 / 120; const n = r.events.length; race.step(1 / 120); if (M.half) race.time += 1 / 60; M.half = !M.half;
+        for (let i = n; i < r.events.length; i++) { const e = r.events[i][0]; if (r.finished) continue; if (e === 'wall') M.hits++; else if (e === 'nitro' || e === 'exceed') M.nitro++; else if (e === 'miniboost') M.mini++; }
+        if (r.finished && (M.end += 1 / 120) > 2.4) { race.state = 'finish'; race.ev('end'); break; }
+      }
+      race.rank();
+    };
+  }
+  // 영상 카메라: 1 중계(길가 카메라가 차례로) · 2 옆 · 3 위. 시야각을 돌려줌
+  filmCam(pl, pos, F, U, T, R, dt, asp) {
+    const M = this.film, cam = this.camera, C = this.cam, wide = asp < 1.2 ? 1.35 : 1, look = pos.clone().addScaledVector(U, 0.9);
+    if (M.cam === 1) {
+      const far = M.spot && pos.distanceTo(M.spot.p), gone = M.spot && M.spot.p.clone().sub(pos).dot(F) < -16;
+      if (!M.spot || gone || far > 95) {
+        const o = this.race.spot(pl, 46), f = this.track.at(o, {}), side = M.spot ? -M.spot.side : 1, d = side * (f.w - 0.6);
+        M.spot = { side, p: new THREE.Vector3(f.px + f.rx * d + f.ux * 2.3, f.py + f.ry * d + f.uy * 2.3, f.pz + f.rz * d + f.uz * 2.3), u: new THREE.Vector3(f.ux, f.uy, f.uz) };
+      }
+      cam.position.copy(M.spot.p); cam.up.copy(M.spot.u); cam.lookAt(look);
+      return Math.max(16, Math.min(70, 2 * Math.atan(5.2 / Math.max(4, cam.position.distanceTo(pos))) * 180 / Math.PI)) * wide;
+    }
+    const want = pos.clone(); if (M.cam === 2) want.addScaledVector(R, pl.d > 0 ? -5.4 : 5.4).addScaledVector(U, 1.7).addScaledVector(T, 1.6); else want.addScaledVector(U, 24).addScaledVector(T, -9);
+    if (!M.p || M.k !== M.cam) { M.p = want.clone(); M.k = M.cam; } M.p.lerp(want, 1 - Math.exp(-dt * (M.cam === 2 ? 9 : 7)));
+    cam.position.copy(M.p); cam.up.copy(M.cam === 3 ? T : C.up); cam.lookAt(M.cam === 3 ? look.addScaledVector(T, 6) : look); return (M.cam === 2 ? 62 : 58) * wide;
   }
 
   // ---------- 이벤트 → 소리 · 글자 · 효과
@@ -462,7 +495,7 @@ export class RaceView {
     if (this.hudCache.pl !== pl.place) { const e = $('hPlace').parentNode; e.dataset.p = pl.place <= 3 ? pl.place : 'n'; if (this.hudCache.pl) { e.classList.remove('chg'); void e.offsetWidth; e.classList.add('chg'); } this.hudCache.pl = pl.place; }
     this.set('hPlace', String(pl.place));
     this.set('hLap', Math.min(race.laps, Math.max(1, pl.lap + 1)) + '/' + race.laps);
-    const tNow = pl.finished ? pl.finishTime : Math.max(0, race.time);
+    const tNow = pl.finished ? pl.finishTime : Math.max(0, race.time - (race.t0 || 0));
     this.set('hTime', fmt(tNow));
     this.set('hSpd', String(Math.round(Math.max(0, pl.speed) * 4.6)));
     this.speedBar(pl);
@@ -483,6 +516,7 @@ export class RaceView {
     const exCls = exOn ? 'act' : pl.exReady ? 'rdy' : '';
     if (this.hudCache.exP !== exP) { this.hudCache.exP = exP; $('hEx').style.setProperty('--p', exP); }
     if (this.hudCache.exC !== exCls) { this.hudCache.exC = exCls; $('hEx').className = 'exslot ' + exCls; $('tc').classList.toggle('exrdy', exCls === 'rdy'); }
+    if (this.film) { const I = pl.input, b = pl.phys.boost, on = { left: I.left, right: I.right, drift: pl.phys.drift.active, nitro: b.nitroActive || b.exceedActive, mini: b.miniActive }; for (const k in on) if (this.hudCache['fk' + k] !== !!on[k]) { this.hudCache['fk' + k] = !!on[k]; $('fk_' + k).classList.toggle('on', !!on[k]); } }
     // 순위표
     const key = race.order.map(r => r.id + (r.finished ? 'f' : '')).join();
     if (this.hudCache.rank !== key) {

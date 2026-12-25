@@ -118,8 +118,9 @@
     <div class="lbview">
       <canvas id="lbCv"></canvas>
       <div class="lblive" id="lbLive"></div>
-      <div class="seg" id="lbCam"><button data-v="0">전체 보기</button><button data-v="1">1등 따라가기</button></div>
-      <div class="lbkey"><span><i style="background:#ffc21f"></i>지금 1등</span><span><i style="background:#2f8dff"></i>지난 세대 우등생</span><span><i style="background:#ff7fa6"></i>새로 태어난 자손</span><span><i class="x"></i>탈락한 자리</span></div>
+      <div class="seg" id="lbCam"><button data-v="0">전체 보기</button><button data-v="1">1등 따라가기</button><button data-v="2">맵 빌드</button></div>
+      <div class="lbkey k2"><span><i style="background:#fff"></i>그냥 달림</span><span><i style="background:#ff4f9a"></i>드리프트</span><span><i style="background:#1f9bff"></i>부스터</span><span><i style="background:#ffc21f"></i>순간 부스터</span></div>
+      <div class="lbkey k1"><span><i style="background:#ffc21f"></i>지금 1등</span><span><i style="background:#2f8dff"></i>지난 세대 우등생</span><span><i style="background:#ff7fa6"></i>새로 태어난 자손</span><span><i class="x"></i>탈락한 자리</span></div>
     </div>
     <aside class="lbside">
       <div class="lbctl">
@@ -127,8 +128,8 @@
         <div class="seg" id="lbSpd"><button data-v="1">1배</button><button data-v="4">4배</button><button data-v="16">16배</button><button data-v="99">최고</button></div>
       </div>
       <p id="lbSay" aria-live="polite"></p>
-      <div class="lbnum"><div><b id="lbGen">0</b><small>세대</small></div><div><b><span id="lbDone">0</span>/30</b><small>완주한 카트</small></div><div><b id="lbTime">-</b><small>최고 AI 한 바퀴</small></div><div><b id="lbBase">-</b><small>기본 AI 한 바퀴</small></div></div>
-      <div class="lb3d"><button id="lbDuel" class="pri">3D로 대결</button><button id="lbShow" class="sec">3D 세대 비교</button></div>
+      <div class="lbnum"><div><b id="lbGen">0</b><small>세대</small></div><div><b><span id="lbDone">0</span>/30</b><small>완주한 카트</small></div><div><b id="lbTime">-</b><small id="lbTimeS">최고 AI 한 바퀴</small></div><div><b id="lbBase">-</b><small id="lbBaseS">기본 AI 한 바퀴</small></div></div>
+      <div class="lb3d"><button id="lbFilm" class="go">1등 AI 플레이 영상</button><button id="lbDuel" class="pri">3D로 대결</button><button id="lbShow" class="sec">3D 세대 비교</button></div>
       <canvas id="lbGraph"></canvas>
       <h3>지금 1등의 신경망</h3>
       <canvas id="lbNet"></canvas>
@@ -138,8 +139,9 @@
 </section>
 <div id="labhelp" class="modal"><div class="box">
   <h2>AI는 이렇게 배워요</h2>
-  <p><b>유전자</b> 카트마다 숫자 256개로 된 신경망이 있어요. 앞길, 벽, 속도 같은 것 16가지를 보고 핸들·가속·드리프트·부스터를 정해요. 처음에는 숫자가 모두 무작위예요.</p>
-  <p><b>자연선택</b> 30대가 달려서 멀리, 그리고 빨리 간 카트가 다음 세대의 부모가 돼요. 벽에 부딪히거나 멈춘 카트는 덜 뽑혀요.</p>
+  <p><b>유전자</b> 카트마다 숫자로 된 신경망이 있어요. 앞길, 벽, 급커브 같은 것 21가지를 보고 핸들·가속·드리프트·부스터를 정해요. 처음에는 숫자가 모두 무작위예요.</p>
+  <p><b>자연선택</b> 30대가 달려서 멀리, 그리고 빨리 간 카트가 다음 세대의 부모가 돼요. 벽에 부딪히거나 긁으면 기록에 벌점(초)이 붙어서 덜 뽑혀요. 부스터를 모아 잘 쓰는 카트는 더 잘 뽑혀요.</p>
+  <p><b>맵 빌드</b> 코스를 32구간으로 나눠 어디로 달리고, 어디서 드리프트와 부스터를 쓰고, 지름길을 탈지도 유전자로 물려줘요. 구간마다 가장 빨랐던 카트의 방법을 이어 붙인 자손도 태어나요.</p>
   <p><b>교차와 돌연변이</b> 두 부모의 신경망을 섞고 숫자 몇 개를 조금씩 바꿔 자손을 만들어요. 이걸 되풀이하면 아무도 가르치지 않아도 점점 잘 달려요.</p>
   <p class="note">기본 AI는 사람이 운전 규칙을 직접 짜 넣은 AI예요. 배운 AI는 맵마다 이 기기에 저장되고, 배우지 않은 맵에서는 잘 못 달릴 수 있어요. 같은 맵이라도 운에 따라 배우는 속도와 실력이 달라요. 연구소 레이스는 모두 같은 성능의 카트로 달리고 랭킹에 들어가지 않아요.</p>
   <button id="lbHowX" class="go wide">알겠어요</button>
@@ -206,6 +208,7 @@
     <div class="spd" id="hSpdBox"><b id="hSpd">0</b><span>km/h</span></div>
     <div class="gauge" id="hGauge"><i id="hGaugeBar"></i></div>
   </div>
+  <div class="fbar" id="hFilm"><div class="fkeys"><i id="fk_left">←</i><i id="fk_right">→</i><i id="fk_drift">드리프트</i><i id="fk_nitro">부스터</i><i id="fk_mini">순간</i></div><button id="fmCam" class="sec">카메라: 뒤에서</button><button id="fmSp" class="sec">1배속</button></div>
   <div class="hmsg"><b id="hMsg"></b><span id="hSub"></span></div>
   <div class="hnote" id="hNote"></div>
   <div class="hcue" id="hCue"></div>

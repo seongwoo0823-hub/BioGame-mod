@@ -527,6 +527,7 @@ async function startRace(cfg) {
   } catch (e) { console.error(e); toast('레이스를 불러오지 못했어요'); $('load').classList.remove('on'); rv.dispose(); show(room ? 'room' : 'lobby'); return; }
   view = rv;
   if (cfg.lab) { rv.lab = cfg.lab; rv.race.noBand = true; if (!rv.race.player) rv.focus = rv.race.racers[0]; }
+  $('app').classList.toggle('film', !!cfg.film); if (cfg.film) { rv.startFilm(cfg.film); filmBar(rv); }
   $('app').classList.toggle('spec', !!rv.focus); $('hView').onclick = () => { audio.ui(); rv.nextFocus(); };
   rv.timeAttack = !!cfg.timeAttack;
   rv.onPause = () => togglePause();
@@ -550,6 +551,13 @@ async function startRace(cfg) {
   $('load').classList.remove('on');
   resize();
   show('hud');
+}
+// 1등 AI 영상 조작: 카메라 · 빠르기
+const FILM_CAM = ['뒤에서', '중계 화면', '옆에서', '위에서'], FILM_SP = [1, 2, 0.5];
+function filmBar(rv) {
+  const M = rv.film, put = () => { $('fmCam').textContent = '카메라: ' + FILM_CAM[M.cam]; $('fmSp').textContent = M.sp + '배속'; };
+  $('fmCam').onclick = () => { audio.ui(); M.cam = (M.cam + 1) % FILM_CAM.length; M.spot = null; rv.cam.init = false; put(); };
+  $('fmSp').onclick = () => { audio.ui(); M.sp = FILM_SP[(FILM_SP.indexOf(M.sp) + 1) % FILM_SP.length]; put(); }; put();
 }
 function sendNet(m) { if (NET.role === 'host') NET.broadcast(m); else if (NET.role === 'guest') NET.toHost(m); }
 function startTimeAttack() {
@@ -583,6 +591,14 @@ function showLabResult() {
   if (!view) return;
   const race = view.race, pl = race.player, win = race.order[0], place = pl && pl.finished && !pl.dnf ? pl.place : 0;
   $('rsTitle').textContent = pl ? place === 1 ? 'AI를 이겼어요!' : place ? `${place}위로 완주!` : '리타이어' : `${win.name} 1등!`;
+  if (view.film) {
+    const M = view.film, r = race.racers[0], box = (a, b, c = '#22306b') => `<div><span class="big" style="color:${c}">${a}</span><small>${b}</small></div>`;
+    $('rsTitle').textContent = '1등 AI 완주!';
+    $('rsMe').innerHTML = box(fmt(r.finishTime), `${race.laps}바퀴 기록`) + box(M.nitro + M.mini + '번', '부스터 사용', '#f0387a') + box(M.hits + '번', '벽에 부딪힘', '#0e9f8f');
+    $('rsTable').innerHTML = r.lapTimes.slice(0, race.laps).map((t, i) => `<div class="rr"><i>${i + 1}</i><span>${i + 1}바퀴</span><span class="k">${i ? '달리면서 시작' : '멈춘 채 출발'}</span><em>${fmt(t)}</em></div>`).join('');
+    $('rsRetry').style.display = $('rsRoom').style.display = ''; $('rsRetry').textContent = '다시 보기'; $('rsRoom').textContent = '연구소로';
+    show('result'); audio.bgm('result'); return;
+  }
   const ai = race.racers.find(r => r.id === 'labA'), gap = place && ai.finished && !ai.dnf ? pl.finishTime - ai.finishTime : null;
   $('rsMe').innerHTML = `<div><span class="big" style="color:#22306b">${fmt((pl && place ? pl : win).finishTime)}</span><small>${pl && place ? '내 기록' : esc(win.name)}</small></div>` +
     (gap !== null ? `<div><span class="big">${Math.abs(gap).toFixed(2)}초</span><small>학습한 AI보다 ${gap < 0 ? '빠름' : '느림'}</small></div>` : '') + `<div><span class="big" style="color:#0e9f8f">연습</span><small>랭킹·코인에는 들어가지 않아요</small></div>`;
