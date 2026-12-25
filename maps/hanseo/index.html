@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>한서고등학교 3D 캠퍼스</title>
+<meta name="claude:search" content="한서고등학교 캠퍼스를 옮긴 3D 맵. 위에서 둘러보기, 걸어 다니기, 드론으로 날기를 골라 쓰고 낮·노을·밤을 바꿀 수 있다. 장소 버튼으로 정문, 지산관, 운동장, 본관 등으로 바로 이동한다. 거리뷰 같은 학교 지도, 가상 캠퍼스 투어.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#1c2a38">
+<script type="importmap">{"imports":{"three":"../../vendor/three-r187/three.module.js"}}</script>
+<style>
+[hidden]{display:none!important}
+:root{--ink:#16222e;--pa:rgba(250,251,252,.9);--ln:rgba(22,34,46,.12);--ac:#1f6f52;--sa:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;overflow:hidden;background:#1c2a38;color:var(--ink);font:500 15px/1.4 "Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}button:focus-visible{outline:3px solid #58b4dc;outline-offset:2px}
+#view,#view canvas{position:fixed;inset:0;touch-action:none;display:block}#view canvas{cursor:grab}#view canvas:active{cursor:grabbing}
+.p{background:var(--pa);border-radius:14px;box-shadow:0 6px 24px rgba(10,20,30,.22)}
+#title{position:fixed;left:calc(18px + var(--sl));top:calc(14px + var(--st));color:#fff;text-shadow:0 1px 10px rgba(10,20,40,.55);pointer-events:none}#title b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em}#title span{font-size:13px;opacity:.92}
+#dock{position:fixed;left:50%;bottom:calc(16px + var(--sa));transform:translateX(-50%);display:flex;padding:5px;gap:4px;align-items:center;max-width:calc(100vw - 20px)}
+#dock button{display:flex;align-items:center;gap:7px;height:44px;padding:0 14px;border-radius:10px;white-space:nowrap;font-weight:700}#dock button svg{width:20px;height:20px;flex:none}#dock button:hover{background:rgba(22,34,46,.07)}#dock .on{background:var(--ink)!important;color:#fff}#dock hr{width:1px;height:26px;border:0;background:var(--ln);margin:0 3px}#dock .i{padding:0 12px}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sheet{position:fixed;left:50%;bottom:calc(80px + var(--sa));transform:translate(-50%,10px);opacity:0;visibility:hidden;transition:.18s;padding:14px;width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 180px);overflow:auto}.sheet.on{opacity:1;visibility:visible;transform:translate(-50%,0)}.sheet h2{margin:0 0 10px;font-size:15px;font-weight:800}
+#places .list{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#places .list button,.row button{height:44px;border-radius:9px;background:#e9edf0;font-weight:700}#places .list button:hover,.row button:hover{background:#dbe2e7}.row{display:flex;gap:7px;margin-bottom:8px;align-items:center}.row span{flex:none;width:58px;font-weight:700}.row button{flex:1}.row .on{background:var(--ink)!important;color:#fff}
+#map{position:fixed;right:calc(16px + var(--sr));top:calc(14px + var(--st));width:172px;height:172px;border-radius:14px;overflow:hidden;box-shadow:0 0 0 3px rgba(255,255,255,.88),0 8px 26px rgba(10,20,30,.35);cursor:pointer}#map canvas{width:100%;height:100%;display:block}#pin{position:absolute;width:26px;height:26px;margin:-13px}#pin svg{width:26px;height:26px;stroke:#fff;fill:#e24a2e;stroke-width:2}
+#map:after{content:"북";position:absolute;left:50%;top:3px;transform:translateX(-50%);font-size:11px;font-weight:800;color:#fff;text-shadow:0 0 4px #000}
+#hint{position:fixed;left:50%;bottom:calc(84px + var(--sa));transform:translateX(-50%);color:#fff;font-size:14px;font-weight:600;text-shadow:0 1px 6px rgba(0,0,0,.8);opacity:0;transition:.4s;pointer-events:none;text-align:center;width:calc(100vw - 32px)}#hint.on{opacity:1}
+#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);color:#fff;font-size:30px;font-weight:800;letter-spacing:-.02em;text-shadow:0 2px 16px rgba(0,10,30,.7);opacity:0;transition:.35s;pointer-events:none;white-space:nowrap}#toast.on{opacity:1}
+#joy{position:fixed;left:calc(22px + var(--sl));bottom:calc(92px + var(--sa));width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.6);display:none;touch-action:none}#joy i{position:absolute;left:33px;top:33px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 10px rgba(0,0,0,.3)}
+#alt{position:fixed;right:calc(20px + var(--sr));bottom:calc(96px + var(--sa));display:none;flex-direction:column;gap:10px}#alt button{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.86);display:grid;place-items:center;touch-action:none}#alt svg{width:24px}
+body.touch[data-mode=walk] #joy,body.touch[data-mode=drone] #joy{display:block}body.touch[data-mode=drone] #alt{display:flex}
+#show{position:fixed;right:calc(14px + var(--sr));bottom:calc(14px + var(--sa));height:44px;padding:0 16px;display:none;font-weight:700}body.bare #title,body.bare #dock,body.bare #map,body.bare #hint,body.bare .sheet{display:none}body.bare #show{display:block;opacity:.55}
+#load{position:fixed;inset:0;background:linear-gradient(#5f93c4,#bcd6e8 62%,#d9c19a 62.2%,#c9ad82);display:grid;place-content:center;justify-items:center;text-align:center;transition:opacity .8s;z-index:9}#load h1{margin:0;font-size:clamp(30px,7vw,52px);font-weight:800;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 18px rgba(20,50,90,.4)}#load p{margin:8px 0 22px;color:#fff;font-weight:600;text-shadow:0 1px 8px rgba(20,50,90,.5)}#bar{width:min(320px,70vw);height:8px;border-radius:9px;background:rgba(255,255,255,.4);overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#fff;border-radius:9px;transition:width .3s}.ready #load{opacity:0;pointer-events:none}
+@media(max-width:720px){#dock button{padding:0 11px}#dock button em{display:none}#dock .i{padding:0 11px}#dock hr{margin:0 1px}#map{width:112px;height:112px;right:calc(10px + var(--sr));top:calc(10px + var(--st))}#title b{font-size:18px}#title{left:14px}#toast{font-size:24px}}
+@media(max-width:400px){#dock button,#dock .i{padding:0 9px}#dock{gap:1px}}@media(max-height:480px){#joy{bottom:calc(74px + var(--sa));width:100px;height:100px}#joy i{left:24px;top:24px}#map{width:104px;height:104px}#alt{bottom:calc(76px + var(--sa))}.sheet{bottom:calc(68px + var(--sa));max-height:calc(100dvh - 84px)}#dock{bottom:calc(8px + var(--sa))}}
+em{font-style:normal}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body data-mode="orbit">
+<div id="view"></div>
+<div id="title"><b>한서고등학교</b><span>3D 캠퍼스</span></div>
+<div id="map" role="button" aria-label="작은 지도. 누르면 그곳으로 이동"><canvas class="bg"></canvas><div id="pin"><svg viewBox="0 0 24 24"><path d="M12 2.5 19 21l-7-4.4L5 21z"/></svg></div></div>
+<div id="hint"></div><div id="toast" role="status"></div>
+<div id="joy" aria-hidden="true"><i></i></div><div id="alt"><button id="up" aria-label="위로"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><button id="dn" aria-label="아래로"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button></div>
+<section class="sheet p" id="places" aria-label="장소"><h2>장소로 이동</h2><div class="list"></div></section>
+<section class="sheet p" id="set" aria-label="설정"><h2>설정</h2><div class="row"><span>화질</span><button data-q="hi">높음</button><button data-q="low">가볍게</button></div><div class="row"><span>화면</span><button id="shot">사진 저장</button><button id="hide">메뉴 숨기기</button></div></section>
+<nav id="dock" class="p">
+<button data-m="orbit" class="on" aria-label="둘러보기"><svg viewBox="0 0 24 24"><path d="M12 3a4 9 0 1 0 0 18 4 9 0 0 0 0-18M3 12a9 4 0 1 0 18 0 9 4 0 0 0-18 0"/></svg><em>둘러보기</em></button>
+<button data-m="walk" aria-label="걷기"><svg viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.8"/><path d="m8 21 3-6 3 2.5V21M11 15l1-6-4 2-1 3M12 9l3 2.5 3 .5"/></svg><em>걷기</em></button>
+<button data-m="drone" aria-label="드론"><svg viewBox="0 0 24 24"><path d="M9 10h6v4H9zM9 10 6 7M15 10l3-3M9 14l-3 3M15 14l3 3M3 6h6M15 6h6M3 18h6M15 18h6"/></svg><em>드론</em></button><hr>
+<button class="i" data-t="day" aria-label="낮"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg></button>
+<button class="i" data-t="dusk" aria-label="노을"><svg viewBox="0 0 24 24"><path d="M8 16a4 4 0 0 1 8 0M3 16h2M19 16h2M12 7v2M5.6 9.6 7 11M18.4 9.6 17 11M3 20h18"/></svg></button>
+<button class="i" data-t="night" aria-label="밤"><svg viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg></button><hr>
+<button id="bplace" aria-label="장소"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg><em>장소</em></button>
+<button class="i" id="bset" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></nav>
+<button id="show" class="p">메뉴 보기</button>
+<div id="load"><h1>한서고등학교</h1><p>캠퍼스를 짓고 있어요</p><div id="bar"><i></i></div></div>
+<script>if(matchMedia('(pointer:coarse)').matches||/[?&]touch/.test(location.search))document.body.classList.add('touch')</script>
+<script type="module" src="./app.js"></script></body></html>
