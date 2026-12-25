@@ -14,6 +14,7 @@ import { NET } from './online.js';
 import { envFor, cloudTextures } from './look.js';
 import { raceCoin, PARTS, partById, gearById, PART_IDS, GEAR, kartGrade, GRADE, gearAbility } from './shopdata.js';
 import { initShop } from './shop.js';
+import { initLab } from './lab.js';
 
 const $ = id => document.getElementById(id);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -179,7 +180,8 @@ function show(id, push = true) {
   if (push && cur && cur !== id && !['load', 'title'].includes(cur)) stack.push(cur);
   for (const s of $$('.scr')) s.classList.toggle('on', s.id === id);
   cur = id;
-  if (['title', 'lobby', 'garage', 'maps', 'room', 'online', 'shop'].includes(id) && !view) audio.bgm('lobby');
+  if (id === 'lab') { stack.length = 0; lab.open(); } else lab.close();
+  if (['title', 'lobby', 'garage', 'maps', 'room', 'online', 'shop', 'lab'].includes(id) && !view) audio.bgm('lobby');
   if (id === 'lobby') { stack.length = 0; renderLobby(); }
   if (id === 'garage') renderGarage();
   if (id === 'maps') renderMaps();
@@ -247,7 +249,7 @@ $$('.lmenu button').forEach(b => b.onclick = () => {
   if (g === 'single') openRoom('single');
   if (g === 'online') { $('onNick').value = S.nick; $('onLog').textContent = '친구에게 방 코드를 알려 주면 같이 달릴 수 있어요. (최대 8명)'; show('online'); initRoomList(); }
   if (g === 'time') { mapPick = id => { S.map = id; save(); startTimeAttack(); }; show('maps'); }
-  if (g === 'garage' || g === 'shop') show(g);
+  if (g === 'garage' || g === 'shop' || g === 'lab') show(g);
 });
 $('pfCoinBox').onclick = () => { audio.ui(); show('shop'); };
 $('gShop').onclick = () => { audio.ui(); show('shop'); shop.open('part'); };
@@ -518,15 +520,17 @@ async function startRace(cfg) {
     id: o.id, name: o.name, kart: o.kart, char: o.char, paint: o.paint, ...sanitizeGear(o), boost: +o.boost || 0,
     player: o.id === NET.myId || (!online && !o.ai),
     remote: online && o.id !== NET.myId && !(o.ai && NET.role === 'host'),
-    skill: o.skill || 1,
+    skill: o.skill || 1, brain: o.brain || null,
   }));
   try {
     await rv.load({ map, mode: cfg.mode, laps: cfg.laps, difficulty: cfg.diff, online, fair: cfg.fair, racers, quality: Q() }, (p, t) => { $('loadBar').style.width = (p * 100).toFixed(0) + '%'; if (t) $('loadTxt').textContent = map.name + ' — ' + t; });
   } catch (e) { console.error(e); toast('레이스를 불러오지 못했어요'); $('load').classList.remove('on'); rv.dispose(); show(room ? 'room' : 'lobby'); return; }
   view = rv;
+  if (cfg.lab) { rv.lab = cfg.lab; rv.race.noBand = true; if (!rv.race.player) rv.focus = rv.race.racers[0]; }
+  $('app').classList.toggle('spec', !!rv.focus); $('hView').onclick = () => { audio.ui(); rv.nextFocus(); };
   rv.timeAttack = !!cfg.timeAttack;
   rv.onPause = () => togglePause();
-  rv.onEnd = () => showResult();
+  rv.onEnd = () => rv.lab ? showLabResult() : showResult();
   if (online) {
     const race = rv.race;
     race.onItemUse = (r, it) => { if (!r.isRemote) sendNet({ t: 'item', id: r.id, it }); };
@@ -558,7 +562,7 @@ function togglePause(force) {
   if (!view) return;
   const on = force ?? !view.paused;
   view.paused = on; modal('pause', on);
-  $('psRetry').style.display = view.race.online ? 'none' : '';
+  $('psRetry').style.display = view.race.online ? 'none' : ''; $('psRescue').style.display = view.focus ? 'none' : '';
   if (on) audio.stopLoops();
 }
 $('hPause').onclick = () => { audio.init(); togglePause(true); };
@@ -568,12 +572,24 @@ $('psSet').onclick = () => openSettings();
 $('psRetry').onclick = async () => { if (!(await confirmBox('처음부터 다시 달릴까요?', '다시 시작'))) return; const c = lastCfg; endRaceView(); startRace(c); };
 $('psExit').onclick = async () => {
   if (!(await confirmBox(view && view.race.online ? '레이스를 포기하고 나갈까요? (방에서도 나가요)' : '레이스를 그만두고 나갈까요?'))) return;
-  const online = view && view.race.online;
+  const online = view && view.race.online, lb = view && view.lab;
   endRaceView();
-  if (online) leaveRoom(); else show(room ? 'room' : 'lobby');
+  if (online) leaveRoom(); else show(lb ? 'lab' : room ? 'room' : 'lobby');
 };
 addEventListener('visibilitychange', () => { if (document.hidden && view && !view.paused && !view.race.online && view.race.state === 'race') togglePause(true); });
 
+// 연구소 레이스 결과: 연습이라 코인·경험치·최고 기록·랭킹에는 넣지 않음
+function showLabResult() {
+  if (!view) return;
+  const race = view.race, pl = race.player, win = race.order[0], place = pl && pl.finished && !pl.dnf ? pl.place : 0;
+  $('rsTitle').textContent = pl ? place === 1 ? 'AI를 이겼어요!' : place ? `${place}위로 완주!` : '리타이어' : `${win.name} 1등!`;
+  const ai = race.racers.find(r => r.id === 'labA'), gap = place && ai.finished && !ai.dnf ? pl.finishTime - ai.finishTime : null;
+  $('rsMe').innerHTML = `<div><span class="big" style="color:#22306b">${fmt((pl && place ? pl : win).finishTime)}</span><small>${pl && place ? '내 기록' : esc(win.name)}</small></div>` +
+    (gap !== null ? `<div><span class="big">${Math.abs(gap).toFixed(2)}초</span><small>학습한 AI보다 ${gap < 0 ? '빠름' : '느림'}</small></div>` : '') + `<div><span class="big" style="color:#0e9f8f">연습</span><small>랭킹·코인에는 들어가지 않아요</small></div>`;
+  $('rsTable').innerHTML = race.order.map(r => `<div class="rr ${r === pl ? 'me' : ''}"><i>${r.finished && !r.dnf ? r.place : '-'}</i><span>${esc(r.name)}</span><span class="k">${r.brain ? '스스로 배움' : r === pl ? '내 운전' : '사람이 짠 규칙'}</span><em>${r.finished && !r.dnf ? fmt(r.finishTime) : '시간 초과'}</em></div>`).join('');
+  $('rsRetry').style.display = $('rsRoom').style.display = ''; $('rsRetry').textContent = '다시 달리기'; $('rsRoom').textContent = '연구소로';
+  show('result'); audio.bgm('result');
+}
 // 결과
 function showResult() {
   if (!view) return;
@@ -602,7 +618,7 @@ function showResult() {
     return `<div class="rr ${r === pl ? 'me' : ''}"><i>${r.finished && !r.dnf ? r.place : '-'}</i><span>${esc(r.name)}</span><span class="k">${esc(k ? k.name : '')}</span><em>${r.finished && !r.dnf ? fmt(r.finishTime) : '리타이어'}</em></div>`;
   }).join('');
   $('rsRetry').style.display = race.online && NET.role !== 'host' ? 'none' : '';
-  $('rsRoom').style.display = view.timeAttack ? 'none' : '';
+  $('rsRoom').style.display = view.timeAttack ? 'none' : ''; $('rsRoom').textContent = '대기실';
   $('rsRetry').textContent = race.online ? '대기실에서 다시' : '다시하기';
   show('result'); audio.bgm('result');
   try {
@@ -619,13 +635,14 @@ $('rsRetry').onclick = () => {
   audio.ui();
   const c = lastCfg, ta = view && view.timeAttack, online = view && view.race.online;
   endRaceView();
+  if (c.lab) { startRace(c); return; }
   if (online) { show('room'); return; }
   if (ta) { startTimeAttack(); return; }
   // AI 조합을 새로 섞어서 다시
   if (room) { room.slots.forEach(s => { if (s.ai) s.combo = randomCombo(); }); const me = room.slots.find(s => s.pid === NET.myId); if (me) me.combo = myCombo(); c.racers = raceRacers(); }
   startRace(c);
 };
-$('rsRoom').onclick = () => { audio.ui(); endRaceView(); if (room) { room.slots.forEach(s => { if (!s.ai && !s.host) s.ready = false; }); syncRoom(); show('room'); } else show('lobby'); };
+$('rsRoom').onclick = () => { audio.ui(); const lb = view && view.lab; endRaceView(); if (lb) { show('lab', false); return; } if (room) { room.slots.forEach(s => { if (!s.ai && !s.host) s.ready = false; }); syncRoom(); show('room'); } else show('lobby'); };
 $('rsLobby').onclick = async () => { audio.ui(); const online = view && view.race.online; if (online && !(await confirmBox('방에서 나가 로비로 갈까요?'))) return; endRaceView(); if (online) leaveRoom(); else { room = null; show('lobby'); } };
 
 // ---------------------------------------------------------------- 설정
@@ -696,7 +713,8 @@ function frame(now) {
     if (cur === 'hud' && !view.paused) tuneRes(raw); else tune.t = tune.n = 0;   // 크기를 바꾸면 화면이 지워지므로 그리기 전에
     view.update(dt);
     renderer.render(scene, camera);
-  } else if (fxOpen) { if (shop.fx.active) shop.renderFx(dt); }
+  } else if (cur === 'lab') { if (!document.hidden) lab.frame(); }   // 연구소는 자기 화면만 그림
+  else if (fxOpen) { if (shop.fx.active) shop.renderFx(dt); }
   else if (cur !== 'load' && !document.hidden) { showT += dt; if (Q() !== 'low' || showT > 0.03) { renderShowroom(showT); showT = 0; } }   // 로비: 낮은 품질은 초당 30번
   window.FRAMES = (window.FRAMES || 0) + 1;
 }
@@ -705,6 +723,10 @@ function frame(now) {
 let fxOpen = false;
 const shop = initShop({ S, save, $, audio, toast, confirmBox, thumb, imgInto, esc, statsHtml, refreshShowRacer, renderer, env: () => show3d.scene.environment,
   url: p => new URL(p, import.meta.url).href, fxOn: on => { fxOpen = on; $('boxfx').classList.toggle('on', on); $('app').classList.toggle('fxon', on); }, pop: e => { e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); } });
+
+// ---------------------------------------------------------------- AI 학습 연구소
+const lab = initLab({ S, save, $, audio, toast, confirmBox, segBind, startRace, me: () => ({ id: NET.myId, name: S.nick, ...myCombo() }),
+  pickMap: f => { mapPick = id => { f(id); back(); }; mpTab = null; show('maps'); } });
 
 // ---------------------------------------------------------------- 시작
 async function boot() {
@@ -728,4 +750,4 @@ $('tStart').onclick = () => { audio.init(); audio.play('uiok'); show('lobby'); }
 boot();
 
 // 시험용 (개발자 도구)
-window.BKX = { S, startRace, show, get view() { return view; }, MAPS, openRoom, NET, thumb, tune, Q, shop };
+window.BKX = { S, startRace, show, get view() { return view; }, MAPS, openRoom, NET, thumb, tune, Q, shop, lab };

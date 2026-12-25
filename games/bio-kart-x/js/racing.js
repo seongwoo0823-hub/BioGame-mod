@@ -302,7 +302,7 @@ export class RaceView {
   }
 
   updateCamera(dt) {
-    const pl = this.race.player || this.race.order[0]; if (!pl || !pl.visual) return;
+    const pl = this.race.player || this.focus || this.race.order[0]; if (!pl || !pl.visual) return;
     const cam = this.camera, C = this.cam;
     const pos = V3(), F = V3(), U = V3(), T = V3(), R = V3();
     this.placeOf(pl, pos, F, U, T, R);
@@ -428,6 +428,8 @@ export class RaceView {
       r.events.length = 0;
     }
   }
+  // 구경할 때: 다음 카트로 시점 옮기기
+  nextFocus() { const L = this.race.order; this.focus = L[(L.indexOf(this.focus) + 1) % L.length]; this.cam.init = false; this.note(this.focus.name + ' 시점'); this.hudCache.rank = ''; }
   volAt(r) { const pl = this.race.player; if (!r || r === pl) return 1; if (!r._pos) return 0; return Math.max(0, 1 - r._pos.distanceTo(this.camera.position) / 90) * 0.7; }
   pulse(id) { const e = $(id); e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); }
 
@@ -456,7 +458,7 @@ export class RaceView {
   }
   set(id, val, prop = 'textContent') { if (this.hudCache[id + prop] === val) return; this.hudCache[id + prop] = val; $(id)[prop] = val; }
   updateHud(dt) {
-    const race = this.race, pl = race.player; if (!pl) return;
+    const race = this.race, pl = race.player || this.focus; if (!pl) return;
     if (this.hudCache.pl !== pl.place) { const e = $('hPlace').parentNode; e.dataset.p = pl.place <= 3 ? pl.place : 'n'; if (this.hudCache.pl) { e.classList.remove('chg'); void e.offsetWidth; e.classList.add('chg'); } this.hudCache.pl = pl.place; }
     this.set('hPlace', String(pl.place));
     this.set('hLap', Math.min(race.laps, Math.max(1, pl.lap + 1)) + '/' + race.laps);
@@ -558,7 +560,7 @@ export class RaceView {
     for (const r of race.racers.slice().sort((a, b) => (a === race.player) - (b === race.player))) {
       const f = this.track.at(r, this.tmpF2);
       const [x, y] = this.mini.map(f.px + f.rx * r.d, f.pz + f.rz * r.d);
-      const me = r === race.player;
+      const me = r === (race.player || this.focus);
       g.beginPath(); g.arc(x, y, me ? 8 : 5, 0, Math.PI * 2);
       g.fillStyle = me ? '#ff4f7f' : r.isRemote ? '#2f8dff' : '#ffd83f'; g.fill();
       g.lineWidth = 2; g.strokeStyle = me ? '#fff' : '#22306b'; g.stroke();
