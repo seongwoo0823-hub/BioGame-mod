@@ -30,7 +30,6 @@
     'bio-orbit':     {tpl: '점수 {t}점 넘기기', t: 2000, unit: '점'},
     'cell-factory':  {tpl: '{t}번째 판(1-4)까지 별 받으며 깨기', t: 4, unit: '번째 판'},
     'love-lab':      {tpl: '엔딩 {t}개 모으기', t: 3, unit: '개'},
-    'bio-craft':     {tpl: '컴퓨터 {t}단계(1 쉬움·2 보통·3 어려움·4 최강) 이기기', t: 2, unit: '단계'},
     'bio-aram':      {tpl: '한 판 점수 {t}점 넘기기', t: 1500, unit: '점'},
     'misfold':       {tpl: '한 판 점수 {t}점 넘기기', t: 30000, unit: '점'},
     'bio-world':     {tpl: '최종 보스 캡시드 여왕 {t}번 물리치기', t: 1, unit: '번', fixed: true},
