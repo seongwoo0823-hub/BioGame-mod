@@ -1,4 +1,4 @@
-// 맵 20종 — 아이템전용 10 · 스피드전용 10. 모양·높이·갈림길·장치·분위기가 모두 다름
+// 맵 20종 — 아이템전용 9 · 스피드전용 11. 모양·높이·갈림길·장치·분위기가 모두 다름
 // 갈림길(forks)·움직이는 장치(mv)·버섯(spring)·공중 아이템(air) 설명은 layout.js
 // 구간 속성은 path.js 설명 참고. 꾸미기/장치:
 //   items:[비율...] 아이템 캡슐 줄 · pads:[[비율, 옆위치(-1~1)]...] 부스터 패드
@@ -86,20 +86,6 @@ export const MAPS = [
     scatter: ['g01_tree', 't03_03_leaf_canopy_tree', 't03_01_grana_stack_tower', 'g03_bio_plant', 'g02_grass_cluster', 'g05_water_pool', 'g04_rock_cluster', 'g09_bio_dome'],
     pond: true,
     hero: [['g10_mountain_entrance', 1.8], ['g07_cliff_wall', 2.2]],
-  },
-  {
-    id: 'immune', name: '면역 전투 아레나', theme: 'immune', type: 'item', laps: 4, scale: 1, diff: 3, w: 8,
-    desc: '8자 교차 전장. 흔들리는 철퇴와 항체 프레스, 바이러스 지뢰를 뚫고 달리세요.',
-    feat: ['흔들리는 철퇴', '항체 프레스', '바이러스 지뢰', '8자 교차 다리'],
-    segs: [
-      { len: 130, fit: 1, id: 's', gate: TI, hz: [[0.8, 0.4, 'mine']], mv: [[0.42, 'pend', { skin: 'mace' }], [0.62, 'press', { d: -0.45 }]], items: [0.3], side: ['t05_02_bacteriophage_pylon', 24, 12] },
-      { len: 283, turn: 270, rise: 9.5, bank: 12, items: [0.3, 0.75], pads: [[0.52, 0]], mv: [[0.62, 'roll', { skin: 'virus', len: 60, v: 8 }]] },
-      { len: 130, fit: 1, id: 'br', tag: 'bridge', ring: [0.2], items: [0.85], mv: [[0.45, 'spin', { skin: 'bar', w: 1.4 }], [0.68, 'pend', { skin: 'mace' }]], side: ['t05_04_macrophage_turret_post', 30, 11] },
-      { len: 283, turn: -270, rise: -9.5, bank: -12, items: [0.4], hz: [[0.7, 0, 'mine']], ring: [0.9], mv: [[0.2, 'walk', { skin: 'macro', w: 0.7 }]] },
-    ],
-    land: ['phage', 'ferris', 'whale', 'light'],
-    scatter: ['t05_02_bacteriophage_pylon', 'i01_tree', 'i06_pillar', 'i04_rock_cluster', 't05_04_macrophage_turret_post', 'i03_bio_plant', 'i09_bio_dome', 'i07_cliff_wall'],
-    hero: [['i10_mountain_entrance', 1.7], ['i08_cave_tunnel', 1.3]],
   },
   {
     id: 'ribosome', name: '리보솜 지그재그 공장', theme: 'factory', type: 'item', laps: 3, diff: 2, w: 7.5,
@@ -286,6 +272,22 @@ export const MAPS = [
     hero: [['c10_mountain_entrance', 2.2]],
   },
   // ================================================================ 스피드전 맵
+  {
+    id: 'immune', name: '면역 전투 아레나', theme: 'immune', type: 'speed', laps: 4, scale: 1, diff: 3, w: 8.5,
+    desc: '8자로 교차하는 고속 전장. 큰 고리를 드리프트로 감아 돌고, 안쪽 항체 지름길로 파고드세요.',
+    feat: ['8자 교차 다리', '270° 드리프트 고리', '항체 지름길', '퍼포린 링 부스터'],
+    segs: [
+      { len: 130, fit: 1, id: 's', gate: TI, items: [0.3], pads: [[0.3, 0]], mv: [[0.72, 'belt', { d: 0, v: 20 }]], side: ['t05_02_bacteriophage_pylon', 24, 12] },
+      { len: 283, turn: 270, rise: 9.5, bank: 12, id: 'o1', items: [0.3, 0.75], pads: [[0.86, 0.5]] },
+      { len: 130, fit: 1, id: 'br', tag: 'bridge', ring: [0.3], items: [0.85], pads: [[0.75, -0.4], [0.75, 0.4]], side: ['t05_04_macrophage_turret_post', 30, 11] },
+      { len: 283, turn: -270, rise: -9.5, bank: -12, id: 'o2', items: [0.4], pads: [[0.2, -0.5]], ring: [0.9] },
+    ],
+    forks: [{ a: ['o1', 0.3], b: ['o1', 0.74], side: 1, w: 4.2, name: '항체 지름길', ai: 0.45, pads: [[0.55, 0]] },
+      { a: ['o2', 0.36], b: ['o2', 0.8], side: -1, w: 4.2, name: '백혈구 지름길', ai: 0.45, pads: [[0.55, 0]] }],
+    land: ['phage', 'ferris', 'whale', 'light'],
+    scatter: ['t05_02_bacteriophage_pylon', 'i01_tree', 'i06_pillar', 'i04_rock_cluster', 't05_04_macrophage_turret_post', 'i03_bio_plant', 'i09_bio_dome', 'i07_cliff_wall'],
+    hero: [['i10_mountain_entrance', 1.7], ['i08_cave_tunnel', 1.3]],
+  },
   {
     id: 'vascular', name: '대동맥 하이웨이', theme: 'vascular', type: 'speed', laps: 2, diff: 2, w: 9,
     desc: '혈류 벨트를 갈아타며 끝없이 가속하는 초고속 도로. 터널 위 고가 차선은 부스터 밭!',

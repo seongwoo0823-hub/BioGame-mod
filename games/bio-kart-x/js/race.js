@@ -385,7 +385,7 @@ export class Race {
       }
       if (r.lap === 0) r.lapStart = Math.max(0, this.time);
       if (r.lap >= this.laps && !r.finished) {
-        r.finished = true; r.finishTime = this.time;
+        r.finished = true; r.finishTime = this.time - (this.t0 || 0);
         this.ev('finish', r);
         if (this.finishCountdown < 0 && this.mode !== 'time') { this.finishCountdown = (this.mode === 'item' ? 24 : 18) + (this.online ? 3 : 0); this.ev('firstfinish', r); }
       } else if (r.lap === this.laps - 1 && r.isPlayer) this.ev('finallap', r);
@@ -499,7 +499,7 @@ export class Race {
         }
       }
     }
-    this.projectiles = this.projectiles.filter(p => p.life > 0);
+    if (this.projectiles.length) this.projectiles = this.projectiles.filter(p => p.life > 0);
     for (const dr of this.drops) {
       dr.life -= dt; dr.t += dt;
       if (dr.t < 0.6) continue;
@@ -511,8 +511,8 @@ export class Race {
         }
       }
     }
-    this.drops = this.drops.filter(d => d.life > 0);
-    for (const b of this.items) if (!b.alive) { b.t -= dt; if (b.t <= 0) b.alive = true; }
+    if (this.drops.length) this.drops = this.drops.filter(d => d.life > 0);
+    if (this.mode === 'item') for (const b of this.items) if (!b.alive) { b.t -= dt; if (b.t <= 0) b.alive = true; }
     for (const h of this.hazards) if (h.t > 0) h.t -= dt;
   }
 
