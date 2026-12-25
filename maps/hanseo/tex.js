@@ -28,7 +28,7 @@ export function makeMaterials(hi) {
   const std = (o, meters, extra) => { for (const t of [o.map, o.normalMap]) if (t) t.repeat.set(1 / meters, 1 / meters); return new THREE.MeshStandardMaterial({ roughness: .9, ...o, ...extra }); };
   // 벽돌: 가로 8장 × 세로 24단 = 1.76m
   const brick = (base, spread, mort) => { const R = rng(7), cols = Array.from({ length: 24 * 8 }, () => { const v = R(), k = R(); return [1 + (v - .5) * spread, k]; }), bw = S / 8, bh = S / 24, g = S / 1024 * 5; return build(S, (x, y, i) => { const row = y / bh | 0, sx = (x + (row & 1 ? bw / 2 : 0)) % S, col = sx / bw | 0, u = sx - col * bw, v = y - row * bh, e = Math.min(u, bw - u, v, bh - v), c = cols[row * 8 + col], nz = (n3[i] - .5) * 26 + (n1[i] - .5) * 34; if (e < g * .55) { const q = nz * .6; return [mort[0] + q, mort[1] + q, mort[2] + q, .1]; } const k = c[0] * (e < g ? .86 : 1), w = c[1] > .86 ? 14 : 0; return [base[0] * k + nz + w, base[1] * k + nz * .8, base[2] * k + nz * .7, Math.min(1, .55 + (e - g * .55) / g * .5) + n3[i] * .14]; }, S / 1024 * 3.2, an); };
-  M.brick = std(brick([92, 66, 58], .34, [74, 66, 62]), 1.76); // 본관·별관
+  M.brick = std(brick([86, 66, 59], .34, [72, 65, 61]), 1.76); // 본관·별관
   M.brickRed = std(brick([124, 62, 50], .3, [112, 98, 90]), 1.76); // 지산관 남쪽
   M.brickTan = std(brick([158, 124, 98], .24, [150, 138, 124]), 1.76); // 이웃 집
   // 석재 타일 (1.2 × 0.6m, 한 장 2.4m)
