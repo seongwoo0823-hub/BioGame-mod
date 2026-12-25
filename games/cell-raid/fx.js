@@ -6,7 +6,7 @@
   const cache = new Map();
   function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
   function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function cv(g, outline) { if (outline) g.outline(); return g.toCanvas(); }
+  function cv(g, outline) { if (outline) g.outline(); return g.toCanvas2(); }
   // 고리(두께 th) — a0~a1 구간만 그리면 깨진 막
   function ring(g, cx, cy, r, col, th, a0, a1, gap) {
     const n = Math.max(12, Math.round(r * 7));
@@ -179,7 +179,7 @@
     }
     // 위아래 가장자리 튀는 방울
     g.set((f * 5 + 2) % L, 0, '#ff2f4f'); g.set((f * 5 + 9) % L, H - 1, '#ff2f4f');
-    return (segs[f] = g.toCanvas());
+    return (segs[f] = g.toCanvas2());
   }
   const pats = new WeakMap();
   CR.drawBeam = function (c, Lz, t) {
@@ -188,12 +188,12 @@
     const pat = pm[f] || (pm[f] = c.createPattern(seg(f), 'repeat-x'));
     const w = Lz.w * (k < 0.12 ? 0.5 + k * 4 : k > 0.8 ? Math.max(0.15, (1 - k) * 5) : 1) * (1 + Math.sin(t * 50) * 0.06);
     const sc = w / H * 1.6;
-    c.save(); c.translate(Math.round(Lz.x), Math.round(Lz.y)); c.rotate(Lz.a); c.scale(sc, sc);
-    c.fillStyle = pat; c.fillRect(0, -H / 2, Lz.len / sc, H);
+    c.save(); c.translate(Math.round(Lz.x), Math.round(Lz.y)); c.rotate(Lz.a); c.scale(sc / 2, sc / 2);
+    c.fillStyle = pat; c.fillRect(0, -H, Lz.len / sc * 2, H * 2);
     c.restore();
     // 시작점: 피 덩어리 구슬
     const o = orb(5, f);
-    c.drawImage(o, Math.round(Lz.x - o.width / 2), Math.round(Lz.y - o.height / 2));
+    CR.dimg(c, o, Math.round(Lz.x - o.width / 4), Math.round(Lz.y - o.height / 4));
   };
   const orbs = {};
   function orb(lv, f) {
@@ -201,13 +201,13 @@
     const R = 2 + lv, N = R * 2 + 5, g = new Grid(N, N), cc = N >> 1;
     g.blob(cc, cc, R, R, '#d0142c'); g.blob(cc - 0.5, cc - 0.5, R * 0.6, R * 0.6, '#ff4d6d', true); g.set(cc - Math.ceil(R / 2), cc - Math.ceil(R / 2), '#ffffff');
     for (let q = 0; q < Math.min(6, lv + 1); q++) { const a = q / Math.min(6, lv + 1) * Math.PI * 2 + f * 0.7, d = R + 1.5; g.set(Math.round(cc + Math.cos(a) * d), Math.round(cc + Math.sin(a) * d), '#ff8a9c'); }
-    g.outline(); return (orbs[key] = g.toCanvas());
+    g.outline(); return (orbs[key] = g.toCanvas2());
   }
   CR.drawCharge = function (c, x, y, k, t) {
     const lv = Math.min(5, Math.floor(k * 6)), f = Math.floor(t * 12) % 4, o = orb(lv, f);
     const full = k >= 1, s = full ? 1 + Math.sin(t * 30) * 0.12 : 1;
     c.save(); c.translate(Math.round(x), Math.round(y)); c.scale(s, s);
     if (full && Math.floor(t * 10) % 2) c.globalAlpha = 0.75;
-    c.drawImage(o, -o.width / 2, -o.height / 2); c.restore();
+    CR.dimg(c, o, -o.width / 4, -o.height / 4); c.restore();
   };
 })();
