@@ -33,9 +33,9 @@ export class Kit {
   // 두 점을 잇는 막대
   rod(k, a, b, r = .03, seg = 6) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), l = d.length(), g = new THREE.CylinderGeometry(r, r, l, seg, 1, true), m = new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)); return this.geo(k, g, m); }
   // 위에서 본 다각형 기둥 (xz, 위에서 볼 때 바깥이 오른쪽이 되도록 자동 정렬), smooth 면은 둥글게
-  poly(k, pts, y0, y1, top, topY = y1) {
+  poly(k, pts, y0, y1, top, topY = y1, skip) { // skip(p, q): 벽을 비울 변
     let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); if (a > 0) pts = pts.slice().reverse(); let s = 0;
-    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); this.quad(k, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], [s, y0, s + l, y0, s + l, y1, s, y1]); s += l; });
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (!skip || !skip(p, q)) this.quad(k, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], [s, y0, s + l, y0, s + l, y1, s, y1]); s += l; });
     if (top) { const g = this.part(top), i0 = g.P.length / 3, f = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []); N.set(0, 1, 0).transformDirection(this.m); for (const p of pts) { V.set(p[0], topY, p[1]).applyMatrix4(this.m); g.P.push(V.x, V.y, V.z); g.N.push(N.x, N.y, N.z); g.U.push(p[0], p[1]); g.C.push(1, 1, 1); }
       for (const t of f) { const [A, B, C] = t.map(i => pts[i]), w = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); g.I.push(i0 + t[0], i0 + t[w > 0 ? 2 : 1], i0 + t[w > 0 ? 1 : 2]); } } return this;
   }
