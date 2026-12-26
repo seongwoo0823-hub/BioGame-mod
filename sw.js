@@ -1,5 +1,5 @@
 /* BIO ARCADE 서비스 워커: 처음 접속할 때 전체 게임을 저장해 두고, 이후에는 오프라인에서도 실행. */
-const VERSION = 'biogame-hub-v224-kart-ai-film';
+const VERSION = 'biogame-hub-v225-hanseo-sim';
 const FONT_CACHE = 'bio-arcade-fonts';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
@@ -15,6 +15,8 @@ const CORE = [
   './icons/icon-v2-192.png', './icons/icon-v2-512.png', './icons/icon-v2-maskable-512.png',
   './icons/apple-touch-icon-v2.png', './icons/favicon-v2-32.png',
   './vendor/three.min.js', './vendor/peerjs.min.js',
+  './assets/hanseo-sim.jpg', './maps/hanseo/index.html', './maps/hanseo/app.js', './maps/hanseo/buildings.js', './maps/hanseo/campus.js', './maps/hanseo/detail.js', './maps/hanseo/inside.js', './maps/hanseo/kit.js', './maps/hanseo/plants.js', './maps/hanseo/site.js', './maps/hanseo/tex.js', './maps/hanseo/yard.js', './maps/hanseo/inside.webp', './maps/hanseo/signs.webp',
+  './vendor/three-r187/three.module.js', './vendor/three-r187/three.core.js', './vendor/three-r187/addons/math/SimplexNoise.js', './vendor/three-r187/addons/postprocessing/GTAOPass.js', './vendor/three-r187/addons/postprocessing/MaskPass.js', './vendor/three-r187/addons/postprocessing/OutputPass.js', './vendor/three-r187/addons/postprocessing/Pass.js', './vendor/three-r187/addons/postprocessing/ShaderPass.js', './vendor/three-r187/addons/postprocessing/UnrealBloomPass.js', './vendor/three-r187/addons/shaders/CopyShader.js', './vendor/three-r187/addons/shaders/GTAOShader.js', './vendor/three-r187/addons/shaders/LuminosityHighPassShader.js', './vendor/three-r187/addons/shaders/OutputShader.js', './vendor/three-r187/addons/shaders/PoissonDenoiseShader.js',
 ];
 
 self.addEventListener('install', e => {

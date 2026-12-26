@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><title>한서고등학교 3D 캠퍼스</title>
+<html lang="ko"><head><meta charset="utf-8"><title>한서고 시뮬레이션</title>
 <meta name="claude:search" content="한서고등학교 캠퍼스를 옮긴 3D 맵. 위에서 둘러보기, 걸어 다니기, 드론으로 날기를 골라 쓰고 낮·노을·밤을 바꿀 수 있다. 본관 로비·복도·계단·2학년 교실과 지산관 로비·체육관 안까지 걸어 들어갈 수 있다. 장소 버튼으로 정문, 운동장, 교실, 체육관 등으로 바로 이동한다. 거리뷰 같은 학교 지도, 가상 캠퍼스 투어.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#1c2a38">
 <script type="importmap">{"imports":{"three":"../../vendor/three-r187/three.module.js"}}</script>
@@ -11,6 +11,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #view,#view canvas{position:fixed;inset:0;touch-action:none;display:block}#view canvas{cursor:grab}#view canvas:active{cursor:grabbing}
 .p{background:var(--pa);border-radius:14px;box-shadow:0 6px 24px rgba(10,20,30,.22)}
 #title{position:fixed;left:calc(18px + var(--sl));top:calc(14px + var(--st));color:#fff;text-shadow:0 1px 10px rgba(10,20,40,.55);pointer-events:none}#title b{display:block;font-size:22px;font-weight:800;letter-spacing:-.02em}#title span{font-size:13px;opacity:.92}
+#home{position:fixed;z-index:3;left:calc(14px + var(--sl));top:calc(14px + var(--st));width:44px;height:44px;display:grid;place-items:center;color:var(--ink)}#home svg{width:22px;height:22px}#home:not([hidden])~#title{left:calc(70px + var(--sl))}
 #dock{position:fixed;left:50%;bottom:calc(16px + var(--sa));transform:translateX(-50%);display:flex;padding:5px;gap:4px;align-items:center;max-width:calc(100vw - 20px)}
 #dock button{display:flex;align-items:center;gap:7px;height:44px;padding:0 14px;border-radius:10px;white-space:nowrap;font-weight:700}#dock button svg{width:20px;height:20px;flex:none}#dock button:hover{background:rgba(22,34,46,.07)}#dock .on{background:var(--ink)!important;color:#fff}#dock hr{width:1px;height:26px;border:0;background:var(--ln);margin:0 3px}#dock .i{padding:0 12px}
 svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -23,13 +24,14 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
 #joy{position:fixed;left:calc(22px + var(--sl));bottom:calc(92px + var(--sa));width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.6);display:none;touch-action:none}#joy i{position:absolute;left:33px;top:33px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 10px rgba(0,0,0,.3)}
 #alt{position:fixed;right:calc(20px + var(--sr));bottom:calc(96px + var(--sa));display:none;flex-direction:column;gap:10px}#alt button{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.86);display:grid;place-items:center;touch-action:none}#alt svg{width:24px}
 body.touch[data-mode=walk] #joy,body.touch[data-mode=drone] #joy{display:block}body.touch[data-mode=drone] #alt{display:flex}
-#show{position:fixed;right:calc(14px + var(--sr));bottom:calc(14px + var(--sa));height:44px;padding:0 16px;display:none;font-weight:700}body.bare #title,body.bare #dock,body.bare #map,body.bare #hint,body.bare .sheet{display:none}body.bare #show{display:block;opacity:.55}
+#show{position:fixed;right:calc(14px + var(--sr));bottom:calc(14px + var(--sa));height:44px;padding:0 16px;display:none;font-weight:700}body.bare #home,body.bare #title,body.bare #dock,body.bare #map,body.bare #hint,body.bare .sheet{display:none}body.bare #show{display:block;opacity:.55}
 #load{position:fixed;inset:0;background:linear-gradient(#5f93c4,#bcd6e8 62%,#d9c19a 62.2%,#c9ad82);display:grid;place-content:center;justify-items:center;text-align:center;transition:opacity .8s;z-index:9}#load h1{margin:0;font-size:clamp(30px,7vw,52px);font-weight:800;letter-spacing:-.03em;color:#fff;text-shadow:0 2px 18px rgba(20,50,90,.4)}#load p{margin:8px 0 22px;color:#fff;font-weight:600;text-shadow:0 1px 8px rgba(20,50,90,.5)}#bar{width:min(320px,70vw);height:8px;border-radius:9px;background:rgba(255,255,255,.4);overflow:hidden}#bar i{display:block;height:100%;width:4%;background:#fff;border-radius:9px;transition:width .3s}.ready #load{opacity:0;pointer-events:none}
 @media(max-width:720px){#dock button{padding:0 11px}#dock button em{display:none}#dock .i{padding:0 11px}#dock hr{margin:0 1px}#map{width:112px;height:112px;right:calc(10px + var(--sr));top:calc(10px + var(--st))}#title b{font-size:18px}#title{left:14px}#toast{font-size:24px}}
 @media(max-width:400px){#dock button,#dock .i{padding:0 9px}#dock{gap:1px}}@media(max-height:480px){#joy{bottom:calc(74px + var(--sa));width:100px;height:100px}#joy i{left:24px;top:24px}#map{width:104px;height:104px}#alt{bottom:calc(76px + var(--sa))}.sheet{bottom:calc(68px + var(--sa));max-height:calc(100dvh - 84px)}#dock{bottom:calc(8px + var(--sa))}}
 em{font-style:normal}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body data-mode="orbit">
 <div id="view"></div>
+<a id="home" class="p" href="../../index.html" aria-label="게임 목록으로" hidden><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7M6.500 9.500V20h11V9.500M10 20v-5h4v5"/></svg></a>
 <div id="title"><b>한서고등학교</b><span>3D 캠퍼스</span></div>
 <div id="map" role="button" aria-label="작은 지도. 누르면 그곳으로 이동"><canvas class="bg"></canvas><div id="pin"><svg viewBox="0 0 24 24"><path d="M12 2.5 19 21l-7-4.4L5 21z"/></svg></div></div>
 <div id="hint"></div><div id="toast" role="status"></div>
@@ -47,5 +49,5 @@ em{font-style:normal}@media(prefers-reduced-motion:reduce){*{transition:none!imp
 <button class="i" id="bset" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></nav>
 <button id="show" class="p">메뉴 보기</button>
 <div id="load"><h1>한서고등학교</h1><p>캠퍼스를 짓고 있어요</p><div id="bar"><i></i></div></div>
-<script>if(matchMedia('(pointer:coarse)').matches||/[?&]touch/.test(location.search))document.body.classList.add('touch')</script>
+<script>if(matchMedia('(pointer:coarse)').matches||/[?&]touch/.test(location.search))document.body.classList.add('touch');if(location.pathname.includes('/maps/hanseo/'))document.getElementById('home').hidden=false</script>
 <script type="module" src="./app.js"></script></body></html>

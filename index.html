@@ -593,11 +593,14 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     ['virus-climb','코돈 클라임','염기 계단을 오르며 단백질 만들기','DNA 합성 효소가 되어 A·T·G·C 염기 계단을 오르는 타이밍 게임 · 3칸마다 코돈이 아미노산이 되고, 끝나면 만든 서열로 단백질 모형을 보여줘요 · 효소 6종','casual','','계단 오르기 무한 타이밍 DNA 염기 코돈 아미노산 단백질 효소 중합효소 헬리케이스 번역 codon climb stairs 바이러스 클라임'],
     ['bio-pyramid','바이오 피라미드 타이쿤','양분 모아 피라미드 쌓기','양분을 모아 생명의 피라미드 쌓기 3D','casual','','타이쿤 방치 피라미드 펫 뽑기 양분 bio pyramid'],
     ['bio-egg','바이오 알 도둑','알 훔쳐 생물 부화','카툰 3D 알 훔치기 · 생물 28종 부화 · 돌연변이·융합·환생','casual','','알 훔치기 도둑 부화 펫 돌연변이 수집 3D 카툰 bio egg thief'],
+    ['hanseo-sim','한서고 시뮬레이션','우리 학교를 3D로 걸어 다니기','한서고등학교를 옮긴 3D 캠퍼스 · 둘러보기·걷기·드론 · 본관 로비와 복도·교실·계단, 지산관과 체육관 안까지 · 낮·노을·밤','casual','','한서고 한서고등학교 학교 캠퍼스 시뮬레이션 3D 맵 산책 드론 교실 복도 체육관 운동장 지산관 hanseo'],
   ];
   // 참고한 게임(이름 옆 괄호)
   const REF={'bio-beat':'DJMAX','bio-kart':'카트라이더','bio-fighters':'철권','cell-brawl':'브롤스타즈','bio-strike':'카운터 스트라이크','bio-tower':'동물 타워 배틀','bio-barrage':'포트리스','bio-synth':'스플렌더','bio-stack':'테트리스','cell-factory':'오버쿡드 2','love-lab':'두근두근 메모리얼','bio-aram':'리그 오브 레전드 칼바람 나락','bio-orbit':'수박 게임','cell-ten':'사과 게임','cell-raid':'아이작의 번제','misfold':'데드 스페이스','bio-world':'마인크래프트','only-up':'Only Up!','immune-line':'식물 vs 좀비','biotro':'발라트로','cell-frontier':'볼피드','lab-forge':'검 강화하기','bio-hop':'크로시 로드','virus-climb':'무한의 계단','bio-pyramid':'로블록스 타이쿤','bio-egg':'브레인롯 훔치기'};
   const refTxt=id=>REF[id]?`(${REF[id]})`:'';
   const refHtml=id=>REF[id]?`<small class="ref">(${REF[id]})</small>`:'';
+  const HREF={'hanseo-sim':'maps/hanseo/index.html'};   // games/ 밖에 있는 것 (점수가 없는 둘러보기라 목표·랭킹 없음)
+  const hrefOf=id=>HREF[id]||`games/${id}.html`;
   const SUBNAME={'bio-omok':['바이오 오목','옥션 오목 · AI·1:1'],'bio-bowling':['바이오 볼링','3D 볼링 · 4인']};
   const RANK_ONLY={'biotro-chal':['바이오트로 챌린지','biotro']};   // 게임 안의 한 모드만 따로 랭킹 (카드는 없음): [이름, 그림을 빌릴 게임]
   const thumb=id=>`assets/${RANK_ONLY[id]?RANK_ONLY[id][1]:id}.jpg`;
@@ -615,7 +618,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     ?`<div class="card bundle" data-id="${id}" data-ids="${sub.join(' ')}" data-cat="${cat}" data-kw="${kw} ${lg}" title="${lg}">
       <div class="th split">${sub.map(x=>`<img src="assets/${x}.jpg" alt="" width="640" height="360" loading="lazy" decoding="async">`).join('')}<span class="badge"><i>${ic('globe')}</i>${on}인</span><div class="tags"></div></div>
       <div class="info"><h2>${t}</h2><p class="sub">${sh}</p><div class="pair">${sub.map(x=>`<a class="pbtn" href="games/${x}.html" data-gid="${x}" title="${SUBNAME[x][1]}"><b><i>${ic('play')}</i>${SUBNAME[x][0].replace('바이오 ','')}${refHtml(x)}</b><small class="pg" data-goal="${x}"></small></a>`).join('')}</div></div></div>`
-    :`<a class="card" href="games/${id}.html" data-id="${id}" data-gid="${id}" data-cat="${cat}" data-kw="${kw} ${lg}" title="${lg}">
+    :`<a class="card" href="${hrefOf(id)}" data-id="${id}" data-gid="${id}" data-cat="${cat}" data-kw="${kw} ${lg}" title="${lg}">
       <div class="th"><img src="assets/${id}.jpg" alt="" width="640" height="360" loading="lazy" decoding="async">${on?`<span class="badge"><i>${ic('globe')}</i>${on}인</span>`:''}<div class="tags"></div></div>
       <div class="info"><h2>${t}${refHtml(id)}</h2><p class="sub">${sh}</p><p class="meta"><span class="goal" data-goal="${id}"></span></p><p class="rec" data-rec="${id}"></p></div>
       <i class="go">${ic('chevron')}</i></a>`;
@@ -705,7 +708,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   const lastCard=cards.find(a=>ids(a).includes(last));
   if(lastCard){
     const t=document.createElement('span');t.className='recent';t.textContent='최근';lastCard.querySelector('.th').appendChild(t);
-    const r=document.getElementById('resume');r.href=`games/${last}.html`;r.dataset.id=last;
+    const r=document.getElementById('resume');r.href=hrefOf(last);r.dataset.id=last;
     r.querySelector('img').src=`assets/${last}.jpg`;r.querySelector('strong').textContent=SUBNAME[last]?SUBNAME[last][0]:lastCard.querySelector('h2').textContent;r.hidden=false;
     r.addEventListener('click',()=>tone('launch'));
   }
