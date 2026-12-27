@@ -25,5 +25,13 @@ export class Bot {
   fly(t = 4) { this.I.f = 0; this.I.duck = true; for (let i = 0; i < t * 120; i++) { this.tick(); if (this.s.pl.ground) { this.I.duck = false; return this; } } throw Error('착지 못함 ' + this.at()); }
   // 칠해진 면 보기
   paint(k) { const g = this.s.g, o = {}; g.p.forEach((v, i) => { if (v === k) { const c = i / 6 | 0, nd = i % 6; const x = c % g.X, y = (c / g.X | 0) % g.Y, z = c / g.X / g.Y | 0; (o[nd] = o[nd] || []).push([x, y, z].join()); } }); for (const n in o) console.log('면', n, o[n].join(' ')); return this; }
+  // 로켓 터렛을 유인: (x,z)에 서서 조준이 굳으면 (dx,dz)로 피한다
+  lure(x, z, dx, dz, o = {}) { const n = o.n || 0; for (let q = 0; q < 9; q++) { this.go(x, z, { tol: .08 }); if (!this.s.rockets.length && !this.s.els.some(e => e.t === 'rkt' && e.lk > 0)) break; this.go(dx, dz, { t: 3, stop: false }); this.until(s => !s.rockets.length, 9); } const E0 = this.evs.length; this.until(() => this.evs.slice(E0).some(e => e.k === 'rlock' && (o.at == null || Math.abs(e.p[0] - o.at) < .5)), o.t || 26, '조준'); this.go(dx, dz, { stop: false, t: 3 }); const E1 = this.evs.length - 1; this.until(() => this.evs.slice(E0).some(e => e.k === 'boom' && e.r < 2.5), 9, '폭발'); return this.wait(.3); }
+  broke(m) { if (!this.evs.some(e => e.k === 'glass')) throw Error('유리 안 깨짐 ' + (m || '') + JSON.stringify(this.evs.filter(e => e.k === 'boom').map(e => e.p.map(v => +v.toFixed(1))))); this.evs = this.evs.filter(e => e.k !== 'glass'); return this; }
+  tur(k) { const L = this.s.ents.filter(e => e.kind === 'turret' && e.type === (k || 'bad') && !e.dead); return L[0]; }
+  grabT(e) { const c = e.c, p = this.s.pl.c, dx = c[0] - p[0], dz = c[2] - p[2], L = Math.hypot(dx, dz); if (L > 1.6) this.go(c[0] - dx / L * 1.3, c[2] - dz / L * 1.3); return this.use(...e.c); }
+  live() { return this.s.ents.filter(e => e.kind === 'turret' && e.type !== 'bad' && !e.dead).length; }
+  frankCome(t = 12) { return this.until(s => s.ents.some(e => e.type === 'frank' && Math.hypot(e.c[0] - s.pl.c[0], e.c[2] - s.pl.c[2]) < 1.9 && Math.abs(e.c[1] - s.pl.c[1]) < 1), t, '프랑켄'); }
+  grabF() { this.frankCome(); const p = this.s.pl.c, e = this.s.ents.filter(e => e.type === 'frank' && !e.rest).sort((a, b) => Math.hypot(a.c[0] - p[0], a.c[2] - p[2]) - Math.hypot(b.c[0] - p[0], b.c[2] - p[2]))[0]; return this.use(...e.c); }
   deaths() { return this.s.deaths; }
 }
