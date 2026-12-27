@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#cdd"><script type="importmap">{"imports":{"three":"../../vendor/three-r187/three.module.js","three/addons/":"../../vendor/three-r187/addons/"}}</script>
+<script type="module">
+import * as T from 'three'; import {CAST} from './cast/roster.js'; import {build} from './cast/kit.js'; import {buildCharacter} from './cast/character.js'; import {common} from './cast/toon.js';
+T.ColorManagement.enabled=false; const R=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); R.outputColorSpace=T.LinearSRGBColorSpace; R.setSize(innerWidth,innerHeight); document.body.append(R.domElement);
+const sc=new T.Scene(); sc.background=new T.Color('#dfe6ea'); const cam=new T.PerspectiveCamera(22,innerWidth/innerHeight,.1,60); window.T=T; window.CAST=CAST; window.sc=sc; window.cam=cam; window.R=R; window.common=common;
+window.mk=async(id)=>{const c=CAST.find(q=>q.id==id); const t=performance.now(); const sp=c.spec?await c.spec():null; const h=sp?build(sp):buildCharacter(); const t1=performance.now(); h.castFringe(R); h._ms=[t1-t,performance.now()-t1]; return h;};
+window.draw=()=>{common.uPixel.value=2*Math.tan(cam.fov*Math.PI/360)/innerHeight; common.uKey.value.set(-.4,.6,.7).normalize().applyQuaternion(cam.quaternion); R.render(sc,cam);}; window.ready=1;
+</script>

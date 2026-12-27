@@ -1,14 +1,14 @@
 /* 바이오 파이터즈 3D — 기술 입력 연습: 누르는 법을 화면에 보여 주고, 눌린 단계에 불을 켜고, 성공을 판정하고, 시범을 보임 */
 (function (root) {
   'use strict';
-  const BN = { 1: ['왼손', 'LP', 'U', '□'], 2: ['오른손', 'RP', 'I', '△'], 3: ['왼발', 'LK', 'J', '✕'], 4: ['오른발', 'RK', 'K', '○'], SP: ['필살', 'SP', 'O', 'R1'], TH: ['잡기', 'TH', 'H', 'L1'], HT: ['히트', 'HT', 'L', 'R2'] };
+  const BN = { 1: ['왼손', 'LP', 'U', '□'], 2: ['오른손', 'RP', 'I', '△'], 3: ['왼발', 'LK', 'J', '✕'], 4: ['오른발', 'RK', 'K', '○'], SP: ['필살', 'SP', 'O', 'R1'], TH: ['잡기', 'TH', 'H', 'L1'], HT: ['각성', 'HT', 'L', 'R2'] };
   const DN = { f: ['앞', 'D'], b: ['뒤', 'A'], d: ['아래', 'S'], u: ['위', 'W'], df: ['앞+아래', 'S+D'], db: ['뒤+아래', 'S+A'] };
   const SPD = { sN: '', sF: 'f', sB: 'b', sD: 'd', sU: 'u' };
   /* 기술 id → 누르는 순서. k: hold 누른 채 / tap 톡 / long 길게 / rel 떼기 / btn 버튼 / state 상태 */
   function steps(id) {
     if (id in SPD) return (SPD[id] ? [{ k: 'hold', d: SPD[id] }] : []).concat({ k: 'btn', b: 'SP' });
     if (id === 'th') return [{ k: 'btn', b: 'TH' }]; if (id === 'hb') return [{ k: 'btn', b: 'HT' }];
-    if (id === 'hs') return [{ k: 'state', t: '히트 켜진 동안' }, { k: 'btn', b: 'HT' }]; if (id === 'ra') return [{ k: 'state', t: '체력이 적을 때(레이지)' }, { k: 'btn', b: 'HT' }];
+    if (id === 'hs') return [{ k: 'state', t: '각성 켜진 동안' }, { k: 'btn', b: 'HT' }]; if (id === 'ra') return [{ k: 'state', t: '체력이 적을 때(분노)' }, { k: 'btn', b: 'HT' }];
     const P = id.split(','), m = /^([a-z]*)(\d)$/.exec(P[0]), o = []; if (!m) return o; const pre = m[1], b = m[2];
     if (pre === 'ff') o.push({ k: 'tap', d: 'f' }, { k: 'hold', d: 'f' }); else if (pre === 'ws') o.push({ k: 'long', d: 'd' }, { k: 'rel', d: 'd' }); else if (pre === 'ss') o.push({ k: 'tap', d: 'u' }); else if (pre === 'j') o.push({ k: 'long', d: 'u' }); else if (pre === 'wu') o.push({ k: 'state', t: '누워 있을 때' }); else if (pre) o.push({ k: 'hold', d: pre });
     o.push({ k: 'btn', b }); for (let i = 1; i < P.length; i++) o.push({ k: 'btn', b: P[i], link: i }); return o;
@@ -17,7 +17,7 @@
   function say(id) {
     const n = (b) => BN[b][0], P = id.split(','), m = /^([a-z]*)(\d)$/.exec(P[0]);
     if (id in SPD) return SPD[id] ? `${DN[SPD[id]][0]} 방향을 누른 채 필살 버튼` : '방향을 누르지 말고 필살 버튼 (왼손+오른손을 함께 눌러도 돼요)';
-    if (id === 'th') return '상대 가까이에서 잡기 버튼 (왼손+왼발을 함께 눌러도 돼요)'; if (id === 'hb') return '히트 버튼 한 번 (라운드마다 한 번만 쓸 수 있어요)'; if (id === 'hs') return '히트가 켜져 있는 동안 히트 버튼을 한 번 더'; if (id === 'ra') return '체력이 적어 레이지일 때 히트 버튼';
+    if (id === 'th') return '상대 가까이에서 잡기 버튼 (왼손+왼발을 함께 눌러도 돼요)'; if (id === 'hb') return '각성 버튼 한 번 (라운드마다 한 번만 쓸 수 있어요)'; if (id === 'hs') return '각성이 켜져 있는 동안 각성 버튼을 한 번 더'; if (id === 'ra') return '체력이 적어 분노일 때 각성 버튼';
     const pre = m[1], b = n(m[2]), tail = P.slice(1).map((x) => ' → ' + n(x)).join('') + (P.length > 1 ? ' (앞 기술이 나가는 동안 이어서)' : '');
     return ({ ff: `앞을 톡, 다시 앞을 누른 채 ${b}`, ws: `아래를 길게 눌러 앉았다가, 떼자마자 ${b}`, ss: `위를 톡 쳐서 옆으로 비켜선 다음 바로 ${b}`, j: `위를 길게 눌러 뛰어오른 다음 ${b}`, wu: `쓰러져 누워 있을 때 ${b}`, '': b }[pre] || `${(DN[pre] || [''])[0]} 방향을 누른 채 ${b}`) + tail;
   }
@@ -41,7 +41,7 @@
     const f = g.p[0]; if (id === 'ra') { f.rage = true; f.rageUsed = false; f.hp = Math.min(f.hp, HP * 0.2 | 0); f.rg = 0; } else { f.rage = false; if (f.st !== 'raA') f.hp = HP; if (id === 'hs') { if (f.heat < 60) f.heat = 300; f.heatUsed = true; } else if (id === 'hb') { if (!f.mv) { f.heat = 0; f.heatUsed = false; } } else f.heat = 0; }
     if (/^wu/.test(id) && f.st === 'idle' && f.t > 24) { f.st = 'down'; f.t = 0; f.mv = null; f.dx = -f.fx; f.dz = -f.fz; } g.p[1].hp = HP;
   }
-  const GROUP = [['필살 · 히트 · 레이지', (k) => /^s[NFBDU]$|^h[bs]$|^ra$/.test(k)], ['기본과 연속기', (k) => /^\d/.test(k)], ['방향 기술', (k) => /^(f|df|d|db|b|u)\d/.test(k)], ['움직이며 쓰는 기술 · 잡기', () => true]];
+  const GROUP = [['필살 · 각성 · 분노', (k) => /^s[NFBDU]$|^h[bs]$|^ra$/.test(k)], ['기본과 연속기', (k) => /^\d/.test(k)], ['방향 기술', (k) => /^(f|df|d|db|b|u)\d/.test(k)], ['움직이며 쓰는 기술 · 잡기', () => true]];
   const order = (T) => { const done = new Set(), out = []; GROUP.forEach(([t, f]) => { const L = Object.keys(T).filter((k) => !done.has(k) && f(k)); L.forEach((k) => done.add(k)); out.push([t, L]); }); return out; };
 
   function create(X) {   // X: {B, HP, CH, arrow, LS, touch, play, reset, match()}
@@ -69,7 +69,7 @@
     box.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; b.blur(); const a = b.dataset.a; if (a === 'prev') step(-1); else if (a === 'next') step(1); else if (a === 'off') { close(); X.closed(); } else if (a === 'demo') { X.reset(); dm = demo(id, B); demoN++; tell('시범이에요. 불이 켜지는 순서를 잘 보세요', 'dm'); } });
     box.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') { const v = e.target.value; e.target.blur(); go(v); } });
     /* 입력 기록 */
-    const DA = (v) => { const y = v & B.u ? 'u' : v & B.d ? 'd' : '', x = v & B.r ? 'f' : v & B.l ? 'b' : ''; return y + x; }, BB = ['LP', 'RP', 'LK', 'RK', 'SP', 'HT', 'TH'], BL = { LP: '왼손', RP: '오른손', LK: '왼발', RK: '오른발', SP: '필살', HT: '히트', TH: '잡기' };
+    const DA = (v) => { const y = v & B.u ? 'u' : v & B.d ? 'd' : '', x = v & B.r ? 'f' : v & B.l ? 'b' : ''; return y + x; }, BB = ['LP', 'RP', 'LK', 'RK', 'SP', 'HT', 'TH'], BL = { LP: '왼손', RP: '오른손', LK: '왼발', RK: '오른발', SP: '필살', HT: '각성', TH: '잡기' };
     let hd = false; function record(v) { const q = BB.filter((k) => v & B[k]), sig = DA(v) + q; if (H.length && H[0].s === sig) { H[0].n++; if (H[0].n < 60 && H[0].n % 6 === 0) hd = true; return; } H.unshift({ s: sig, d: DA(v), q, n: 1 }); if (H.length > 9) H.pop(); hd = true; }
     function show() { if (!hd) return; hd = false; his.innerHTML = H.map((h) => `<div><small>${Math.min(99, h.n)}</small>${h.d ? X.arrow(h.d) : '<em></em>'}${h.q.map((k) => `<b class="${k}">${BL[k]}</b>`).join('')}</div>`).join(''); }
     /* 매 틱: 입력을 바꿔 돌려줌(시범 중에는 가상 손) */

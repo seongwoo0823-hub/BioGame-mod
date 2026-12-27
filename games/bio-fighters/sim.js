@@ -342,12 +342,12 @@
   const reach = (m) => m.r + 0.2 + (m.mv || 0) * 0.7 * m.st / (0.7 * m.st + m.ac);
   const usable = (f, id) => id === 'ra' ? f.rage && !f.rageUsed : id === 'hs' ? f.heat > 0 : id === 'hb' ? !f.heatUsed : true;
   // 남은 틱(left) 안에 닿는 가장 좋은 응징기
-  function punish(f, o, left, d, deep) {
+  function punish(g, f, o, left, d, deep) {
     const T = CH[f.c].t, L = lists(f.c); let best = null, bs = 0; const wsOk = f.st === 'crouch' || f.wsT < 9;
     const C = L.base.concat(wsOk ? L.ws : [], f.st === 'dash' || f.st === 'run' || left > 22 ? L.ff : []); if (usable(f, 'hs')) C.push(T.hs); if (usable(f, 'ra')) C.push(T.ra);
     for (const m of C) {
       if (m.st >= left - 1 || d > (d > 1.12 ? reach(m) : m.r + 0.2)) continue; if (m.lv === 'h' && o.mv && (o.mv.crouch || o.mv.crush === 'h')) continue;
-      let v = m.dmg; if (m.ht === 'L') v += deep ? 42 : 12; else if (m.ht === 'spin') v += 26; else if (m.ht === 'tb') v += 12; else if (typeof m.ht === 'number' && m.nx) { let b = 0; for (const q in m.nx) { const n = T[m.nx[q]]; if (n.st <= m.rc + m.ht) b = Math.max(b, n.dmg); } v += b; }
+      let v = m.dmg * (0.72 + rnd(g) * 0.56); if (m.ht === 'L') v += deep ? 42 : 12; else if (m.ht === 'spin') v += 26; else if (m.ht === 'tb') v += 12; else if (typeof m.ht === 'number' && m.nx) { let b = 0; for (const q in m.nx) { const n = T[m.nx[q]]; if (n.st <= m.rc + m.ht) b = Math.max(b, n.dmg); } v += b; }
       if (m.rage) v = o.hp <= 62 ? 90 : 30; if (m.smash) v -= f.heat > 200 ? 14 : 0; if (o.hp <= m.dmg * CH[f.c].pw) v += 60 - m.st;
       if (v > bs) { bs = v; best = m; }
     }
@@ -391,20 +391,22 @@
       a.seenT = o.t; const see = Math.max(3, 13 - lv * 9), near = d < om.r + 1.0 + (om.mv || 0) * 0.7;
       if (free && near && o.t < om.st + om.ac && o.t >= see) {
         // 느린 기술은 발동 전에 끊기
-        if (lv > 0.35 && !om.armor && o.t <= see + 2 && om.st - o.t > 11 && d < 1.35 && hit(0.3 * lv)) { const p = punish(f, o, om.st - o.t, d, true); if (p && !p.rage) return go(p.id); }
+        if (lv > 0.35 && !om.armor && o.t <= see + 2 && om.st - o.t > 11 && d < 1.35 && hit(0.3 * lv)) { const p = punish(g, f, o, om.st - o.t, d, true); if (p && !p.rage) return go(p.id); }
         if (a.dec === 'ss' && o.t < om.st - 4) return { b: 0, m: null, ss: hit(0.5) ? 1 : -1 }; if (a.dec === 'arm' && o.t < om.st - 7) return go(T.sF.armor ? 'sF' : 'b2');
         if (a.dec === 'duck') return go(null, B.d); if (a.dec === 'hi') return go(null, K); if (a.dec === 'lo') return go(null, K | B.d); if (o.t < om.st) return no;
       }
       // 딜레이 캐치: 막았거나 헛친 뒤 남은 틈에 닿는 가장 좋은 기술
       if (free && o.t >= om.st + om.ac && !(om.nx && o.next)) {
         const left = total(om) - o.t; if (a.pt !== om || a.pq > o.t) { a.pt = om; a.pk = hit(0.12 + lv * 0.86); } a.pq = o.t;
-        if (a.pk && left > 11) { const p = punish(f, o, left, d, lv > 0.3); if (p) { a.pk = false; if (lv < 0.3 && p.ht === 'L') return go('1'); return go(p.id); } if (left > 17 && d < 2.9 && f.st !== 'dash' && f.st !== 'run' && lv > 0.4) return { b: F, m: null, dash: 1 }; if (left > 14) return go(null, F); }
+        if (a.pk && left > 11) { const p = punish(g, f, o, left, d, lv > 0.3); if (p) { a.pk = false; if (lv < 0.3 && p.ht === 'L') return go('1'); return go(p.id); } if (left > 17 && d < 2.9 && f.st !== 'dash' && f.st !== 'run' && lv > 0.4) return { b: F, m: null, dash: 1 }; if (left > 14) return go(null, F); }
       }
     }
     if (f.st === 'block') { a.w = Math.min(a.w, Math.round(7 - lv * 7)); return go(null, a.dec === 'lo' ? K | B.d : K); }
     // 연속기 잇기: 맞았으면 이어지는 것, 막혔으면 하단·중단을 섞거나 멈춤
     if (f.st === 'atk') {
       const mm = f.mv; if (!mm.nx && !f.hit) return no; const at = mm.st + mm.ac;
+      // 고유 연속기를 끝까지 이어 보기
+      if (f.t === at && mm.nx && a.plan && a.plan.indexOf(mm.id + ',') === 0 && o.st !== 'air') { const q = mm.id + ',' + a.plan.slice(mm.id.length + 1).split(',')[0]; if (T[q] && hit(o.st === 'hit' ? 0.96 : o.st === 'block' ? 0.72 : 0.4)) return go(q); a.plan = ''; }
       if (f.t === at && f.hit && mm.nx) {
         const L = Object.values(mm.nx).map((q) => T[q]); if (o.st === 'air' || o.st === 'splat') { if (a.jc.length && L.some((m) => m.id === a.jc[0])) return go(a.jc.shift()); return no; }
         if (o.st === 'hit') { const N = L.filter((m) => typeof mm.ht === 'number' && m.st <= mm.rc + mm.ht); if (N.length && hit(0.35 + lv * 0.63)) { N.sort((p, q) => q.dmg - p.dmg); return go((hit(lv) ? N[0] : N[Math.floor(rnd(g) * N.length)]).id); } }
@@ -447,14 +449,16 @@
     if (r < agg) {   // 붙었을 때: 상대가 서서 막으면 하단·잡기, 앉으면 중단 띄우기
       a.w = 3 + slow; const s = me.bk / (me.bk + me.n), c = me.cr / (me.bk + me.cr + 1), risk = o.hp < 35 ? 0.4 : 1; const Q = stun > 2;
       if (cr) return go(wrand(g, [['df2', 2 + 3 * lv], ['df1', 1.5], ['f3', 1.5], ['b2', 0.6], ['sU', lv], ['3', 1.2]]));
-      return go(wrand(g, [['1', Q ? 3 : 4.5], ['2', 1.4], ['df1', 4], ['3', 1.6], ['4', 1 - 0.5 * c], ['df4', 1.4], ['f1', 1], ['d3', (1.2 + 2.2 * s) * (0.6 + 0.6 * lv)], ['db3', 0.8 + 1.8 * s], ['d4', (0.5 + 1.2 * s) * risk], ['sD', (0.5 + 1.2 * s) * risk * (T.sD.bl > -16 ? 1.4 : 0.8)], ['th', d < 1.3 ? (1 + 3 * s) * (0.5 + lv) * (1 - 0.6 * c) : 0], [T.sB.lv === 't' ? 'sB' : 'b4', (0.6 + s) * (d < 1.4 ? 1 : 0)], ['df2', (0.5 + 2.6 * c) * risk], ['ws2', f.wsT < 9 ? 1.5 : 0], ['f2', 0.8], ['b1', 0.8], ['b2', o.hp < 40 ? 1 : 0.5], ['sN', 1.1 - 0.4 * lv], ['f4', 0.9], ['df3', 1.2], ['u4', 0.3 + 0.6 * c]]));
+      return go(wrand(g, [['1', Q ? 3 : 4.5], ['2', 1.4], ['df1', 4], ['3', 1.6], ['4', 1 - 0.5 * c], ['df4', 1.4], ['f1', 1.8], ['3', T['3'].nx ? 1 : 0], ['2', T['2'].nx ? 1.2 : 0], ['d3', (1.2 + 2.2 * s) * (0.6 + 0.6 * lv)], ['db3', 0.8 + 1.8 * s], ['d4', (0.5 + 1.2 * s) * risk], ['sD', (0.5 + 1.2 * s) * risk * (T.sD.bl > -16 ? 1.4 : 0.8)], ['th', d < 1.3 ? (1 + 3 * s) * (0.5 + lv) * (1 - 0.6 * c) : 0], [T.sB.lv === 't' ? 'sB' : 'b4', (0.6 + s) * (d < 1.4 ? 1 : 0)], ['df2', (0.5 + 2.6 * c) * risk], ['ws2', f.wsT < 9 ? 1.5 : 0], ['f2', 0.8], ['b1', 0.8], ['b2', o.hp < 40 ? 1 : 0.5], ['sN', 1.1 - 0.4 * lv], ['f4', 0.9], ['df3', 1.2], ['u4', 0.3 + 0.6 * c]]));
     }
     if (r < agg + 0.18) { a.b = hit(0.75 - 0.3 * me.l / (me.l + me.m + me.h)) ? K : K | B.d; a.w = 5 + slow; return go(null, a.b); } if (r < agg + 0.26) return { b: 0, m: null, ss: hit(0.5) ? 1 : -1 }; if (r < agg + 0.34) return { b: K, m: null, bd: 1 }; a.w = 3 + slow; if (lv > 0.3) a.b = K; return go(null, a.b);
   };
+  // 연속기의 첫 타를 고르면 어떤 연속기로 이어갈지 함께 정함
+  const STR = {}; function strings(c, id) { const L = STR[c] || (STR[c] = Object.keys(CH[c].t).filter((k) => k.indexOf(',') > 0 && !CH[c].t[k].nx)); return L.filter((k) => k.indexOf(id + ',') === 0); }
   // think 가 돌려주는 ss/dash/bd 를 이동으로 바꿈
   const think0 = think;
   think = function (g, f, o, A) {
-    const r = think0(g, f, o, A); if ((r.ss || r.dash || r.bd) && FREE[f.st]) { if (r.ss) { set(f, 'ss'); f.ss = r.ss; ev(g, 'step', { i: f.i }); } else if (r.dash) { set(f, 'dash'); ev(g, 'dash', { i: f.i }); } else { set(f, 'bdash'); ev(g, 'dash', { i: f.i, b: 1 }); } } return r;
+    const r = think0(g, f, o, A); if (r.m && f.st !== 'atk') { const L = strings(f.c, r.m); f.ai.plan = L.length && rnd(g) < 0.35 + 0.4 * f.ai.lv ? L[Math.floor(rnd(g) * L.length)] : ''; } if ((r.ss || r.dash || r.bd) && FREE[f.st]) { if (r.ss) { set(f, 'ss'); f.ss = r.ss; ev(g, 'step', { i: f.i }); } else if (r.dash) { set(f, 'dash'); ev(g, 'dash', { i: f.i }); } else { set(f, 'bdash'); ev(g, 'dash', { i: f.i, b: 1 }); } } return r;
   };
   // 연습 상대 입력
   function dummy(g) { const o = g.p[1], k = g.opt.dummy; o.guardAll = g.opt.guard === 'all' || (g.opt.guard === 'after' && g.p[0].gAfter > 0); if (k === 'crouch') return B.d; if (k === 'jump') return g.tick % 70 < 30 ? B.u : 0; return 0; }

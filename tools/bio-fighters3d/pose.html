@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>바이오 파이터즈 자세 보기</title><style>body{margin:0;background:#cfd6e6}canvas{display:block}</style><canvas id="c"></canvas>
+<script src="../../vendor/three.min.js"></script><script src="../../games/bio-fighters/anims.js"></script><script src="../../games/bio-fighters/moves.js"></script><script src="../../games/bio-fighters/sim.js"></script>
+<script>window.fetch0=window.fetch</script><base href="/games/"><script src="bio-fighters/rig.js"></script>
+<script>
+const T=THREE,R=new T.WebGLRenderer({canvas:document.querySelector('#c'),antialias:true,stencil:true,preserveDrawingBuffer:true,alpha:true});const sc=new T.Scene(),cam=new T.PerspectiveCamera(20,1,.1,100);const gr=new T.GridHelper(40,80,0x8890a8,0xb0b8cc);sc.add(gr);
+const RIG=window.BF_RIG;function size(w,h){R.setPixelRatio(1);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();RIG.VIEW.pix.value=2*Math.tan(cam.fov*Math.PI/360)/h}
+function light(){cam.updateMatrixWorld();const e=cam.matrixWorld.elements;RIG.LIGHT.set(-.4*e[0]+.6*e[4]+.7*e[8],-.4*e[1]+.6*e[5]+.7*e[9],-.4*e[2]+.6*e[6]+.7*e[10]).normalize();RIG.VIEW.cam.copy(cam.position)}
+const cs={};async function mk(c){return cs[c]||(cs[c]=RIG.make(await RIG.load(c),c))}
+// 한 줄로 세우기: [[캐릭터, 자세, w|h|p, 무기]]
+async function row(L,o){o=o||{};const rows=o.rows||1,n=Math.ceil(L.length/rows),cw=o.cw||200,ch=o.ch||320;size(cw*n,ch*rows);R.setScissorTest(true);R.setClearColor(0xcfd6e6,1);for(let i=0;i<L.length;i++){const[c,k,w,on]=L[i];const r=await mk(c);sc.add(r.root);r.root.position.set(0,0,0);r.root.rotation.y=o.yaw===undefined?-.9:o.yaw;const A=RIG.A[k];const x=i%n,y=rows-1-Math.floor(i/n);R.setViewport(x*cw,y*ch,cw,ch);R.setScissor(x*cw,y*ch,cw,ch);cam.aspect=cw/ch;cam.fov=20;cam.updateProjectionMatrix();RIG.VIEW.pix.value=2*Math.tan(cam.fov*Math.PI/360)/ch;cam.position.set(0,1.25,o.d||7.2);cam.lookAt(0,o.y||.98,0);light();r.root.updateMatrixWorld(true);r.poseTest(k,w,on);r.settle(o.st===undefined?40:o.st);r.poseTest(k,w,on);r.eyes(null,0);R.render(sc,cam);sc.remove(r.root)}R.setScissorTest(false)}
+window.ready=1</script>
