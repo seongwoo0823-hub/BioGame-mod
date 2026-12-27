@@ -154,27 +154,50 @@ vec4 w = modelMatrix * vec4(transformed, 1.); w.xz -= L.xz / L.y * max(w.y, 0.) 
     const fk = (n) => { const a = par[n]; if (!a) return; WP[n].copy(RP[n]).sub(RP[a]).applyQuaternion(WQ[a]).add(WP[a]); };
     const setW = (n) => { const a = par[n], b = J[n]; if (a) b.quaternion.copy(WQ[a]).invert().multiply(WQ[n]); else { b.quaternion.copy(WQ[n]); b.position.copy(WP[n]); } };
     const tgt = (o, x, y, z) => o.set(x * S, y * S, z * S).sub(hipC).applyQuaternion(Bq).add(WP.hips);
-    function ik(A_, To, L1, L2, pole, d1, d2) {
-      v1.copy(To).sub(A_); let D = v1.length(); const mx = (L1 + L2) * 0.997, mn = Math.abs(L1 - L2) * 1.05 + 0.03; if (D < 1e-4) { v1.set(0, -1, 0); D = 1e-4; } v1.multiplyScalar(1 / D); D = cl(D, mn, mx);
+    function ik(A_, To, L1, L2, pole, d1, d2, lim) {
+      v1.copy(To).sub(A_); let D = v1.length(); const mx = (L1 + L2) * 0.997, mn = Math.sqrt(L1 * L1 + L2 * L2 + 2 * L1 * L2 * (lim || -0.86)); if (D < 1e-4) { v1.set(0, -1, 0); D = 1e-4; } v1.multiplyScalar(1 / D); D = cl(D, mn, mx);
       v2.copy(pole).addScaledVector(v1, -pole.dot(v1)); if (v2.lengthSq() < 1e-6) v2.set(0.01, 0, 1).addScaledVector(v1, -v1.z); v2.normalize(); const ca = cl((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
       d1.copy(v1).multiplyScalar(ca).addScaledVector(v2, sa); d2.copy(v1).multiplyScalar(D).addScaledVector(d1, -L1).normalize(); return v2;
     }
+    /* ── 사람 관절의 한계 ── 팔꿈치·무릎이 향하는 쪽, 손목·발목 꺾임, 아래팔 비틀림을 사람이 할 수 있는 범위로 묶고 갑자기 뒤집히지 않게 함 */
+    const DN = V(0, -1, 0), ax = V(), nv = V(), pp = V(), cq = Q(), tq0 = Q(), rq = Q(), SW = { aL: { on: 0, a: 0, p: V(), x: V() }, aR: { on: 0, a: 0, p: V(), x: V() }, lL: { on: 0, a: 0, p: V(), x: V() }, lR: { on: 0, a: 0, p: V(), x: V() }, tL: { on: 0, a: 0, p: V(), x: V() }, tR: { on: 0, a: 0, p: V(), x: V() } }; let sdt = 0, lift = 0;
+    const soft = (v, lo, hi, m) => (v > hi - m ? hi - m * Math.exp(-(v - hi + m) / m) : v < lo + m ? lo + m * Math.exp((v - lo - m) / m) : v);
+    const ease1 = (q, a, k, mx) => { if (!q.on || sdt <= 0) { q.on = 1; q.a = a; } else { const d = (a - q.a) * Math.min(1, sdt * k), m = mx * sdt; q.a += cl(d, -m, m); } return q.a; };
+    /* 관절 축(시작점→끝점)을 도는 각도를 자연스러운 쪽(nv)을 기준으로 재서 lo~hi 로 묶은 방향을 pole 에 돌려줌 */
+    function swivel(q, A_, To, pole, base, ref, sg, lo, hi, k, mx, bias) {
+      ax.copy(To).sub(A_).normalize(); cq.copy(base).invert(); pp.copy(ax).applyQuaternion(cq); tq0.setFromUnitVectors(DN, pp); nv.copy(ref).applyQuaternion(tq0); if (bias) nv.addScaledVector(DN, bias * cl((pp.z + 0.35) / 0.5, 0, 1)); nv.applyQuaternion(base).addScaledVector(ax, -nv.dot(ax)); nv.normalize();
+      pp.copy(pole).addScaledVector(ax, -pole.dot(ax)); let a = 0; if (pp.lengthSq() > 1e-5) { pp.normalize(); a = Math.atan2(v5.crossVectors(nv, pp).dot(ax), nv.dot(pp)) / RAD * sg; } if (a < lo - 130) a += 360;
+      pole.copy(nv).applyAxisAngle(ax, soft(a, lo, hi, 14) * RAD * sg);
+      if (q.on && sdt > 0) { v5.copy(ax).applyQuaternion(cq); pp.copy(q.p).applyQuaternion(tq0.setFromUnitVectors(q.x, v5)).applyQuaternion(base); pp.addScaledVector(ax, -pp.dot(ax)); if (pp.lengthSq() > 0.01) { pp.normalize(); const d = Math.atan2(v5.crossVectors(pp, pole).dot(ax), pp.dot(pole)), m = mx * sdt * RAD; pole.copy(pp).applyAxisAngle(ax, cl(d * Math.min(1, sdt * k), -m, m)); } }
+      q.on = 1; q.p.copy(pole).applyQuaternion(cq); q.x.copy(ax).applyQuaternion(cq); return pole;
+    }
+    const NA = { L: V(0.35, 0, -1), R: V(-0.35, 0, -1) }, NL = { L: V(0.16, 0, 1), R: V(-0.16, 0, 1) }, c0 = V(), c1 = V();
+    /* 손이 몸통이나 머리를 뚫지 않게 밀어냄 */
+    function clear(To) {
+      c0.copy(WP.hips); c1.copy(WP.neck).sub(c0); let u = cl(v5.copy(To).sub(c0).dot(c1) / c1.lengthSq(), 0, 1); c0.addScaledVector(c1, u); v5.copy(To).sub(c0); let l = v5.length(), r = GIRTH * (u > 0.9 ? 0.7 : 1); if (l < r) { if (l < 0.02) v5.set(0, 0, 1).applyQuaternion(WQ.chest), l = 1; To.addScaledVector(v5, (r - l) / l * (l === 1 ? 0.15 : 1)); }
+      c0.set(0, 0.1 * S, 0.01 * S).applyQuaternion(WQ.head).add(WP.head); v5.copy(To).sub(c0); l = v5.length(); r = 0.165 * S; if (l < r) { if (l < 0.02) v5.set(0, 0, 1).applyQuaternion(WQ.head), l = 0.02; To.addScaledVector(v5, (r - l) / l); }
+    }
+    const GIRTH = (c === 'adi' || c === 'tet' ? 0.225 : 0.185) * S;
     const d1 = V(), d2 = V(), pl = V(), To = V(), nr = V(), gd = V(), sh = V();
     function solve(P) {
-      const g = (k) => P[IX[k]]; Bq.copy(E(g('by'), g('bp'), g('br'))); WP.hips.set(g('hx') * S, g('hy') * S, g('hz') * S); hipC.copy(WP.hips);
-      WQ.hips.copy(Bq).multiply(E(g('hw'), g('hp'), g('hr'))); const sw = g('sw'), sp = g('sp'), sr = g('sr'); fk('spine'); WQ.spine.copy(WQ.hips).multiply(E(sw * 0.45, sp * 0.45, sr * 0.45)); fk('chest'); WQ.chest.copy(WQ.spine).multiply(E(sw * 0.55, sp * 0.55, sr * 0.55)); fk('neck');
-      WQ.head.copy(Bq).multiply(E(g('nw'), g('np'), g('nr'))); WQ.neck.copy(WQ.chest).slerp(WQ.head, 0.5); fk('head');
+      const g = (k) => P[IX[k]]; Bq.copy(E(g('by'), g('bp'), g('br'))); WP.hips.set(g('hx') * S, g('hy') * S, g('hz') * S); hipC.copy(WP.hips); WP.hips.y += lift;
+      WQ.hips.copy(Bq).multiply(E(g('hw'), g('hp'), g('hr'))); const sp = g('sp'), sr = g('sr'); let sw = g('sw'); { const t = g('hw') + sw - g('nw'), e_ = Math.abs(t) - 58; if (e_ > 0) sw -= Math.sign(t) * Math.min(e_ * 0.8, 46); sw = soft(sw, -46, 46, 10); } fk('spine'); WQ.spine.copy(WQ.hips).multiply(E(sw * 0.45, sp * 0.45, sr * 0.45)); fk('chest'); WQ.chest.copy(WQ.spine).multiply(E(sw * 0.55, sp * 0.55, sr * 0.55)); fk('neck');
+      WQ.head.copy(Bq).multiply(E(g('nw'), g('np'), g('nr'))); rq.copy(WQ.chest).invert().multiply(WQ.head); eu.setFromQuaternion(rq, 'YXZ'); WQ.head.copy(WQ.chest).multiply(E(soft(eu.y / RAD, -72, 72, 14), soft(eu.x / RAD, -58, 48, 10), soft(eu.z / RAD, -34, 34, 10))); WQ.neck.copy(WQ.chest).slerp(WQ.head, 0.5); fk('head');
       for (const x of ['L', 'R']) {
-        const M = limb[x], o = x === 'L' ? g('lo') : g('ro'), ar = 'arm' + x, fo = 'fore' + x, ha = 'hand' + x; tgt(To, g(x + 'x'), g(x + 'y'), g(x + 'z')); fk(ar);
+        const M = limb[x], o = x === 'L' ? g('lo') : g('ro'), ar = 'arm' + x, fo = 'fore' + x, ha = 'hand' + x; tgt(To, g(x + 'x'), g(x + 'y'), g(x + 'z')); clear(To); fk(ar);
         // 뻗거나 들면 어깨도 함께 나감
         v5.copy(To).sub(WP[ar]); const far = cl((v5.length() / (M.l1 + M.l2) - 0.7) / 0.4, 0, 1); v5.normalize(); sh.copy(v5).multiplyScalar(far * 0.055 * S); v4_.set(0, 1, 0).applyQuaternion(WQ.chest); const up = Math.max(0, v5.dot(v4_)); sh.addScaledVector(v4_, up * 0.03 * S); WP[ar].add(sh); J[ar].position.copy(WP[ar]).sub(WP.chest).applyQuaternion(qB.copy(WQ.chest).invert()); J['cap' + x].position.copy(J[ar].position);
-        const pk = x === 'L' ? 'c' : 'e'; pl.set(g(pk + 'x'), g(pk + 'y'), g(pk + 'z')).applyQuaternion(Bq); ik(WP[ar], To, M.l1, M.l2, pl, d1, d2);
-        nr.crossVectors(d1, d2); if (nr.lengthSq() < 0.004) nr.crossVectors(d1, v2).negate(); fz(d1, nr, WQ[ar]).multiply(M.qa); fk(fo); fz(d2, nr, WQ[fo]).multiply(M.qb);
-        const gk = x === 'L' ? 'q' : 'g'; gd.set(g(gk + 'x'), g(gk + 'y'), g(gk + 'z')).applyQuaternion(Bq).normalize(); v4_.copy(d2).addScaledVector(gd, -d2.dot(gd)); if (v4_.lengthSq() < 1e-3) v4_.set(0, 1, 0).addScaledVector(gd, -gd.y); v4_.normalize(); v5.crossVectors(v4_, gd); m4.makeBasis(v4_, gd, v5); WQ[ha].setFromRotationMatrix(m4).multiply(M.hq);
-        qB.copy(WQ[fo]).invert().premultiply(WQ[ha]); let tw = 2 * Math.atan2(qB.x * d2.x + qB.y * d2.y + qB.z * d2.z, qB.w); tw = ((tw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; WQ[fo].premultiply(qB.setFromAxisAngle(d2, tw * 0.55)); fk(ha); M.op = o > 0.5;
+        const pk = x === 'L' ? 'c' : 'e'; pl.set(g(pk + 'x'), g(pk + 'y'), g(pk + 'z')).applyQuaternion(Bq); const sg = x === 'L' ? 1 : -1; swivel(SW['a' + x], WP[ar], To, pl, WQ.chest, NA[x], sg, -28, 98, 26, 1100, 0.7); ik(WP[ar], To, M.l1, M.l2, pl, d1, d2);
+        nr.crossVectors(v1, v2).negate().normalize(); fz(d1, nr, WQ[ar]).multiply(M.qa); fk(fo); fz(d2, nr, WQ[fo]).multiply(M.qb);
+        const gk = x === 'L' ? 'q' : 'g'; gd.set(g(gk + 'x'), g(gk + 'y'), g(gk + 'z')).applyQuaternion(Bq).normalize(); // 손: 아래팔을 축으로 비튼 각도(엄지가 이두 쪽이면 0)와 손목 꺾임을 따로 묶음
+        v3_.crossVectors(d2, nr).negate().normalize(); let sn_ = gd.dot(d2); pp.copy(gd).addScaledVector(d2, -sn_); const T0 = SW['t' + x]; let tw = pp.lengthSq() < 0.02 ? T0.a : Math.atan2(v5.crossVectors(v3_, pp).dot(d2), v3_.dot(pp)) / RAD * sg; if (T0.on) { while (tw - T0.a > 180) tw -= 360; while (tw - T0.a < -180) tw += 360; if (tw > 230) tw -= 360; if (tw < -230) tw += 360; }
+        const wp_ = armed && M.hi, tl = wp_ ? 94 : 82; tw = ease1(T0, soft(tw, -tl, tl, 16), 30, 1300); const bend = soft(Math.asin(cl(sn_, -1, 1)) / RAD, wp_ ? -58 : -38, wp_ ? 58 : 38, 14); v4_.copy(v3_).applyAxisAngle(d2, tw * RAD * sg); gd.copy(v4_).multiplyScalar(Math.cos(bend * RAD)).addScaledVector(d2, Math.sin(bend * RAD)); pp.copy(d2).multiplyScalar(Math.cos(bend * RAD)).addScaledVector(v4_, -Math.sin(bend * RAD));
+        v5.crossVectors(pp, gd); m4.makeBasis(pp, gd, v5); WQ[ha].setFromRotationMatrix(m4).multiply(M.hq); qB.copy(WQ[fo]).invert().premultiply(WQ[ha]); let t_ = 2 * Math.atan2(qB.x * d2.x + qB.y * d2.y + qB.z * d2.z, qB.w); t_ = ((t_ + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; WQ[fo].premultiply(qB.setFromAxisAngle(d2, t_ * 0.55)); fk(ha); M.op = o > 0.5;
         // 다리
-        const k = x === 'L' ? 'l' : 'r', th = 'thigh' + x, sn = 'shin' + x, ft = 'foot' + x; fk(th); tgt(To, g(k + 'x'), g(k + 'y'), g(k + 'z')); const yw = g(k + 'w'), pt = g(k + 'p'); WQ[ft].copy(Bq).multiply(E(yw, pt, 0)); v5.set(0, ankle * 0.98, 0).applyQuaternion(qB.copy(Bq).multiply(E(yw, pt * 0.35, 0))); To.add(v5); if (pt > 0) To.y += Math.sin(pt * RAD) * 0.11 * S;
-        const kx = x === 'R' ? g('kx') : g('mx'), kz = x === 'R' ? g('kz') : g('mz'); pl.set(Math.sin(yw * RAD * 0.7) + kx, 0.15 + kz, Math.cos(yw * RAD * 0.7)).applyQuaternion(Bq); ik(WP[th], To, M.L1, M.L2, pl, d1, d2); v4_.copy(v2); fz(d1, nr.crossVectors(d1, v4_), WQ[th]).multiply(M.Qa); fk(sn); fz(d2, nr.crossVectors(d2, v4_), WQ[sn]).multiply(M.Qb); fk(ft); WQ['toe' + x].copy(WQ[ft]).multiply(E(0, pt > 0 ? -Math.min(pt, 50) * 0.8 : 0, 0)); fk('toe' + x);
+        const k = x === 'L' ? 'l' : 'r', th = 'thigh' + x, sn = 'shin' + x, ft = 'foot' + x; fk(th); tgt(To, g(k + 'x'), g(k + 'y'), g(k + 'z')); const hw_ = g('hw'), yr = ((g(k + 'w') - hw_ + 540) % 360 + 360) % 360 - 180, yw = hw_ + soft(yr * sg, -38, 74, 12) * sg, pt = g(k + 'p'); WQ[ft].copy(Bq).multiply(E(yw, pt, 0)); v5.set(0, ankle * 0.98, 0).applyQuaternion(qB.copy(Bq).multiply(E(yw, pt * 0.35, 0))); To.add(v5); if (pt > 0) To.y += Math.sin(pt * RAD) * 0.11 * S;
+        const kx = x === 'R' ? g('kx') : g('mx'), kz = x === 'R' ? g('kz') : g('mz'); pl.set(Math.sin(yw * RAD * 0.7) + kx, 0.15 + kz, Math.cos(yw * RAD * 0.7)).applyQuaternion(Bq); swivel(SW['l' + x], WP[th], To, pl, WQ.hips, NL[x], -sg, -30, 50, 26, 900, 0); ik(WP[th], To, M.L1, M.L2, pl, d1, d2, -0.93); v4_.copy(v2); nr.crossVectors(v1, v4_).normalize(); fz(d1, nr, WQ[th]).multiply(M.Qa); fk(sn); fz(d2, nr, WQ[sn]).multiply(M.Qb); fk(ft);
+        // 발목: 정강이에 대해 돌고 굽는 범위
+        pp.copy(d2).negate(); v4_.crossVectors(pp, nr).normalize(); v5.crossVectors(pp, v4_); m4.makeBasis(v5, pp, v4_); tq0.setFromRotationMatrix(m4); eu.setFromQuaternion(rq.copy(tq0).invert().multiply(WQ[ft]), 'YXZ'); WQ[ft].copy(tq0).multiply(E(soft(eu.y / RAD, -34, 34, 10), soft(eu.x / RAD, -52, 58, 10), soft(eu.z / RAD, -30, 30, 10))); WQ['toe' + x].copy(WQ[ft]).multiply(E(0, pt > 0 ? -Math.min(pt, 50) * 0.8 : 0, 0)); fk('toe' + x);
       }
       for (const n of CORE) setW(n);
       for (const x of ['L', 'R']) { J['elbow' + x].quaternion.copy(ID).slerp(J['fore' + x].quaternion, 0.5); J['cap' + x].quaternion.copy(ID).slerp(J['arm' + x].quaternion, 0.34); J['knee' + x].quaternion.copy(ID).slerp(J['shin' + x].quaternion, 0.5); const op = limb[x].op && !(armed && limb[x].hi); show('open' + x, op); show('grip' + x, !op); }
@@ -222,6 +245,7 @@ vec4 w = modelMatrix * vec4(transformed, 1.); w.xz -= L.xz / L.y * max(w.y, 0.) 
     function one(a, t, st_, ac, rc, first) {   // 한 타격 동작
       const wT = Math.max(2, st_ * 0.52); if (t < wT) flow(out, from, a.w, ease.o(t / wT), 1); else if (t < st_) flow(out, a.w, a.h, ease.i((t - wT) / (st_ - wT)) * 0.5 + (t - wT) / (st_ - wT) * 0.5, 1);
       else { const e = t - st_, hold = Math.min(ac, 3) + 1; if (e <= hold) out.set(a.h); else { const pT = a.p ? Math.max(5, rc * 0.36) : 2; if (a.p && e < hold + pT) flow(out, a.h, a.p, ease.o((e - hold) / pT), 0); else { const s = hold + (a.p ? pT : 0), u = cl((e - s) / Math.max(4, ac + rc - s), 0, 1); tmp.set(G0); tmp[IX.by] = a.end || 0; tmp[IX.bp] = a.endp || 0; flow(out, a.p || a.h, tmp, ease.io(u), 1); } } }
+      if (t < st_ && Math.abs(a.h[IX.by] - from[IX.by]) > 60) { const u = t / st_, b0 = from[IX.by]; out[IX.by] = b0 + (a.h[IX.by] - b0) * (u * u * (3 - 2 * u) * 0.7 + u * 0.3); }
     }
     function update(f, g, dt) {
       const wn = !!needArm(f); if (wn !== armed) { setWeapon(wn); Z.draw = 1; } G0.set(armed ? GH : G1); const st = armed ? stH : st0, BT = BEAT[c]; const m = f.mv, t = Math.max(0, f.t - 1 + (g.al === undefined ? 1 : g.al)) + (f.st === 'atk' || f.st === 'raA' ? 1.5 : 0); Z.clock += dt; const key = f.st + (m ? m.id : '') + (f.st === 'hit' || f.st === 'block' || f.st === 'air' ? '#' + f.hs + (f.st === 'air' ? (f.tb ? 1 : 0) : '') : f.st === 'atk' ? '@' + (f.landed0 ? 1 : 0) : ''); const re = t < Z.last && (f.st === 'atk' || f.st === 'hit' || f.st === 'block' || f.st === 'dash' || f.st === 'bdash'); if (re) Z.key = ''; Z.last = t; snap(key); let sm = 0;   // sm>0 이면 목표로 부드럽게 다가감
@@ -249,7 +273,7 @@ vec4 w = modelMatrix * vec4(transformed, 1.); w.xz -= L.xz / L.y * max(w.y, 0.) 
           out.set(tmp); sm = 26; break;
         }
         case 'jsq': go(pose('jsq'), 40); break; case 'jump': go(pose('jump'), 18); break; case 'land': go(pose('jsq'), 30); break;
-        case 'grab': { const n = f.cg ? [30, 46, 62] : [34, 58]; if (t < n[0] - 8) go(pose('tHold'), 20); else if (t < n[0] + 5) { const a = anim('knee'); mixV(out, pose('tHold'), a.h, ease.i(cl((t - n[0] + 8) / 8, 0, 1))); } else { const e = n[n.length - 1]; if (f.cg && t < n[1] + 4) { mixV(out, cur, anim('headb').h, cl((t - n[1] + 9) / 9, 0, 1)); } else if (t < e - 7) go(pose('tLift'), 22); else mixV(out, pose('tLift'), pose('tThrow'), ease.i(cl((t - e + 7) / 7, 0, 1))); } break; }
+        case 'grab': { const n = f.cg ? [30, 46, 62] : [34, 58]; if (t < n[0] - 8) go(pose('tHold'), 20); else if (t < n[0] + 5) { const a = anim('knee'); mixV(out, pose('tHold'), a.h, ease.i(cl((t - n[0] + 8) / 8, 0, 1))); } else { const e = n[n.length - 1]; if (f.cg && t < n[1] + 4) { mixV(out, cur, anim('headb').h, cl((t - n[1] + 9) / 9, 0, 1)); } else if (t < e - 10) go(pose('tLift'), 22); else mixV(out, pose('tLift'), pose('tThrow'), ease.io(cl((t - e + 10) / 11, 0, 1))); } break; }
         case 'held': { const o = g.p[1 - f.i], cg = o.cg, e = cg ? 62 : 58, a = cg ? 50 : 40; const lt = o.st === 'grab' ? o.t : 0; if (lt > e - 7) { tmp.set(pose('lifted')); tmp[IX.hy] = 0.5; mixV(out, pose('lifted'), tmp, cl((lt - e + 7) / 7, 0, 1)); } else if (lt > a) go(pose('lifted'), 16); else { go(pose('held'), 18); if (lt > 30 && lt < 40) out.set(pose('hitM')); } break; }
         case 'brk': go(G0, 14); if (t < 12) { out[IX.sp] = -14; out[IX.Lz] += 0.2; out[IX.Rz] += 0.2; out[IX.lo] = out[IX.ro] = 1; } break;
         case 'raA': { const H = window.BF_SIM.RA_H, Sq = CHD.raS; let i = 0; while (i < H.length - 1 && t > H[i] + 1) i++; const s1 = H[i], s0 = i ? H[i - 1] + 2 : 0; if (Z.seqI !== i) { from.set(cur); norm(from); Z.seqI = i; } one(anim(Z.an = Sq[i]), t - s0, Math.max(3, s1 - s0), 3, i === H.length - 1 ? 30 : 12, 0); break; }
@@ -268,8 +292,9 @@ vec4 w = modelMatrix * vec4(transformed, 1.); w.xz -= L.xz / L.y * max(w.y, 0.) 
       for (const i of ANG) { const d = cur[i] - out[i]; if (d > 200 || d < -200) cur[i] -= Math.round(d / 360) * 360; }
       const nS = Math.max(1, Math.ceil(dt * 120)), h = dt / nS, wk = sm ? cl(sm * 1.9 / 62, 0.2, 1.1) : 1;
       for (let i = 0; i < NK; i++) { const w = OM[i] * wk, k = w * w * h, c = 1 / (1 + 2 * ZE[i] * w * h + k * h); let x = cur[i], v = vel[i]; const T_ = out[i]; for (let n = 0; n < nS; n++) { v = (v + k * (T_ - x)) * c; x += v * h; } cur[i] = x; vel[i] = v; }
-      if (cur[IX.ly] < 0) cur[IX.ly] = 0; if (cur[IX.ry] < 0) cur[IX.ry] = 0; Z.age += dt;
-      shown.set(cur); feet(f, dt); aim(f, g, dt); solve(shown); tails(Z.teleport ? 0 : dt, f.y / KS); eyes(f, dt); Z.teleport = 0;
+      if (Math.abs(cur[IX.bp]) < 30) { if (cur[IX.ly] < 0) cur[IX.ly] = 0; if (cur[IX.ry] < 0) cur[IX.ry] = 0; } Z.age += dt;
+      shown.set(cur); feet(f, dt); aim(f, g, dt); sdt = Z.teleport ? 0 : dt; lift = 0; solve(shown);
+      if (LOW[f.st]) { let lo = 9; for (const n in FLOOR) lo = Math.min(lo, WP[n].y - FLOOR[n] * S); lo += f.y / KS; const gr = f.st === 'down' || f.st === 'wake' || f.st === 'crumple'; if (lo < 0 || (gr && lo > 0.01 && f.y < 0.02)) { lift = lo < 0 ? -lo : -Math.min(lo, 0.3) * Math.min(1, t / 6); sdt = 0.0001; solve(shown); lift = 0; } } sdt = 0; tails(Z.teleport ? 0 : dt, f.y / KS); eyes(f, dt); Z.teleport = 0;
     }
     /* 디딤발 */
     const vel = new Float32Array(NK), shown = Float32Array.from(G0), FT = [0, 1].map((i) => ({ on: 0, x: 0, z: 0, w: 0, u: 1, sx: 0, sz: 0, sw: 0, T: 0.15, lift: 0.06, X: IX[i ? 'rx' : 'lx'], Y: IX[i ? 'ry' : 'ly'], Z: IX[i ? 'rz' : 'lz'], W: IX[i ? 'rw' : 'lw'], P: IX[i ? 'rp' : 'lp'] })), RV = { x: 0, z: 0, vx: 0, vz: 0, on: 0 };
@@ -298,7 +323,7 @@ vec4 w = modelMatrix * vec4(transformed, 1.); w.xz -= L.xz / L.y * max(w.y, 0.) 
       const reach = (limb.L.L1 + limb.L.L2) * 0.985; for (const F of FT) { if (!F.on) continue; const hx = P[F.X] - P[IX.hx] - (F === l ? 0.09 : -0.09), hz = P[F.Z] - P[IX.hz], hh = (hx * hx + hz * hz) * S * S, up_ = P[F.P] > 0 ? Math.sin(P[F.P] * RAD) * 0.11 * S : 0, m = (Math.sqrt(Math.max(0.05, reach * reach - hh)) + ankle * 0.98 + up_ + P[F.Y] * S) / S + HD; if (P[IX.hy] > m) P[IX.hy] = m; }
     }
     /* 키가 다른 상대에게도 주먹과 발이 닿게: 때리는 순간 손발의 높이를 상대 몸에 맞추고, 팔이 짧으면 몸을 더 내밂 */
-    const HK = S * KS; let env = 0, lun = 0; const TRK = { L: ['Lx', 'Ly', 'Lz'], R: ['Rx', 'Ry', 'Rz'], r: ['rx', 'ry', 'rz'], l: ['lx', 'ly', 'lz'], W: ['Rx', 'Ry', 'Rz'], S: ['Lx', 'Ly', 'Lz'] };
+    const LOW = { down: 1, wake: 1, crumple: 1, air: 1, splat: 1 }, FLOOR = { hips: 0.1, chest: 0.1, head: 0.04, footL: 0.045, footR: 0.045, shinL: 0.05, shinR: 0.05, foreL: 0.03, foreR: 0.03, handL: 0.03, handR: 0.03 }, HK = S * KS; let env = 0, lun = 0; const TRK = { L: ['Lx', 'Ly', 'Lz'], R: ['Rx', 'Ry', 'Rz'], r: ['rx', 'ry', 'rz'], l: ['lx', 'ly', 'lz'], W: ['Rx', 'Ry', 'Rz'], S: ['Lx', 'Ly', 'Lz'] };
     function aim(f, g, dt) {
       const m = f.mv, o = g && g.p && g.p[1 - f.i]; let e = 0; if (f.st === 'atk' && m && o && !m.air) { const H = m.hits, a = m.st, b = m.st + (H ? H[H.length - 1] : m.ac); e = f.t < a - 6 ? 0 : f.t <= b + 3 ? Math.min(1, (f.t - a + 6) / 6) : Math.max(0, 1 - (f.t - b - 3) / 9); } env += (e - env) * Math.min(1, dt * 30); const oh = o && o.vh || 1; f.vh = HK;
       const need = Math.max(0, 1 - HK) * 0.62 * env; let gap = 9; if (o) gap = Math.hypot(o.x - f.x, o.z - f.z); lun = Math.min(need, Math.max(0, gap - 0.62)); if (env < 0.02 || !m || m.lv === 'l') return;
