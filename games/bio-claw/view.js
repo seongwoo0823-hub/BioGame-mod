@@ -1,4 +1,4 @@
-/* 3D 화면: 만화풍 인형뽑기 기계, 집게, 조이스틱, 정면·위 시점 */
+/* 3D 화면: 만화풍 인형뽑기 기계, 집게, 조이스틱, 정면·좌우로 도는 시점 */
 (function () {
 'use strict';
 const T3 = window.THREE, R = window.BC_DOLLS, D = window.BC_DATA, P = window.BC_PHYS; const V = {}; const PI = Math.PI;
@@ -60,27 +60,27 @@ V.build = (th) => {
   const pn = new T3.Group(); pn.position.set(0, -1.05, Z + 1.45); pn.rotation.x = 0.16; add(pn); const pa = (o) => (pn.add(o), o); pa(M3(rbox(W * 2 + 1, 0.55, 2.3, 0.2), w2, { line: 0.04 })); pa(M3(rbox(W * 2 + 0.5, 0.1, 1.9, 0.05), b, { at: [0, 0.29, 0], line: 0.02 })); V.stickBase = new T3.Group(); V.stickBase.position.set(-1.9, 0.32, 0.1); pa(M3(cyl(0.72, 0.12), '#4a3550', { at: [-1.9, 0.34, 0.1], line: 0.02 })); pn.add(V.stickBase); pa(M3(cyl(0.78, 0.2), '#4a3550', { at: [1.9, 0.36, 0.1], line: 0.025 })); V.btn = pa(M3(lathe([[0.6, 0], [0.6, 0.22], [0.48, 0.34], [0, 0.4]]), '#ff4b5c', { at: [1.9, 0.44, 0.1], line: 0.03 })); pa(M3(rbox(0.9, 0.12, 1.1, 0.06), '#ffcf3f', { at: [3.7, 0.36, 0.1], line: 0.025 })); pa(M3(rbox(0.5, 0.1, 0.09, 0.03), '#4a3550', { at: [3.7, 0.44, 0.1], line: 0 }));
   box(0, -3.1, Z + 0.35, W * 2 + 1.1, 3.4, 0.6, c, 0.3); box(cx, -2.9, Z + 0.72, 2.6, 1.9, 0.2, w2, 0.25); box(cx, -2.95, Z + 0.84, 2.1, 1.35, 0.12, '#5b3350', 0.18, 0.02);
   // 오락실 바닥과 뒤
-  const f2 = new T3.Mesh(new T3.PlaneGeometry(80, 60).rotateX(-PI / 2), tm('#e3b896')); f2.position.y = -4.6; add(f2); const bk = new T3.Mesh(new T3.PlaneGeometry(90, 50), new T3.MeshBasicMaterial({ map: tex(512, 256, (g2, w, h) => { const k = g2.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#ffe3cf'); k.addColorStop(1, '#ffd0c2'); g2.fillStyle = k; g2.fillRect(0, 0, w, h); g2.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 60; i++) { g2.beginPath(); g2.arc((i * 97) % w, (i * 53) % h, 3 + (i % 5) * 2, 0, 7); g2.fill(); } }) })); bk.position.set(0, 12, -14); add(bk);
+  const f2 = new T3.Mesh(new T3.PlaneGeometry(80, 60).rotateX(-PI / 2), tm('#e3b896')); f2.position.y = -4.6; add(f2); const bk = new T3.Mesh(new T3.PlaneGeometry(90, 50), new T3.MeshBasicMaterial({ map: tex(512, 256, (g2, w, h) => { const k = g2.createLinearGradient(0, 0, 0, h); k.addColorStop(0, '#ffe3cf'); k.addColorStop(1, '#ffd0c2'); g2.fillStyle = k; g2.fillRect(0, 0, w, h); g2.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 60; i++) { g2.beginPath(); g2.arc((i * 97) % w, (i * 53) % h, 3 + (i % 5) * 2, 0, 7); g2.fill(); } }) })); bk.position.set(0, 12, -14); V.bk = add(bk);
   // 레일
   V.rail = new T3.Group(); V.rail.add(M3(rbox(W * 2, 0.24, 0.34, 0.06), '#c9d0da', { line: 0.025 })); V.car = new T3.Group(); V.car.add(M3(rbox(1.0, 0.42, 0.86, 0.12), c, { line: 0.03 }), M3(cyl(0.2, 0.3, 14), '#fffaf3', { at: [0, -0.28, 0], line: 0.02 })); g.add(V.rail, V.car); for (const m of [-1, 1]) box(m * (W - 0.12), H - 0.55, 0, 0.18, 0.2, Z * 2, '#c9d0da', 0.05, 0.02);
   // 케이블(돌돌 말린 선)
   const pts = []; for (let i = 0; i <= 260; i++) { const t = i / 260, an = t * 26 * 2 * PI; pts.push(new T3.Vector3(Math.cos(an) * 0.085, -t, Math.sin(an) * 0.085)); } V.coil = new T3.Mesh(new T3.TubeGeometry(new T3.CatmullRomCurve3(pts), 420, 0.024, 5), tm('#4a4458')); V.core = new T3.Mesh(cyl(0.022, 1, 6).translate(0, -0.5, 0), tm('#2f2a38')); g.add(V.coil, V.core);
   V.aim = new T3.Mesh(new T3.RingGeometry(0.42, 0.56, 32).rotateX(-PI / 2), bm(0xff3b6b, { transparent: true, opacity: 0.75, depthTest: false })); V.aim.renderOrder = 9; V.beam = new T3.Mesh(cyl(0.025, 1, 6).translate(0, -0.5, 0), bm(0xff3b6b, { transparent: true, opacity: 0.6, depthWrite: false })); g.add(V.aim, V.beam);
-  if (V.stick) V.setStick(V.stick); V.mood(V.vt);
+  if (V.stick) V.setStick(V.stick);
 };
 V.setClaw = (c, lv) => { while (V.cg.children.length) V.cg.remove(V.cg.children[0]); V.claw = V.clawModel(c, lv); V.cg.add(V.claw.hub, ...V.claw.F); };
 V.setStick = (s) => { V.stick = s; while (V.stickBase.children.length) V.stickBase.remove(V.stickBase.children[0]); V.sm = V.stickModel(s); V.stickBase.add(V.sm); };
-/* 시점: 0 정면 ↔ 1 위 */
-V.fit = (dst, t) => {
-  const c = V.cam, a = c.aspect, fv = t ? 13 : 30, tv = Math.tan(fv * PI / 360), th = tv * a, p = V.pad || { t: 0, b: 0, l: 0, r: 0 }; // 가려진 테두리 비율
-  const uh = Math.max(0.3, 1 - p.t - p.b), uw = Math.max(0.3, 1 - p.l - p.r);
-  if (t === 0) { const y0 = a < 0.8 ? -2.2 : -1.75, y1 = a < 0.8 ? 11.8 : 9.7, h = (y1 - y0) / 2, d = Math.max(h / (tv * uh), 5 / (th * uw)); const cy = (y0 + y1) / 2 - (p.b - p.t) * tv * d; dst.f = fv; dst.p.set(0, cy + d * 0.19, P.D + d); dst.l.set(0, cy, P.D * 0.5); }
-  else { const d = Math.max((P.D + 0.75) / (tv * uh), (P.W + 0.6) / (th * uw)); const o = (p.b - p.t) * tv * d; dst.f = fv; dst.p.set(0, d + 1.5, 0.62 + o); dst.l.set(0, 0, 0.1 + o); }
-  dst.l.x = dst.p.x = (p.r - p.l) * th * dst.p.distanceTo(dst.l);
+/* 시점: V.view = 기계를 도는 각도(0 정면, - 왼쪽, + 오른쪽). 위에서는 볼 수 없음 */
+V.SIDE = 1.4; const sm0 = (v) => Math.max(-V.SIDE, Math.min(V.SIDE, v));
+V.fit = (dst, y) => {
+  const c = V.cam, a = c.aspect, tv = Math.tan(30 * PI / 360), th = tv * a, p = V.pad || { t: 0, b: 0, l: 0, r: 0 }; // 가려진 테두리 비율
+  const uh = Math.max(0.3, 1 - p.t - p.b), uw = Math.max(0.3, 1 - p.l - p.r), cs = Math.cos(y), sn = Math.sin(y), as = Math.abs(sn);
+  const y0 = a < 0.8 ? -2.2 : -1.75, y1 = a < 0.8 ? 11.8 : 9.7, half = 5 * cs + (P.D + 0.6) * as, d = Math.max((y1 - y0) / 2 / (tv * uh), half / (th * uw)), cy = (y0 + y1) / 2 - (p.b - p.t) * tv * d;
+  const r = P.D * cs + P.W * as + d, l = P.D * 0.5 * cs, x = (p.r - p.l) * th * Math.hypot(r - l, d * 0.19);
+  dst.p.set(x * cs + r * sn, cy + d * 0.19, r * cs - x * sn); dst.l.set(x * cs + l * sn, cy, l * cs - x * sn);
 };
-const A = { p: new T3.Vector3(), l: new T3.Vector3() }, B = { p: new T3.Vector3(), l: new T3.Vector3() };
-V.mood = (t) => { const f = t < 0.5; for (const o of V.top || []) o.visible = f; if (V.rail) { V.rail.scale.z = f ? 1 : 0.28; V.car.scale.set(f ? 1 : 0.42, 1, f ? 1 : 0.42); V.bw.visible = true; } };
-V.camera = (dt) => { V.vt += (V.view - V.vt) * Math.min(1, dt * 7); if (Math.abs(V.view - V.vt) < 0.002) V.vt = V.view; const t = V.vt * V.vt * (3 - 2 * V.vt); V.fit(A, 0); V.fit(B, 1); const da = A.p.distanceTo(A.l), db = B.p.distanceTo(B.l), dA = A.p.clone().sub(A.l).normalize(), dB = B.p.clone().sub(B.l).normalize(), ta = Math.tan(A.f * PI / 360), tb = Math.tan(B.f * PI / 360), tt = ta + (tb - ta) * t, sz = da * ta + (db * tb - da * ta) * t; A.l.lerp(B.l, t); A.p.copy(dA.lerp(dB, t).normalize().multiplyScalar(sz / tt).add(A.l)); const fo = Math.atan(tt) * 360 / PI; if (Math.abs(fo - V.cam.fov) > 1e-4) { V.cam.fov = fo; V.cam.updateProjectionMatrix(); } if (V.shk) { V.shk = Math.max(0, V.shk - dt * 2.5); A.p.x += Math.sin(V.now * 60) * V.shk * 0.12; } V.cam.position.copy(A.p); V.cam.up.set(0, 1, 0); if (t > 0.5) V.cam.up.set(0, 1 - t, -t).normalize(); V.cam.lookAt(A.l); V.mood(t); };
+const A = { p: new T3.Vector3(), l: new T3.Vector3() };
+V.camera = (dt) => { V.view = sm0(V.view); V.vt += (V.view - V.vt) * Math.min(1, dt * (V.drag ? 22 : 8)); if (Math.abs(V.view - V.vt) < 0.0005) V.vt = V.view; V.fit(A, V.vt); if (V.shk) { V.shk = Math.max(0, V.shk - dt * 2.5); A.p.x += Math.sin(V.now * 60) * V.shk * 0.12; } V.cam.position.copy(A.p); V.cam.lookAt(A.l); if (V.bk) { V.bk.position.set(-14 * Math.sin(V.vt), 12, -14 * Math.cos(V.vt)); V.bk.rotation.y = V.vt; } };
 V.resize = () => { const w = innerWidth, h = innerHeight; V.r.setPixelRatio(Math.min(devicePixelRatio || 1, V.q > 0.9 ? 2 : V.q > 0.6 ? 1.35 : 1)); V.r.setSize(w, h, false); V.cam.aspect = w / h; V.cam.updateProjectionMatrix(); if (V.now) V.r.render(V.s, V.cam); };
 V.quality = (q) => { V.q = q; V.r.shadowMap.enabled = q > 0.6; V.sun.castShadow = q > 0.6; V.s.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); V.resize(); };
 /* 별 조각 */
