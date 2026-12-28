@@ -310,9 +310,11 @@
   }
   function saveGoalConfig(cfg) {
     if (!ready()) return Promise.resolve();
+    var old = cget('cfg');
     cput('cfg', cfg || {});
-    return send('setcfg', {cfg: cfg || {}, pw: adminPw});
+    return send('setcfg', {cfg: cfg || {}, pw: adminPw}).catch(function (e) { if (old) cput('cfg', old.v); else cdel('cfg'); throw e; });   // 저장 실패 → 이 기기 저장본도 되돌림
   }
+  function freshGoalConfig() { return ready() ? call('cfg', {}).then(function (c) { return c || {}; }) : Promise.resolve({}); }   // 저장본을 거치지 않고 바로 읽음
   // ---- 토너먼트 (tour.js): 여러 회차를 한 번에 읽음. keys: [{k, ttl}]
   function tourGet(keys) {
     if (!ready()) return Promise.reject(new Error('랭킹 서버가 설정되지 않았어요'));
@@ -338,7 +340,7 @@
   }
 
   window.BioRank = {SPEC: SPEC, fmtCol: fmtCol, korNum: korNum, ready: ready, submit: submit, top: top, mine: mine, parseName: parseName, normName: normName, validName: validName, isFree: isFree, nameHint: nameHint, checkWho: checkWho, splitWho: splitWho, sidLabel: sidLabel, whoLabel: whoLabel, normSid: normSid, errMsg: errMsg, now: now,
-    loadGoalConfig: loadGoalConfig, saveGoalConfig: saveGoalConfig, auth: auth, setAdmin: setAdmin, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame,
+    loadGoalConfig: loadGoalConfig, freshGoalConfig: freshGoalConfig, saveGoalConfig: saveGoalConfig, auth: auth, setAdmin: setAdmin, all: all, remove: remove, removeMany: removeMany, removeGame: removeGame,
     tourGet: tourGet, tourAdd: tourAdd, phoneOn: phoneOn, normPhone: normPhone,
     staffAuth: staffAuth, staffUseAdmin: staffUseAdmin, staffOut: staffOut, staffTop: staffTop, staffGifts: staffGifts, staffPhones: staffPhones, delPhones: delPhones, sha256hex: sha256hex, makeRoster: makeRoster, rosterHas: rosterHas, checkRoster: checkRoster, curRoster: curRoster};
   // 시작할 때 공용 설정을 받아 적용

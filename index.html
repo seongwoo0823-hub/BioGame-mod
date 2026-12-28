@@ -198,6 +198,35 @@ i[data-ic] svg.pg,i svg.pg{width:1em;height:1em;vertical-align:0}
 .card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 a.card:active{transform:scale(.985)}
 
+/* ---------- 강조 테두리 · 순서 바꾸기 (관리자 모드) ---------- */
+.card.fr{border-color:var(--fr);box-shadow:0 0 0 1px var(--fr),0 0 18px color-mix(in srgb,var(--fr) 38%,transparent)}
+.card.fr .th::after{content:'';position:absolute;inset:0;border:5px solid var(--fr);border-radius:calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0;pointer-events:none}
+.lay-list .card.fr .th::after{border-width:3px;border-radius:10px}
+.dev-pc .card.fr:hover{border-color:var(--fr)}
+.arr .tools,.arr .resume,.arr footer{display:none!important}
+.arr .wrap{padding-bottom:190px}
+.arr .card{cursor:grab;user-select:none;-webkit-user-select:none;transition:none}
+.arr .card *{pointer-events:none}
+.arr .card .grip{pointer-events:auto}
+.dev-pc.arr .card:hover{transform:none;outline:2px dashed var(--acc);outline-offset:2px}
+.arr .card.sel{outline:3px solid var(--ink)!important;outline-offset:3px}
+.arr .card.drag{opacity:.28}
+.arr .card.fr.drag{box-shadow:none}
+.grip{position:absolute;right:8px;top:8px;z-index:3;width:38px;height:38px;border-radius:11px;background:rgba(8,12,24,.82);color:#fff;display:grid;grid-template-columns:repeat(2,5px);gap:4px;place-content:center;touch-action:none;cursor:grab}
+.grip s{width:5px;height:5px;border-radius:50%;background:currentColor}
+.arr .recent{display:none}
+.arrghost{position:fixed!important;left:0;top:0;z-index:70;margin:0;pointer-events:none;transition:none!important;box-shadow:0 24px 60px rgba(0,0,0,.55)!important;cursor:grabbing}
+.arrbar{position:fixed;left:50%;bottom:calc(16px + var(--safe-b));transform:translateX(-50%);z-index:45;width:min(720px,calc(100vw - 24px));padding:12px 14px;border-radius:18px;background:var(--bg2);border:1px solid var(--line2);box-shadow:0 18px 50px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px}
+.arrbar p{font-size:13.5px;color:var(--sub);margin:0}.arrbar p b{color:var(--ink)}
+.arrbar .rowx{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.arrbar .btn{height:40px;padding:0 16px}.arrbar .btn.sv{margin-left:auto}
+.swl{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.swl button,.swl label{width:34px;height:34px;border-radius:10px;border:2px solid var(--line2);background:var(--c);cursor:pointer;position:relative;flex:none}
+.swl button[aria-pressed=true],.swl label.on{outline:3px solid var(--ink);outline-offset:2px}
+.swl .none{width:auto;padding:0 11px;background:var(--soft);font-size:13px;font-weight:700}
+.swl label{background:conic-gradient(#f43f5e,#facc15,#22c55e,#38bdf8,#a855f7,#f43f5e)}.swl label input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.swl.off{opacity:.4;pointer-events:none}
+
 /* ---------- 목록형 (휴대폰 · 좁은 창) ---------- */
 .lay-list .games{grid-template-columns:1fr;gap:10px}
 .lay-list .card{flex-direction:row;align-items:center;gap:12px;padding:10px;border-radius:14px}
@@ -409,6 +438,12 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   <footer>진행 기록은 이 기기에 자동으로 저장돼요</footer>
 </div>
 
+<div class="arrbar" id="arrBar" role="region" aria-label="순서와 테두리 바꾸기" hidden>
+  <p id="arrTxt" aria-live="polite"></p>
+  <div class="swl" id="arrSw"><label title="다른 색"><input type="color" id="arrPick" value="#ff4d5e" aria-label="다른 색 고르기"></label><button type="button" class="none" data-c="">테두리 없애기</button></div>
+  <div class="rowx"><button class="btn ghost" type="button" id="arrReset">모두 처음으로</button><button class="btn ghost sv" type="button" id="arrCancel">취소</button><button class="btn" type="button" id="arrSave">저장</button></div>
+</div>
+
 <div class="modal" id="pwaModal" hidden role="dialog" aria-modal="true" aria-labelledby="pwaTitle">
   <div class="sheet">
     <header><img src="icons/icon-v2-192.png" alt=""><span id="pwaTitle">앱으로 설치하기</span><button class="ib" type="button" data-close aria-label="닫기"><i data-ic="x"></i></button></header>
@@ -439,6 +474,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
         <span id="gPwMsg" style="color:#fca5a5;font-size:13px"></span>
       </div>
       <div id="gEditor" hidden style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn" type="button" id="arrGo" style="justify-content:center;height:46px">메인 화면에서 게임 순서 · 테두리 바꾸기</button>
         <div class="seg rseg" id="admTabs"><button type="button" class="on" data-at="goal">성공 기준</button><button type="button" data-at="rank">랭킹 기록 관리</button><button type="button" data-at="ron">랭킹 적용 게임</button><button type="button" data-at="gift">사은품 적용 게임</button><button type="button" data-at="tour">토너먼트 게임</button><button type="button" data-at="phone">전화번호</button><button type="button" data-at="roster">학생 명단</button></div>
         <div data-ap="goal" style="display:flex;flex-direction:column;gap:8px">
           <div id="gRows" style="display:flex;flex-direction:column;gap:6px;max-height:52vh;overflow:auto"></div>
@@ -627,6 +663,18 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   box.innerHTML=SECS.map(([k,n,i,d])=>`<section class="sec" data-sec="${k}"><h3><i>${ic(i)}</i>${n}<small>${d}</small></h3><div class="games">${GAMES.filter(g=>secOf(g[4])===k).map(cardHtml).join('')}</div></section>`).join('')+'<p class="empty" id="empty" hidden><i>'+ic('search')+'</i>찾는 게임이 없어요</p>';
   const cards=[...box.querySelectorAll('.card')];
   const ids=c=>(c.dataset.ids||c.dataset.id).split(' ');
+
+  // ---------- 강조 테두리 · 게임 순서 (관리자 설정: cfg._frame = {게임: '#색'}, cfg._order = {묶음: [게임…]}) ----------
+  const FCOL=[['빨강','#ff4d5e'],['주황','#ff9020'],['노랑','#ffd21f'],['초록','#2fd06b'],['하늘','#33c3ff'],['파랑','#4a78ff'],['보라','#a866ff'],['분홍','#ff6fb5'],['하양','#ffffff']];
+  const secBox=k=>box.querySelector(`.sec[data-sec="${k}"] .games`),defOrder=k=>GAMES.filter(g=>secOf(g[4])===k).map(g=>g[0]),kidsOf=g=>[...g.children].filter(c=>c.classList.contains('card'));
+  const arr={on:false,frame:{},sel:null,dirty:false};
+  function setFrame(c,col){const ok=typeof col==='string'&&/^#[0-9a-f]{6}$/i.test(col);c.classList.toggle('fr',ok);if(ok)c.style.setProperty('--fr',col);else c.style.removeProperty('--fr');}
+  function setOrder(k,list){const g=secBox(k),by={};kidsOf(g).forEach(c=>{by[c.dataset.id]=c;});
+    const def=defOrder(k),out=(Array.isArray(list)?list:[]).filter((id,i,a)=>by[id]&&a.indexOf(id)===i);def.forEach(id=>{if(!out.includes(id))out.push(id);});   // 나중에 추가된 게임은 맨 뒤
+    if(out.some((id,i)=>kidsOf(g)[i].dataset.id!==id))out.forEach(id=>g.appendChild(by[id]));}
+  const sortCards=()=>{const o=[...box.querySelectorAll('.card')];cards.sort((a,b)=>o.indexOf(a)-o.indexOf(b));};
+  function applyLook(){if(arr.on)return;const cfg=(window.BioGoal&&BioGoal.config())||{},f=cfg._frame||{},o=cfg._order||{};SECS.forEach(([k])=>setOrder(k,o[k]));sortCards();cards.forEach(c=>setFrame(c,f[c.dataset.id]));}
+  applyLook();
   const cnt=c=>cards.filter(a=>a.dataset.cat.split(' ').includes(c)).length;
   document.getElementById('nAll').textContent=cards.length;
   document.getElementById('nOnline').textContent=cnt('online');
@@ -816,6 +864,50 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
     if(window.BioRank&&BioRank.ready())try{await BioRank.saveGoalConfig(cfg);}catch(e){toast('시트에 저장하지 못했어요: '+BioRank.errMsg(e));return;}
     renderGoals();gModal.hidden=true;toast('성공 기준을 저장했어요');
   });
+  // ---------- 관리자: 메인 화면에서 끌어서 순서 바꾸기 · 테두리 색 ----------
+  const arrBar=document.getElementById('arrBar'),arrSw=document.getElementById('arrSw'),arrTxt=document.getElementById('arrTxt'),arrPick=document.getElementById('arrPick');
+  FCOL.slice().reverse().forEach(([n,h])=>{const b=document.createElement('button');b.type='button';b.dataset.c=h;b.style.setProperty('--c',h);b.title=n;b.setAttribute('aria-label',n+' 테두리');arrSw.prepend(b);});
+  function arrDraw(){const c=arr.sel,f=c&&arr.frame[c.dataset.id]||'';cards.forEach(x=>x.classList.toggle('sel',x===c));
+    arrSw.classList.toggle('off',!c);arrTxt.innerHTML=c?`<b>${esc(GAMES.find(g=>g[0]===c.dataset.id)[1])}</b>에 두를 테두리 색을 고르세요`:'게임을 <b>끌어서</b> 순서를 바꾸고, <b>눌러서</b> 테두리 색을 골라요';
+    arrSw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',!!c&&b.dataset.c===f));arrPick.parentNode.classList.toggle('on',!!f&&!FCOL.some(x=>x[1]===f));if(f)arrPick.value=f;}
+  function arrPaint(col){const c=arr.sel;if(!c)return;if(col)arr.frame[c.dataset.id]=col;else delete arr.frame[c.dataset.id];setFrame(c,col);arr.dirty=true;arrDraw();}
+  function arrStart(){
+    gModal.hidden=true;q.value='';mark='';document.querySelectorAll('[data-mark]').forEach(x=>x.classList.remove('on'));document.querySelector('[data-filter="all"]').click();
+    arr.on=true;arr.dirty=false;arr.sel=null;arr.frame={};const f=(BioGoal.config()||{})._frame||{};cards.forEach(c=>{if(c.classList.contains('fr'))arr.frame[c.dataset.id]=f[c.dataset.id];
+      const g=document.createElement('span');g.className='grip';g.title='끌어서 옮기기';g.innerHTML='<s></s>'.repeat(6);c.appendChild(g);});
+    document.documentElement.classList.add('arr');arrBar.hidden=false;arrDraw();}
+  function arrEnd(){arr.on=false;arr.dirty=false;arr.sel=null;arrDraw();document.documentElement.classList.remove('arr');arrBar.hidden=true;box.querySelectorAll('.grip').forEach(g=>g.remove());applyLook();apply();}
+  // 화면 폭에 따라 <html class>를 다시 쓰므로 편집 표시를 되살림
+  addEventListener('resize',()=>{if(arr.on)document.documentElement.classList.add('arr');});
+  addEventListener('beforeunload',e=>{if(arr.on&&arr.dirty){e.preventDefault();e.returnValue='';}});
+  document.getElementById('arrGo').addEventListener('click',()=>{tone('tap');arrStart();});
+  arrSw.addEventListener('click',e=>{const b=e.target.closest('button');if(b){tone('tap');arrPaint(b.dataset.c||'');}});
+  arrPick.addEventListener('input',()=>arrPaint(arrPick.value));
+  document.getElementById('arrCancel').addEventListener('click',()=>{if(arr.dirty&&!confirm('바꾼 내용을 저장하지 않고 끝낼까요?'))return;arrEnd();});
+  document.getElementById('arrReset').addEventListener('click',()=>{if(!confirm('모든 게임을 처음 순서로 되돌리고 테두리를 없앨까요?\n([저장]을 눌러야 다른 기기에도 적용돼요)'))return;SECS.forEach(([k])=>setOrder(k,[]));arr.frame={};cards.forEach(c=>setFrame(c,''));arr.sel=null;arr.dirty=true;arrDraw();});
+  document.getElementById('arrSave').addEventListener('click',async e=>{
+    const b=e.currentTarget,on=!!(window.BioRank&&BioRank.ready()),order={};SECS.forEach(([k])=>{const l=kidsOf(secBox(k)).map(c=>c.dataset.id);if(l.join()!==defOrder(k).join())order[k]=l;});
+    b.disabled=true;b.textContent='저장하는 중…';
+    try{const cfg=Object.assign({},on?await BioRank.freshGoalConfig():BioGoal.config());   // 다른 기기에서 바꾼 설정을 덮어쓰지 않도록 최신 설정에 합침
+      if(Object.keys(order).length)cfg._order=order;else delete cfg._order;if(Object.keys(arr.frame).length)cfg._frame=Object.assign({},arr.frame);else delete cfg._frame;
+      if(on)await BioRank.saveGoalConfig(cfg);BioGoal.setConfig(cfg);arrEnd();renderGoals();toast('순서와 테두리를 저장했어요');}
+    catch(err){toast('저장하지 못했어요: '+(window.BioRank?BioRank.errMsg(err):err));}
+    b.disabled=false;b.textContent='저장';});
+  box.addEventListener('click',e=>{if(!arr.on)return;e.preventDefault();e.stopImmediatePropagation();if(e.detail===0){const c=e.target.closest('.card');if(c){arr.sel=c;arrDraw();}}},true);
+  box.addEventListener('dragstart',e=>{if(arr.on)e.preventDefault();});
+  box.addEventListener('keydown',e=>{if(!arr.on)return;const c=e.target.closest('.card'),d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!c||!d)return;e.preventDefault();const o=d<0?c.previousElementSibling:c.nextElementSibling;if(o){arrMove(c,o);c.focus();}});
+  // c를 to 자리로 옮기고 나머지는 부드럽게 밀어냄
+  function arrMove(c,to){const g=c.parentNode,all=kidsOf(g),old=all.map(x=>[x,x.offsetLeft,x.offsetTop]);g.insertBefore(c,all.indexOf(c)<all.indexOf(to)?to.nextSibling:to);arr.dirty=true;
+    for(const [x,l,t] of old){const dx=l-x.offsetLeft,dy=t-x.offsetTop;if(x!==c&&(dx||dy)&&x.animate)x.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:180,easing:'ease-out'});}}
+  let dg=null;
+  box.addEventListener('pointerdown',e=>{if(!arr.on||dg||e.button)return;const c=e.target.closest('.card');if(!c)return;const grip=e.target.classList.contains('grip');dg={c,id:e.pointerId,x:e.clientX,y:e.clientY,can:e.pointerType==='mouse'||grip,go:false};if(dg.can)e.preventDefault();});
+  addEventListener('pointermove',e=>{if(!dg||e.pointerId!==dg.id)return;const far=Math.hypot(e.clientX-dg.x,e.clientY-dg.y)>6;if(!dg.can){if(far)dg=null;return;}if(!dg.go){if(!far)return;const r=dg.c.getBoundingClientRect(),h=dg.c.cloneNode(true);h.classList.add('arrghost');h.style.width=r.width+'px';h.style.height=r.height+'px';h.removeAttribute('href');document.body.appendChild(h);dg.h=h;dg.ox=dg.x-r.left;dg.oy=dg.y-r.top;dg.go=true;dg.c.classList.add('drag');arrTick();}
+    dg.px=e.clientX;dg.py=e.clientY;arrAt();});
+  function arrAt(){const {c,h,px,py,ox,oy}=dg;h.style.transform=`translate(${px-ox}px,${py-oy}px) rotate(1.5deg) scale(1.03)`;
+    const g=c.parentNode,r=g.getBoundingClientRect(),bx=g.offsetLeft,by=g.offsetTop;let best=null,bd=1e9;for(const x of kidsOf(g)){const d=Math.hypot(x.offsetLeft-bx+x.offsetWidth/2-(px-r.left),x.offsetTop-by+x.offsetHeight/2-(py-r.top));if(d<bd){bd=d;best=x;}}if(best&&best!==c)arrMove(c,best);}
+  function arrTick(){if(!dg||!dg.go)return;const m=90,py=dg.py??dg.y,v=py<m+60?-(m+60-py):py>innerHeight-m-90?py-(innerHeight-m-90):0;if(v){scrollBy(0,Math.max(-18,Math.min(18,v*.2)));if(dg.px!=null)arrAt();}requestAnimationFrame(arrTick);}
+  function arrDrop(e){if(!dg||e.pointerId!==dg.id)return;const d=dg;dg=null;if(d.go){d.h.remove();d.c.classList.remove('drag');tone('tap');}else if(e.type==='pointerup'){arr.sel=arr.sel===d.c?null:d.c;tone('tap');arrDraw();}}
+  addEventListener('pointerup',arrDrop);addEventListener('pointercancel',arrDrop);
   // ---------- 관리자: 랭킹 기록 관리 · 랭킹 적용 게임 · 사은품 적용 게임 ----------
   const admMsg=t=>{document.getElementById('admMsg').textContent=t;};
   let admBad=[];
@@ -1005,7 +1097,7 @@ footer{margin-top:28px;text-align:center;font-size:12.5px;color:var(--dim)}
   const btnRank=document.getElementById('btnRank'),rModal=document.getElementById('rankModal');
   let rCur=null;
   if(window.BioRank&&BioRank.ready())btnRank.hidden=false;
-  window.onBioGoalCfg=()=>{renderGoals();};
+  window.onBioGoalCfg=()=>{applyLook();renderGoals();};
   const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const day=t=>{const d=new Date(t);return (d.getMonth()+1)+'/'+d.getDate();};
   const rIds=()=>Object.keys(BioGoal.GOALS).filter(id=>NAME[id]&&(!BioGoal.rankOn||BioGoal.rankOn(id)));
