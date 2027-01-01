@@ -1,5 +1,5 @@
 /* BIO ARCADE 서비스 워커: 처음 접속할 때 전체 게임을 저장해 두고, 이후에는 오프라인에서도 실행. */
-const VERSION = 'biogame-hub-v239-sketch3';
+const VERSION = 'biogame-hub-v240-hanseo-bake';
 const FONT_CACHE = 'bio-arcade-fonts';
 const CORE = [
   './', './index.html', './manifest.webmanifest',
@@ -8,7 +8,6 @@ const CORE = [
   './games/biotro.html',
   './games/biotro-art.js',
   './games/bio-sketch.html', './games/bio-sketch/art.js', './games/bio-sketch/art2.js', './games/bio-sketch/rig.js', './games/bio-sketch/gl.js', './games/bio-sketch/sound.js', './games/bio-sketch/fight.js', './games/bio-sketch/net.js', './games/bio-sketch/duel.js', './games/bio-sketch/main.js', './assets/bio-sketch.jpg',
-  './games/bio-deep.html', './games/bio-deep/data.js', './games/bio-deep/gl.js', './games/bio-deep/life.js', './games/bio-deep/world.js', './games/bio-deep/sound.js', './games/bio-deep/main.js', './assets/bio-deep.jpg',
   './games/bio-claw.html', './games/bio-claw/data.js', './games/bio-claw/dolls3d.js', './games/bio-claw/phys.js', './games/bio-claw/view.js', './games/bio-claw/sound.js', './games/bio-claw/net.js', './games/bio-claw/main.js', './games/bio-claw/dolls.bin', './vendor/rapier3d.min.js', './assets/bio-claw.jpg',
   './games/bio-gate.html', './games/bio-gate/sim.js', './games/bio-gate/levels.js', './games/bio-gate/story.js', './games/bio-gate/models.js', './games/bio-gate/world.js', './games/bio-gate/view.js', './games/bio-gate/cine.js', './games/bio-gate/audio.js', './games/bio-gate/main.js', './assets/bio-gate.jpg',
   './games/bio-fighters.html', './games/bio-fighters/moves.js', './games/bio-fighters/sim.js', './games/bio-fighters/anims.js', './games/bio-fighters/rig.js', './games/bio-fighters/stage3d.js', './games/bio-fighters/fx3d.js', './games/bio-fighters/sound.js', './games/bio-fighters/fightnet.js', './games/bio-fighters/main.js', './games/bio-fighters/drill.js',
@@ -19,7 +18,7 @@ const CORE = [
   './icons/icon-v2-192.png', './icons/icon-v2-512.png', './icons/icon-v2-maskable-512.png',
   './icons/apple-touch-icon-v2.png', './icons/favicon-v2-32.png',
   './vendor/three.min.js', './vendor/peerjs.min.js',
-  './assets/hanseo-sim.jpg', './maps/hanseo/index.html', './maps/hanseo/app.js', './maps/hanseo/buildings.js', './maps/hanseo/campus.js', './maps/hanseo/detail.js', './maps/hanseo/inside.js', './maps/hanseo/kit.js', './maps/hanseo/plants.js', './maps/hanseo/site.js', './maps/hanseo/tex.js', './maps/hanseo/yard.js', './maps/hanseo/inside.webp', './maps/hanseo/signs.webp',
+  './assets/hanseo-sim.jpg', './maps/hanseo/index.html', './maps/hanseo/app.js', './maps/hanseo/bake.js', './maps/hanseo/buildings.js', './maps/hanseo/campus.js', './maps/hanseo/detail.js', './maps/hanseo/inside.js', './maps/hanseo/kit.js', './maps/hanseo/plants.js', './maps/hanseo/site.js', './maps/hanseo/tex.js', './maps/hanseo/yard.js', './maps/hanseo/inside.webp', './maps/hanseo/signs.webp',
   './vendor/three-r187/three.module.js', './vendor/three-r187/three.core.js', './vendor/three-r187/addons/math/SimplexNoise.js', './vendor/three-r187/addons/postprocessing/GTAOPass.js', './vendor/three-r187/addons/postprocessing/MaskPass.js', './vendor/three-r187/addons/postprocessing/OutputPass.js', './vendor/three-r187/addons/postprocessing/Pass.js', './vendor/three-r187/addons/postprocessing/ShaderPass.js', './vendor/three-r187/addons/postprocessing/UnrealBloomPass.js', './vendor/three-r187/addons/shaders/CopyShader.js', './vendor/three-r187/addons/shaders/GTAOShader.js', './vendor/three-r187/addons/shaders/LuminosityHighPassShader.js', './vendor/three-r187/addons/shaders/OutputShader.js', './vendor/three-r187/addons/shaders/PoissonDenoiseShader.js',
 ];
 

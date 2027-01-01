@@ -19,7 +19,7 @@ const PLACES = [
 ];
 const PHOTO = [[[58, 31, 92], [2, 4, 16], 50], [[94.4, 1.8, -12.6], [87, 4.4, 4], 62], [[104, 2.4, -1.6], [84, 5, -7], 66], [[14, 92, 128], [6, 0, 14], 44], [[-108, 88, -36], [6, -6, 24], 44], [[128, 92, -78], [4, -8, 18], 44]];
 
-let R, scene, cam, camp, sun, sky, skyScene, pm, env, post, T = 'day', mode = 'orbit', fly = null, scale = 1;
+let baked = null, R, scene, cam, camp, sun, sky, skyScene, pm, env, post, T = 'day', mode = 'orbit', fly = null, scale = 1;
 const O = { t: new V(8, 2, 22), yaw: .42, pitch: .62, d: 150, idle: true }, W = { p: new V(0, 0, 40), yaw: 0, pitch: 0, y: 0, bob: 0 }, key = {}, joy = { x: 0, y: 0, up: 0 };
 
 function makeSky() {
@@ -37,7 +37,7 @@ function makeSky() {
 function setTime(k) {
   T = k; const t = TIMES[k], u = sky.material.uniforms, d = new V(...t.sun).normalize(); for (const q of ['top', 'mid', 'hor', 'gnd', 'cc', 'cs']) u[q].value.set(...t[q]); u.sd.value.copy(d); u.sc.value.set(t.sc); u.cl.value = t.cloud; u.st.value = t.star;
   sun.color.set(t.sc); sun.intensity = t.si; sun.target.position.set(14, 0, 26); sun.position.copy(sun.target.position).addScaledVector(d, 330); sun.updateMatrixWorld(); sun.target.updateMatrixWorld(); scene.fog.color.set(t.fog); scene.fog.density = t.fd; R.toneMappingExposure = t.ex; camp.night(t.night); lamps.visible = t.night > .3; glow.visible = t.night > .3; pools.visible = t.night > .8;
-  u.disc.value = 0; skyScene.add(sky); const e = pm.fromScene(skyScene, .02, .1, 10); scene.environment = e.texture; scene.environmentIntensity = t.env * (k === 'night' ? 1.6 : 1); if (env) env.dispose(); env = e; u.disc.value = 1; scene.add(sky); R.shadowMap.needsUpdate = true; camp.inside.light(pm, k); if (post) post.set(t);
+  u.disc.value = 0; skyScene.add(sky); const e = pm.fromScene(skyScene, .02, .1, 10); scene.environment = e.texture; scene.environmentIntensity = t.env * (k === 'night' ? 1.6 : 1); if (env) env.dispose(); env = e; u.disc.value = 1; scene.add(sky); R.shadowMap.needsUpdate = true; camp.inside.light(pm, k); if (baked) baked.time(k); if (post) post.set(t);
   document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === k)); document.body.dataset.time = k;
 }
 // 밤에 켜지는 등: 진짜 빛 몇 개 + 바닥에 번지는 빛
@@ -115,7 +115,7 @@ function ui() {
 }
 let last = 0, acc = 0, cnt = 0, warm = 0;
 function frame(now, once) {
-  if (!once) requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || .016); if (!once) { last = now; move(dt); place(dt); } camp.update(now / 1000); { const s = R.shadowMap.needsUpdate, i = camp.inside.see(cam.position), n = i ? .1 : .25; if (s) camp.inside.all(true); if (cam.near !== n) { cam.near = n; cam.updateProjectionMatrix(); if (post) post.ao.blendIntensity = i ? .5 : T === 'night' ? .8 : .95; } } sky.material.uniforms.tm.value = now / 1000; if (post) post.render(); else R.render(scene, cam); drawPin();
+  if (!once) requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000 || .016); if (!once) { last = now; move(dt); place(dt); } camp.update(now / 1000); { const s = R.shadowMap.needsUpdate, i = camp.inside.see(cam.position), n = i ? .1 : .25; if (s) camp.inside.all(true); if (baked) baked.see(cam.position, s); if (cam.near !== n) { cam.near = n; cam.updateProjectionMatrix(); if (post) post.ao.blendIntensity = i ? .5 : T === 'night' ? .8 : .95; } } sky.material.uniforms.tm.value = now / 1000; if (post) post.render(); else R.render(scene, cam); drawPin();
   // 느리면 해상도를 조금씩 낮춤
   if (!once && !Q.has('fix') && warm++ > 40 && document.visibilityState === 'visible') { acc += dt; cnt++; if (acc > 1.6) { const f = cnt / acc; if (f < 33 && scale > .55) { scale = Math.max(.55, scale * .86); size(); } else if (f > 57 && scale < 1) { scale = Math.min(1, scale * 1.06); size(); } acc = cnt = 0; } }
 }
@@ -125,5 +125,7 @@ function frame(now, once) {
   bar(.08); camp = await buildCampus({ hi, step: v => bar(v * .86) }); scene.add(camp.group); sky = makeSky(); skyScene = new THREE.Scene(); pm = new THREE.PMREMGenerator(R);
   sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; const s = sun.shadow, m = Math.min(hi ? 4096 : 2048, R.capabilities.maxTextureSize); s.mapSize.set(m, m); Object.assign(s.camera, { left: -152, right: 152, top: 122, bottom: -122, near: 60, far: 640 }); s.bias = -.00035; s.normalBias = .07; s.radius = 1.6; scene.add(sun, sun.target);
   makeLamps(); if (hi) post = await makePost(); size(); addEventListener('resize', size); setTime(TIMES[Q.get('t')] ? Q.get('t') : 'day'); camp.M.onload = () => { }; bar(.94); place(0); await new Promise(r => setTimeout(r)); try { await R.compileAsync(scene, cam); } catch { } snapMap(); ui(); controls(R.domElement); setMode('orbit', true); bar(1); document.body.classList.add('ready'); setTimeout(() => $('#load').remove(), 900); requestAnimationFrame(t => { last = t; frame(t); });
-  window.H = { cam, O, W, camp, R, scene, go, setMode, setTime, photo(i) { const [p, t, f] = PHOTO[i]; this.view(p, t, f); }, view(p, t, f) { fly = null; mode = 'drone'; O.idle = false; W.p.set(...p); fromLook(W.p, new V(...t)); cam.userData.f = f || 55; size(); }, sim(x, z, tx, tz, sec, y) { mode = 'walk'; fly = null; W.p.set(x, 0, z); W.y = W.p.y = y ?? camp.floor(x, z); W.yaw = Math.atan2(x - tx, z - tz); vel.set(0, 0, 0); key.KeyW = 1; for (let i = 0; i < sec * 60; i++) move(1 / 60); key.KeyW = 0; vel.set(0, 0, 0); return [W.p.x, W.y, W.p.z].map(v => +v.toFixed(1)); }, get mode() { return mode; }, get vel() { return vel; } };
+  // 미리 계산한 빛을 입힌 교실: 첫 화면이 뜬 뒤에 받아서 바꿔 끼움 (?bake=0 이면 끔, 실패하면 원래 모습 그대로)
+  if (Q.get('bake') !== '0') setTimeout(async () => { try { const k = T, b = await (await import('./bake.js')).useBaked(camp, { hi, time: k }); baked = b; if (T !== k) b.time(T); } catch (e) { console.warn('구운 빛을 쓰지 못함', e); } }, 1200);
+  window.H = { get baked() { return baked; }, cam, O, W, camp, R, scene, go, setMode, setTime, photo(i) { const [p, t, f] = PHOTO[i]; this.view(p, t, f); }, view(p, t, f) { fly = null; mode = 'drone'; O.idle = false; W.p.set(...p); fromLook(W.p, new V(...t)); cam.userData.f = f || 55; size(); }, sim(x, z, tx, tz, sec, y) { mode = 'walk'; fly = null; W.p.set(x, 0, z); W.y = W.p.y = y ?? camp.floor(x, z); W.yaw = Math.atan2(x - tx, z - tz); vel.set(0, 0, 0); key.KeyW = 1; for (let i = 0; i < sec * 60; i++) move(1 / 60); key.KeyW = 0; vel.set(0, 0, 0); return [W.p.x, W.y, W.p.z].map(v => +v.toFixed(1)); }, get mode() { return mode; }, get vel() { return vel; } };
 })().catch(e => { console.error(e); fail('맵을 불러오지 못했어요. 새로 고침해 주세요.'); });
