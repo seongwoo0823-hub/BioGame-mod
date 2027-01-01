@@ -35,7 +35,6 @@
     'bio-world':     {tpl: '최종 보스 캡시드 여왕 {t}번 물리치기', t: 1, unit: '번', fixed: true},
     'bio-hop':       {tpl: '{t}칸 이상 건너기', t: 40, unit: '칸'},
     'bio-sketch': {tpl: '별 {t}개 모으기', t: 9, unit: '개'},
-    'bio-deep': {tpl: '심해 생물 {t}종 발견', t: 12, unit: '종'},
     'bio-claw': {tpl: '컬렉션 {t}종 모으기', t: 5, unit: '종'},
     'bio-gate': {tpl: '챕터 {t} 깨기', t: 5, unit: '챕터'},
     'potato-climb': {tpl: '{t}cm 이상 오르기', t: 300, unit: 'cm'},
