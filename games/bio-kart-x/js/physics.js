@@ -86,7 +86,7 @@ export const DEFAULT_KART_CONFIG = Object.freeze({
   fixedStep: 1 / 120,
   maxFrameDelta: 0.05,
   wallRestitution: 0.3,
-  wallFriction: 0.8,
+  wallFriction: 0.36,         // 벽에 긁히는 마찰 계수: 세게(직각에 가깝게) 박을수록 앞으로 가는 속도도 많이 잃음
 });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -118,6 +118,7 @@ export class BioKartPhysics {
       instReady: false, instT: 0, instEnded: false, lastInstant: '' };
     this.airborne = false;
     this.grounded = true;
+    this.land = 0;                 // 착지 충격 0~1 (곧 사라짐): 카트가 눌리는 모양 · 소리 크기에 씀
     this.surface = { grip: 1, acceleration: 1, speedLimit: Infinity };
     this.controls = normalizeInput();
     this.previousInput = normalizeInput();
@@ -155,6 +156,7 @@ export class BioKartPhysics {
     this._longitudinal(i, dt);
     this._grip(dt);
     this._integrate(dt);
+    if (this.land > 0) this.land = this.land < 0.01 ? 0 : this.land * Math.exp(-6 * dt);
     this._updateState();
     this.previousInput = i;
     this.controls = i;
@@ -297,7 +299,7 @@ export class BioKartPhysics {
       if (b.exceedActive) a += c.exceedAcceleration;
       // 저속에서 더 힘있게 (카트 출발 느낌)
       if (v < 15) a *= 1.25;
-      v += a * Math.max(0.3, cs) * dt;
+      v += a * Math.max(0.3, v < 0 ? -cs : cs) * dt;      // 뒤로 밀리는 중에도 바퀴가 제 힘으로 붙잡음
     } else if (i.brake) {
       if (v > 0.25) v = Math.max(0, v - c.serviceBrake * dt);
       else v = Math.max(-c.maxReverseSpeed, v - c.reverseAcceleration * dt);
@@ -356,12 +358,25 @@ export class BioKartPhysics {
     if (this.airborne) {
       this.verticalVelocity -= this.config.gravity * dt;
       this.position.y += this.verticalVelocity * dt;
-      if (this.position.y <= 0) {
-        this.position.y = 0; this.verticalVelocity = 0;
-        this.airborne = false; this.grounded = true;
-        this.lastEvents.push('land');
-      }
+      if (!this.extGround) this.touch(0);
     }
+  }
+  // 공중으로: up = 세로 속도(m/s, 위 +). 그 뒤로는 중력만 받는 포물선
+  launch(up) { this.airborne = true; this.grounded = false; this.verticalVelocity = up; }
+  // 바닥에 닿았으면 착지. slope = 바닥이 오르내리는 빠르기(m/s) → 내리막에 내려앉으면 충격이 작음
+  touch(slope = 0) {
+    if (!this.airborne || this.position.y > 0) return false;
+    const hit = slope - this.verticalVelocity; if (hit < 0) return false;
+    this.position.y = 0; this.verticalVelocity = 0;
+    this.airborne = false; this.grounded = true;
+    this.land = Math.max(this.land, Math.min(1, hit / 16));
+    this.lastEvents.push('land');
+    return true;
+  }
+  // 옆으로 a(m/s²) 만큼 끌림 (기울어진 길 · 하프파이프의 중력). 달리는 중이면 차 머리도 함께 돌아가 핸들을 덜 꺾어도 됨
+  pull(a, dt) {
+    const dv = a * dt, s = this.speed; this.velocity.x += dv;
+    if (s > 2) this.heading += dv * Math.cos(this.moveHeading) / Math.max(7, s) * (this.forwardSpeed < 0 ? -1 : 1);
   }
 
   _updateState() {
@@ -409,8 +424,9 @@ export class BioKartPhysics {
     if (vn < 0) {
       const e = this.config.wallRestitution;
       this.velocity.x -= (1 + e) * vn * nx; this.velocity.z -= (1 + e) * vn * nz;
-      const tx = -nz, tz = nx, vt = this.velocity.x * tx + this.velocity.z * tz;
-      this.velocity.x -= vt * (1 - this.config.wallFriction) * tx; this.velocity.z -= vt * (1 - this.config.wallFriction) * tz;
+      // 마찰로 잃는 속도는 벽에 눌린 힘에 비례 (쿨롱 마찰): 비스듬히 스치면 조금, 정면으로 박으면 많이
+      const tx = -nz, tz = nx, vt = this.velocity.x * tx + this.velocity.z * tz, lose = Math.sign(vt) * Math.min(Math.abs(vt), this.config.wallFriction * (1 + e) * -vn);
+      this.velocity.x -= lose * tx; this.velocity.z -= lose * tz;
     }
     this.position.x += nx * penetration; this.position.z += nz * penetration;
     // 벽에 박으면 드리프트 풀림

@@ -50,10 +50,10 @@ export function sense(race, r, x) {
   let bd = 45, bo = 0;
   const see = (e, c, rad) => { if (e > 1 && e < bd && Math.abs(c - d) < rad + 5) { bd = e; bo = c; } };
   for (const m of tr.movers) {
-    if (m.type === 'wind' || m.type === 'belt' && m.v > 0) continue;
+    if (m.type === 'wind' || m.type === 'train' || m.type === 'belt' && m.v > 0) continue;
     const e = race.rel(m, r); if (e < 1 || e > 45) continue;
     if (m.type === 'belt' || m.type === 'goo') { see(e, m.d, m.hw); continue; }
-    moverAt(m, race.time + e / Math.max(12, v)); if (m.type === 'gate') { see(e, m.l > 0.2 ? -3 : m.rr > 0.2 ? 3 : 99, 6); continue; }
+    moverAt(m, race.time + e / Math.max(12, v)); if (m.type === 'cross') { if (m.on) see(e, d, 6); continue; } if (m.type === 'gate') { see(e, m.l > 0.2 ? -3 : m.rr > 0.2 ? 3 : 99, 6); continue; }
     see(e, m.d + (m.cd || 0), m.r);
   }
   for (const o of race.hazards) if (o.t <= 0) see(race.rel(o, r), o.d, o.r);
@@ -92,7 +92,7 @@ export function drive(race, r, dt) {
   if (r.fly) return;
   const io = r.io || (r.io = { x: new Float32Array(NI), h: new Float32Array(NH), o: new Float32Array(NO) }), I = r.input, w = r.brain;
   // 지름길: 유전자가 + 면 입구 70m 앞부터 그 길을 보고 달림
-  ai.road = null; if (!r.br && !r.finished) for (const b of race.track.branches) { const e = race.wrapDelta(b.fly ? b.sa : b.m0, r.s); if (e > -4 && e < 70 && w[FORK + b.i % NF] > 0) ai.road = b; }
+  ai.road = null; if (!r.br && !r.finished) for (const b of race.track.branches) { const e = race.wrapDelta(b.fly ? b.sa : b.m0, r.s); if (e > -4 && e < 70 && w[FORK + b.i % NF] > 0 && (!b.deck || (ai.dk === b.i + ':' + r.lap ? ai.dkOn : (ai.dk = b.i + ':' + r.lap, ai.dkOn = race.deckOk(r, b))))) ai.road = b; }
   sense(race, r, io.x); forward(w, io.x, io.h, io.o);
   const u = race.track.wrap(r.s) * SEC / race.L, clip = v => clamp(v, -1.5, 1.5), o = io.o;
   o[1] = clip(o[1] + gene(w, GAS, u)); o[2] = clip(o[2] + gene(w, DRIFT, u)); o[3] = clip(o[3] + gene(w, BOOST, u));

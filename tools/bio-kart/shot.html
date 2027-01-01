@@ -1,0 +1,55 @@
+<!doctype html><meta charset="utf-8"><title>bio-kart shot</title>
+<style>body{margin:0;background:#222}iframe{border:0;width:1280px;height:720px}</style>
+<iframe id="f"></iframe>
+<script type="module">
+// 바이오 카트 촬영·시험: 같은 씨앗, 같은 시간으로 달려서 화면과 기록을 작업 폴더에 남김 (README.md 참고)
+const q = new URLSearchParams(location.search), g = (k, d) => q.get(k) ?? d;
+const out = g('out', 'kart/test'), log = { errors: [], shots: [], maps: {} };
+const save = (n, b) => fetch('/save?name=' + encodeURIComponent('shots/' + out + '/' + n), { method: 'POST', body: b });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const fr = document.getElementById('f'), [W, H] = g('size', '1280x720').split('x').map(Number);
+fr.style.width = W + 'px'; fr.style.height = H + 'px';
+try {
+  let w = null;
+  for (let i = 0; i < 6 && !w; i++) {        // 서버가 바빠 첫 연결을 놓치면 다시
+    fr.src = '/games/bio-kart.html?shot=' + i; await new Promise(r => fr.onload = r);
+    try { if (fr.contentWindow.document.getElementById('gl')) w = fr.contentWindow; } catch (e) {} if (!w) await wait(700);
+  }
+  if (!w) throw new Error('게임 화면을 열지 못함');
+  w.addEventListener('error', e => log.errors.push(String(e.message) + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+  w.addEventListener('unhandledrejection', e => log.errors.push('promise: ' + (e.reason && e.reason.stack || e.reason)));
+  for (const k of ['error', 'warn']) { const o = w.console[k]; w.console[k] = (...a) => { log.errors.push(k + ': ' + a.map(x => x && x.stack || String(x)).join(' ').slice(0, 400)); o.apply(w.console, a); }; }
+  for (let i = 0; i < 300 && !(w.BKX && w.DONE); i++) await wait(100);
+  const B = w.BKX; if (!B) throw new Error('BKX 없음');
+  B.S.quality = g('q', 'high');
+  const karts = g('karts', 'k01,k05,k09,k12,k16,k21,k24,k28').split(','), chars = g('chars', 'c01,c02,c03,c04,c05,c06,c07,c08').split(',');
+  const times = g('t', '0,8,20').split(',').map(Number), laps = +g('laps', 3), n = +g('n', 8);
+  const maps = g('maps', 'cytosol') === 'all' ? B.MAPS.map(m => m.id) : g('maps', 'cytosol').split(',');
+  for (const id of maps) {
+    let s = 12345; w.Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    const m = B.MAPS.find(x => x.id === id), t0 = performance.now(), rec = log.maps[id] = {};
+    await B.startRace({ map: id, mode: g('mode', m.type), laps, diff: +g('diff', 1), online: false, racers: Array.from({ length: n }, (_, i) => ({ id: 'a' + i, name: 'AI ' + (i + 1), kart: karts[i % karts.length], char: chars[i % chars.length], paint: 0, ai: true, skill: 1 })) });
+    const v = B.view; if (!v) { rec.fail = 1; continue; }
+    rec.loadMs = Math.round(performance.now() - t0); v.focus = v.race.racers[+g('focus', 3)];
+    const up = v.update.bind(v), R = v.renderer; v.update = () => {};
+    const shot = async name => {
+      R.info.autoReset = false; R.info.reset(); B.draw(); const st = { calls: R.info.render.calls, tris: R.info.render.triangles, geo: R.info.memory.geometries, tex: R.info.memory.textures };   // 저장을 기다리는 동안 게임이 더 그리므로 먼저 읽음
+      const b = await new Promise(r => R.domElement.toBlob(r, 'image/jpeg', .9)); await save(name + '.jpg', b); log.shots.push(name);
+      rec[name] = st;
+    };
+    let t = 0;
+    for (const T of times) { while (t < T - 1e-6) { up(1 / 60); t += 1 / 60; } up(0); await shot(id + '_' + T); }
+    if (q.has('cam')) { const [d, h, side] = g('cam').split(',').map(Number), p = v.focus._pos, c = v.camera; const f = v.focus.visual.root; c.position.set(side || 0, h, d).applyQuaternion(f.quaternion).add(p); c.up.set(0, 1, 0); c.lookAt(p.x, p.y + .7, p.z); c.updateMatrixWorld(); await shot(id + '_cam'); }
+    if (q.has('perf')) {       // GPU 까지 기다린 프레임 시간(ms)
+      const gl = R.getContext(), px = new Uint8Array(4), a = [];
+      for (let i = 0; i < 150; i++) { const p = performance.now(); up(1 / 60); R.info.reset(); B.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); a.push(performance.now() - p); }
+      a.sort((x, y) => x - y); rec.perf = { mid: +a[75].toFixed(2), p95: +a[142].toFixed(2), size: R.domElement.width + 'x' + R.domElement.height };
+    }
+    if (q.has('full')) {       // 끝까지 달리기 (화면 없이)
+      const race = v.race; let k = 0; while (race.state !== 'finish' && k < 60 * 600) { race.update(1 / 60); k++; for (const r of race.racers) if (![r.s, r.d, r.y, r.speed].every(Number.isFinite)) { rec.nan = r.id; k = 1e9; break; } }
+      rec.full = { state: race.state, sec: Math.round(race.time), done: race.racers.filter(r => r.finished && !r.dnf).length, of: race.racers.length };
+    }
+  }
+} catch (e) { log.errors.push('fatal: ' + (e.stack || e)); }
+await save('log.json', JSON.stringify(log, null, 1)); document.title = 'END';
+</script>

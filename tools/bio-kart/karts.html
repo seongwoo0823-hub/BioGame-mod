@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>karts</title>
+<script type="importmap">{"imports":{"three":"/vendor/three-r187/three.module.js","three/addons/":"/vendor/three-r187/addons/"}}</script>
+<script type="module">
+// 카트 회전대: 카트만(또는 파츠·운전자와 함께) 여러 각도로 찍음. 사용: karts.sh "out=kart/C/a&karts=k01,k02&views=fq,rq,back,side"
+//  views: fq 앞비스듬 · rq 뒤비스듬 · back 뒤 10m · side 옆 · top 위 · close 가까이 | parts=t09,e07,h11 | pet=p09 bal=b05 gog=g02 | char=c01 (운전자) | sheet=칸 너비 | items=1 상점 그림 | bake=1 썸네일
+const q = new URLSearchParams(location.search), g = (k, d) => q.get(k) ?? d, out = g('out', 'kart/C/test'), log = { errors: [], karts: {} };
+const save = (n, b) => fetch('/save?name=' + encodeURIComponent('shots/' + out + '/' + n), { method: 'POST', body: b });
+addEventListener('error', e => log.errors.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => log.errors.push('promise ' + (e.reason && e.reason.stack || e.reason)));
+for (const k of ['error', 'warn']) { const o = console[k]; console[k] = (...a) => { log.errors.push(k + ': ' + a.map(x => x && x.stack || String(x)).join(' ').slice(0, 500)); o.apply(console, a); }; }
+try {
+  const J = '/games/bio-kart-x/js/', THREE = await import('three'), T = await import(J + 'toon.js'), A = await import(J + 'assets.js'), KM = await import(J + 'kartmodels.js'), G = await import(J + 'gear3d.js'), D = await import(J + 'data.js'), SD = await import(J + 'shopdata.js');
+  window.KDBG = log.dbg = q.has('dbg') ? {} : 0; const low = g('q', 'high') === 'low'; A.setLow(low);
+  const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = !low; R.shadowMap.type = THREE.PCFShadowMap; R.autoClear = false;
+  const env = (() => { const sc = new THREE.Scene(); sc.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'varying vec3 p; void main(){ vec3 c = mix(vec3(.75,.85,.95), vec3(.28,.5,.85), smoothstep(0.,.7,p.y)); c = mix(vec3(.24,.22,.19), c, smoothstep(-.05,.04,p.y)); c += vec3(9.,8.,6.5) * smoothstep(.985,.995, dot(normalize(p), normalize(vec3(.5,.7,.5)))); gl_FragColor = vec4(c,1.); }' }))); const pm = new THREE.PMREMGenerator(R); return pm.fromScene(sc, 0.01).texture; })();
+  const sc = new THREE.Scene(); sc.environment = env; sc.environmentIntensity = 0.85; const sun = new THREE.DirectionalLight('#ffedd0', 3.2); sun.position.set(3, 5.5, 3.5); sun.castShadow = true; sun.shadow.mapSize.setScalar(2048); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 14 }); sun.shadow.normalBias = 0.02; sc.add(sun, new THREE.HemisphereLight('#cfe4ff', '#7a7468', low ? 1.2 : 0.35));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#77797d', roughness: 0.9 })); road.receiveShadow = true; sc.add(road);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100), W = +g('sheet', 420), H = Math.round(W * 0.7);
+  const ids = g('karts', 'all') === 'all' ? D.KARTS.map(k => k.id) : g('karts').split(','), parts = {}, gear = {}; for (const x of g('parts', '').split(',')) { const p = SD.partById(x); if (p) parts[p.cat] = x; } for (const k of ['pet', 'bal', 'gog']) if (q.has(k)) gear[k] = g(k);
+  const tri = o => { let n = 0, c = 0; o.traverse(m => { if (m.isMesh && m.visible && m.material.visible !== false) { n += m.geometry.index ? m.geometry.index.count / 3 : m.geometry.attributes.position.count / 3; c++; } }); return [Math.round(n), c]; };
+  const V3 = { fq: [-3.3, 1.9, -4.6, 26], rq: [3.2, 2.2, 4.7, 26], back: [0, 3.0, 9.5, 17], side: [6.5, 1.1, 0, 26], top: [0.01, 6.5, 0.6, 27], close: [1.9, 1.5, 2.9, 30], front: [0, 1.0, -6, 24], cf: [-1.9, 1.3, -2.6, 32] };
+  async function make(id) {
+    if (q.has('mix')) { const n = +id.slice(1) - 1 + +g('mix'), z = (c, m) => c + String(n % m + 1).padStart(2, '0'); parts.tire = z('t', 12); parts.engine = z('e', 12); parts.wheel = z('h', 12); gear.pet = z('p', 14); gear.bal = z('b', 14); gear.gog = z('g', 12); }      // 카트마다 다른 파츠를 돌려 가며
+    if (q.has('char')) { const B = await import(J + 'rider.js'), r = await B.buildRacer(id, g('char') === 'mix' ? 'c0' + ((+id.slice(1) + +g('mix', 0)) % 8 + 1) : g('char'), +g('paint', 0), { parts, gear, race: q.has('race') }); r.update({ speed: +g('speed', 0), steer: +g('steer', 0), dt: 0.016 }); for (let i = 0; i < 60; i++) r.update({ speed: +g('speed', 0), steer: +g('steer', 0), dt: 0.016 }); r.root.rotation.y = Math.PI; const w = new THREE.Group(); w.add(r.root); return w; }
+    const k = await A.instance('karts/' + id + '.glb'); if (parts.tire) G.dressWheels(k, parts.tire); T.bakeToon(k); const h = new THREE.Group(); h.add(k); k.updateMatrixWorld(true);
+    const sw = k.getObjectByName('Steering_Wheel'), M = G.mountsOf(id); if (parts.wheel) G.swapWheel(sw, parts.wheel, new THREE.Vector3(...M.wheel)); if (parts.engine) G.addEngine(k, parts.engine); const e = G.attachGear(h, gear); if (e) for (let i = 0; i < 30; i++) e.update(0.03, { speed: +g('speed', 0), steer: 0 }); return h;
+  }
+  const blob = c => new Promise(r => c.toBlob(r, 'image/jpeg', 0.92)), cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  if (!q.has('items') && !q.has('bake')) {
+    const views = g('views', 'fq,rq,back').split(','), cols = +g('cols', 3), per = Math.ceil(ids.length * views.length / cols), c = cv(W * cols, H * per), x = c.getContext('2d'); R.setSize(W, H); cam.aspect = W / H;
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i]; let o; try { o = await make(id); } catch (e) { log.errors.push(id + ' ' + (e.stack || e).toString().slice(0, 400)); continue; } o.traverse(m => { if (m.isMesh && !m.material.transparent) m.castShadow = m.receiveShadow = true; }); sc.add(o); const bb = new THREE.Box3().setFromObject(o), s = bb.getSize(new THREE.Vector3()), [n, m] = tri(o); log.karts[id] = { tris: n, meshes: m, by: Object.fromEntries(o.children[0].children.map(c => [c.name, tri(c)[0]])), ms: +(KM.buildMs[id] || 0).toFixed(1), size: [s.x, bb.max.y, s.z].map(v => +v.toFixed(2)), z: [+bb.min.z.toFixed(2), +bb.max.z.toFixed(2)], minY: +bb.min.y.toFixed(3) };
+      for (let j = 0; j < views.length; j++) { const v = V3[views[j]]; cam.position.set(v[0], v[1], v[2]); cam.fov = v[3]; cam.updateProjectionMatrix(); cam.lookAt(0, q.has('char') ? 0.6 : 0.42, 0); R.setClearColor('#a9c4da', 1); R.clear(); R.render(sc, cam); const k = i * views.length + j; x.drawImage(R.domElement, k % cols * W, Math.floor(k / cols) * H); if (!j) { x.font = 'bold 18px sans-serif'; x.fillStyle = '#123'; x.fillText(id + ' ' + n, k % cols * W + 8, Math.floor(k / cols) * H + 22); } }
+      sc.remove(o);
+    }
+    await save('sheet.jpg', await blob(c));
+  }
+  // 상점 그림 한 장(1600, 10x10) · 카트 그림(240x200)
+  if (q.has('items') || q.has('bake')) {
+    sc.remove(road); R.setClearColor(0, 0); const SS = 2, put = (o, w, h, set) => { R.setSize(w * SS, h * SS); cam.aspect = w / h; set(); cam.updateProjectionMatrix(); sc.add(o); R.clear(); R.render(sc, cam); sc.remove(o); };
+    const webp = (c, n) => new Promise(r => c.toBlob(async b => { await save(n, b); r(); }, 'image/webp', 0.86));
+    const S = 160, all = [...SD.PARTS, ...SD.GEAR], c = cv(S * 10, S * 10), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    all.forEach((it, i) => { const m = G.itemMesh(it.id), u = m.userData, h = new THREE.Group(); m.position.y = -(u.y || 0); h.add(m); h.rotation.y = u.yaw || 0; const P = new THREE.Group(); P.add(h); P.rotation.x = u.pitch ?? 0.22; put(P, S, S, () => { cam.fov = 24; cam.position.set(0, 0, u.r * 1.12 / Math.sin(12 * Math.PI / 180)); cam.lookAt(0, 0, 0); }); x.drawImage(R.domElement, i % 10 * S, Math.floor(i / 10) * S, S, S); });
+    await webp(c, 'items.webp'); const j = cv(S * 10, S * 10), jx = j.getContext('2d'); jx.fillStyle = '#dbe6ee'; jx.fillRect(0, 0, 1600, 1600); jx.drawImage(c, 0, 0); await save('items.jpg', await blob(j));
+    if (q.has('bake')) for (const id of D.KARTS.map(k => k.id)) { const o = await make(id), P = new THREE.Group(); o.position.y = -0.48; P.add(o); P.rotation.y = Math.PI - 0.72; put(P, 240, 200, () => { cam.fov = 24; cam.position.set(0, 1.9, 6.1); cam.lookAt(0, 0, 0); }); const k = cv(240, 200), kx = k.getContext('2d'); kx.imageSmoothingQuality = 'high'; kx.drawImage(R.domElement, 0, 0, 240, 200); await webp(k, id + '.webp'); }
+  }
+} catch (e) { log.errors.push('fatal ' + (e.stack || e)); }
+await save('log.json', JSON.stringify(log)); document.title = 'END';
+</script>

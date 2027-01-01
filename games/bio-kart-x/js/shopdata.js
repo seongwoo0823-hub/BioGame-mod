@@ -5,7 +5,7 @@ import { KARTS } from './data.js';
 // st: 능력치에 더하는 값 · look: 그림/3D 모양에 쓰는 값
 export const PART_CATS = [
   { id: 'tire', name: '타이어', desc: '핸들링과 드리프트를 올려요. 바퀴 모양이 바뀌어요.' },
-  { id: 'engine', name: '엔진', desc: '최고 속도와 가속을 올려요. 차 뒤에 엔진이 보여요.' },
+  { id: 'engine', name: '엔진', desc: '최고 속도와 가속을 올려요. 카트의 엔진이 통째로 바뀌어요.' },
   { id: 'wheel', name: '핸들', desc: '핸들링을 올려요. 운전대 모양이 바뀌어요.' },
   { id: 'eoil', name: '엔진 오일', desc: '부스터 힘과 시간을 올려요. 부스터 불꽃 색이 바뀌어요.' },
   { id: 'moil', name: '미션 오일', desc: '가속과 드리프트 게이지를 올려요. 드리프트 불꽃 색이 바뀌어요.' },
@@ -97,8 +97,8 @@ export function partsBonus(eq) {
 //   feed: 아이템이 없을 때 채워 주는 간격(초) · ex: 익시드 충전 배수 · back: 맞으면 되갚을 확률 · coin: 코인 배수 · draft: 드래프트 배수 · clear: 안개 무시
 const g = (kind, id, name, desc, cost, ab, look) => ({ kind, id, name, desc, cost, ab, look });
 export const GEAR_KINDS = [
-  { id: 'pet', name: '펫', desc: '옆에서 함께 달리며 아이템을 도와줘요.' },
-  { id: 'bal', name: '풍선', desc: '카트 뒤에 매달아 방해 아이템을 막아요.' },
+  { id: 'pet', name: '펫', desc: '카트에 함께 타고 아이템을 도와줘요.' },
+  { id: 'bal', name: '풍선', desc: '카트 고리에 매달아 방해 아이템을 막아요.' },
   { id: 'gog', name: '고글', desc: '캐릭터가 쓰는 고글. 아이템 운과 시야가 좋아져요.' },
 ];
 export const GEAR = [
