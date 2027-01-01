@@ -1,14 +1,19 @@
-// 파츠(타이어·엔진·핸들) · 펫 · 풍선 · 고글의 입체 모양. 앞쪽이 -Z (카트 모델과 같음)
+// 파츠(타이어·엔진·핸들) · 펫 · 풍선 · 고글을 카트에 맞춰 다는 곳. 앞쪽이 -Z (카트 모델과 같음)
+// 타이어·엔진·핸들 모양은 카트 본래 부품과 같은 공구함(kartkit.js)으로 만들어 크기와 재질이 맞음. 자리는 mountsOf(카트 id)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { toonMat, lineMat, toonCfg } from './toon.js';
-import { Kit, sph, cyl, tube, taper, plate, loft, mir } from './kartmodels.js';
+import { toonMat } from './toon.js';
+import { sph, cyl, tube, taper, plate, loft, mir, wheelGeo, headers } from './kartmodels.js';
+import { engineList, wheelList, packGeo } from './kartkit.js';
+import { mountsOf } from './kartmeta.js';
 import { partById, gearById } from './shopdata.js';
+import { lighter } from './lod.js';
+export { mountsOf, engineList, wheelList };
 
 const PI = Math.PI, INK = '#1b1a2e', W = '#ffffff';
 // [모양, 색, 종류(0 무광 · .5 광택 · 1 금속)] 목록 → 메시 하나
-export function toonGeo(list) {
-  const gs = list.map(([g0, color, kind = 0.5]) => {
+export function toonGeo(list, def = 0.5) {
+  const gs = list.map(([g0, color, kind = def]) => {
     const g = new THREE.BufferGeometry(), n = g0.attributes.position.count, c = new THREE.Color(color), a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
     g.setAttribute('position', g0.attributes.position); g.setAttribute('normal', g0.attributes.normal);
@@ -18,10 +23,9 @@ export function toonGeo(list) {
   return mergeGeometries(gs, false);
 }
 const cache = new Map();
-export function toon(key, make, line = 0.014) {
-  if (!cache.has(key)) { const g = toonGeo(make()); g.userData.cached = true; cache.set(key, g); }
+export function toon(key, make, line = 0, def = 0.5) {
+  if (!cache.has(key)) { const g = lighter(toonGeo(make(), def), 0.004); g.userData.cached = true; cache.set(key, g); }
   const g = cache.get(key), m = new THREE.Mesh(g, toonMat()); m.userData.baked = true;
-  if (line && !toonCfg.low) { const l = new THREE.Mesh(g, lineMat(line)); l.userData.line = true; m.add(l); }
   return m;
 }
 const ring = (r, t, seg = 24, arc = PI * 2) => new THREE.TorusGeometry(r, t, 8, seg, arc);
@@ -32,64 +36,28 @@ const pair = (g, c, k) => [[g, c, k], [mir(g), c, k]];
 const starPts = (n, a, b) => [...Array(n * 2)].map((_, i) => { const r = i % 2 ? b : a, q = PI / 2 + i * PI / n; return [Math.cos(q) * r, Math.sin(q) * r]; });
 const heartPts = s => [[0, -0.9], [0.55, -0.35], [0.95, 0.2], [0.8, 0.7], [0.38, 0.8], [0, 0.42], [-0.38, 0.8], [-0.8, 0.7], [-0.95, 0.2], [-0.55, -0.35]].map(p => [p[0] * s, p[1] * s]);
 
-// ---------------------------------------------------------------- 타이어: 색을 바꾸고 바깥 무늬와 휠 장식을 붙임
+// ---------------------------------------------------------------- 타이어 · 엔진 · 핸들
+const baked = (key, make) => { if (!cache.has(key)) { const g = make(); g.userData.cached = true; cache.set(key, g); } const m = new THREE.Mesh(cache.get(key), toonMat()); m.userData.baked = true; return m; };
+const empty = o => { for (const c of [...o.children]) o.remove(c); };
+// 카트마다 다른 바퀴 크기(반지름·폭)에 맞춰 통째로 새 바퀴를 끼움
 export function dressWheels(kart, id) {
-  const p = partById(id); if (!p || p.cat !== 'tire') return; const L = p.look; kart.updateMatrixWorld(true);
-  const swap = new Map(), mat = (m, c, glow) => { const k = m.uuid + c; if (!swap.has(k)) { const n = m.clone(); n.color.set(c); if (glow) { n.emissive = new THREE.Color(glow); n.emissiveIntensity = 1.6; } else if (n.emissive) { n.emissive.set(0); } swap.set(k, n); } return swap.get(k); };
+  const p = partById(id); if (!p || p.cat !== 'tire') return;
   for (const nm of ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR', 'Wheel_F', 'Wheel_R']) {
-    const w = kart.getObjectByName(nm); if (!w) continue; const ms = []; w.traverse(o => o.isMesh && ms.push(o));
-    const bb = new THREE.Box3().setFromObject(w), c = bb.getCenter(new THREE.Vector3()), r = (bb.max.y - bb.min.y) / 2, hw = (bb.max.x - bb.min.x) / 2, out = nm.length < 8 ? 1 : Math.sign(c.x) || 1;
-    for (const o of ms) { const n = o.material.name || ''; if (/Rim|Chrome|White|Secondary/.test(n)) o.material = mat(o.material, L.c1); else if (/Accent|Primary|Glow|Light/.test(n)) o.material = mat(o.material, L.c2, L.glow); else if (/Groove/.test(n) && L.glow) o.material = mat(o.material, L.glow, L.glow); }
-    const add = (g, col, glow) => { const m = new THREE.MeshStandardMaterial({ color: col, roughness: 0.25 }); if (glow) { m.emissive.set(glow); m.emissiveIntensity = 1.4; } m.name = 'Part_Tire'; const o = new THREE.Mesh(g.translate(c.x, c.y, c.z), m); kart.add(o); o.updateMatrixWorld(true); w.attach(o); };
-    // 노면 무늬 (한 덩어리로)
-    const tr = [], n = [0, 14, 12, 0, 12, 10][L.tread], w2 = hw * 0.78;
-    for (let i = 0; i < n; i++) {
-      const T = g => g.translate(0, r * 0.985, 0).rotateX(i / n * PI * 2);
-      if (L.tread === 1) tr.push(T(box(w2 * 0.8, 0.045, r * 0.2, (i % 2 ? 1 : -1) * w2 * 0.45)));
-      if (L.tread === 2) for (const s of [-1, 1]) tr.push(T(new THREE.BoxGeometry(w2, 0.045, r * 0.13).rotateY(s * 0.55).translate(s * w2 * 0.46, 0, 0)));
-      if (L.tread === 4) for (const s of [-0.62, 0, 0.62]) tr.push(T(cone(r * 0.09, r * 0.2, 6).translate(s * w2 * 1.1, 0.04, s ? 0 : r * 0.14)));
-      if (L.tread === 5) tr.push(T(new THREE.CapsuleGeometry(r * 0.055, w2 * 1.3, 3, 6).rotateZ(PI / 2).rotateY(i % 2 ? 0.4 : -0.4)));
-    }
-    if (tr.length) add(mergeGeometries(tr.map(g => g.index ? g.toNonIndexed() : g)), L.tread === 4 ? L.c1 : L.tread === 5 ? L.c2 : '#454b60', L.tread === 5 ? L.glow : 0);
-    // 휠 장식
-    const X = out * hw * 1.02, hub = [];
-    const face = g => g.rotateY(PI / 2).translate(X, 0, 0);
-    if (L.hub === 1) hub.push(face(plate(starPts(6, r * 0.42, r * 0.2), 0.04, false)));
-    if (L.hub === 2) hub.push(face(ring(r * 0.3, 0.03)), face(ring(r * 0.46, 0.022)));
-    if (L.hub === 3) for (let i = 0; i < 5; i++) hub.push(sph(r * 0.12, 0, r * 0.3, 0, 0.5, 1.5, 1, 10).rotateX(i * PI * 0.4).translate(X, 0, 0));
-    if (L.hub === 4) hub.push(face(plate([...Array(6)].map((_, i) => [Math.cos(i * PI / 3) * r * 0.4, Math.sin(i * PI / 3) * r * 0.4]), 0.05, false)));
-    if (L.hub === 5) for (let i = 0; i < 4; i++) hub.push(face(ring(r * 0.18, 0.024, 14).translate(r * 0.24, 0, 0).rotateZ(i * PI / 2)));
-    if (hub.length) add(mergeGeometries(hub.map(g => g.index ? g.toNonIndexed() : g)), L.c2, L.glow); if (L.hub) add(sph(r * 0.12, X, 0, 0, 0.6, 1, 1, 10), L.c1);
+    const n = kart.getObjectByName(nm), w = n && n.userData.wheel; if (!w) continue;
+    empty(n); n.add(baked(['T', id, w.x, w.y, w.z, w.r, w.w].join(), () => wheelGeo({ ...w, L: p.look })));
   }
 }
-// ---------------------------------------------------------------- 엔진 (가운데 아래가 원점)
-export function engineList(L) {
-  const { kind, n, c1, c2 } = L, o = [], a = (g, c, k) => o.push([g, c, k]);
-  if (kind === 0) { a(box(0.2, 0.16, 0.16 + n * 0.1, 0, 0.1, 0), c2); for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * 0.13; a(cyl(0.055, 0.06, 0.14, 0, 0.24, z), c1, 1); a(ring(0.06, 0.012, 14).rotateX(PI / 2).translate(0, 0.22, z), c2); a(ring(0.06, 0.012, 14).rotateX(PI / 2).translate(0, 0.27, z), c2); a(sph(0.05, 0, 0.32, z), '#ff5f7a'); } }
-  if (kind === 1) { const m = n / 2; a(box(0.18, 0.14, 0.12 + m * 0.11, 0, 0.09, 0), c2); for (let i = 0; i < m; i++) for (const s of [-1, 1]) { const z = (i - (m - 1) / 2) * 0.115, T = g => g.rotateZ(-s * 0.7).translate(s * 0.05, 0.14, z); a(T(cyl(0.045, 0.05, 0.2, 0, 0.1, 0)), c1, 1); a(T(sph(0.052, 0, 0.21, 0, 1, 0.7, 1)), c2); a(tube([[s * 0.17, 0.27, z], [s * 0.26, 0.24, z], [s * 0.27, 0.12, z + 0.05]], 0.02, 10, 6), '#dfe7ef', 1); } a(box(0.1, 0.07, m * 0.11, 0, 0.26, 0), c1); }
-  if (kind === 2) { for (let i = 0; i < n; i++) { const q = i / n * PI * 2 + PI / 2, T = g => g.rotateZ(q - PI / 2).translate(0, 0.2, 0); a(T(cyl(0.05, 0.06, 0.17, 0, 0.13, 0)), c1, 1); for (const y of [0.09, 0.13, 0.17]) a(T(ring(0.066, 0.011, 14).rotateX(PI / 2).translate(0, y, 0)), c2); } a(sph(0.09, 0, 0.2, 0.05), c2); a(cyl(0.02, 0.05, 0.1, 0, 0.2, 0.15, 'z'), '#ffd21f'); }
-  if (kind === 3) for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 0.22, r = n > 1 ? 0.1 : 0.15; a(cyl(r, r * 0.75, 0.32, x, r + 0.05, 0, 'z'), c2); a(ring(r, 0.024).translate(x, r + 0.05, 0.16), c1, 1); a(ring(r, 0.02).translate(x, r + 0.05, -0.02), c1, 1); for (let k = 0; k < 7; k++) a(box(0.014, r * 0.8, 0.02, 0, r * 0.45, 0).rotateZ(k * PI * 2 / 7).translate(x, r + 0.05, 0.15), c1, 1); a(sph(r * 0.3, x, r + 0.05, 0.16), '#ffffff'); }
-  if (kind === 4) for (let i = 0; i < n; i++) { const q = n === 2 ? (i ? 1 : -1) * 0.15 : 0, x = n === 2 ? q : Math.sin(i * PI * 2 / 3) * 0.15, y = n === 2 ? 0.17 : 0.2 + Math.cos(i * PI * 2 / 3) * 0.1; a(sph(0.115, x, y, 0, 1, 1, 1.25), c2); a(ring(0.12, 0.02).rotateX(0.5 + i).translate(x, y, 0), c1, 1); a(ring(0.12, 0.016).rotateY(1.1 + i).translate(x, y, 0), W); a(sph(0.05, x, y + 0.03, 0.12), c1); }
-  if (kind === 5) { a(cyl(0.13, 0.17, 0.09, 0, 0.05, 0, 'y', 6), c2); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 0.11; a(new THREE.OctahedronGeometry(0.075).scale(0.8, i === 1 ? 2.1 : 1.5, 0.8).rotateZ(-x * 2.4).translate(x, i === 1 ? 0.24 : 0.19, 0), c1); } a(ring(0.17, 0.018).rotateX(PI / 2).translate(0, 0.12, 0), W, 1); }
-  return o;
+// 본래 엔진을 들어내고 같은 자리에 얹은 뒤, 카트의 배기구까지 관을 이음
+export function addEngine(kart, id) {
+  const p = partById(id); if (!p || p.cat !== 'engine') return; const kid = kart.name, M = mountsOf(kid); let E = kart.getObjectByName('Engine');
+  if (E) empty(E); else { E = new THREE.Group(); E.name = 'Engine'; kart.add(E); }
+  E.add(baked('E' + id + kid, () => packGeo([...engineList(p.look).map(([g, c, k]) => [g.scale(M.es, M.es, M.es).translate(...M.engine), c, k]), ...headers(kid)])));
 }
-// 핸들 (가운데가 원점, 얼굴은 +Z)
-export function wheelList(L) {
-  const { shape, c1, c2 } = L, o = [], a = (g, c, k) => o.push([g, c, k]), T = 0.03;
-  if (shape === 0) { a(ring(0.155, T), c1); a(box(0.28, 0.035, 0.025), c2, 1); a(box(0.035, 0.14, 0.025, 0, -0.07, 0), c2, 1); }
-  if (shape === 1) { a(ring(0.155, T, 24, PI * 1.3).rotateZ(-PI * 0.15), c1); a(new THREE.CapsuleGeometry(T, 0.24, 4, 8).rotateZ(PI / 2).translate(0, -0.08, 0), c2); a(box(0.27, 0.05, 0.025), c2, 1); }
-  if (shape === 2) { for (const s of [-1, 1]) { a(new THREE.CapsuleGeometry(T * 1.1, 0.15, 4, 8).rotateZ(s * 0.18).translate(s * 0.17, 0.01, 0), c1); a(plate([[0, -0.03], [0.1, 0.02], [0.17, 0.1], [0.1, 0.12], [0.02, 0.05]].map(p => [p[0] * s, p[1]]), 0.02), c2); } a(box(0.3, 0.06, 0.035), c2); }
-  if (shape === 3) { for (const s of [-1, 1]) { a(cyl(0.022, 0.028, 0.2, s * 0.13, 0.05, 0), c2, 1); a(sph(0.055, s * 0.13, 0.17, 0), c1); } a(box(0.32, 0.05, 0.05, 0, -0.05, 0), c2); a(sph(0.04, 0, -0.03, 0.03), '#ffd21f'); }
-  if (shape === 4) { a(new THREE.TorusGeometry(0.16, T, 8, 6), c1); for (let i = 0; i < 6; i++) a(sph(0.036, Math.cos(i * PI / 3) * 0.16, Math.sin(i * PI / 3) * 0.16, 0), c2); a(box(0.27, 0.035, 0.025), c2, 1); a(box(0.035, 0.26, 0.025), c2, 1); }
-  if (shape === 5) { for (const p of [0, PI]) a(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(28)].map((_, i) => { const q = i / 28 * PI * 2, h = q * 6 + p, r = 0.155 + Math.cos(h) * 0.028; return new THREE.Vector3(Math.cos(q) * r, Math.sin(q) * r, Math.sin(h) * 0.028); }), true), 96, 0.017, 6, true), p ? c2 : c1); a(box(0.28, 0.03, 0.02), W, 1); }
-  a(sph(0.05, 0, 0, 0.01, 1, 1, 0.6), L.glow || c1); return o;
-}
-// 엔진 붙이기: 부스터 사이 위쪽. 핸들 바꾸기
-export function addEngine(kart, id, pos, lines) { const p = partById(id); if (!p || p.cat !== 'engine') return; const m = toon('E' + id, () => engineList(p.look)); m.position.copy(pos); m.scale.setScalar(1.15); kart.add(m); if (m.children[0]) { const l = m.children[0]; lines.push(l); } }
-export function swapWheel(sw, id, pos, lines) {
-  const p = partById(id); if (!p || p.cat !== 'wheel' || !sw) return;
-  sw.traverse(o => { if (o.isMesh) o.visible = false; }); const m = toon('H' + id, () => wheelList(p.look), 0.01);
-  const g = new THREE.Group(); g.position.copy(pos); g.rotation.x = -0.5; m.scale.setScalar(1.12); g.add(m); (sw.parent || sw).add(g); g.updateMatrixWorld(true); sw.attach(g); if (m.children[0]) lines.push(m.children[0]);
+// 바이크는 손잡이 막대를 부품 색으로 갈고, 가운데에 그 핸들 모양의 작은 장식을 얹음
+const bikeBar = L => [...wheelList({ ...L, shape: 3 }), ...(L.shape === 3 ? [] : wheelList(L).map(([g, c, k]) => [g.scale(0.34, 0.34, 0.5).translate(0, 0.015, 0.03), c, k]))];
+export function swapWheel(sw, id, pos) {
+  const p = partById(id); if (!p || p.cat !== 'wheel' || !sw) return; empty(sw);
+  const g = new THREE.Group(); g.position.copy(pos); g.rotation.x = -0.5; const bike = pos.y > 0.8; g.add(bike ? toon('HB' + id, () => bikeBar(p.look)) : toon('H' + id, () => wheelList(p.look))); (sw.parent || sw).add(g); g.updateMatrixWorld(true); sw.attach(g);
 }
 
 // ---------------------------------------------------------------- 펫 (크기 약 0.8, 가운데가 원점, 앞 -Z)
@@ -173,20 +141,25 @@ function lens(L) {
 }
 export function makeGoggles(id, lines) { const it = gearById(id); if (!it || it.kind !== 'gog') return null; const g = new THREE.Group(), m = toon(id, () => goggleList(it.look), 0.01); g.add(m); if (m.children[0]) lines.push(m.children[0]); const l = lens(it.look); if (l) g.add(l); return g; }
 
-// 펫과 풍선: root 에 붙이고 매 프레임 흔들림. root 좌표는 +Z 가 앞
-export function makePet(id) { const it = gearById(id); if (!it || it.kind !== 'pet') return null; const g = new THREE.Group(), m = toon(id, () => petList(it.look), 0.013); m.rotation.y = PI; m.scale.setScalar(0.92); g.add(m); g.userData.body = m; return g; }
-export function makeBalloon(id) { const it = gearById(id); if (!it || it.kind !== 'bal') return null; const g = new THREE.Group(), m = toon(id, () => balloonList(it.look), 0.013); m.rotation.y = PI; m.scale.setScalar(0.82); g.add(m); g.userData.body = m; return g; }
-const stringMat = new THREE.MeshBasicMaterial({ color: '#f4f6ff' }); stringMat.name = 'string'; stringMat.userData.cached = true;
+// 펫과 풍선 (원점 = 앉는 바닥 / 묶는 끝, 앞 -Z)
+const PET = 0.5, BAL = 0.56, FOOT = { jelly: 0.5, phage: 0.48, bear: 0.47, dog: 0.49, cat: 0.48, dragon: 0.49 };
+export function makePet(id) { const it = gearById(id); if (!it || it.kind !== 'pet') return null; const g = new THREE.Group(), m = toon(id, () => petList(it.look), 0, 0.3); m.scale.setScalar(PET); m.position.y = (FOOT[it.look.body] || 0.36) * PET; g.add(m); g.userData.body = m; return g; }
+export function makeBalloon(id) { const it = gearById(id); if (!it || it.kind !== 'bal') return null; const g = new THREE.Group(), m = toon(id, () => balloonList(it.look)); m.rotation.y = PI; m.scale.setScalar(BAL); g.add(m); g.userData.body = m; return g; }
+// 펫이 앉는 작은 의자: 받침 위 둥근 방석 + 허리 고리 + 기둥
+const cradle = c => [[new THREE.LatheGeometry([[0, 0.02], [0.1, 0.022], [0.135, 0.045], [0.15, 0.085], [0.165, 0.085], [0.155, 0.03], [0.11, 0], [0, 0]].map(p => new THREE.Vector2(...p)).reverse(), 18), c, 0.5], [cyl(0.11, 0.11, 0.02, 0, 0.03, 0, 'y', 14), '#23262e', 0], [ring(0.158, 0.009, 20).rotateX(PI / 2).translate(0, 0.088, 0), '#c3ccd6', 1]];
+const stringMat = new THREE.MeshBasicMaterial({ color: '#e9ecf2' }); stringMat.name = 'string'; stringMat.userData.cached = true;
+// root 는 +Z 가 앞. 카트 모델(holder)은 -Z 가 앞이라 자리 값의 x·z 를 뒤집어 씀. holder 에 달아 차체와 함께 기울어짐
 export function attachGear(root, gear) {
   const pet = makePet(gear && gear.pet), bal = makeBalloon(gear && gear.bal); if (!pet && !bal) return null;
-  let str = null; const A = new THREE.Vector3(-0.42, 0.95, -1.0), B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
-  if (pet) { root.add(pet); pet.position.set(1.62, 1.35, -0.1); }
-  if (bal) { root.add(bal); str = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 5).translate(0, 0.5, 0), stringMat); root.add(str); }
-  let t = Math.random() * 9, lag = 0, sw = 0, hop = 0; const ph = Math.random() * 6;
+  let kid = 'k01', H = root; root.traverse(o => { if (/^k\d\d$/.test(o.name)) { kid = o.name; H = o.parent || root; } }); const M = mountsOf(kid), flip = H === root ? -1 : 1, P = new THREE.Vector3(...M.pet), A = new THREE.Vector3(...M.hook); if (flip < 0) for (const v of [P, A]) { v.x *= -1; v.z *= -1; }
+  const B = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(); let str = null;
+  if (pet) { const c = toon('cradle' + kid, () => cradle('#e9ecef')); c.position.copy(P); H.add(c); H.add(pet); pet.position.copy(P); pet.scale.setScalar(1); if (flip < 0) pet.rotation.y = PI; }
+  if (bal) { H.add(bal); str = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 5).translate(0, 0.5, 0), stringMat); H.add(str); }
+  let t = Math.random() * 9, lag = 0, sw = 0, hop = 0; const ph = Math.random() * 6, side = Math.sign(A.x) || 1, turn = flip < 0 ? PI : 0;
   return { pet, bal, cheer() { hop = 0.7; }, update(dt, s) {
     t += dt; lag += (Math.min(1, (s.speed || 0) / 45) - lag) * Math.min(1, dt * 3); sw += ((s.steer || 0) - sw) * Math.min(1, dt * 4); if (hop > 0) hop -= dt;
-    if (pet) { const h = hop > 0 ? Math.abs(Math.sin(hop * 13)) * 0.45 : 0; pet.position.set(1.62 - sw * 0.22, 1.32 + Math.sin(t * 3.1 + ph) * 0.09 + h, -0.05 - lag * 0.4 + Math.sin(t * 1.7) * 0.05); pet.rotation.set(0.12 * lag, hop > 0 ? hop * 9 : -sw * 0.35, -sw * 0.25 + Math.sin(t * 2.3) * 0.05); const q = 1 + Math.sin(t * 6.2 + ph) * 0.03; pet.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q)); }
-    if (bal) { B.set(-0.85 + sw * 0.4 + Math.sin(t * 1.3 + ph) * 0.07, 2.0 - lag * 0.32 + Math.sin(t * 2) * 0.05, -1.25 - lag * 0.75); bal.position.copy(B); bal.rotation.set(-lag * 0.55, Math.sin(t * 0.9) * 0.25, -sw * 0.3 + Math.sin(t * 1.6) * 0.06); str.position.copy(A); d.copy(B).sub(A); str.scale.set(1, d.length(), 1); str.quaternion.setFromUnitVectors(Y, d.normalize()); }
+    if (pet) { const h = hop > 0 ? Math.abs(Math.sin(hop * 13)) * 0.3 : 0, b = Math.abs(Math.sin(t * 9 + ph)) * 0.008 * lag; pet.position.set(P.x, P.y + 0.035 + h + b, P.z); pet.rotation.set(-0.1 * lag, turn + (hop > 0 ? hop * 9 : -sw * 0.3 + Math.sin(t * 0.8 + ph) * 0.12), sw * 0.16 + Math.sin(t * 2.3) * 0.03); const q = 1 + Math.sin(t * 5.2 + ph) * 0.02; pet.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q)); }
+    if (bal) { B.set(A.x + side * (0.42 - sw * side * 0.12) + Math.sin(t * 1.3 + ph) * 0.04, A.y + 0.62 - lag * 0.16 + Math.sin(t * 2) * 0.03, A.z + flip * (0.12 + lag * 0.42)); bal.position.copy(B); bal.rotation.set(flip * lag * 0.5, turn + Math.sin(t * 0.9) * 0.2, sw * 0.2 + Math.sin(t * 1.6) * 0.05); str.position.copy(A); d.copy(B).sub(A); str.scale.set(1, d.length(), 1); str.quaternion.setFromUnitVectors(Y, d.normalize()); }
   } };
 }
 
@@ -206,11 +179,11 @@ export function itemMesh(id) {
   const g = new THREE.Group(), p = partById(id), it = gearById(id);
   if (p) {
     const L = p.look;
-    if (p.cat === 'tire') { const k = new Kit(); k.wheel('Wheel_F', 0.001, 0, 0.42, 0.34, '#dfe7ef', '#7d8aa8', [0, 2, 1, 0, 2, 1][L.hub]); dressWheels(k.root, id); g.add(k.root); g.userData = { raw: k.root, r: 0.5, y: 0.42, yaw: 0.85 }; }
+    if (p.cat === 'tire') { g.add(baked('TI' + id, () => wheelGeo({ x: -0.001, y: 0.42, z: 0, r: 0.42, w: 0.34, L }))); g.userData = { r: 0.48, y: 0.42, yaw: 0.85 }; }
     else if (p.cat === 'engine') { g.add(toon('E' + id, () => engineList(L))); g.userData = { r: L.n > 2 && L.kind !== 4 && L.kind !== 5 ? 0.38 : 0.31, y: 0.18, yaw: 0.6, pitch: 0.4 }; }
     else if (p.cat === 'wheel') { g.add(toon('H' + id, () => wheelList(L), 0.01)); g.userData = { r: 0.24, y: 0.03, yaw: 0.35 }; }
     else { g.add(toon('B' + id, () => bottleList(L))); g.userData = { r: 0.5, y: 0.02, yaw: PI + 0.4 }; }
-  } else if (it.kind === 'pet') { g.add(toon(id, () => petList(it.look), 0.013)); g.userData = { r: 0.62, y: 0.04, yaw: PI + 0.4 }; }
+  } else if (it.kind === 'pet') { g.add(toon(id, () => petList(it.look), 0, 0.3)); g.userData = { r: 0.62, y: 0.04, yaw: PI + 0.4 }; }
   else if (it.kind === 'bal') { g.add(toon(id, () => balloonList(it.look), 0.013)); g.userData = { r: 0.54, y: 0.46, yaw: PI + 0.3 }; }
   else { g.add(makeGoggles(id, [])); g.userData = { r: 0.5, y: id === 'g12' ? 1.1 : id === 'g03' ? 1.1 : 0.99, yaw: PI + 0.45 }; }
   return g;

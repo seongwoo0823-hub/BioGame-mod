@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>bio-kart chars</title>
+<style>body{margin:0;background:#223}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three-r187/three.module.js","three/addons/":"../../vendor/three-r187/addons/"}}</script>
+<script type="module">
+// 캐릭터 표정·자세 표: 모든 캐릭터를 모든 상태로 앉혀 한 장에 그림 (chars.sh 로 부름)
+// out 저장 폴더 · chars · poses · kart · cam=앞(+앞),높이,옆 · look=x,y,z · fov · w,h 한 칸 크기 · race=1 달릴 때 쓰는 한 덩어리 · far=1 · q=low · solo=1 캐릭터만 · perf=1 · bake=1 그림 굽기
+import * as THREE from 'three';
+const q = new URLSearchParams(location.search), g = (k, d) => q.get(k) ?? d, out = g('out', 'kart/D/test'), log = { errors: [], info: {} };
+const save = (n, b) => fetch('/save?name=' + encodeURIComponent('shots/' + out + '/' + n), { method: 'POST', body: b });
+addEventListener('error', e => log.errors.push(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', e => log.errors.push('promise ' + (e.reason && e.reason.stack || e.reason)));
+for (const k of ['error', 'warn']) { const o = console[k]; console[k] = (...a) => { log.errors.push(k + ': ' + a.map(x => x && x.stack || String(x)).join(' ').slice(0, 1500)); o.apply(console, a); }; }
+const P = {
+  idle: { speed: 0 }, look: { speed: 0, _t: 3.1 }, rev: { speed: 0, accel: 1 }, run: { speed: 34, accel: 1 }, left: { speed: 32, steer: -1, accel: 1 }, right: { speed: 32, steer: 1, accel: 1 }, drift: { speed: 34, steer: 1, drift: 1, accel: 1 }, driftL: { speed: 34, steer: -1, drift: -1, accel: 1 },
+  boost0: { speed: 40, boost: true, accel: 1, _t: 0.12 }, boost: { speed: 50, boost: true, accel: 1 }, air: { speed: 38, air: true }, item: { speed: 34, item: 'missile', _t: 0.3 }, itemUp: { speed: 34, item: 'shield', _t: 0.45 }, itemBack: { speed: 34, item: 'peel', _t: 0.4 },
+  hit: { speed: 10, hit: true }, bubble: { speed: 0, bubble: true }, pass: { speed: 36, passed: 1, look: 1, _t: 0.5 }, passed: { speed: 32, passed: -1, _t: 0.5 }, win: { speed: 12, win: true }, win2: { speed: 12, win: true, _t: 1.9 }, lose: { speed: 6, lose: true }, lookR: { speed: 30, look: 1 }, brake: { speed: 20, accel: -1 },
+};
+try {
+  let sd = 7; Math.random = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const J = '../../games/bio-kart-x/js/'; const { setLow } = await import(J + 'assets.js'); setLow(g('q') === 'low');
+  const [{ buildRacer, buildChar }, { envFor }, CH] = await Promise.all([import(J + 'rider.js'), import(J + 'look.js'), import(J + 'chars.js')]);
+  const ids = g('chars', 'c01,c02,c03,c04,c05,c06,c07,c08').split(','), poses = g('poses', 'idle,run,left,right').split(','), W = +g('w', 320), H = +g('h', 300), karts = g('kart', 'k01').split(','), race = q.has('race');
+  const vert = q.has('flip'), C = vert ? ids.length : poses.length, R = vert ? poses.length : ids.length, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: q.has('bake') }); r.setSize(C * W, R * H, false); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; document.body.append(r.domElement);
+  const sc = new THREE.Scene(), low = g('q') === 'low'; if (!low) { sc.environment = envFor(r, ['#5aa8f0', '#e8f4ff'], '#8a9a88', 'dtest'); sc.environmentIntensity = 0.75; } sc.background = q.has('bake') ? null : new THREE.Color('#a9bccb');
+  sc.add(new THREE.HemisphereLight('#e6f1ff', '#8f9a80', 0.7)); const sun = new THREE.DirectionalLight('#fff0d8', 2.6); sun.position.set(-2.5, 5, 4); sun.castShadow = true; sun.shadow.mapSize.setScalar(1024); Object.assign(sun.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.5, far: 14 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.015; sc.add(sun);
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(6, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8b9096', roughness: 0.95 })); fl.receiveShadow = true; if (!q.has('bake')) sc.add(fl);
+  const cam = new THREE.PerspectiveCamera(+g('fov', 24), W / H, 0.05, 60), [cz, cy, cx] = g('cam', '2.6,1.5,1.2').split(',').map(Number), L = g('look', '0,0.8,0').split(',').map(Number);
+  r.setScissorTest(true); r.autoClear = true;
+  const solo = q.has('solo');
+  for (let i = 0; i < ids.length; i++) for (let j = 0; j < poses.length; j++) {
+    const [pn, t0] = poses[j].split('@'), s = { ...P[pn] }, T = t0 ? +t0 : s._t || 1.1; let v, rig = null;
+    if (solo) { const m = buildChar(ids[i]); rig = m.userData.rig; m.rotation.y = Math.PI; v = { root: m, update: o => rig.update(o.dt, { ...o, lat: o.drift || 0 }, (o.steer || 0) * 0.8, 0) }; }
+    else v = await buildRacer(karts[(karts.length > poses.length ? i * poses.length + j : karts.length === poses.length ? j : i) % karts.length], ids[i], 0, { race, gear: q.has('gog') ? { gog: g('gog').split(',')[i % g('gog').split(',').length] } : {} });
+    v.root.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); if (v.lod) { v.root.traverse(o => { o.castShadow = false; }); v.lod.body.castShadow = true; v.lod.setFar(q.has('far')); }
+    sc.add(v.root); for (let k = 0; k < 40; k++) v.update({ speed: s.speed, accel: s.accel && s.speed ? 1 : 0, dt: 1 / 60 }); const item = s.item; for (let t = 0; t < T; t += 1 / 60) v.update({ ...s, item, dt: 1 / 60 });
+    const x = (vert ? i : j) * W, y = (vert ? R - 1 - j : R - 1 - i) * H; r.setViewport(x, y, W, H); r.setScissor(x, y, W, H); cam.position.set(cx, cy, cz); cam.lookAt(...L); r.info.autoReset = false; r.info.reset(); r.render(sc, cam);
+    if (!j || race) { const geo = CH.charShape(ids[i]).geo, I = log.info[ids[i] + '_' + pn] = { charTris: geo.index.count / 3, charVerts: geo.attributes.position.count, top: +geo.boundingBox.max.y.toFixed(3), wide: +(geo.boundingBox.max.x - geo.boundingBox.min.x).toFixed(3), calls: r.info.render.calls, tris: r.info.render.triangles }; if (v.rig) { const R2 = v.rig; I.lean = +R2.lean.toFixed(2); I.feetY = +(R2.hold.feet.y - R2.hold.seat.y).toFixed(3); I.r = +R2.hold.r.toFixed(3); I.ax = R2.hold.ax.toArray().map(a => +a.toFixed(2)); if (v.bike) I.bar = [R2.hold.half, R2.hold.gy, R2.hold.gz].map(a => +a.toFixed(2)); }
+      if (v.lod) { I.near = v.lod.near.geometry.index.count / 3; I.light = CH.charLight(ids[i]).index.count / 3; I.farT = v.lod.body.geometry.index.count / 3; } }
+    if (q.has('perf') && v.lod) { const N = 3000, a = { speed: 30, steer: 0.5, drift: 0, accel: 1, dt: 1 / 60 }; let t = performance.now(); for (let k = 0; k < N; k++) v.update(a); log.info[ids[i] + '_us'] = +((performance.now() - t) / N * 1000).toFixed(1); }
+    if (q.has('bake')) { const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; c2.getContext('2d').drawImage(r.domElement, x, (R * H - y - H), W, H, 0, 0, W, H); const b = await new Promise(f => c2.toBlob(f, 'image/webp', 0.9)); await save(ids[i] + '.webp', b); }
+    sc.remove(v.root);
+  }
+  const b = await new Promise(f => r.domElement.toBlob(f, 'image/jpeg', 0.92)); await save('sheet.jpg', b);
+} catch (e) { log.errors.push('fatal: ' + (e.stack || e)); }
+await save('log.json', JSON.stringify(log)); document.title = 'END';
+</script>

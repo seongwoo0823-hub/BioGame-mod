@@ -1,6 +1,6 @@
 // AI 학습 연구소: 세대마다 30대가 함께 달리는 모습 · 성장 그래프 · 신경망 · 3D 대결
 import { MAPS, THEMES } from './maps.js';
-import { buildLayout, moverAt } from './layout.js';
+import { buildLayout, moverAt, CAR } from './layout.js';
 import { LabHost, POP, NI, NH, NO, EYES, IN_NAMES, OUT_NAMES, okBrain, upBrain, traceRun } from './brain.js';
 
 const KEY = 'biokartx_lab_', TAU = Math.PI * 2;
@@ -124,7 +124,14 @@ export function initLab({ S, save, $, audio, toast, confirmBox, segBind, startRa
     if (follow === 2) { build(g, k, q); $('lbLive').textContent = trace ? `${data.best.gen}세대 1등의 맵 빌드 · ${(data.best.time).toFixed(2)}초` : '완주한 AI가 나오면 보여요'; net(); return; }
     if (!sn) return;
     // 움직이는 장치
-    const f = {}; for (const m of geo.Y.movers) { if (/belt|wind|goo/.test(m.type)) continue; moverAt(m, sn.time); geo.Y.at({ br: m.br, bs: (m.bs || 0) + m.cs, s: m.s + m.cs }, f); g.globalAlpha = m.on ? 1 : 0.4; g.fillStyle = '#b04bff'; g.strokeStyle = COL.line; g.lineWidth = 0.4; g.beginPath(); g.arc(f.px + f.rx * (m.d + m.cd), f.pz + f.rz * (m.d + m.cd), Math.max(m.r, 3.5 * q / k), 0, TAU); g.fill(); g.stroke(); g.globalAlpha = 1; }
+    const f = {}; for (const m of geo.Y.movers) { if (/belt|wind|goo/.test(m.type)) continue;
+      if (m.type === 'train') {      // 급행열차: 선로와 칸
+        const r = m.rail, H = (sn.time + r.ph) * r.v, S = Math.round(r.cyc / CAR); g.lineCap = 'butt'; g.strokeStyle = 'rgba(90,100,125,.55)'; g.lineWidth = 2.2; g.beginPath(); for (let u = 0; u <= r.L; u += 6) { const q = r.frame(u); u ? g.lineTo(q.x, q.z) : g.moveTo(q.x, q.z); } g.stroke();
+        for (let j = Math.ceil((H - r.L) / CAR); j <= H / CAR - 1; j++) { const e = ((j % S) + S) % S; if (e >= r.cars) continue; const a = r.frame(H - j * CAR - 0.4), b = r.frame(H - (j + 1) * CAR + 0.4); g.strokeStyle = e ? '#8c1f2b' : '#d99a16'; g.lineWidth = 7; g.beginPath(); g.moveTo(a.x, a.z); g.lineTo(b.x, b.z); g.stroke(); } continue;
+      }
+      moverAt(m, sn.time);
+      if (m.type === 'cross') { const q = geo.Y.at({ br: null, s: m.s }, f); for (let i = 0; m.on && i < m.cars; i++) { const a = (m.h - i * 9 - 0.3) * m.dir, b = (m.h - i * 9 - 8.7) * m.dir; if (Math.abs(a + b) / 2 > m.span + 5) continue; g.lineCap = 'butt'; g.strokeStyle = i ? '#3c5f66' : '#d99a16'; g.lineWidth = 4; g.beginPath(); g.moveTo(q.px + q.rx * a, q.pz + q.rz * a); g.lineTo(q.px + q.rx * b, q.pz + q.rz * b); g.stroke(); } continue; }
+      geo.Y.at({ br: m.br, bs: (m.bs || 0) + m.cs, s: m.s + m.cs }, f); g.globalAlpha = m.on ? 1 : 0.4; g.fillStyle = '#b04bff'; g.strokeStyle = COL.line; g.lineWidth = 0.4; g.beginPath(); g.arc(f.px + f.rx * (m.d + m.cd), f.pz + f.rz * (m.d + m.cd), Math.max(m.r, 3.5 * q / k), 0, TAU); g.fill(); g.stroke(); g.globalAlpha = 1; }
     const sc = Math.max(1.15, 5.2 * q / k), n = A.length / 6;
     // 멈춘 자리
     g.lineCap = 'round'; for (let i = 0; i < n; i++) if (!A[i * 6 + 3]) { const x = A[i * 6], z = A[i * 6 + 1], r = sc * 0.8; g.strokeStyle = 'rgba(34,48,107,.75)'; g.lineWidth = sc * 0.55; g.beginPath(); g.moveTo(x - r, z - r); g.lineTo(x + r, z + r); g.moveTo(x + r, z - r); g.lineTo(x - r, z + r); g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = sc * 0.25; g.stroke(); }
@@ -150,7 +157,7 @@ export function initLab({ S, save, $, audio, toast, confirmBox, segBind, startRa
   function graph() {
     const q = fit(gc); if (!q) return; const g = gc.getContext('2d'), W = gc.width / q, H = gc.height / q; g.setTransform(q, 0, 0, q, 0, 0); g.clearRect(0, 0, W, H);
     const D = hist, n = D.length, L = 38, R = W - 8, h1 = H * 0.27, g0 = n ? D[0].gen : 1, g1 = Math.max(g0 + 9, n ? D[n - 1].gen : 10), X = v => L + (v - g0) / (g1 - g0) * (R - L);
-    const txt = (s, x, y, al, c = '#6d7bab') => { g.font = '600 10.5px "Noto Sans KR",system-ui,sans-serif'; g.fillStyle = c; g.textAlign = al; g.fillText(s, x, y); };
+    const txt = (s, x, y, al, c = '#6d7bab') => { g.font = '600 10.5px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif'; g.fillStyle = c; g.textAlign = al; g.fillText(s, x, y); };
     const rule = (y, s) => { g.strokeStyle = '#e1eafb'; g.lineWidth = 1; g.beginPath(); g.moveTo(L, y); g.lineTo(R, y); g.stroke(); txt(s, L - 5, y + 3.5, 'right'); };
     const line = (pts, c) => { if (!pts.length) return; g.strokeStyle = c; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); const [x, y] = pts[pts.length - 1]; g.fillStyle = c; g.beginPath(); g.arc(x, y, 3.2, 0, TAU); g.fill(); };
     const ya = v => h1 - v * (h1 - 20);
@@ -176,11 +183,11 @@ export function initLab({ S, save, $, audio, toast, confirmBox, segBind, startRa
     for (let j = 0; j < NO; j++) { k++; for (let i = 0; i < NH; i++) link(x1, yy(i, NH), x2, yy(j, NO), w[k++], h[i]); }
     g.globalAlpha = 1;
     const node = (cx, cy, v, r) => { const m = Math.min(1, Math.abs(v)); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); g.globalAlpha = m; g.fillStyle = v >= 0 ? '#1fc7b4' : '#ff4f7f'; g.fill(); g.globalAlpha = 1; g.strokeStyle = COL.line; g.lineWidth = 1.4; g.stroke(); };
-    const tx = (s, a, b, al) => { g.font = '600 10.5px "Noto Sans KR",system-ui,sans-serif'; g.fillStyle = COL.line; g.textAlign = al; g.fillText(s, a, b + 3.6); };
+    const tx = (s, a, b, al) => { g.font = '600 10.5px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif'; g.fillStyle = COL.line; g.textAlign = al; g.fillText(s, a, b + 3.6); };
     for (let i = 0; i < NI; i++) { node(x0, yy(i, NI), x[i], 4); tx(IN_NAMES[i], x0 - 8, yy(i, NI), 'right'); }
     for (let i = 0; i < NH; i++) node(x1, yy(i, NH), h[i], 5);
     const act = [o[0] < -0.12 ? '왼쪽' : o[0] > 0.12 ? '오른쪽' : '똑바로', o[1] < -0.7 ? '브레이크' : o[1] > -0.35 ? '가속' : '발 떼기', o[2] > 0.3 ? '드리프트!' : '-', o[3] > 0.3 ? '부스터!' : '-', o[4] > 0.3 ? '다시 밟기!' : '-'];
-    for (let i = 0; i < NO; i++) { const y = yy(i, NO); node(x2, y, o[i], 7); tx(OUT_NAMES[i], x2 + 12, y - 7, 'left'); g.font = '400 12.5px Jua,"Noto Sans KR",sans-serif'; g.fillStyle = '#f0387a'; g.fillText(act[i], x2 + 12, y + 12); }
+    for (let i = 0; i < NO; i++) { const y = yy(i, NO); node(x2, y, o[i], 7); tx(OUT_NAMES[i], x2 + 12, y - 7, 'left'); g.font = '700 12.5px "Pretendard","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif'; g.fillStyle = '#f0387a'; g.fillText(act[i], x2 + 12, y + 12); }
   }
 
   // ---------------------------------------------------------------- 3D 레이스

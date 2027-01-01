@@ -15,9 +15,18 @@ export const BASE = new URL('../models/', import.meta.url).href;
 export let LOW = false;                       // 낮은 품질: 반짝이 재질 → 일반 재질
 export function setLow(v) { LOW = toonCfg.low = !!v; }
 
+// 작은 부품의 삼각형만 눈에 띄지 않게 줄임 (오차 2~3mm). 차체 판과 무늬는 그대로 (낮은 품질은 전부 더 줄임)
+function trim(root) {
+  if (root.userData.trim) return root; root.userData.trim = 1;
+  root.traverse(o => {
+    const g = o.geometry; if (!o.isMesh || !g.attributes.kind) return; const A = g.index.array, sp = (LOW ? g.userData.lock : g.userData.split) | 0, t = new THREE.BufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(new THREE.BufferAttribute(A.slice(sp), 1));
+    const L = lighter(t, o.parent.name === 'Body' ? (LOW ? 0.0045 : 0.0014) : LOW ? 0.012 : 0.005); if (L === t) return; const B = L.index.array, I = new A.constructor(sp + B.length); I.set(A.subarray(0, sp)); I.set(B, sp); g.setIndex(new THREE.BufferAttribute(I, 1));
+  });
+  return root;
+}
 export function loadGLB(path) {
   const own = /^karts\/(k\d+)\.glb$/.exec(path);      // 코드로 만든 카트 (k21~)
-  if (own && hasModel(own[1]) && !cache.has(path)) cache.set(path, Promise.resolve().then(() => buildKart(own[1])));
+  if (own && hasModel(own[1]) && !cache.has(path)) cache.set(path, lodReady.then(() => trim(buildKart(own[1]))));
   if (!cache.has(path)) {
     cache.set(path, new Promise((ok, no) => loader.load(BASE + path + (window.BKX_GLB_EXT || ''), g => { g.scene.traverse(c => { if (c.isMesh) { c.geometry.userData.cached = true; const ms = Array.isArray(c.material) ? c.material : [c.material]; ms.forEach(m => m && (m.userData.cached = true)); } }); ok(g.scene); }, undefined, e => no(e))).catch(e => { console.warn('모델 불러오기 실패', path, e); cache.delete(path); return null; }));
   }
@@ -25,8 +34,9 @@ export function loadGLB(path) {
 }
 
 function simpleMat(m) {
-  if (!LOW || !m || !m.isMeshPhysicalMaterial) return m;
+  if (!LOW || !m || !(m.isMeshPhysicalMaterial || (m.isMeshStandardMaterial && m.transparent))) return m;
   if (!m.userData.low) {
+    if (m.transparent) return m.userData.low = new THREE.MeshLambertMaterial({ color: m.color, transparent: true, opacity: Math.min(1, m.opacity + 0.1), depthWrite: m.depthWrite, side: m.side, name: m.name });
     const s = new THREE.MeshStandardMaterial({ color: m.color, roughness: m.roughness, metalness: m.metalness, emissive: m.emissive,
       emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, name: m.name });
     m.userData.low = s;

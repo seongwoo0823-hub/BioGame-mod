@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+// 찍은 사진 여러 장을 한 장으로: ?dir=kart/x&list=a,b,c&cols=4&out=kart/x/sheet.jpg
+const q = new URLSearchParams(location.search), L = q.get('list').split(','), n = +(q.get('cols') || 4), W = +(q.get('w') || 480), H = Math.round(W * .5625), c = new OffscreenCanvas(W * n, H * Math.ceil(L.length / n)), g = c.getContext('2d');
+g.font = '700 18px sans-serif';
+await Promise.all(L.map(async (k, i) => { const x = i % n * W, y = (i / n | 0) * H; try { const b = await createImageBitmap(await (await fetch(`/_work/shots/${q.get('dir')}/${k}.jpg`)).blob()); g.drawImage(b, x, y, W, H); } catch (e) {} g.fillStyle = '#000a'; g.fillRect(x, y, 150, 24); g.fillStyle = '#fff'; g.fillText(k.split('/').pop(), x + 6, y + 18); }));
+await fetch('/save?name=shots/' + q.get('out'), { method: 'POST', body: await c.convertToBlob({ type: 'image/jpeg', quality: .88 }) }); document.title = 'END';
+</script>

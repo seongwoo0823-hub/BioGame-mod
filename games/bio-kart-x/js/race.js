@@ -5,6 +5,7 @@ import { BioKartPhysics } from './physics.js';
 import { combinedStats, physicsConfig, gaugeRate, rollItem, KARTS, STAT_KEYS, STAT_MAX } from './data.js';
 import { gearAbility } from './shopdata.js';
 import { moverAt } from './layout.js';
+import { surf } from './path.js';
 import { drive } from './brain.js';
 
 export const FIXED = 1 / 120;
@@ -12,8 +13,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 각도를 -π~π로 (한 바퀴 돈 뒤 방향 계산이 반대로 되던 문제 방지)
 const wrapA = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 const HALF_W = 0.95;            // 카트 반폭
-const KART_LEN = 2.3;
+const BOX_W = 1.02, BOX_L = 1.32;     // 카트끼리 부딪힐 때의 반폭 · 반길이 (보이는 차체 2.0 x 2.6m)
+// 비탈 중력: 앞뒤로는 GS, 옆으로는 GL (실제 중력 27 중 타이어가 버티는 만큼을 뺀 값)
+const GS = 9, GL = 18, SF = {}, SF2 = {};
 
+const w8 = r => (r._f ? r._f.w : 8) + 1.5;
 let uid = 1;
 export class Racer {
   constructor(race, o) {
@@ -30,7 +34,7 @@ export class Racer {
     const kd = KARTS.find(k => k.id === o.kart);
     this.stats.bike = kd && kd.bike;
     this.cfg = physicsConfig(this.stats);
-    this.phys = new BioKartPhysics(this.cfg);
+    this.phys = new BioKartPhysics(this.cfg); this.phys.extGround = true;   // 땅 높이는 도로 모양을 아는 레이스가 따짐
     this.baseMax = this.cfg.maxForwardSpeed;
     this.weight = this.stats.w;
     this.skill = o.skill ?? 1;
@@ -49,18 +53,19 @@ export class Racer {
     this.wrongWay = 0;
     this.remote = null;   // 온라인: 받은 상태
     this.lastWall = 0;
-    this.br = null; this.bs = 0; this.fly = null;   // 갈림길(지름길) 안에 있으면 그 길과 거리 · 대포로 날아가는 중
+    this.br = null; this.bs = 0; this.fly = null; this.carry = 0; this.slide = 0;   // 갈림길(지름길) 안에 있으면 그 길과 거리 · 대포로 날아가는 중
     this.turn = a => this.phys.turnFrame(a);
   }
   get d() { return this.phys.position.x; }
   set d(v) { this.phys.position.x = v; }
   get y() { return this.phys.position.y; }
   get speed() { return this.phys.forwardSpeed; }
+  get ground() { return this.phys.forwardSpeed + this.carry; }      // 땅 기준 빠르기 (기차 지붕 위에서는 기차 속도를 더함)
   get heading() { return this.phys.heading; }
   get airborne() { return this.phys.airborne; }
   place0(s, d) {
     this.phys.reset({ x: d, y: 0, z: 0 }, 0);
-    this.s = this.prevS = s; this.br = null; this.early = false; this.bs = 0; this.fly = null;
+    this.s = this.prevS = s; this.br = null; this.early = false; this.bs = 0; this.fly = null; this.carry = this.slide = 0;
     this.progress = (this.lap) * this.race.L + s;
   }
 }
@@ -199,7 +204,7 @@ export class Race {
       return;
     }
     if (r.fly) { this.stepFly(r, dt, tr); return; }
-    { const b = r.ai.road; if (r.isAI && b && !r.br && !b.fly) { const e = this.wrapDelta(r.s, b.sa); if (e > 3 && this.wrapDelta(b.m0, r.s) > 1 && tr.enter(r, b, r.turn)) { r.prevS = r.s; r.events.push(['fork', b]); } } }
+    { const b = r.ai.road, s1 = r.s; if (r.isAI && b && !r.br && !b.fly) { const e = this.wrapDelta(r.s, b.sa); if (e > 3 && this.wrapDelta(b.m0, r.s) > 1 && tr.enter(r, b, r.turn)) { this.countLap(r, s1); r.events.push(['fork', b]); } } }
     const f = tr.at(r, r._f || (r._f = {})), s00 = r.s, b00 = r.br, bs00 = r.bs;
     // 입력 가공 (상태이상)
     const inp = { ...r.input };
@@ -212,9 +217,13 @@ export class Race {
     if (fx.magnet > 0) maxV += 6;
     if (r.goo > 0) maxV *= p.boost.nitroActive || p.boost.exceedActive ? 0.92 : 0.62;
     if (r.belt) maxV += r.belt * 0.7;
+    // 비탈: 오르막에서는 최고 속도가 낮아지고 내리막에서는 높아짐
+    if (!(f.f & 8) && f.uy > 0.5) maxV *= clamp(1 - 0.3 * f.ty, 0.9, 1.12);
     p.config.maxForwardSpeed = maxV;
-    const prevZ = p.position.z = 0;
+    const prevZ = p.position.z = 0, x0 = p.position.x, air0 = p.airborne, h0 = air0 ? tr.high(r) : 0;
+    const sf = surf(f, x0, SF), a0 = p.airborne ? 0 : sf.a;
     p.step(inp, dt);
+    if (a0) p.position.x = x0 + (p.position.x - x0) * Math.cos(a0);      // 벽을 타는 중: 옆으로 간 거리는 벽면을 따라 잼
     // ---- 곡선 좌표 보정
     const dz = p.position.z - prevZ;
     const k = f.k, denom = clamp(1 - k * p.position.x, 0.35, 1.8);
@@ -227,7 +236,7 @@ export class Race {
       p.velocity.x = vx * c + vz * s; p.velocity.z = -vx * s + vz * c;
     }
     r.prevS = r.s;
-    tr.travel(r, dsC, r.turn);
+    tr.travel(r, dsC + r.carry * dt, r.turn);
     if (r.br !== b00 && r.br && !r.early) r.events.push(['fork', r.br]);
     p.position.z = 0;
     // 경사 (오르막 감속 · 내리막 가속), 루프는 약하게
@@ -235,7 +244,18 @@ export class Race {
       const g = (f.f & 8) ? 6 : 9;
       const fwd = p.forward, ax = -g * f.ty;
       p.velocity.x += fwd.x * ax * dt; p.velocity.z += fwd.z * ax * dt;
+      // 기울어진 길 · 하프파이프: 중력이 낮은 쪽으로 끌어당김. 커브에서는 원심력과 맞서므로 기운 커브를 더 쉽게 돎
+      const side = GL * ((f.ry ? f.ry * clamp((f.uy - 0.5) * 5, 0, 1) : 0) + Math.sin(a0));
+      if (side && !(f.f & 8)) {
+        p.pull(-side, dt);
+        // 벽에서 느려지면 타이어가 못 버티고 바닥으로 미끄러짐
+        if (a0) { const v = p.speed, hold = clamp((v - 7) / 9, 0, 1); r.slide = (r.slide - side * (1 - hold) * dt) * Math.exp(-(1 + hold * 9) * dt); p.position.x += r.slide * Math.cos(a0) * dt; }
+      }
+      if (!a0) r.slide = 0;
+      // 빠르게 언덕 꼭대기를 넘으면 붕 뜸 (도로가 아래로 휘는 정도가 중력보다 셀 때)
+      if (f.kv > 0.008 && !(f.f & 15) && f.uy > 0.8 && !f.pipe && p.forwardSpeed ** 2 * f.kv > 1.6 * p.config.gravity) p.launch(p.forwardSpeed * f.ty);
     }
+    if (air0 && p.airborne) this.glide(r, p, h0);
     // 스핀 · 버블: 감속
     if (fx.spin > 0 || fx.flip > 0) { p.velocity.x *= Math.exp(-2.6 * dt); p.velocity.z *= Math.exp(-2.6 * dt); }
     if (fx.bubble > 0) { p.velocity.x *= Math.exp(-1.2 * dt); }
@@ -244,17 +264,26 @@ export class Race {
       const dd = r.magTarget.d - p.position.x; p.velocity.x += clamp(dd, -3, 3) * 2.5 * dt;
       if (p.boost.miniTime < 0.1) p.boost.miniTime = 0.2;
     }
-    // 랩 계산
-    const ds = this.wrapDelta(r.s, r.prevS);
-    if (r.prevS > this.L * 0.75 && r.s < this.L * 0.25 && ds > 0) this.crossLine(r, 1);
-    else if (r.prevS < this.L * 0.25 && r.s > this.L * 0.75 && ds < 0) this.crossLine(r, -1);
+    this.countLap(r, r.prevS);
     r.progress = r.lap * this.L + r.s;
     // 역주행 감지
     r.wrongWay = (Math.cos(p.heading) < -0.3 && p.forwardSpeed > 3) ? r.wrongWay + dt : Math.max(0, r.wrongWay - dt * 2);
+    // ---- 기차 지붕: 지붕에 있는 동안에는 기차와 함께 움직임 (올라타고 내릴 때 땅 기준 속도는 그대로)
+    const on = r.br && r.br.deck && !p.airborne && tr.gapAt(r) && tr.deckRoom(r.br, r.bs, this.time) >= 0;
+    if (on && !r.carry) { r.carry = r.br.deck.rail.v; p.velocity.z -= r.carry; r.events.push(['ride']); } else if (!on && r.carry) { p.velocity.z += r.carry; r.carry = 0; }
     // ---- 벽 / 낭떠러지
-    const w = tr.lim(r, Math.sign(p.position.x) || 1), open = (f.f & 1) !== 0, gap = tr.gapAt(r);
+    const w = tr.lim(r, Math.sign(p.position.x) || 1), open = (f.f & 1) !== 0, gap = tr.gapAt(r) && !on;
     const ad = Math.abs(p.position.x);
-    if (!open && !(f.f & 2)) {
+    const fp = f.pipe ? tr.at(r, SF2).pipe : 0;
+    if (fp && !open) {
+      // 하프파이프 입술: 빠르게 벽을 타고 오르면 위로 솟았다가 벽 안쪽으로 다시 내려앉음
+      const lip = w - HALF_W * 0.6;
+      if (ad > lip) {
+        const sgn = Math.sign(p.position.x), out = p.velocity.x * sgn; p.position.x = sgn * lip;
+        if (!p.airborne && out > 5) { const a = Math.abs(surf(f, lip, SF).a); p.launch(out * Math.sin(a) + p.forwardSpeed * f.ty); p.position.x = sgn * (lip - 0.05); p.velocity.x = -sgn * 1.6; p.heading *= 0.35; p.drift.active = false; r.events.push(['jump']); r.events.push(['lip']); }
+        else if (out > 0) { p.velocity.x = 0; if (Math.sin(p.heading) * sgn > 0) p.heading *= 0.9; }
+      }
+    } else if (!open && (!(f.f & 2) || on)) {
       if (ad > w - HALF_W) {
         const pen = ad - (w - HALF_W), sgn = Math.sign(p.position.x);
         const vn = -p.velocity.x * sgn;      // 벽 쪽으로 들어가는 속도는 음수
@@ -274,7 +303,7 @@ export class Race {
     for (const rp of tr.ramps) {
       if (rp.br ? r.br === rp.br && b00 === rp.br && bs00 < rp.bs && r.bs >= rp.bs && !p.airborne : !r.br && !b00 && this.wrapDelta(r.s, rp.s) >= 0 && this.wrapDelta(r.prevS, rp.s) < 0 && !p.airborne) {
         const v = Math.max(0, p.forwardSpeed);
-        if (v > 6) { p.airborne = true; p.grounded = false; p.verticalVelocity = Math.min(15, 3 + v * 0.24); r.events.push(['jump']); }
+        if (v > 6) { p.launch(v * rp.up); r.events.push(['jump']); }      // 점프대 기울기 그대로 쏘아져 포물선을 그림
       }
     }
     // 착지 / 구덩이
@@ -298,7 +327,7 @@ export class Race {
     }
     // ---- 부스터 패드 / 링
     for (const pd of tr.pads) if (Math.abs(this.rel(r, pd)) < 2.2 && Math.abs(p.position.x - pd.d) < 1.9 && !p.airborne) { if (p.boost.nitroTime < 0.5) { p.activateNitro(0.9); r.events.push(['pad']); } }
-    for (const sp of tr.springs) if (!p.airborne && fx.flip <= 0 && Math.abs(this.rel(r, sp)) < sp.r && Math.abs(p.position.x - sp.d) < sp.r) { p.airborne = true; p.grounded = false; p.verticalVelocity = 13.5; p.velocity.z = Math.max(p.velocity.z, 24); r.events.push(['spring', sp]); }
+    for (const sp of tr.springs) if (!p.airborne && fx.flip <= 0 && Math.abs(this.rel(r, sp)) < sp.r && Math.abs(p.position.x - sp.d) < sp.r) { p.launch(13.5 + p.forwardSpeed * f.ty); p.velocity.z = Math.max(p.velocity.z, 24); r.events.push(['spring', sp]); }
     if (!r.br) for (const b of tr.branches) if (b.fly && !p.airborne && !r.finished && this.wrapDelta(r.s, b.sa) >= 0 && this.wrapDelta(s00, b.sa) < 0 && Math.abs(p.position.x - b.d0) < 2.4) { r.br = b; r.bs = 0; r.d -= b.d0; r.fly = { v: 34 }; p.drift.active = false; r.events.push(['cannon', b]); return; }
     this.stepMovers(r, dt);
     if (fx.fall > 0) return;
@@ -334,12 +363,20 @@ export class Race {
     fx.boostVis = Math.max(fx.boostVis, p.boost.nitroActive ? 0.25 : p.boost.miniActive ? 0.15 : 0);
   }
 
+  // 공중: 도로가 오르내리거나 벽이 솟은 만큼 '노면에서 잰 높이' 를 고쳐, 세계 좌표로는 늘 같은 중력의 포물선이 되게 함
+  glide(r, p, h0) {
+    const f = this.track.at(r, SF2); if (f.uy < 0.6) { p.touch(0); return; }        // 뒤집힌 길에서는 길 기준으로
+    p.position.y -= (this.track.high(r) - h0) / f.uy;
+    const a = surf(f, p.position.x, SF).a, slope = p.forwardSpeed * f.ty + p.velocity.x * Math.sin(a);
+    if (p.position.y <= 0 && p.verticalVelocity > slope) p.position.y = 0.01; else if (p.touch(slope) && a) p.velocity.x *= Math.cos(a);
+  }
   // 대포: 정해진 하늘길을 따라 날아감 (조작 없음)
   stepFly(r, dt, tr) {
     const p = r.phys, b = r.br, s0 = r.s; r.fly.v = Math.min(b.fv ??= Math.max(38, Math.min(66, b.S.L / Math.max(1, b.mainLen / 47 - 3.2))), r.fly.v + 60 * dt);   // 긴 구간을 건너뛰는 대포는 천천히 날아 이득이 3~4초쯤
     p.airborne = true; p.grounded = false; p.position.y = 0; p.verticalVelocity = 0; p.heading *= Math.exp(-5 * dt); p.position.x *= Math.exp(-1.6 * dt); p.velocity.x = 0; p.velocity.z = r.fly.v; p.position.z = 0;
-    r.bs += r.fly.v * dt; r.prevS = s0;
+    r.bs += r.fly.v * dt;
     if (r.bs >= b.g1) { const d = r.d; r.br = null; r.bs = 0; r.s = b.m1; r.d = d; r.fly = null; p.airborne = false; p.grounded = true; p.velocity.z = 46; p.activateNitro(0.9); r.fx.invuln = Math.max(r.fx.invuln, 0.8); r.events.push(['cannonland']); } else r.s = b.sOf(r.bs);
+    r.prevS = s0; this.countLap(r, s0);
     r.progress = r.lap * this.L + r.s;
   }
   // 움직이는 장치와 바닥 장치
@@ -347,13 +384,15 @@ export class Race {
     const p = r.phys, fx = r.fx, d = p.position.x, y = p.position.y, vz = p.velocity.z; r.belt = 0; r.goo = Math.max(0, (r.goo || 0) - dt); r.wind = 0;
     for (const m of this.track.movers) {
       const e = this.rel(r, m); if (e > 60 || e < -60) continue;
+      if (m.type === 'train') continue;
+      if (m.type === 'cross') { this.stepCross(r, m, e, d, y, vz); continue; }
       if (m.type === 'wind') { if (Math.abs(e) < m.len / 2 && !p.airborne) { moverAt(m, this.time); p.velocity.x += m.a * m.f * dt; r.wind = m.a; } continue; }
       if (m.type === 'belt') { if (Math.abs(e) < m.len / 2 && Math.abs(d - m.d) < m.hw && !p.airborne) { r.belt = m.v; p.velocity.z += (m.v > 0 ? 22 : -16) * dt; } continue; }
       if (m.type === 'goo') { if (Math.abs(e) < m.len / 2 && Math.abs(d - m.d) < m.hw && !p.airborne && !r.goo) r.events.push(['goo']); if (Math.abs(e) < m.len / 2 && Math.abs(d - m.d) < m.hw && !p.airborne) r.goo = 0.35; continue; }
       if (r.finished || (r.mvT || 0) > this.time || fx.invuln > 0) continue;
       moverAt(m, this.time); if (!m.on) continue;
       const de = e - m.cs, dd = d - m.d - m.cd;
-      if (m.type === 'geyser') { if (Math.hypot(de, dd) < m.r && !p.airborne) { p.airborne = true; p.grounded = false; p.verticalVelocity = 14; r.mvT = this.time + 0.8; r.events.push(['geyser']); } continue; }
+      if (m.type === 'geyser') { if (Math.hypot(de, dd) < m.r && !p.airborne) { p.launch(14); r.mvT = this.time + 0.8; r.events.push(['geyser']); } continue; }
       if (m.type === 'gate') { if (Math.abs(de) < 1.4 && y < 3) { const left = d < 0; if ((left ? m.l : m.rr) > 0.35) this.knock(r, left ? 1 : -1, 0.4, m); } continue; }
       if (m.type === 'spin') { const c = Math.cos(m.a), s = Math.sin(m.a), R = m.w * 0.94, u = de * c + dd * s, q = -de * s + dd * c; if (Math.abs(q) < 1.25 && Math.abs(u) < R && y < 1.5) this.knock(r, Math.sign(dd) || 1, 0.5, m); else if (Math.hypot(de, dd) < 1.9 && y < 2) this.knock(r, Math.sign(dd) || 1, 0.5, m); continue; }
       if (m.type === 'pend' && m.cy > 2.4) continue;
@@ -361,6 +400,15 @@ export class Race {
         if (m.type === 'press') { r.mvT = this.time + 1.6; if (this.hit(r, 'shock', null, 'press')) { p.velocity.z *= 0.35; r.events.push(['squash']); } } else this.knock(r, Math.sign(dd) || 1, m.type === 'walk' ? 0.6 : 0.5, m);
       }
     }
+  }
+  // 건널목 기차: 옆구리는 단단한 벽(앞뒤로 튕김), 기관차 앞에 있으면 기차 속도로 옆으로 밀려남
+  stepCross(r, m, e, d, y, vz) {
+    moverAt(m, this.time); if (!m.on || y > 3.4 || Math.abs(e) > m.hl + 1.2) return;
+    const p = r.phys, x = d * m.dir; if (x > m.h + 1 || x < m.h - m.tl - 1) return;
+    const nose = x > m.h - 2.2; if (this.time < (r.mvT || 0) && nose) return;
+    const sg = Math.sign(e) || -1, pen = m.hl + 1.2 - Math.abs(e);
+    if (!nose) { this.shove(r, sg * pen); if (vz * sg < 0) { p.velocity.z = -0.3 * vz; p.velocity.x += m.dir * m.v * 0.12; if (Math.abs(vz) > 8) { p.drift.active = false; r.fx.hitT = 0.5; r.events.push(['knock', 'cross']); } } return; }
+    r.mvT = this.time + 1.2; if (this.hit(r, 'flip', null, 'train')) { p.velocity.x = m.dir * m.v * 0.6; p.velocity.z *= 0.4; r.events.push(['knock', 'cross']); }
   }
   knock(r, dir, keep, m) {
     const p = r.phys; r.mvT = this.time + 1.1; r.fx.hitT = 0.5;
@@ -376,14 +424,17 @@ export class Race {
     if (r.afterHit && fx.spin <= 0 && fx.flip <= 0 && fx.bubble <= 0 && fx.shrink <= 0 && fx.fall <= 0 && !r.phys.airborne) { r.afterHit = 0; r.phys.activateNitro(ab.after); r.events.push(['pet', 'after']); }
   }
 
+  // 결승선을 넘었나: s 가 s0 에서 지금 자리로 바뀔 때마다 부름. 한 번에 반 바퀴 넘게 바뀌면 선을 지난 것
+  //   (달리기 · 밀려남 · 갈림길 드나듦 · 대포 · 다시 나오기가 모두 이것 하나로 셈. 뒤로 넘으면 바퀴를 되돌림)
+  countLap(r, s0) { const d = r.s - s0; if (d < -this.L / 2) this.crossLine(r, 1); else if (d > this.L / 2) this.crossLine(r, -1); }
   crossLine(r, dir) {
     if (dir > 0) {
       r.lap++;
-      if (r.lap >= 1 && !r.finished) {
+      if (r.lap > r.lapTimes.length && !r.finished) {      // 뒤로 밀려 선을 다시 넘은 것은 새 바퀴로 세지 않음
         const lt = this.time - r.lapStart; r.lapTimes.push(lt); r.lapStart = this.time;
         if (!r.bestLap || lt < r.bestLap) r.bestLap = lt;
       }
-      if (r.lap === 0) r.lapStart = Math.max(0, this.time);
+      if (r.lap === 0 && !r.lapStart) r.lapStart = Math.max(0, this.time);      // 출발 뒤 처음 넘은 때만
       if (r.lap >= this.laps && !r.finished) {
         r.finished = true; r.finishTime = this.time - (this.t0 || 0);
         this.ev('finish', r);
@@ -395,7 +446,7 @@ export class Race {
 
   fall(r) {
     if (r.fx.fall > 0) return;
-    r.fx.fall = 1.2; r.events.push(['fall']);
+    r.fx.fall = 1.2; r.events.push(['fall']); if (r.carry) { r.phys.velocity.z += r.carry; r.carry = 0; }
     // 다시 나올 곳: 구덩이면 그 끝, 아니면 지금 자리
     let s = r.s; r.respB = null;
     if (r.br) { r.respB = r.br; const j = r.br.jump; r.respBs = j && r.bs > j[0] - 40 && r.bs < j[1] + 6 ? j[1] + 5 : r.bs; return; }
@@ -403,10 +454,9 @@ export class Race {
     r.respawnS = s;
   }
   respawn(r) {
-    const p = r.phys, B = r.respB, s = B ? B.sOf(r.respBs) : r.respawnS; r.respB = null; r.fly = null; r.goo = 0;
-    const crossed = this.wrapDelta(s, r.s) > 0 && r.s > this.L * 0.75 && s < this.L * 0.25;
-    if (crossed) this.crossLine(r, 1);
-    r.prevS = r.s = this.track.wrap(s); r.br = B; r.bs = B ? r.respBs : 0;
+    const p = r.phys, B = r.respB, s = B ? B.sOf(r.respBs) : r.respawnS; r.respB = null; r.fly = null; r.goo = 0; r.carry = r.slide = 0;
+    const s0 = r.s;
+    r.prevS = r.s = this.track.wrap(s); r.br = B; r.bs = B ? r.respBs : 0; this.countLap(r, s0);
     p.reset({ x: 0, y: 0, z: 0 }, 0);
     p.velocity.z = 14; r.fx.invuln = 1.8; r.events.push(['respawn']);
     r.progress = r.lap * this.L + r.s;
@@ -468,7 +518,7 @@ export class Race {
     if (Math.random() < (r.ab.blk[src] || 0)) { r.fx.invuln = Math.max(r.fx.invuln, 0.6); r.events.push(['block', src]); return false; }
     const p = r.phys, cut = k => r.ab.cut[k] || 1;
     if (kind === 'spin') { r.fx.spin = 1.3 * cut('spin'); r.fx.spinDir = Math.random() < 0.5 ? -1 : 1; }
-    else if (kind === 'flip') { r.fx.flip = 1.4 * cut('flip'); p.airborne = true; p.grounded = false; p.verticalVelocity = 8; }
+    else if (kind === 'flip') { r.fx.flip = 1.4 * cut('flip'); p.launch(8); }
     else if (kind === 'bubble') { r.fx.bubble = 1.7 * cut('bubble'); }
     else if (kind === 'shock') { r.fx.shrink = 3.2 * cut('shock'); p.boost.nitroTime = 0; p.boost.miniTime = 0; }
     r.fx.hitT = 1.2; r.fx.invuln = Math.max(r.fx.invuln, kind === 'shock' ? 0 : 1.5);
@@ -479,6 +529,11 @@ export class Race {
     if (this.onHit) this.onHit(r, kind, by);
     return true;
   }
+  // 하프파이프 벽에 놓인 것은 바닥 쪽으로 굴러 내려옴 (drag 가 크면 금방 멈춤)
+  roll(o, dt, drag) {
+    const f = this.track.at(o, SF2); if (!f.pipe) { o.vd = 0; return; }
+    const a = surf(f, o.d, SF).a; o.vd = ((o.vd || 0) - GL * Math.sin(a) * dt) * Math.exp(-drag * dt); o.d = clamp(o.d + o.vd * Math.cos(a) * dt, -f.w + 1, f.w - 1);
+  }
   stepProjectiles(dt) {
     for (const pr of this.projectiles) {
       pr.life -= dt;
@@ -486,13 +541,13 @@ export class Race {
         const t = pr.target;
         if (t && !t.finished) {
           const same = (t.br || null) === (pr.br || null), ds = same ? this.rel(t, pr) : 60;
-          pr.v = Math.max(pr.v, t.speed + 18);
+          pr.v = Math.max(pr.v, t.ground + 18);
           if (same) pr.d += clamp(t.d - pr.d, -1, 1) * Math.min(1, dt * 6) * (ds < 25 ? 3 : 1);
           if (Math.abs(ds) < 2.2 && Math.abs(t.d - pr.d) < 2.2) { this.hit(t, 'spin', pr.owner, 'missile'); pr.life = 0; this.ev('explode', t); }
         }
         this.track.travel(pr, pr.v * dt, null, t && t.br);
       } else if (pr.type === 'bubble') {
-        this.track.travel(pr, pr.v * dt);
+        this.track.travel(pr, pr.v * dt); this.roll(pr, dt, 0.8);
         for (const o of this.racers) {
           if (o === pr.owner || o.finished) continue;
           if (Math.abs(this.rel(o, pr)) < 2.2 && Math.abs(o.d - pr.d) < 2.4) { this.hit(o, 'bubble', pr.owner); pr.life = 0; break; }
@@ -501,7 +556,7 @@ export class Race {
     }
     if (this.projectiles.length) this.projectiles = this.projectiles.filter(p => p.life > 0);
     for (const dr of this.drops) {
-      dr.life -= dt; dr.t += dt;
+      dr.life -= dt; dr.t += dt; this.roll(dr, dt, 3);
       if (dr.t < 0.6) continue;
       for (const o of this.racers) {
         if (o.finished || o.y > 1.4) continue;
@@ -516,37 +571,54 @@ export class Race {
     for (const h of this.hazards) if (h.t > 0) h.t -= dt;
   }
 
-  // ---------- 카트끼리 부딪힘
-  // 부딪혀 앞뒤로 밀림: 결승선을 넘나들면 바퀴 수도 맞춤 (안 하면 한 바퀴를 두 번 세게 됨)
-  shove(r, ds) {
-    const s0 = r.s; this.track.travel(r, ds, r.turn);
-    if (!r.br && ds > 0 && r.s < s0 - 9) this.crossLine(r, 1); else if (!r.br && ds < 0 && r.s > s0 + 9) this.crossLine(r, -1);
-    r.prevS = r.s; r.progress = r.lap * this.L + r.s;
+  // ---------- 카트끼리 부딪힘: 보이는 차체와 같은 크기의 상자(2.0 x 2.6m, 보는 방향으로 돌림)를 도로면 위의 실제 자리에서 견줌
+  //   겹친 깊이는 무게에 따라 나눠 밀어내고, 다가오던 속도만 운동량을 지키며 주고받음. 갈림길 드나드는 곳처럼 길이 달라도 같음
+  shove(r, ds) { const s0 = r.s; this.track.travel(r, ds, r.turn); this.countLap(r, s0); r.prevS = r.s; r.progress = r.lap * this.L + r.s; }
+  hull(r) {
+    const f = this.track.at(r, r._cf || (r._cf = {})), h = r._h || (r._h = { f }), d = r.d, y = (f.pipe ? surf(f, d, SF).y : 0) + r.y, c = Math.cos(r.heading), s = Math.sin(r.heading), k = r.fx.shrink > 0 ? 0.62 : 1;
+    h.L = BOX_L * k; h.W = BOX_W * k;
+    h.x = f.px + f.rx * d + f.ux * y; h.y = f.py + f.ry * d + f.uy * y; h.z = f.pz + f.rz * d + f.uz * y;
+    h.fx = f.tx * c + f.rx * s; h.fy = f.ty * c + f.ry * s; h.fz = f.tz * c + f.rz * s; h.sx = f.rx * c - f.tx * s; h.sy = f.ry * c - f.ty * s; h.sz = f.rz * c - f.tz * s;
+    return h;
+  }
+  // 카트 r 을 법선 쪽으로 m 만큼 옮김. 벽에 막혀 못 간 만큼을 돌려줌
+  nudge(r, nx, ny, nz, m) {
+    const f = r._cf, along = (f.tx * nx + f.ty * ny + f.tz * nz) * m, side = (f.rx * nx + f.ry * ny + f.rz * nz) * m;
+    let left = 0; if (Math.abs(along) > 1e-4) this.shove(r, along / clamp(1 - f.k * r.d, 0.35, 1.8));
+    let d = r.d + side; const sg = Math.sign(d) || 1, w = this.track.lim(r, sg) - HALF_W;
+    if (!(f.f & 1) && !r.y && Math.abs(d) > w && side * sg > 0) { const e = Math.min(Math.abs(d) - w, Math.abs(side)); d -= sg * e; left = Math.abs(side) > 1e-6 ? e / Math.abs(side) * Math.abs(m) : 0; }
+    r.d = d; this.hull(r); return left;
   }
   collide() {
-    const rs = this.racers;
-    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
-      const a = rs[i], b = rs[j];
-      if (a.fx.fall > 0 || b.fx.fall > 0 || a.fly || b.fly) continue;
-      if (Math.abs(a.y - b.y) > 1.6) continue;
-      const ds = this.rel(b, a), dd = b.d - a.d;
-      if (Math.abs(ds) > KART_LEN || Math.abs(dd) > HALF_W * 2) continue;
-      const ps = KART_LEN - Math.abs(ds), pd = HALF_W * 2 - Math.abs(dd);
-      const wa = b.weight / (a.weight + b.weight), wb = 1 - wa;
-      const A = a.phys, B = b.phys;
-      if (pd < ps) {
-        const sg = Math.sign(dd) || 1;
-        if (!a.isRemote) A.position.x -= sg * pd * wa; if (!b.isRemote) B.position.x += sg * pd * wb;
-        const va = A.velocity.x, vb = B.velocity.x, imp = (va - vb) * sg;
-        if (imp > 0) { if (!a.isRemote) A.velocity.x -= sg * imp * wa * 1.3; if (!b.isRemote) B.velocity.x += sg * imp * wb * 1.3; }
-        if (!a.isRemote) A.velocity.x -= sg * 2.2 * wa; if (!b.isRemote) B.velocity.x += sg * 2.2 * wb;
-      } else {
-        const sg = Math.sign(ds) || 1;   // b 가 앞
-        if (!a.isRemote) this.shove(a, -sg * ps * wa); if (!b.isRemote) this.shove(b, sg * ps * wb);
-        const va = A.velocity.z, vb = B.velocity.z, imp = (va - vb) * sg;
-        if (imp > 0) { if (!a.isRemote) A.velocity.z -= sg * imp * wa * 0.9; if (!b.isRemote) B.velocity.z += sg * imp * wb * 0.9; }
+    const rs = this.racers, on = this._on || (this._on = []); on.length = 0;
+    for (const r of rs) if (r.fx.fall <= 0 && !r.fly) { this.hull(r); on.push(r); }
+    for (let it = 0; it < 4; it++) {
+      let any = false;
+      for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
+        const a = on[i], b = on[j]; if (a.isRemote && b.isRemote) continue;
+        const P = a._h, Q = b._h, x = Q.x - P.x, y = Q.y - P.y, z = Q.z - P.z; if (x * x + y * y + z * z > 12) continue;
+        const F = P.f; if (Math.abs(x * F.ux + y * F.uy + z * F.uz) > 1.3) continue;
+        // 분리축 4개 가운데 가장 얕게 겹친 쪽
+        let pen = 9, nx = 0, ny = 0, nz = 0;
+        for (let q = 0; q < 4; q++) {
+          const h = q < 2 ? P : Q, g = q & 1, ax = g ? h.sx : h.fx, ay = g ? h.sy : h.fy, az = g ? h.sz : h.fz, e = x * ax + y * ay + z * az;
+          const o = P.L * Math.abs(P.fx * ax + P.fy * ay + P.fz * az) + P.W * Math.abs(P.sx * ax + P.sy * ay + P.sz * az) + Q.L * Math.abs(Q.fx * ax + Q.fy * ay + Q.fz * az) + Q.W * Math.abs(Q.sx * ax + Q.sy * ay + Q.sz * az) - Math.abs(e);
+          if (o < pen) { pen = o; const sg = e < 0 ? -1 : 1; nx = ax * sg; ny = ay * sg; nz = az * sg; if (o <= 0) break; }
+        }
+        if (pen <= 0) continue; any = true;
+        const wa = b.weight / (a.weight + b.weight), wb = 1 - wa, A = a.phys, B = b.phys;
+        if (it === 0) {
+          const f = P.f, g = Q.f, ta = f.tx * nx + f.ty * ny + f.tz * nz, ra = f.rx * nx + f.ry * ny + f.rz * nz, tb = g.tx * nx + g.ty * ny + g.tz * nz, rb = g.rx * nx + g.ry * ny + g.rz * nz;
+          const imp = (A.velocity.z + a.carry) * ta + A.velocity.x * ra - (B.velocity.z + b.carry) * tb - B.velocity.x * rb;
+          if (imp > 0) { const J = imp * (Math.abs(ra) > 0.7 ? 1.25 : 1.1); if (!a.isRemote) { A.velocity.z -= J * wa * ta; A.velocity.x -= J * wa * ra; } if (!b.isRemote) { B.velocity.z += J * wb * tb; B.velocity.x += J * wb * rb; } }
+          if (imp > 3 && this.time - (a.bumpT ?? -9) > 0.4) { a.bumpT = b.bumpT = this.time; a.events.push(['bump']); b.events.push(['bump']); }
+        }
+        // 한 걸음에 밀어내는 양은 정해 둠 (겹쳐서 나타나도 튀지 않고 스르르 벌어짐)
+        const m = Math.min(pen, 0.12); let la = 0, lb = 0;
+        if (!a.isRemote) la = this.nudge(a, nx, ny, nz, -m * wa); if (!b.isRemote) lb = this.nudge(b, nx, ny, nz, m * wb);
+        if (la && !b.isRemote) this.nudge(b, nx, ny, nz, la); else if (lb && !a.isRemote) this.nudge(a, nx, ny, nz, -lb);
       }
-      if ((Math.abs(A.speed - B.speed) > 6 || pd > 0.5) && this.time - (a.bumpT ?? -9) > 0.4) { a.bumpT = b.bumpT = this.time; a.events.push(['bump']); b.events.push(['bump']); }
+      if (!any) break;
     }
   }
 
@@ -572,7 +644,13 @@ export class Race {
   pickRoad(r) {
     const ai = r.ai; if (r.br) { ai.road = null; return; }
     if (ai.road) { const e = this.wrapDelta(ai.road.fly ? ai.road.sa : ai.road.m0, r.s); if (e < -4 || e > 140) ai.road = null; }
-    for (const b of this.track.branches) { const e = this.wrapDelta(b.sa, r.s), key = b.i + ':' + r.lap; if (e > 8 && e < 70 && ai.dec !== key && !(ai.road && ai.road !== b)) { ai.dec = key; ai.road = Math.random() < b.ai * (0.55 + 0.45 * r.skill) + 0.08 * (this.difficulty - 1) && !r.finished ? b : null; } }
+    for (const b of this.track.branches) { const e = this.wrapDelta(b.sa, r.s), key = b.i + ':' + r.lap; if (e > 8 && e < 70 && ai.dec !== key && !(ai.road && ai.road !== b)) { ai.dec = key; ai.road = Math.random() < b.ai * (0.55 + 0.45 * r.skill) + 0.08 * (this.difficulty - 1) && !r.finished && this.deckOk(r, b) ? b : null; } }
+  }
+  // 기차 지붕 길: 도착할 때 기차가 있고, 건너는 동안 기차 앞머리로 떨어지지 않을 만큼 칸이 남았나
+  deckOk(r, b) {
+    if (!b.deck) return true;
+    const v = Math.max(30, r.ground), t = this.time + (this.wrapDelta(b.m0, r.s) + b.jump[0] - b.g0) / v, R = b.deck.rail, len = b.jump[1] - b.jump[0];
+    return this.track.deckRoom(b, b.jump[0], t) > Math.max(40, len * 0.75) && this.track.deckRoom(b, b.jump[1], t + len / 45) > 20 && this.track.deckRoom(b, b.jump[0], t + 0.8) >= 0;
   }
   aimRoad(r) {
     const b = r.ai.road; if (!b || r.br) return null; const e = this.wrapDelta(b.sa, r.s); if (e > 60) return null;
@@ -584,11 +662,27 @@ export class Race {
     for (const m of this.track.movers) {
       const e = this.rel(m, r); if (e < 1 || e > 46 || m.type === 'wind') continue;
       if (m.type === 'belt') { if (m.v > 0) { if (e < 30) target = target * 0.4 + m.d * 0.6; } else if (Math.abs(target - m.d) < m.hw + 1) target = m.d > 0 ? m.d - m.hw - 1.6 : m.d + m.hw + 1.6; continue; }
+      if (m.type === 'train' || m.type === 'cross') continue;
       if (m.type === 'goo') { if (Math.abs(target - m.d) < m.hw + 1) target = m.d > 0 ? m.d - m.hw - 1.6 : m.d + m.hw + 1.6; continue; }
       const t = this.time + e / Math.max(12, v); moverAt(m, t); const c = m.d + m.cd, k = m.r + 1.7;
       if (m.type === 'gate') { target = m.l > 0.2 ? w * 0.5 : m.rr > 0.2 ? -w * 0.5 : target; continue; }
       if (m.type === 'spin') { continue; }
       if ((m.on || m.type === 'press' || m.type === 'geyser') && Math.abs(target - c) < k) target = c > 0 ? c - k : c + k;
+    }
+    return target;
+  }
+  // 다른 카트와 간격 두기: 곁에 있으면 옆으로 벌리고, 앞에 있으면 빈 쪽으로 비켜 가고, 비킬 틈이 없으면 속도를 맞춰 뒤따름
+  spread(r, target, v, w) {
+    const lim = Math.max(0.3, w - 1.5), x = r.d; r.ai.hold = 99;
+    for (const o of this.racers) {
+      if (o === r || o.fly || o.fx.fall > 0 || Math.abs(o.y - r.y) > 1.5) continue;
+      const e = this.rel(o, r); if (e < -3.4 || e > 20) continue;
+      const near = e < 3.4, need = 2.5, dd = target - o.d; if (Math.abs(dd) >= need) continue;
+      if (!near && v - o.speed < (e - 3) * 0.12) continue;            // 가까워지지 않는 앞차
+      let sg = Math.sign(x - o.d) || (r.ai.offset > 0 ? 1 : -1); if (!near && o.d + sg * need > lim !== (sg < 0) && Math.abs(o.d + sg * need) > lim && Math.abs(o.d - sg * need) <= lim) sg = -sg;
+      const t = o.d + sg * need; if (Math.abs(t) <= lim + 0.3) target = clamp(t, -lim, lim);
+      else if (!near || Math.abs(x - o.d) < 1.6) { if (e > 0 && o.speed > 12) r.ai.hold = Math.min(r.ai.hold, o.ground - r.carry + Math.max(0, e - 3.2) * 2.2); }
+      else target = clamp(t, -lim, lim);
     }
     return target;
   }
@@ -618,6 +712,8 @@ export class Race {
     // 난간 없는 길: 드리프트 금지 + 그립으로 돌 수 있는 속도의 90%
     let openNear = false; for (let x = 0; x < 20 + v * 1.2; x += 6) if (FW(x).f & 1) { openNear = true; break; }
     if (openNear) { vTarget = Math.min(vTarget, vGrip * 0.9); if (kmax > 0.02) vTarget *= 0.85; }
+    // 건널목: 기차가 지나가는 때면 지나간 뒤에 닿도록 늦춤
+    if (!r.br) for (const m of tr.movers) if (m.type === 'cross') { const e = this.rel(m, r); if (e < 2 || e > 62) continue; for (let q = 0, t = e / Math.max(10, v); q < 4; q += 0.25) { moverAt(m, this.time + t + q); const c = m.h - m.tl * 0.5; if (!m.on || Math.abs(c) > m.tl * 0.5 + w8(r)) { if (q) vTarget = Math.min(vTarget, Math.max(5, (e - 5) / (t + q + 0.15))); break; } } }
     // 레이싱 라인 + 피하기
     const fA = FW(la);
     const inner = p.drift.active || ai.driftT > 0 ? 0.3 : 0.5;
@@ -634,7 +730,9 @@ export class Race {
     target = clamp(target, -fA.w + 1.6, fA.w - 1.6);
     const openAhead = (FW(10).f & 1) || (FW(25).f & 1) || (FW(0).f & 1);
     if (openAhead) target *= 0.25;
+    target = this.spread(r, target, v, fA.w);
     const go = this.aimRoad(r); if (go !== null) target = go;
+    if (r.ai.hold < vTarget) vTarget = r.ai.hold;
     ai.target = target;
     // 목표점 방향 (도로가 la 동안 휘는 만큼 절반을 더함) + 벽 가까우면 벗어나기
     const w0 = FW(0).w, wR = tr.lim(r, 1), wL = tr.lim(r, -1);
@@ -731,7 +829,7 @@ export class Race {
   }
   netState(r) {
     const p = r.phys, fx = r.fx;
-    return { q: r.br ? r.br.i + 1 : 0, u: +r.bs.toFixed(2), s: +r.s.toFixed(2), d: +p.position.x.toFixed(2), y: +p.position.y.toFixed(2), h: +p.heading.toFixed(3), v: +p.forwardSpeed.toFixed(1), lap: r.lap,
+    return { q: r.br ? r.br.i + 1 : 0, u: +r.bs.toFixed(2), s: +r.s.toFixed(2), d: +p.position.x.toFixed(2), y: +p.position.y.toFixed(2), h: +p.heading.toFixed(3), v: +r.ground.toFixed(1), lap: r.lap,
       dr: p.drift.active ? p.drift.direction : 0, b: p.boost.nitroActive || p.boost.miniActive ? 1 : 0, fin: r.finished ? 1 : 0, ft: r.finishTime, dnf: r.dnf ? 1 : 0,
       fx: (fx.spin > 0 ? 1 : 0) | (fx.bubble > 0 ? 2 : 0) | (fx.shrink > 0 ? 4 : 0) | (fx.shield > 0 ? 8 : 0) | (fx.flip > 0 ? 16 : 0) | (p.boost.exceedActive ? 32 : 0) };
   }

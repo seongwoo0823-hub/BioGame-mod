@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>webp</title>
+<script type="module">
+// out/*.png → webp(용량 한도 안에서 가장 높은 품질) + 수치 점검 + 3x3 확인판.  ?f=sky_day,asphalt_c ...
+const q = new URLSearchParams(location.search), log = {}, save = (n, b) => fetch('/save?name=' + encodeURIComponent('kart/' + n), { method: 'POST', body: b });
+const img = s => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error('없음 ' + s)); i.src = s + '?' + Date.now(); });
+const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+const blob = (c, t, k) => new Promise(r => c.toBlob(r, t, k));
+try {
+  for (const f of q.get('f').split(',')) {
+    const r = log[f] = {}; try {
+      const i = await img('/_work/kart/png/' + f + '.png'), [c, x] = cv(i.width, i.height), W = i.width, H = i.height; x.fillRect(0, 0, W, H); x.drawImage(i, 0, 0);
+      const D = x.getImageData(0, 0, W, H), d = D.data; let alpha = 255; for (let k = 3; k < d.length; k += 4) alpha = Math.min(alpha, d[k]); r.alpha = alpha;
+      const sq = (X, n, S) => { let t = 0; for (let v = 0; v < n; v++) for (let k = 0; k < 3; k++) { const A = X(v); t += Math.abs(d[A[0] * 4 + k] - d[A[1] * 4 + k]); } return t; }; { let a = 0, b = 0; for (let k = 8; k < W - 8; k += 8) a += sq(v => [v * W + k, v * W + k + 1], H); for (let k = 8; k < H - 8; k += 8) b += sq(v => [k * W + v, (k + 1) * W + v], W); r.rawX = +(sq(v => [v * W + W - 1, v * W], H) / (a / Math.floor((W - 9) / 8))).toFixed(2); r.rawY = +(sq(v => [(H - 1) * W + v, v], W) / (b / Math.floor((H - 9) / 8))).toFixed(2); }
+      const sky = f.startsWith('sky'), nor = f.endsWith('_n'), lim = (sky ? 130 : 60) * 1000;
+      let lo = .3, hi = .97, best = null; for (let k = 0; k < 7; k++) { const m = k ? (lo + hi) / 2 : hi, b = await blob(c, 'image/webp', m); if (b.size <= lim) { best = b; r.q = +m.toFixed(3); lo = m; if (!k) break; } else hi = m; }
+      if (!best) best = await blob(c, 'image/webp', .3), r.over = 1; r.kb = +(best.size / 1024).toFixed(1); await save('web/' + f + '.webp', best);
+      // 다시 읽어 오차와 이음매 확인. 이음매 = 양 끝 줄의 차이 ÷ 안쪽 이웃 줄의 평균 차이 (1 근처면 이어짐)
+      const u = URL.createObjectURL(best), j = await new Promise(a => { const e = new Image(); e.onload = () => a(e); e.src = u; }); const [c2, y] = cv(W, H); y.drawImage(j, 0, 0); const e = y.getImageData(0, 0, W, H).data;
+      let s = 0; for (let k = 0; k < d.length; k += 4) for (let t = 0; t < 3; t++) s += (d[k + t] - e[k + t]) ** 2; r.psnr = +(10 * Math.log10(65025 / (s / (W * H * 3)))).toFixed(1);
+      const col = (a, b) => { let t = 0; for (let v = 0; v < H; v++) for (let k = 0; k < 3; k++) t += Math.abs(e[(v * W + a) * 4 + k] - e[(v * W + b) * 4 + k]); return t / H / 3; }, row = (a, b) => { let t = 0; for (let v = 0; v < W; v++) for (let k = 0; k < 3; k++) t += Math.abs(e[(a * W + v) * 4 + k] - e[(b * W + v) * 4 + k]); return t / W / 3; };
+      let cm = 0, rm = 0; for (let k = 8; k < W - 8; k += 8) cm += col(k, k + 1); for (let k = 8; k < H - 8; k += 8) rm += row(k, k + 1); cm /= Math.floor((W - 9) / 8); rm /= Math.floor((H - 9) / 8);
+      r.seamX = +(col(W - 1, 0) / cm).toFixed(2); if (!sky) r.seamY = +(row(H - 1, 0) / rm).toFixed(2);
+      const m = [0, 0, 0]; for (let k = 0; k < e.length; k += 4) for (let t = 0; t < 3; t++) m[t] += e[k + t]; r.mean = m.map(v => +(v / (W * H) / 255).toFixed(3)); r.lum = +(.2126 * r.mean[0] + .7152 * r.mean[1] + .0722 * r.mean[2]).toFixed(3);
+      if (!sky) { const B = []; for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { let t = 0; for (let v = a * H / 8; v < (a + 1) * H / 8; v++) for (let h = b * W / 8; h < (b + 1) * W / 8; h++) t += e[(v * W + h) * 4 + 1]; B.push(t / (W * H / 64) / 255); } r.blotch = +(Math.max(...B) - Math.min(...B)).toFixed(3);
+        const [g, z] = cv(1100, 540); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) z.drawImage(j, a * 180, b * 180, 180, 180); z.drawImage(j, 560, 0, 540, 540); await save('see/' + f + '.jpg', await blob(g, 'image/jpeg', .92)); }
+      else { const p = k => '#' + [0, 1, 2].map(t => { let s = 0; for (let h = 0; h < W; h++) s += e[(k * W + h) * 4 + t]; return Math.round(s / W).toString(16).padStart(2, '0'); }).join(''); r.horizon = p(511); r.at10 = p(455); r.at30 = p(341); r.zenith = p(20); const [g, z] = cv(1400, 1130); z.drawImage(j, 0, 0, 1400, 700); z.drawImage(j, +(q.get('cx') || 620), 250, 800, 250, 0, 705, 1400, 425); await save('see/' + f + '.jpg', await blob(g, 'image/jpeg', .92)); }
+    } catch (e) { r.err = String(e.stack || e); }
+  }
+} catch (e) { log.err = String(e); }
+await save('webp.json', JSON.stringify(log, null, 0).replace(/},/g, '},\n')); document.title = 'END';
+</script>

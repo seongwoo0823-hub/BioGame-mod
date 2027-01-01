@@ -2,32 +2,47 @@
 import * as THREE from 'three';
 import { buildRacer } from './rider.js';
 import { toonGeo } from './gear3d.js';
-import { sph, cyl, plate } from './kartmodels.js';
-import { toonMat, lineMat } from './toon.js';
+import { cyl } from './kartmodels.js';
+import { toonMat } from './toon.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { audio } from './audio.js';
 
-const PI = Math.PI, COL = { n: ['#4fb4ff', '#1450c8'], r: ['#c57bff', '#4a14b0'], h: ['#ffd84a', '#d0400f'] };
+const PI = Math.PI, COL = { n: ['#5fb0f0', '#0c1626'], r: ['#b070ff', '#160c2a'], h: ['#ffc040', '#22130a'] };
 const rnd = k => (Math.random() - 0.5) * 2 * k, ease = t => 1 - (1 - t) ** 3, back = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-const mesh = (list, line = 0.02) => { const g = toonGeo(list), m = new THREE.Mesh(g, toonMat()); m.add(new THREE.Mesh(g, lineMat(line))); return m; };
-const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+// 모서리를 둥글린 상자 (칸을 나눈 정육면체를 안쪽 상자에서 r 만큼 밀어냄)
+function rbox(w, h, d, r, n = 4) {
+  const g = new THREE.BoxGeometry(1, 1, 1, n * 2, n * 2, n * 2), p = g.attributes.position, m = g.attributes.normal, v = new THREE.Vector3(), c = new THREE.Vector3(), H = [w / 2 - r, h / 2 - r, d / 2 - r];
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const s = [v.x, v.y, v.z].map(x => Math.abs(x) < 1e-5 ? 0 : Math.sign(x)); c.set(s[0] * H[0], s[1] * H[1], s[2] * H[2]); v.set(...[v.x, v.y, v.z].map((x, k) => Math.tan(x * 2 * PI / 4))); const on = [v.x, v.y, v.z].map(Math.abs); v.normalize(); if (on.every(x => x < 0.999)) v.set(...s); p.setXYZ(i, c.x + v.x * r, c.y + v.y * r, c.z + v.z * r); m.setXYZ(i, v.x, v.y, v.z); }
+  return g;
+}
+const mesh = list => new THREE.Mesh(toonGeo(list), toonMat());
 
-// 상자 모양: basic 파랑 · gold 금색 · fuse 합성 장치
+// 상자 모양: basic 파란 부품 상자 · gold 금빛 상자 · fuse 합성 장치 (도장한 철판 + 알루미늄 모서리 + 잠금쇠 + 빛나는 창)
+const glow = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6) });
 export function boxModel(kind) {
-  const c = { basic: ['#3f9bff', '#ffffff', '#ff4f7f'], gold: ['#ffc21f', '#fff3b0', '#c04fff'], fuse: ['#22c7b8', '#eafffb', '#ff5f86'] }[kind], G = new THREE.Group(), base = [], lid = [];
-  if (kind === 'fuse') {                                  // 배양 캡슐: 받침 + 유리구 + 이중나선 띠
-    base.push([cyl(0.95, 1.1, 0.34, 0, 0.17, 0, 'y', 32), '#2f3f80'], [cyl(0.86, 0.95, 0.14, 0, 0.4, 0, 'y', 32), c[0]], [new THREE.TorusGeometry(0.98, 0.07, 8, 36).rotateX(PI / 2).translate(0, 0.34, 0), '#ffd23f', 1]);
-    for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + 0.5; base.push([cyl(0.09, 0.12, 1.5, Math.cos(a) * 0.86, 1.1, Math.sin(a) * 0.86), '#dfe7ef', 1], [sph(0.15, Math.cos(a) * 0.86, 1.9, Math.sin(a) * 0.86), ['#ff5f86', '#ffd23f', '#4fb4ff'][i]], [sph(0.26, Math.cos(a) * 0.42, 1.0 + i * 0.12, Math.sin(a) * 0.42), ['#ff5f86', '#ffd23f', '#4fb4ff'][i]]); }
-    lid.push([cyl(0.5, 0.92, 0.26, 0, 1.98, 0, 'y', 32), c[0]], [sph(0.2, 0, 2.18, 0), c[2]], [new THREE.TorusGeometry(0.92, 0.06, 8, 36).rotateX(PI / 2).translate(0, 1.86, 0), '#ffd23f', 1]);
-    const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.44, 32, 1, true).translate(0, 1.15, 0), new THREE.MeshBasicMaterial({ color: '#bff8ff', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })); G.add(gl);
+  const c = { basic: ['#1f5fb4', '#c9d1da', '#8fe0ff'], gold: ['#b9801c', '#efe2c0', '#d9a2ff'], fuse: ['#178a80', '#d3dbe2', '#8fffe6'] }[kind], G = new THREE.Group(), base = [], lid = [], DK = '#1d232c';
+  if (kind === 'fuse') {                                  // 배양 캡슐: 철제 받침 + 유리통 + 고리
+    base.push([cyl(0.98, 1.12, 0.3, 0, 0.15, 0, 'y', 48), DK], [cyl(0.9, 0.98, 0.12, 0, 0.36, 0, 'y', 48), c[0]], [new THREE.TorusGeometry(0.98, 0.045, 10, 56).rotateX(PI / 2).translate(0, 0.31, 0), c[1], 1]);
+    for (let i = 0; i < 8; i++) { const a = i * PI / 4; base.push([cyl(0.045, 0.045, 0.05, Math.cos(a) * 1.0, 0.33, Math.sin(a) * 1.0, 'y', 8), c[1], 1]); }
+    for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + 0.5, x = Math.cos(a) * 0.88, z = Math.sin(a) * 0.88; base.push([cyl(0.055, 0.055, 1.5, x, 1.12, z), c[1], 1], [cyl(0.1, 0.12, 0.16, x, 0.48, z), DK], [cyl(0.09, 0.09, 0.14, x, 1.84, z), DK]); }
+    lid.push([cyl(0.62, 0.94, 0.2, 0, 1.98, 0, 'y', 48), c[0]], [cyl(0.34, 0.5, 0.16, 0, 2.15, 0, 'y', 32), DK], [new THREE.TorusGeometry(0.93, 0.04, 10, 56).rotateX(PI / 2).translate(0, 1.87, 0), c[1], 1], [new THREE.TorusGeometry(0.2, 0.03, 8, 24).translate(0, 2.34, 0), c[1], 1]);
+    const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 1.44, 40, 1, true).translate(0, 1.15, 0), new THREE.MeshStandardMaterial({ color: '#bfeee6', roughness: 0.06, metalness: 0, envMapIntensity: 1.6, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })); gl.renderOrder = 3; G.add(gl);
+    G.add(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.03, 8, 56).rotateX(PI / 2).translate(0, 0.45, 0), glow(c[2])));
   } else {
-    base.push([box(1.8, 1.2, 1.8, 0, 0.66, 0), c[0]], [box(1.92, 0.16, 1.92, 0, 0.1, 0), c[1]]);
-    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) base.push([box(0.2, 1.26, 0.2, x * 0.86, 0.66, z * 0.86), c[1]], [sph(0.12, x * 0.9, 0.12, z * 0.9), c[2]]);
-    for (let k = 0; k < 4; k++) { const T = g => g.rotateY(k * PI / 2); base.push([T(cyl(0.5, 0.5, 0.1, 0, 0.68, 0.9, 'z', 30)), c[1]]);
-      base.push([T(new THREE.TorusGeometry(0.17, 0.062, 8, 18, PI * 1.3).rotateZ(-PI * 0.15).translate(0, 0.79, 0.97)), c[2]], [T(cyl(0.06, 0.06, 0.12, 0.0, 0.57, 0.97)), c[2]], [T(sph(0.075, 0, 0.42, 0.97)), c[2]]); }
-    lid.push([box(2.0, 0.34, 2.0, 0, 1.42, 0), c[1]], [box(1.7, 0.12, 1.7, 0, 1.64, 0), c[0]], [box(0.34, 0.37, 2.04, 0, 1.43, 0), c[2]], [box(2.04, 0.37, 0.34, 0, 1.43, 0), c[2]]);
-    for (const s of [-1, 1]) lid.push([plate([[0, 0], [0.24, 0.34], [0.6, 0.38], [0.62, 0.08], [0.3, -0.03]].map(p => [p[0] * s, p[1]]), 0.2, true, 0.05).translate(0, 1.68, 0), c[2]]);
-    lid.push([sph(0.17, 0, 1.78, 0), kind === 'gold' ? '#fff3b0' : '#ffd23f']);
+    const rb = (w, h, d, x, y, z, r = 0.06) => rbox(w, h, d, r).translate(x, y, z);
+    base.push([rb(1.84, 1.16, 1.84, 0, 0.68, 0, 0.07), c[0]], [rb(1.94, 0.14, 1.94, 0, 0.12, 0, 0.05), DK, 0]);
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) base.push([rb(0.17, 1.16, 0.17, x * 0.88, 0.68, z * 0.88, 0.05), c[1], 1], [cyl(0.1, 0.1, 0.08, x * 0.78, 0.03, z * 0.78, 'y', 16), DK, 0]);
+    for (let k = 0; k < 4; k++) { const T = g => g.rotateY(k * PI / 2);
+      for (const x of [-0.56, 0.56]) base.push([T(rb(0.09, 0.86, 0.05, x, 0.68, 0.93, 0.02)), c[0]]);                                                         // 보강 골
+      base.push([T(cyl(0.33, 0.35, 0.07, 0, 0.66, 0.94, 'z', 6)), c[1], 1], [T(cyl(0.25, 0.25, 0.09, 0, 0.66, 0.945, 'z', 6)), DK]);                              // 육각 창 테두리
+      for (const x of [-0.62, 0.62]) lid.push([T(rb(0.17, 0.3, 0.07, x, 1.27, 0.985, 0.02)), c[1], 1], [T(cyl(0.03, 0.03, 0.14, x, 1.2, 1.03, 'x', 8)), DK]); }  // 잠금쇠
+    lid.push([rb(1.96, 0.26, 1.96, 0, 1.42, 0, 0.08), c[0]], [rb(1.5, 0.08, 1.5, 0, 1.56, 0, 0.03), DK, 0], [rb(2.0, 0.06, 2.0, 0, 1.31, 0, 0.025), c[1], 1]);
+    for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) lid.push([rb(0.3, 0.3, 0.3, x * 0.87, 1.42, z * 0.87, 0.07), c[1], 1]);
+    for (const x of [-0.34, 0.34]) lid.push([cyl(0.035, 0.035, 0.17, x, 1.67, 0), c[1], 1]); lid.push([cyl(0.05, 0.05, 0.84, 0, 1.76, 0, 'x', 14), kind === 'gold' ? '#5b2f86' : '#22262c', 0]);
+    // 창 안의 이중나선 (빛남)
+    const gs = []; for (let k = 0; k < 4; k++) { const T = g => g.rotateY(k * PI / 2); for (const s of [0, PI]) gs.push(T(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...Array(9)].map((_, i) => new THREE.Vector3(Math.sin(i * 0.8 + s) * 0.09, 0.49 + i * 0.0425, 0.993))), 24, 0.014, 5))); for (let i = 1; i < 8; i += 1) { const w = Math.abs(Math.sin(i * 0.8)) * 0.18; if (w > 0.05) gs.push(T(new THREE.BoxGeometry(w, 0.012, 0.012).translate(0, 0.49 + i * 0.0425, 0.993))); } }
+    const g = mergeGeometries(gs.map(x => x.toNonIndexed())); G.add(new THREE.Mesh(g, glow(c[2])));
   }
   const b = mesh(base), l = mesh(lid); G.add(b, l); G.userData = { lid: l }; return G;
 }
@@ -39,7 +54,7 @@ class Sparks {
     g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.BufferAttribute(this.c, 3)); g.setAttribute('size', new THREE.BufferAttribute(this.s, 1)); this.k = new Float32Array(n); g.setAttribute('kind', new THREE.BufferAttribute(this.k, 1)); this.a = new Float32Array(n); g.setAttribute('al', new THREE.BufferAttribute(this.a, 1));
     this.pts = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { h: { value: 700 } },
       vertexShader: 'attribute vec3 color; attribute float size, kind, al; uniform float h; varying vec3 c; varying float k, a; void main(){ c = color; k = kind; a = al; vec4 m = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * m; gl_PointSize = size * h / -m.z; }',
-      fragmentShader: 'varying vec3 c; varying float k, a; void main(){ vec2 p = gl_PointCoord * 2. - 1.; float d; if (k < .5) d = smoothstep(1., .0, length(p)); else { vec2 q = abs(p); d = smoothstep(.16, .0, q.x * q.y) * smoothstep(1., .1, max(q.x, q.y)); } gl_FragColor = vec4(mix(c, vec3(1.), d * d * .6) * d * a, 1.); }' }));
+      fragmentShader: 'varying vec3 c; varying float k, a; void main(){ vec2 p = gl_PointCoord * 2. - 1.; float d; if (k < .5) d = smoothstep(1., .0, length(p)); else { vec2 q = abs(p); d = exp(-dot(p, p) * 26.) + exp(-abs(p.y) * 22. - abs(p.x) * 3.2) * .55 * smoothstep(1., .5, abs(p.x)); } gl_FragColor = vec4(mix(c, vec3(1.), d * d * .6) * d * a, 1.); }' }));
     this.pts.frustumCulled = false; this.col = new THREE.Color();
   }
   emit(x, y, z, vx, vy, vz, col, size, life, grav = 0, kind = 0) { const i = this.i = (this.i + 1) % this.n; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3); this.col.set(col); this.c.set([this.col.r, this.col.g, this.col.b], i * 3); this.s[i] = size; this.l[i] = this.m[i] = life; this.gr[i] = grav; this.k[i] = kind; }
@@ -54,14 +69,16 @@ export class BoxFx {
     this.bgU = { t: { value: 0 }, a: { value: new THREE.Color(COL.n[0]) }, b: { value: new THREE.Color(COL.n[1]) }, p: { value: 0.2 }, rb: { value: 0 }, c: { value: new THREE.Vector2(0.5, 0.5) }, as: { value: 1 } };
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: this.bgU, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 1., 1.); }',
       fragmentShader: `varying vec2 u; uniform float t, p, rb, as; uniform vec3 a, b; uniform vec2 c; vec3 hue(float h){ return .5 + .5 * cos(6.283 * (h + vec3(0., .33, .67))); }
-      void main(){ vec2 q = (u - c) * vec2(as, 1.); float r = length(q), an = atan(q.y, q.x); float s1 = smoothstep(-.12, .12, sin(an * 12. + t * .7)), s2 = smoothstep(.2, .7, sin(an * 7. - t * 1.1));
-        vec3 k = mix(a, hue(an / 6.283 + t * .15 - r * .6), rb); vec3 col = mix(k, b, smoothstep(0., .85, r)); col = mix(col, k * 1.25 + .08, (s1 * .34 + s2 * .22) * p * smoothstep(1.2, .1, r)); col += k * exp(-r * r * 9.) * p * .8 + vec3(1.) * exp(-r * r * 40.) * p * .35;
-        float d = smoothstep(.36, .3, length(fract(q * 26.) - .5)) * smoothstep(.35, 1.1, r) * .07; col += d; gl_FragColor = vec4(col, 1.);\n#include <colorspace_fragment>\n }` })); bg.frustumCulled = false; bg.renderOrder = -10; sc.add(bg);
-    sc.add(new THREE.HemisphereLight('#ffffff', '#8a7fe0', 1.1)); const k = this.key = new THREE.DirectionalLight('#fff5e0', 2.4); k.position.set(3, 6, 6); sc.add(k);
+      void main(){ vec2 q = (u - c) * vec2(as, 1.); float r = length(q), an = atan(q.y, q.x);
+        float s1 = pow(.5 + .5 * sin(an * 9. + t * .35), 3.), s2 = pow(.5 + .5 * sin(an * 5. - t * .5 + 1.), 4.);
+        vec3 k = mix(a, hue(an / 6.283 + t * .06 - r * .4), rb * .45); float halo = exp(-r * r * 5.);
+        vec3 col = b * (1.15 - .55 * smoothstep(.1, 1.1, r)) + k * halo * (.2 + .42 * p) + k * (s1 * .1 + s2 * .09) * p * smoothstep(1.1, .05, r);
+        col += vec3(1.) * exp(-r * r * 26.) * p * .16; col *= 1. - .35 * smoothstep(.0, -.45, q.y); gl_FragColor = vec4(col, 1.);\n#include <colorspace_fragment>\n }` })); bg.frustumCulled = false; bg.renderOrder = -10; sc.add(bg);
+    sc.add(new THREE.HemisphereLight('#dfe8f4', '#3c4250', 0.9)); const k = this.key = new THREE.DirectionalLight('#fff5e0', 2.4); k.position.set(3, 6, 6); sc.add(k);
     // 받침대
-    this.stand = mesh([[cyl(2.5, 2.7, 0.3, 0, -0.15, 0, 'y', 48), '#ffffff'], [cyl(2.85, 3.0, 0.26, 0, -0.42, 0, 'y', 48), '#ffd23f'], [cyl(3.25, 3.4, 0.24, 0, -0.66, 0, 'y', 48), '#ff5f86']]); sc.add(this.stand);
+    this.stand = mesh([[cyl(2.5, 2.56, 0.16, 0, -0.08, 0, 'y', 72), '#59636f', 0.5], [cyl(2.66, 2.66, 0.1, 0, -0.2, 0, 'y', 72), '#c3ccd6', 1], [cyl(2.9, 3.05, 0.4, 0, -0.44, 0, 'y', 72), '#1b212a', 0.5]]); sc.add(this.stand);
     // 빛기둥 · 충격파 고리
-    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.05, 12, 32, 1, true).translate(0, 6, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, c: { value: new THREE.Color() }, t: this.bgU.t }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform float k, t; uniform vec3 c; void main(){ float s = .55 + .45 * sin(u.x * 60. + t * 5.) * sin(u.x * 23. - t * 3.); gl_FragColor = vec4(mix(c, vec3(1.), .35) * k * s * pow(1. - u.y, 1.6), 1.); }' })); sc.add(this.beam);
+    this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.05, 12, 32, 1, true).translate(0, 6, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, c: { value: new THREE.Color() }, t: this.bgU.t }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform float k, t; uniform vec3 c; void main(){ float s = .75 + .25 * sin(u.x * 25. + t * 1.4) * sin(u.x * 13. - t); gl_FragColor = vec4(mix(c, vec3(1.), .35) * k * s * pow(1. - u.y, 1.6), 1.); }' })); sc.add(this.beam);
     this.rings = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 56).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.userData.t = 9; sc.add(m); return m; });
     this.sp = new Sparks(); sc.add(this.sp.pts); this.stage = new THREE.Group(); sc.add(this.stage);
   }
@@ -79,7 +96,7 @@ export class BoxFx {
     this.active = true; if (kind === 'fuse') audio.play('magnet');
   }
   skip() { if (this.active && this.t < this.T1 - 0.05) this.t = this.T1 - 0.05; }
-  stop() { this.active = false; if (!this.stage) return; this.stage.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); }); this.stage.clear(); this.sp.l.fill(0); }
+  stop() { this.active = false; if (!this.stage) return; this.stage.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.cached) o.geometry.dispose(); if (o.isMesh && (o.material.isMeshBasicMaterial || o.material.opacity === 0.24)) o.material.dispose(); }); this.stage.clear(); this.sp.l.fill(0); }
   render(dt) {
     const t0 = this.t, t = this.t += dt, S = this.sp, T1 = this.T1, C = COL[this.grade][0], hot = this.grade === 'h', U = this.bgU, cross = x => t0 < x && t >= x; U.t.value += dt * (t < T1 ? 1 + t * 1.5 : hot ? 1.6 : 1);
     U.a.value.lerp(this.want[0], Math.min(1, dt * 7)); U.b.value.lerp(this.want[1], Math.min(1, dt * 7));
