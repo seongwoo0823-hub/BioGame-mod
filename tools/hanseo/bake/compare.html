@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>room compare</title><style>body{margin:0}iframe{position:absolute;left:0;top:0;border:0;width:1280px;height:720px}</style>
+<script type="module">
+// 주소: ?log=이름&t=day|dusk|night&q=hi|low · &fail=1 · &perf=1 · &finish=1(굽기 결과를 웹용으로 변환)
+// 굽기 전(bake=0)·후(bake=1)를 같은 자리에서 찍어 한 장으로 · 걷기 · 파일을 못 받았을 때 · 속도
+const Q = new URLSearchParams(location.search), q = Q.get('q') || 'hi', out = { err: [] }, wt = ms => new Promise(r => setTimeout(r, ms));
+const save = (n, b) => fetch('/save?name=shots/room/' + n, { method: 'POST', body: b });
+const V = { back: [[-21.4, 9.8, -7.2], [-29.6, 9.1, -3.4], 62], window: [[-28.2, 9.75, -7.1], [-22.6, 8.9, -.6], 62], locker: [[-28.9, 9.8, -1.6], [-20.4, 9.1, -5.2], 62] };
+const open = async (bake, block) => { const f = document.createElement('iframe'); f.src = `/maps/hanseo/index.html?q=${q}&t=day&fix=1&bake=${bake}`; document.body.append(f);
+  for (let i = 0; i < 400; i++) { const w = f.contentWindow; if (block && w && !w._b && w.location.href !== 'about:blank') { w._b = 1; const o = w.fetch; w.fetch = (u, ...a) => /room23/.test(u.url || u) ? Promise.reject(new w.Error('시험: 막음')) : o.call(w, u, ...a); } if (w.H && (bake === 0 || block || w.H.baked)) break; await wt(25); }
+  if (block) await wt(3500); f.contentWindow.addEventListener('error', e => out.err.push(e.message)); return f; };
+const raf = (w, n) => new Promise(r => { const k = () => n-- > 0 ? w.requestAnimationFrame(k) : r(); k(); });
+const grab = async (f, v) => { const H = f.contentWindow.H; H.view(...v); await raf(f.contentWindow, 12); return new Promise(r => f.contentWindow.requestAnimationFrame(async () => r(await createImageBitmap(H.R.domElement)))); };
+try {
+  if (Q.has('finish')) out.finish = await (await import('./finish.js')).run({ times: ['day', 'dusk', 'night'] });
+  else if (Q.has('fail')) { const f = await open(1, true); out.fallback = { baked: !!f.contentWindow.H.baked }; const b = await grab(f, V.back), c = new OffscreenCanvas(1280, 720); c.getContext('2d').drawImage(b, 0, 0, 1280, 720); await save('fallback.jpg', await c.convertToBlob({ type: 'image/jpeg' })); }
+  else if (Q.has('perf')) { out.perf = await (await import('./perf.js')).run({ q, views: V, ratio: +(Q.get('ratio') || 1.25) }); }
+  else {
+    const t = Q.get('t') || 'day', c = new OffscreenCanvas(1920, 720), g = c.getContext('2d'); let y = 0; out.mean = {};
+    for (const b of [0, 1]) { const f = await open(b); f.contentWindow.H.setTime(t); await wt(1200); let x = 0; for (const k in V) { g.drawImage(await grab(f, V[k]), x, y, 640, 360); const d = g.getImageData(x, y, 640, 360).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += .3 * d[i] + .59 * d[i + 1] + .11 * d[i + 2]; (out.mean[k] ||= []).push(+(s / d.length * 4).toFixed(0)); x += 640; } f.remove(); y += 360; }
+    await save(`cmp_${q}_${t}.jpg`, await c.convertToBlob({ type: 'image/jpeg', quality: .92 }));
+  }
+} catch (e) { out.err.push(String(e.stack || e)); }
+await save(Q.get('log') + '.json', JSON.stringify(out));
+</script>
