@@ -1,0 +1,11 @@
+/* 가장 무거운 자리 + 감염체 20마리에서 한 장 그리는 시간(ms). 자리마다 8방향의 면 수로 고른다. await HV(20) → 값 (perf_cpu.py 가 부름. top.TH 로 CPU 제한을 바꿔 달라고 알린다) */
+window.HV = async (n = 20) => {
+  clearMenu(); await GFX.idle(15000); const I = renderer.info, P = G.player, S = G.W.spawns, one = s => s.x != null ? [s.x, s.z, s.y || 0] : [s[0], s[1], s[2] || 0], gl = renderer.getContext(), px = new Uint8Array(4); G.frozen = false; G.state = 'play'; I.autoReset = false; let best = null;
+  const ct = () => { I.reset(); frame(); return [I.render.calls, I.render.triangles]; }, put = (x, z, y, w) => { P.hp = 1e6; P.pos.set(x, PHYS.floorAt(G.W, x, z, .3, y + 1), z); P.vel.set(0, 0, 0); P.yaw = w; P.pitch = 0; };
+  for (const s of S) { const [x, z, y] = one(s); for (let k = 0; k < 8; k++) { put(x, z, y, k * Math.PI / 4); const c = ct(); if (!best || c[1] + c[0] * 1500 > best.v) best = { v: c[1] + c[0] * 1500, x, z, y, w: k * Math.PI / 4, map: c }; } }
+  const T = ['virus', 'staph', 'bacteria', 'tb', 'corona', 'candida', 'strep', 'adeno']; for (const t of T) await loadModel(t); put(best.x, best.z, best.y, best.w); const f = new THREE.Vector3(-Math.sin(best.w), 0, -Math.cos(best.w));
+  for (let i = 0, a = 0; i < n && a < 400; a++) { const d = 3 + a % 20 * .8, r = ((a * 7) % 11 - 5) * .16 * d, x = P.pos.x + f.x * d - f.z * r, z = P.pos.z + f.z * d + f.x * r; if (Math.abs(x) > G.W.S || Math.abs(z) > G.W.S || MONS(x, P.pos.y + 1, z)) continue; const m = spawnMonster(T[i % T.length], x, z, { aware: true }); m.grow = .99; i++; }
+  await GFX.idle(8000); for (let i = 0; i < 40; i++) frame(); const out = { at: [best.x, best.z, Math.round(best.w * 57.3)], mapOnly: best.map, with20: ct(), n: G.monsters.length, size: [renderer.domElement.width, renderer.domElement.height] };
+  for (const rate of [1, 4, 6]) { top.THOK = 0; top.TH = rate; while (top.THOK !== rate) await new Promise(r => setTimeout(r, 30)); const a = []; for (let i = 0; i < 90; i++) { put(best.x, best.z, best.y, best.w); const t = performance.now(); frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); a.push(performance.now() - t); if (i % 15 === 0) await new Promise(r => setTimeout(r, 0)); } a.sort((p, q) => p - q); out['x' + rate] = [+a[45].toFixed(1), +a[85].toFixed(1)]; }
+  top.TH = 'end'; I.autoReset = true; return out;
+};

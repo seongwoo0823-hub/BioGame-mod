@@ -1,0 +1,12 @@
+<!doctype html><meta charset=utf-8><!-- 대사 시험: 녹음이 실제로 소리길에 흐르는지, 끊기는지, 없는 글은 기기 음성으로 가는지. 결과 shots/snd/voice.json -->
+<iframe id=f src="/games/bio-strike.html" style="width:1280px;height:720px"></iframe><script>
+const W = ms => new Promise(r => setTimeout(r, ms)), save = o => fetch('/save?name=shots/snd/voice.json', { method: 'POST', body: JSON.stringify(o, null, 1) });
+(async () => { const r = { err: [] }; try {
+  const w = document.getElementById('f').contentWindow; for (let i = 0; i < 80 && !(w.eval('typeof SFX') === 'object' && w.document.readyState === 'complete'); i++) await W(250); w.addEventListener('error', e => r.err.push(e.message)); await W(2500);
+  const S = w.eval('SFX'), L = await (await fetch('/games/bio-strike/snd/voice.json')).json(), T = Object.keys(L.L); S.init(); await W(1500); const an = S._.ctx.createAnalyser(); S._.N.voice.connect(an); const d = new Float32Array(an.fftSize), rms = () => { an.getFloatTimeDomainData(d); return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length); };
+  const said = []; if (w.speechSynthesis) w.speechSynthesis.speak = u => { if (u.text.trim()) said.push(u.text); }; r.state = S._.ctx.state; r.n = T.length; const listen = async s => { let m = 0, on = 0, n = s * 10; for (let i = 0; i < n; i++) { await W(100); const v = rms(); m = Math.max(m, v); if (v > .02) on++; } return [+m.toFixed(3), +(on / 10).toFixed(1)]; };
+  r.rows = []; const pick = T.filter((_, i) => i % Math.ceil(T.length / 6) === 0); S.voicePre(pick); for (const t of pick) { S.voice('helix', t); r.rows.push([L.L[t][0], S.voiceLen(t), ...await listen(S.voiceLen(t) + 1.2)]); }
+  r.recordedSaidByDevice = said.length; S.voice('helix', T[0]); await W(900); r.before = +rms().toFixed(3); S.hush(); await W(500); r.afterHush = +rms().toFixed(3); S.voice('bibi', '녹음이 없는 글이에요.'); await W(900); r.fallback = said.slice(); S.hush();
+  let bad = []; for (const t of T) { const q = await fetch('/games/bio-strike/snd/v/' + L.L[t][0] + '.mp3', { method: 'HEAD' }); if (!q.ok) bad.push(t); } r.missingFile = bad;
+  } catch (e) { r.err.push(String(e.stack || e)); } await save(r); document.title = 'done'; })();
+</script>
