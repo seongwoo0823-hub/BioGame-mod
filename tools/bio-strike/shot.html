@@ -1,0 +1,51 @@
+<!doctype html><meta charset="utf-8"><title>bio-strike shot</title>
+<style>body{margin:0;background:#222}iframe{border:0}</style><iframe id="f"></iframe>
+<script type="module">
+/* 바이오 스트라이크 촬영·시험. 주소 값(모두 선택):
+   out=팀/이름  map=seoul  q=high,mid,low  size=1280x720
+   pos=x,y,z (y 를 비우면 바닥)  yaw=도  pitch=도    여러 곳: views=x,y,z,yaw,pitch;x,y,z,yaw,pitch
+   w=rifle(없으면 총 숨김)  ads=1  mon=virus:x:z(전장 좌표)  near=virus:4:1(내 앞 4m, 오른쪽 1m)  men=tcell:x:z  t=1.5(찍기 전 흐를 초)  hud=1  body=0(바디캠 끔)
+   js=찍기 전에 게임 안에서 실행할 코드(await 가능)   after=t 가 흐른 뒤 실행   perf=1(프레임 시간)  menu=title(메뉴 화면) */
+const q = new URLSearchParams(location.search), g = (k, d) => q.get(k) ?? d, out = g('out', 'strike/test'), log = { errors: [], shots: {} };
+const save = (n, b) => fetch('/save?name=' + encodeURIComponent('shots/' + out + '/' + n), { method: 'POST', body: b }), wait = ms => new Promise(r => setTimeout(r, ms));
+const fr = document.getElementById('f'), [W, H] = g('size', '1280x720').split('x').map(Number); fr.style.width = W + 'px'; fr.style.height = H + 'px';
+try {
+  const qs = g('q', 'high').split(','); let w = null;
+  try { const d = JSON.parse(localStorage.getItem('bioStrike') || '{}'); d.q = qs[0]; d.nick = d.nick || '시험'; d.bodycam = g('body', '1') !== '0'; localStorage.setItem('bioStrike', JSON.stringify(d)); } catch (e) {}
+  for (let i = 0; i < 6 && !w; i++) { fr.src = '/games/bio-strike.html?shot=' + i; await new Promise(r => fr.onload = r); try { if (fr.contentWindow.document.getElementById('gl')) w = fr.contentWindow; } catch (e) {} if (!w) await wait(700); }
+  w.performance.setResourceTimingBufferSize(20000);   /* 기본 250개에서 잘리지 않게 */ const E = s => w.eval(s); for (let i = 0; i < 400 && !w.BS_READY; i++) await wait(50); if (!w.BS_READY) throw new Error('BS_READY 없음');
+  for (let i = 0; i < 200 && !E('document.querySelector("#loading").classList.contains("hidden")'); i++) await wait(50);
+  w.requestAnimationFrame = () => 0; await wait(60); E('clock.getDelta = () => 1 / 60; RES.off = true;'); if (w.BioRank) w.BioRank.submit = () => {};
+  let s = 12345; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const frame = n => { for (let i = 0; i < n; i++) E('frame()'); };
+  const R = E('renderer'), snap = async name => { R.info.autoReset = false; R.info.reset(); frame(1); const st = { calls: R.info.render.calls, tris: R.info.render.triangles, geo: R.info.memory.geometries, tex: R.info.memory.textures }; const b = await new Promise(r => R.domElement.toBlob(r, 'image/jpeg', .92)); await save(name + '.jpg', b); log.shots[name] = st; R.info.autoReset = true; };
+  const maps = g('map', 'seoul').split(',');
+  for (const ql of qs) { E(`SET.q = '${ql}'; applyQuality();`);
+    if (q.has('menu')) { E(`toMenu('${g('menu')}')`); await wait(3500); frame(Math.round(+g('t', 1) * 60)); await snap('menu_' + ql); continue; }
+    for (const id of maps) {
+      w.Math.random = rnd; s = 12345; const t0 = performance.now();
+      if (q.has('mon')) await E(`Promise.all('${g('mon')}'.split(',').map(m => loadModel(m.split(':')[0]).catch(e => console.error(e))))`);
+      E('clearGame()'); await E(`Promise.resolve(loadWorld('${id}', 55))`); const load = Math.round(performance.now() - t0);
+      const gun = g('w', ''); E(`(() => { G.mode = 'survival'; G.player = makePlayer(SET.ch, WEAPON_IDS); G.player.cur = '${gun || 'rifle'}'; buildViewmodels(SET.ch); setupHud('survival'); G.state = 'play'; document.body.classList.add('ingame'); showScreen(null); $('#hud').classList.toggle('hidden', ${g('hud', '0') !== '1'}); G.player.hp = G.player.maxHp = 99999; })()`);
+      if (E('!!(window.VIEW && VIEW.load)')) await E(`VIEW.load(['${gun || 'rifle'}'])`).catch(() => {});
+      if (!q.has('hud')) E(`$('#hud').classList.add('hidden')`);
+      const V = q.has('views') ? g('views').split(';') : [[g('pos', ''), g('yaw', ''), g('pitch', '0')].join(',')]; let vi = 0;
+      for (const v of V) {
+        const a = v.split(',').map(x => x === '' ? null : +x); if (a.length < 5) { while (a.length < 3) a.push(null); }
+        E(`(() => { const p = G.player, a = ${JSON.stringify(a)}; if (a[0] == null) { const s = G.W.spawns[0]; placeAt(p, s[0], s[1], s[2]); } else { const y = a[1] == null ? PHYS.floorAt(G.W, a[0], a[2], .3, 60) : a[1]; placeAt(p, a[0], a[2], y); } const k = a.length > 4 ? 3 : 1e9; if (a[3] != null && a.length > 4) { p.yaw = a[3] * Math.PI / 180; p.pitch = (a[4] || 0) * Math.PI / 180; } })()`);
+        if (!q.has('views')) E(`(() => { const p = G.player; if (${q.has('yaw')}) p.yaw = ${+g('yaw', 0)} * Math.PI / 180; p.pitch = ${+g('pitch', 0)} * Math.PI / 180; })()`);
+        if (vi === 0 && q.has('mon')) for (const m of g('mon').split(',')) { const [t, x, z] = m.split(':'); E(`spawnMonster('${t}', ${+x || 0}, ${+z || 0})`); }
+        if (vi === 0 && q.has('men')) for (const m of g('men').split(',')) { const [t, x, z, r] = m.split(':'); await E(`loadModel('${t}').then(() => { const H = BSRig.human('${t}'); setHumanWeapon(H, 'rifle'); H.root.position.set(${+x || 0}, PHYS.floorAt(G.W, ${+x || 0}, ${+z || 0}, .2, 9), ${+z || 0}); H.root.rotation.y = ${(+r || 0) * Math.PI / 180}; scene.add(H.root); G.W.anim.push(dt => H.update(dt, { ground: true })); })`); }
+        if (vi === 0 && q.has('near')) for (const m of g('near').split(',')) { const [t, f, r] = m.split(':'); await E(`loadModel('${t}').then(() => { const p = G.player, a = p.yaw, F = ${+f || 4}, R = ${+r || 0}; spawnMonster('${t}', p.pos.x - Math.sin(a) * F + Math.cos(a) * R, p.pos.z - Math.cos(a) * F - Math.sin(a) * R); })`); }
+        if (q.has('js') && vi === 0) await E(`(async () => { ${g('js')} })()`); E(`TOUCH.ads = ${g('ads', '0') === '1'}; G.vmOff = ${!gun};`);
+        await wait(60); await E('GFX.idle(8000)'); E('POST.snapExposure()'); const n = Math.round(+g('t', 1) * 60); for (let i = 0; i < n; i += 30) { frame(Math.min(30, n - i)); await wait(0); } if (q.has('after')) { await E(`(async () => { ${g('after')} })()`); }
+        const nm = id + '_' + ql + (V.length > 1 ? '_' + vi : ''); await snap(nm); log.shots[nm].loadMs = load; log.shots[nm].at = E('[G.player.pos.x, G.player.pos.y, G.player.pos.z].map(v => +v.toFixed(2))');
+        if (q.has('perf')) { const gl = R.getContext(), px = new Uint8Array(4), a = []; for (let i = 0; i < 120; i++) { const p = performance.now(); frame(1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); a.push(performance.now() - p); } a.sort((x, y) => x - y); log.shots[nm].ms = [+a[60].toFixed(2), +a[114].toFixed(2)]; log.shots[nm].size = R.domElement.width + 'x' + R.domElement.height; }
+        vi++;
+      }
+    }
+  }
+  if (q.has('eval')) log.eval = await E(`(async () => { ${g('eval')} })()`);
+} catch (e) { log.errors.push('fatal: ' + (e.stack || e)); }
+try { log.errors.push(...(document.getElementById('f').contentWindow.BS_ERR || [])); } catch (e) {} log.errors = [...new Set(log.errors.map(e => e.replace(/\(?https?:[^\s)]*shot\.html[^\s]*/g, '').slice(0, 600)))].filter(e => !/^load .*(maps|men)\//.test(e)).slice(0, 40); await save('log.json', JSON.stringify(log, null, 1)); document.title = 'END';
+</script>

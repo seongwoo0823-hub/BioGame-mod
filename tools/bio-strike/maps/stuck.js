@@ -1,0 +1,19 @@
+/* 감염체 멈춤 시험: 진짜 감염체를 여러 종류 풀어 놓고, 가만히 있는 사람에게 오다가 멈춘 곳을 모은다. walk.js 와 같은 방법으로 부름.
+   globalThis.ST = { at: [[x, 높이, z], ...] 사람 자리, n: 한 번에 몇 마리, sec: 몇 초, near: [x, z, 반지름] 이 둘레에서만 나옴, skip: 처음에 건너뛸 종류 수 } */
+(async () => {
+  const o = globalThis.ST, W = G.W, P = G.player, R = { map: W.id, n: 0, came: 0, moved: 0, held: [], err: [] }, dt = 1 / 30, fx = v => +v.toFixed(1), ids = Object.keys(MON).filter(k => k !== 'boss'); try {
+  clearMenu(); G.frozen = true; for (const k of ids) await loadModel(k); const vis = G.nav.lv, hp = P.hp; let c = o.skip || 0; const sp = SFX.play; SFX.play = () => {}; const now = G.time;
+  const spots = []; for (let i = 0; i < vis.length; i++) { const y = vis[i], q = (i / 3) | 0, x = q % G.nav.N - G.nav.S + .5, z = ((q / G.nav.N) | 0) - G.nav.S + .5; if (y > -50 && Math.abs(x) < W.S - 1 && Math.abs(z) < W.S - 1 && (!o.near || Math.hypot(x - o.near[0], z - o.near[1]) < o.near[2])) spots.push([x, y, z, i]); }
+  // 가려는 쪽에서 걸린 상자
+  const hit = m => { const l = Math.hypot(m.mvx, m.mvz) || 1, x = m.foot.x + m.mvx / l * .12, z = m.foot.z + m.mvz / l * .12, r = m.e.r; return W.boxes.filter(b => b.maxy > m.foot.y + .46 && b.miny < m.foot.y + m.e.h && b.maxx > x - r && b.minx < x + r && b.maxz > z - r && b.minz < z + r).slice(0, 3).map(b => '[' + [b.minx, b.maxx, b.miny, b.maxy, b.minz, b.maxz].map(v => v.toFixed(2)).join(' ') + (b.door ? ' 문' : '') + ']').join(''); };
+  for (const at of o.at) {
+    for (const m of G.monsters.slice()) { m.alive = false; scene.remove(m.g.root); } G.monsters = []; P.pos.set(...at); P.vel.set(0, 0, 0); P.alive = true; const f = G.nav.field(P.pos, G.time), L = []; if (!f) { R.err.push(['길 없음', ...at]); continue; }
+    for (let t = 0; t < 3000 && L.length < o.n; t++) { const s = spots[Math.random() * spots.length | 0]; if (f[s[3]] > 60000 || f[s[3]] < 6 || PHYS.blockedAbove(W, { pos: new THREE.Vector3(s[0], s[1], s[2]), r: .48, h: 1.6 }, s[1] + .05)) continue; const m = spawnMonster(ids[c++ % ids.length], s[0], s[2], { y: s[1], aware: true }); m.grow = 1; L.push({ m, s, a: m.foot.clone(), t: 0, came: false }); } R.n += L.length;
+    for (let T = 0; T < o.sec; T += dt) { G.time += dt; P.pos.set(...at); P.vel.set(0, 0, 0); P.hp = hp; P.alive = true; for (const a of [...W.anim]) a(dt); updateMonsters(dt); G.eprojs && G.eprojs.length > 40 && (G.eprojs.length = 0);
+      for (const q of L) { const m = q.m, d = Math.hypot(m.foot.x - at[0], m.foot.z - at[2]), ok = Math.abs(m.foot.y - at[1]) < 1.5 && d < 5 || m.los && (m.def.ranged ? d < m.def.range : d < 5); if (ok) q.came = true; const far = m.foot.distanceTo(q.a); if (ok || far > .9) { if (q.t > 6) R.held.push([m.type, fx(q.a.x), fx(q.a.y), fx(q.a.z), '사람', ...at, fx(q.t) + '초', q.st, far > 6 ? '옮겨짐' : ok ? '닿음' : '풀림']); q.a.copy(m.foot); q.t = 0; } else { q.t += dt; if (q.t > 5.5 && q.t < 5.6) q.st = [m.stuck | 0, m.los ? '보임' : '', m.climbing ? '오름' : '', '길' + fx(m.navT || 0), m.mvx.toFixed(1) + ',' + m.mvz.toFixed(1), m.e.hitWall ? '벽' : '', 'r' + m.e.r.toFixed(2), hit(m), L.filter(k => k !== q && k.m.foot.distanceTo(m.foot) < 1.2).length + '마리 곁'].join(' '); } }
+      if ((T / dt | 0) % 300 === 299) await new Promise(r => setTimeout(r, 0)); }
+    for (const q of L) { const m = q.m; if (q.came) R.came++; if (q.t > 6) R.held.push([q.m.type, fx(q.m.foot.x), fx(q.m.foot.y), fx(q.m.foot.z), '사람', ...at, fx(q.t) + '초', '끝까지', q.m.stuck | 0, q.m.los ? '보임' : '', q.m.climbing ? '오름' : '', '길' + fx(m.navT || 0), m.mvx.toFixed(1) + ',' + m.mvz.toFixed(1), m.e.hitWall ? '벽' : '', m.ground ? '' : '뜸']); else if (!q.came) R.err.push(['못 닿음', q.m.type, ...q.s.slice(0, 3).map(fx), '→', fx(q.m.foot.x), fx(q.m.foot.y), fx(q.m.foot.z)]); }
+  }
+  SFX.play = sp; } catch (e) { R.err.push(String(e.stack || e)); }
+  await fetch('/save?name=shots/B/stuck_' + W.id + (o.tag || '') + '.json', { method: 'POST', body: JSON.stringify(R) });
+})()

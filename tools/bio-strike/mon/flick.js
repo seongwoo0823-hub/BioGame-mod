@@ -1,0 +1,22 @@
+/* 겹친 면 깜빡임 찾기: 카메라를 4mm씩 옮긴 그림 다섯 장에서, 옮김만으로는 설명되지 않게 튀는 점을 셈.
+   깊이 시험을 ±로 살짝 바꿔 그려 결과가 뒤집히는 점 = 면이 거의 같은 깊이에 겹친 곳. await FLICK('이름','virus,…') → shots/mon/<이름>.json (몸이 차지한 점 중 비율 %) 와 .jpg(빨간 점) */
+window.FLICK = async (out, ids) => {
+  const W = 420, H = 520, r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); r.setSize(W, H, false); const R = {}, L = ids.split(','), cv = document.createElement('canvas'), cx = cv.getContext('2d'); cv.width = W * 4; cv.height = H * L.length;
+  const gl = r.getContext(), px = new Uint8Array(W * H * 4);
+  for (let n = 0; n < L.length; n++) {
+    const id = L[n]; await BSGerm.load(id); const g = BSGerm.make(id), sc = new THREE.Scene(); sc.add(g.root); for (let i = 0; i < 40; i++) g.update(1 / 60, { ground: true, grow: 1 });
+    // 면마다 다른 색: 어느 면이 앞인지만 봄
+    const src = g.mesh[0], ge = src.geometry.toNonIndexed(), N = ge.attributes.position.count, c = new Float32Array(N * 3); for (let i = 0; i < N; i++) { const t = (i / 3 | 0) + 1; c[i * 3] = (t & 255) / 255; c[i * 3 + 1] = (t >> 8 & 255) / 255; c[i * 3 + 2] = (t >> 16) / 255; } ge.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const mk = s => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexColors: true, vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvarying vec3 vC; void main(){ vC = color; vec3 transformed = position; \n#include <skinbase_vertex>\n#include <skinning_vertex>\n vec4 v = modelViewMatrix * vec4( transformed, 1. ); gl_Position = projectionMatrix * v; }', fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4( vC, 1. ); }' }), m = mk(), sm = new THREE.SkinnedMesh(ge, m); sm.bind(src.skeleton, src.bindMatrix); sm.frustumCulled = false; for (const q of g.mesh) q.visible = false; g.root.add(sm); g.root.updateMatrixWorld(true);
+    const P = ge.attributes.position, mid = []; const v = new THREE.Vector3(), tri = new Map(); const pt = (t, k) => { const q = new THREE.Vector3(); sm.getVertexPosition(t * 3 + k, q); return q.applyMatrix4(sm.matrixWorld); }, T = t => { let q = tri.get(t); if (!q) { const a = pt(t, 0), b = pt(t, 1), d = pt(t, 2), nn = new THREE.Vector3().crossVectors(b.clone().sub(a), d.clone().sub(a)).normalize(); q = { a, nn, c: a.clone().add(b).add(d).divideScalar(3) }; tri.set(t, q); } return q; };
+    const h = g.h, cam = new THREE.PerspectiveCamera(34, W / H, .05, 120); let bad = 0, tot = 0;
+    for (let w = 0; w < 4; w++) {
+      const a = w * Math.PI / 2 + .3, d = h * 1.9, im = []; for (let k = 0; k < 5; k++) { cam.position.set(Math.sin(a) * d + (k - 2) * .004 * Math.cos(a), h * .6, Math.cos(a) * d - (k - 2) * .004 * Math.sin(a)); cam.lookAt((k - 2) * .004 * Math.cos(a), h * .5, -(k - 2) * .004 * Math.sin(a)); r.setClearColor(0, 1); r.render(sc, cam); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); const o = new Int32Array(W * H); for (let i = 0; i < W * H; i++) o[i] = px[i * 4] | px[i * 4 + 1] << 8 | px[i * 4 + 2] << 16; im.push(o); }
+      cx.drawImage(r.domElement, w * W, n * H); cx.fillStyle = 'rgba(40,40,40,.85)'; cx.fillRect(w * W, n * H, W, H); cx.fillStyle = '#9a9a9a';
+      for (let i = 0; i < W * H; i++) { const s = im[2][i]; if (!s) continue; tot++; const x = i % W, y = H - 1 - (i / W | 0); let f = 0; for (let k = 1; k < 5 && !f; k++) { const p0 = im[k - 1][i], p1 = im[k][i]; if (!p0 || !p1 || p0 === p1) continue; const A = T(p0 - 1), B = T(p1 - 1); if (A.c.distanceTo(B.c) > h * .12) continue; const gap = Math.abs(v.subVectors(B.a, A.a).dot(A.nn)), flat = Math.abs(A.nn.dot(B.nn)); /* 나란하고 2mm 안에 겹쳤는데 이웃 면이 아님 */ if (flat > .97 && gap < .0015 && !share(pt, p0 - 1, p1 - 1)) f = 1; } if (f) bad++; cx.fillStyle = f ? '#f22' : '#8a8a8a'; if (f) cx.fillRect(w * W + x - 1, n * H + y - 1, 3, 3); else if (!(x & 1) && !(y & 1)) cx.fillRect(w * W + x, n * H + y, 2, 2); }
+    }
+    R[id] = [bad, tot, +(bad / tot * 100).toFixed(3)]; cx.fillStyle = '#ff0'; cx.font = '20px sans-serif'; cx.fillText(id + ' ' + R[id][2] + '%', 8, n * H + 24); ge.dispose();
+  }
+  const b = await new Promise(q => cv.toBlob(q, 'image/jpeg', .85)); await fetch('/save?name=' + encodeURIComponent('shots/mon/' + out + '.jpg'), { method: 'POST', body: b }); await fetch('/save?name=' + encodeURIComponent('shots/mon/' + out + '.json'), { method: 'POST', body: JSON.stringify(R) });
+  function share(pt, a, b) { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (pt(a, i).distanceToSquared(pt(b, j)) < 4e-7) return true; return false; }
+};
